@@ -77,7 +77,7 @@ endif()
 # Subprojects
 # ---------------------------------------------------------------------------
 # add_subdirectory(runtime)    # #6
-# add_subdirectory(compiler)   # #5
+add_subdirectory(compiler)
 
 if(KIRSCH_BUILD_TESTS)
     enable_testing()
