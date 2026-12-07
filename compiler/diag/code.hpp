@@ -23,6 +23,16 @@ namespace kirsch::diag {
 enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     CannotReadFile,               // E0001
     InvalidUtf8,                  // E0002
+
+    // 字句解析
+    UnexpectedCharacter,      // E0100
+    UnterminatedBlockComment, // E0101
+    UnterminatedString,       // E0102
+    InvalidEscape,            // E0103
+    InvalidNumber,            // E0104
+    InvalidNumericSuffix,     // E0105
+    NumberTooLarge,           // E0106
+    UnsupportedLiteral,       // E0107
 };
 
 struct CodeInfo {
