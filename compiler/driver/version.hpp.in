@@ -1,0 +1,10 @@
+// CMake が compiler/driver/version.hpp.in から生成する。直接編集しないこと。
+#pragma once
+
+#include <string_view>
+
+namespace kirsch {
+
+inline constexpr std::string_view version = "@PROJECT_VERSION@";
+
+} // namespace kirsch
