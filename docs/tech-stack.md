@@ -182,8 +182,8 @@ kirsch/
 | CMake | 4.5.1 ✔ |
 | Ninja | 1.13.2 ✔ |
 | libclang | 23.1 ✔（Phase 2 で使う） |
-| git | 2.56.1 ✔（このディレクトリはまだ git リポジトリではない） |
-| vcpkg | **未導入** |
+| git | 2.56.1 ✔ |
+| vcpkg | 2026-11-30 ✔（`~/.local/share/vcpkg`、`VCPKG_ROOT` を設定） |
 | mold / lld / ccache | 未導入（なくても動く） |
 
 ---
