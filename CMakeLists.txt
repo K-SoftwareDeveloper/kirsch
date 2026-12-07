@@ -81,7 +81,7 @@ add_subdirectory(compiler)
 
 if(KIRSCH_BUILD_TESTS)
     enable_testing()
-    # add_subdirectory(tests)  # #7, #8
+    add_subdirectory(tests)
 endif()
 
 message(STATUS "kirsch ${PROJECT_VERSION}: ${CMAKE_BUILD_TYPE}, "

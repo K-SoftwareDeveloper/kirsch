@@ -9,16 +9,24 @@ configure_file(
     @ONLY
 )
 
+# 生成した kirsch/version.hpp を使うためのターゲット。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_version INTERFACE)
+add_library(kirsch::version ALIAS kirsch_version)
+target_include_directories(kirsch_version INTERFACE
+    ${CMAKE_CURRENT_BINARY_DIR}/generated
+)
+
 add_executable(kirsch
     driver/main.cpp
 )
 
 target_include_directories(kirsch PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 
 target_link_libraries(kirsch PRIVATE
     CLI11::CLI11
+    kirsch::version
     kirsch::warnings
 )
