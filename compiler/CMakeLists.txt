@@ -48,6 +48,25 @@ target_link_libraries(kirsch_diag
         kirsch::warnings
 )
 
+# 字句解析: ソースをトークンの列に切り分ける。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_lexer STATIC
+    lexer/lexer.cpp
+    lexer/literal.cpp
+    lexer/token.cpp
+)
+add_library(kirsch::lexer ALIAS kirsch_lexer)
+target_include_directories(kirsch_lexer PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_lexer
+    PUBLIC
+        kirsch::diag
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )

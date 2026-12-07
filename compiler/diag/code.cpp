@@ -18,6 +18,46 @@ constexpr std::array kCodes{
         .id = "E0002",
         .summary = "ソースファイルが UTF-8 として正しくない",
     },
+    CodeInfo{
+        .code = Code::UnexpectedCharacter,
+        .id = "E0100",
+        .summary = "ソースコードに使えない文字がある",
+    },
+    CodeInfo{
+        .code = Code::UnterminatedBlockComment,
+        .id = "E0101",
+        .summary = "ブロックコメント `/* */` が閉じていない",
+    },
+    CodeInfo{
+        .code = Code::UnterminatedString,
+        .id = "E0102",
+        .summary = "文字列リテラルが閉じていない",
+    },
+    CodeInfo{
+        .code = Code::InvalidEscape,
+        .id = "E0103",
+        .summary = "文字列リテラルのエスケープが正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidNumber,
+        .id = "E0104",
+        .summary = "数値リテラルの書き方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidNumericSuffix,
+        .id = "E0105",
+        .summary = "数値リテラルの型サフィックスが正しくない",
+    },
+    CodeInfo{
+        .code = Code::NumberTooLarge,
+        .id = "E0106",
+        .summary = "数値リテラルの値が大きすぎる",
+    },
+    CodeInfo{
+        .code = Code::UnsupportedLiteral,
+        .id = "E0107",
+        .summary = "まだ対応していないリテラル",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

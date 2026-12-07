@@ -6,6 +6,7 @@ include(Catch)
 # テストのソースを追加したらここに書き足す
 add_executable(kirsch_unit_tests
     diag_test.cpp
+    lexer_test.cpp
     snapshot_expectation_test.cpp
     source_manager_test.cpp
     version_test.cpp
@@ -14,6 +15,7 @@ add_executable(kirsch_unit_tests
 target_link_libraries(kirsch_unit_tests PRIVATE
     Catch2::Catch2WithMain
     kirsch::diag
+    kirsch::lexer
     kirsch::snapshot
     kirsch::source
     kirsch::version
