@@ -1,0 +1,82 @@
+# スナップショットテスト（docs/tech-stack.md §2.5）
+#
+# tests/cases/*.ks を1ファイル1テストとして CTest に登録する。
+# 各テストは kirsch_snapshot_runner が `kirsch run <file>` を実行し、
+# ファイル中の `// expect:` / `// expect-error:` と比べる。書き方は tests/cases/README.md。
+
+find_package(reproc++ CONFIG REQUIRED)
+
+# 期待値の読み取りと比較（単体テストからも使う）
+add_library(kirsch_snapshot STATIC
+    expectation.cpp
+)
+add_library(kirsch::snapshot ALIAS kirsch_snapshot)
+target_include_directories(kirsch_snapshot PUBLIC
+    ${PROJECT_SOURCE_DIR}/tests
+)
+target_link_libraries(kirsch_snapshot PRIVATE
+    kirsch::warnings
+)
+
+add_executable(kirsch_snapshot_runner
+    runner_main.cpp
+)
+target_link_libraries(kirsch_snapshot_runner PRIVATE
+    kirsch::snapshot
+    reproc++
+    kirsch::warnings
+)
+
+# kirsch_add_snapshot_tests(<名前の接頭辞> <.ks のあるディレクトリ> <kirsch のターゲット>
+#                           [WILL_FAIL])
+#
+# ディレクトリ内の *.ks を「<接頭辞>/<ファイル名>」という名前のテストとして登録する。
+# WILL_FAIL を付けると、不合格（[FAIL]）になることを確かめるテストになる。
+function(kirsch_add_snapshot_tests prefix dir compiler)
+    cmake_parse_arguments(PARSE_ARGV 3 arg "WILL_FAIL" "" "")
+
+    # CONFIGURE_DEPENDS: .ks を追加・削除したら次のビルドで自動的に登録し直す
+    file(GLOB cases CONFIGURE_DEPENDS ${dir}/*.ks)
+    foreach(case IN LISTS cases)
+        get_filename_component(name ${case} NAME_WE)
+        set(test_name ${prefix}/${name})
+        add_test(NAME ${test_name}
+            COMMAND kirsch_snapshot_runner $<TARGET_FILE:${compiler}> ${case}
+        )
+        set_tests_properties(${test_name} PROPERTIES
+            LABELS snapshot
+            TIMEOUT 60
+        )
+        if(arg_WILL_FAIL)
+            # 終了コードではなく出力で判定する。起動失敗（[ERROR]）やクラッシュ、
+            # 別の理由での不合格を「期待どおりの不合格」と取り違えないため、
+            # ファイル中の `// selftest-fail-reason: <理由>` が [FAIL] の行に出ることを確かめる。
+            file(STRINGS ${case} reason_line
+                REGEX "^// selftest-fail-reason: " LIMIT_COUNT 1 ENCODING UTF-8)
+            if(reason_line STREQUAL "" OR reason_line MATCHES "^// selftest-fail-reason: *$")
+                message(FATAL_ERROR "${case}: `// selftest-fail-reason: <理由>` がない")
+            endif()
+            string(REGEX REPLACE "^// selftest-fail-reason: " "" reason "${reason_line}")
+            # 理由を書き換えたら configure し直す
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${case})
+            set_tests_properties(${test_name} PROPERTIES
+                PASS_REGULAR_EXPRESSION "\\[FAIL\\][^\n]*${reason}"
+            )
+        endif()
+    endforeach()
+endfunction()
+
+# 本物のテストケース
+kirsch_add_snapshot_tests(snapshot ${PROJECT_SOURCE_DIR}/tests/cases kirsch)
+
+# 仕組み自体のテスト（偽のコンパイラを使う）
+add_executable(kirsch_fake_compiler
+    selftest/fake_kirsch.cpp
+)
+target_link_libraries(kirsch_fake_compiler PRIVATE
+    kirsch::warnings
+)
+kirsch_add_snapshot_tests(snapshot-selftest/pass
+    ${CMAKE_CURRENT_SOURCE_DIR}/selftest/pass kirsch_fake_compiler)
+kirsch_add_snapshot_tests(snapshot-selftest/fail
+    ${CMAKE_CURRENT_SOURCE_DIR}/selftest/fail kirsch_fake_compiler WILL_FAIL)
