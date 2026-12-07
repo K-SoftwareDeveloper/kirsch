@@ -10,6 +10,21 @@ C++ の良いところを残し、悪いところを解消することを目指�
 - [技術スタック](docs/tech-stack.md)
 - [実装タスク](docs/tasks.md)
 
+## 開発環境
+
+必要なもの: Clang 18 以上または GCC 14 以上、CMake、Ninja、git、vcpkg（詳細は [技術スタック](docs/tech-stack.md)）。
+
+vcpkg は manifest モードで使う。未導入なら次のように入れて、`VCPKG_ROOT` を設定する（場所は任意）。
+
+```sh
+git clone https://github.com/microsoft/vcpkg.git ~/.local/share/vcpkg
+~/.local/share/vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+# ~/.bashrc などに追加
+export VCPKG_ROOT="$HOME/.local/share/vcpkg"
+export PATH="$VCPKG_ROOT:$PATH"
+```
+
 ## ライセンス
 
 以下のどちらかを選んで利用できます（デュアルライセンス）。
