@@ -1,0 +1,750 @@
+# kirsch 言語仕様書 (Draft v0.2)
+
+> 状態: たたき台。`【未決】` の項目は今後の議論で決める。`【暫定】` は推奨案を仮に採用したもので、見直す可能性がある。
+> 最終更新: 2026-12-07
+
+---
+
+## 1. 目的と設計方針
+
+kirsch は「C++ の良いところを残し、悪いところを解消する」ことを目的としたプログラミング言語である。
+
+### 1.1 C++ から引き継ぐもの
+
+| C++ の長所 | kirsch での扱い |
+|---|---|
+| マルチパラダイム（手続き / OOP / ジェネリック / データ指向） | すべてサポートする。特定の設計スタイルを強制しない |
+| コンストラクタ / デストラクタによる確実な初期化と後始末 (RAII) | そのまま採用。デストラクタは**決定的なタイミング**で必ず呼ばれる |
+| ネイティブ速度・ゼロコスト抽象化 | C++ へ変換してネイティブコンパイルするので、速度は C++ と同じ水準 |
+| 既存の C++ 資産 | C++ ライブラリを直接 import して使える（§9） |
+| C++ に近い見た目 | 型を前に書く C++ 風の構文 |
+
+### 1.2 C++ の短所と kirsch での解決
+
+| C++ の短所 | kirsch での解決 |
+|---|---|
+| 明示的なメモリ解放 (`new`/`delete`, スマートポインタの使い分け) | **値型 + 自動参照カウント (ARC)**。`delete` はない。解放は自動（§5） |
+| ムーブ / コピーの概念（`std::move`, `&&`, Rule of Five） | 言語から**取り除く**。コピーかムーブかはコンパイラが判断する（§5.4） |
+| モダンな便利機能が足りない | 文字列補間、map/filter などのコレクション操作、パターンマッチ、Optional、enum への値の持たせ方（直和型）などを標準で用意（§7, §8） |
+| ヘッダ / リンクの複雑さ | ヘッダファイルはない。モジュールシステムで管理し、リンクはツールが自動で行う（§10） |
+| CMake などのビルド設定が面倒 | 公式ツール `kirsch` 1つで new / build / run / test / 依存関係の追加まで行う。設定ファイルは `kirsch.toml` だけ（§11） |
+
+### 1.3 非目標（当面やらないこと）
+
+- C++ との完全なソース互換（kirsch は C++ のスーパーセットではない）
+- ガベージコレクション
+- インタプリタ / REPL（将来検討）
+
+---
+
+## 2. 実行モデル
+
+```
+ .ks ソース ──▶ kirsch コンパイラ ──▶ C++ ソース ──▶ clang++ / g++ ──▶ ネイティブバイナリ
+              (字句解析・構文解析・型検査・    (生成物。ユーザーは普段見ない)
+               所有権/寿命解析・C++生成)
+```
+
+- kirsch コンパイラ自体は C++ で実装する。
+- 生成先は **C++23**。生成コードは `-fno-exceptions` 相当（例外を使わない）でコンパイルする（§13）。
+- **型エラーは必ず kirsch コンパイラの段階で検出する。** 生成された C++ がコンパイルエラーになるのは kirsch コンパイラ側のバグとして扱う。
+- C++ コンパイラの呼び出しとリンクは `kirsch build` が隠して行う。
+- デバッグ: `#line` ディレクティブを出力し、gdb/lldb で `.ks` の行が表示されるようにする。
+- 将来、別のバックエンド（LLVM など）を追加できるよう、型付き中間表現 (KIR) を挟む設計にする。
+
+---
+
+## 3. 字句
+
+- ソースファイル: UTF-8、拡張子 `.ks`
+- コメント: `// 行コメント`、`/* ブロック */`、`/// ドキュメントコメント`
+- 文の終わり: `;`（C++ と同じ）
+- 識別子: `[A-Za-z_][A-Za-z0-9_]*`
+- 数値リテラル: `42`, `0xFF`, `0b1010`, `1_000_000`, `3.14`, `1e-9`, 型を指定するサフィックス `10u8`, `2.0f32`
+- 文字列リテラル: `"..."`、補間 `"x = {x}"`、raw 文字列 `r"C:\path"`、複数行 `"""..."""`
+- 文字: `'a'`（Unicode スカラ値）
+
+### 予約語（暫定）
+
+```
+auto break case class const continue default defer else enum
+escaping extern false fn for if import in interface match module
+null override panic private protected public ref return self
+shared static struct super this true unique unsafe virtual weak
+while
+```
+
+---
+
+## 4. 型システム
+
+### 4.1 組み込み型
+
+| 種類 | 型 |
+|---|---|
+| 整数 | `i8 i16 i32 i64 u8 u16 u32 u64`, 別名 `int`(=i32), `uint`(=u32), `isize`, `usize` |
+| 浮動小数 | `f32 f64`, 別名 `float`(=f32), `double`(=f64) |
+| 論理 | `bool` |
+| 文字 | `char`（32bit Unicode） |
+| 文字列 | `string`（UTF-8、不変、COW） |
+| 空 | `void` |
+
+- **暗黙の数値変換は一切しない**。拡大変換（`i32 → i64` など）も含めて、型変換は必ず明示する。
+
+```cpp
+i32 a = 10;
+i64 b = a;          // エラー
+i64 c = i64(a);     // OK: 明示的な変換
+```
+
+- 整数リテラル・浮動小数リテラルは、代入先の型に合わせて型が決まる（`i64 x = 10;` や `f32 y = 1.5;` は OK）。範囲外の値はコンパイルエラー。
+- 整数オーバーフロー: デバッグビルドでは検出してエラー、リリースビルドではラップアラウンド。
+
+### 4.2 型の分類: 値型と参照型
+
+kirsch の型は大きく2種類に分かれる。これがメモリモデルの土台になる。
+
+| | **値型** (`struct`, `enum`, 組み込み型, コレクション) | **参照型** (`class`) |
+|---|---|---|
+| 代入・引数渡し | 値として振る舞う（独立したコピーに見える） | 同じオブジェクトを共有する |
+| 寿命 | スコープ / 所有者と一緒に消える | 参照がゼロになった瞬間に消える (ARC) |
+| デストラクタ | 持てない。ただし `unique struct` は持てる（§5.5） | 持てる |
+| 継承 | 不可 | 単一継承 + interface の多重実装 |
+| 用途 | データ、データ指向設計、数学型 | アイデンティティを持つもの、リソース管理、OOP |
+
+### 4.3 Optional（Null 安全）
+
+- 参照型の変数は**デフォルトで null にならない**。
+- null を許す場合は `T?` と書く。
+
+```cpp
+File? f = null;
+f?.close();                    // null なら何もしない
+string name = user?.name ?? "anonymous";
+if (File file = f) {           // null でなければ取り出して使う
+    file.write("hi");
+}
+```
+
+### 4.4 型推論
+
+```cpp
+auto x = 10;          // i32
+auto list = [1, 2, 3]; // List<i32>
+```
+
+### 4.5 変更可能性 (mutability)
+
+- C++ と同じく、デフォルトは変更可能。変更させたくないものに `const` を明示する。`mut` キーワードはない。
+
+```cpp
+int a = 1;      a = 2;     // OK
+const int b = 1; b = 2;    // エラー
+```
+
+- `const` の値型変数に対しては、自身を書き換えるメソッド（`const` が付いていないメソッド）を呼べない（§6.3）。
+- `const` の参照型変数は「変数の差し替え」ができないだけで、指している先のオブジェクトの中身は変更できる（C++ の `T* const` と同じ）。
+- 関数の引数（`ref` なし）は常に読み取り専用で、暗黙に `const` 扱いになる（§5.4）。
+
+---
+
+## 5. メモリモデル
+
+### 5.1 原則
+
+1. ユーザーがメモリを確保・解放するコードを書くことはない（`new` / `delete` はない）。
+2. デストラクタは**決定的に**、つまりいつ呼ばれるか予測できる形で必ず呼ばれる。
+3. ムーブ / コピーを言語の概念としてユーザーに意識させない。
+
+### 5.2 値型
+
+```cpp
+struct Point {
+    float x;
+    float y;
+};
+
+Point a = Point{1.0, 2.0};
+Point b = a;      // b は独立した値
+b.x = 10.0;       // a.x は 1.0 のまま
+```
+
+- 小さな値型はそのままコピーする。
+- `string`, `List<T>`, `Map<K,V>` などヒープを使う値型は **Copy-on-Write (COW)**。代入は参照カウントを増やすだけで、書き込みが起きたときに初めて複製するので、値型として振る舞いつつ高速。
+
+### 5.3 参照型と ARC
+
+```cpp
+class Node {
+    int value;
+    Node? next;
+};
+
+Node a = Node(1);
+Node b = a;          // 同じオブジェクトを共有 (参照カウント 2)
+b.value = 5;         // a.value も 5
+```
+
+- 生成は `TypeName(args)`。`new` はない。
+- 参照カウントがゼロになった**その瞬間**にデストラクタが走り、メモリが解放される。
+- 関数の外へ出ていかないローカルの class インスタンスは、スコープの終わりで確実に破棄される。C++ の RAII と同じ書き方ができる。
+
+```cpp
+void save() {
+    File f = File("out.txt");
+    f.write("hello");
+}   // ← ここで ~File() が必ず呼ばれる
+```
+
+### 5.4 ムーブ / コピーの排除
+
+- `std::move`, 右辺値参照 `&&`, コピーコンストラクタ, ムーブコンストラクタ, Rule of Five は**存在しない**。
+- コンパイラが「最後の使用」を解析し、コピーが不要な箇所は自動でムーブにする（ユーザーからは見えない最適化）。
+- 関数の引数は以下の2種類だけ。
+
+| 書き方 | 意味 | 生成される C++（目安） |
+|---|---|---|
+| `void f(List<int> xs)` | 読み取り専用で受け取る。値渡しか const 参照かはコンパイラが選ぶ | `const List<int>&` など |
+| `void f(ref List<int> xs)` | 呼び出し元の変数を書き換える | `List<int>&` |
+
+```cpp
+void push_twice(ref List<int> xs, int v) {
+    xs.push(v);
+    xs.push(v);
+}
+
+List<int> nums = [];
+push_twice(ref nums, 3);   // 呼び出し側でも ref と書くので、書き換わることが一目でわかる
+```
+
+### 5.5 デストラクタを持てるのは class だけ
+
+値型は暗黙にコピーされるので、デストラクタを持たせると「同じリソースを2回解放する」問題が起きる。そこで次のように分ける。
+
+- **struct = 純粋なデータ**（デストラクタなし。データ指向設計向け）
+- **class = リソースやアイデンティティを持つもの**（デストラクタあり。ARC で1回だけ確実に呼ばれる）
+- **unique struct = コピーできない値型**（デストラクタあり。ヒープも参照カウントも使わずに RAII ができる）
+
+### 5.6 unique struct
+
+コピーできないので、デストラクタが2回呼ばれることは起こらない。C++ の `std::unique_ptr` やムーブ専用型に相当するが、ユーザーが `std::move` を書く必要はない。
+
+```cpp
+unique struct FileHandle {
+    i32 fd;
+
+    ~FileHandle() { os.close(fd); }
+
+    void write(string s) const { os.write(fd, s); }
+};
+
+FileHandle h = FileHandle{os.open("a.txt")};
+FileHandle g = h;      // OK: h はここが最後の使用なので、所有権が g に移る
+h.write("x");          // エラー: h はすでに g に移っている
+```
+
+ルール:
+
+1. 代入・関数への受け渡し・return で、**元の変数をそれ以降使わない場合だけ**所有権が移る。それ以降に使っているとコンパイルエラーになる（コンパイラの「最後の使用」解析を使う）。
+2. 関数の引数の扱い:
+   - `void f(FileHandle h)` … **所有権を受け取る**（呼び出し後、呼び出し元の変数は使えなくなる）。
+   - `void f(ref FileHandle h)` … 借りて書き換える（所有権は移らない）。
+   - 読み取りだけしたい場合は `const ref`: `void f(const ref FileHandle h)`。
+3. 所有権が移った変数ではデストラクタは呼ばれない。移らなかった変数は、スコープの終わりで必ずデストラクタが呼ばれる。
+4. フィールドに `unique struct` を持つ型は、自動的にコピーできない型になる。`struct` に持たせる場合は、その `struct` も `unique struct` と宣言しなければならない。`class` には自由に持たせられる。
+5. `List<FileHandle>` のように、コレクションの要素にもできる（そのコレクションもコピーできなくなる）。
+
+> 補足: `const ref` は `unique struct` 以外の型にも使えるが、通常の型では `ref` なしの引数と意味が同じなので書く必要はない。
+
+### 5.7 循環参照
+
+- ARC は循環参照を回収できない。`weak` 参照で循環を断ち切る。
+
+```cpp
+class TreeNode {
+    List<TreeNode> children;
+    weak TreeNode? parent;   // weak は必ず Optional。対象が消えると null になる
+};
+```
+
+- デバッグビルドでは、プログラム終了時に回収されなかった循環を報告するリーク検出を行う（将来）。
+
+### 5.8 unsafe と生ポインタ
+
+C++ 連携や低レベル処理のために、コンパイラの安全検査を一部外す仕組み。通常のコードでは使わない。
+
+```cpp
+unsafe {
+    int x = 10;
+    *int p = &x;        // アドレス取得は unsafe 内だけ
+    *p = 20;            // 参照外し
+    *int q = p + 1;     // ポインタ演算
+}
+
+unsafe void fill(*u8 buf, usize len) { ... }   // 呼ぶ側も unsafe ブロックが必要
+```
+
+- 生ポインタ型は `*T`（書き換え可）と `*const T`（読み取り専用）。null になり得る。
+- **unsafe の外でも許すこと**: 生ポインタ型の変数を宣言する、受け渡す、null と比較する。
+- **unsafe の中だけで許すこと**: `&x` でのアドレス取得、`*p` での参照外し、ポインタ演算、ポインタ同士・整数とのキャスト、`unsafe` 関数の呼び出し、生ポインタを受け取る / 返す C++ 関数の呼び出し。
+- 生ポインタは参照カウントに関与しない。`class` のオブジェクトから生ポインタを取り出しても寿命は延びない（指す先が先に消えるのはユーザーの責任）。
+- `unsafe` は「ここは人間が安全性を保証する」という印。コードレビューで `unsafe` を検索すれば危険な箇所がすべて見つかる状態を保つ。
+
+---
+
+## 6. 宣言
+
+### 6.1 変数
+
+```cpp
+int x = 10;
+auto y = 3.14;
+const string name = "kirsch";
+```
+
+- 宣言だけして初期化しない変数は、使う前に必ず代入しなければならない（コンパイラが検査する）。未初期化のまま読むとエラー。
+
+### 6.2 関数
+
+```cpp
+int add(int a, int b) {
+    return a + b;
+}
+
+// 本体が式1つなら短く書ける
+int square(int x) => x * x;
+
+// デフォルト引数・名前付き引数
+void connect(string host, int port = 80, bool tls = false) { ... }
+connect("example.com", tls: true);
+```
+
+- 関数のオーバーロードはできる。
+
+### 6.3 struct
+
+```cpp
+struct Vec2 {
+    float x = 0.0;
+    float y = 0.0;
+
+    float length() const => sqrt(x * x + y * y);
+
+    Vec2 operator+(Vec2 o) const => Vec2{x + o.x, y + o.y};
+};
+
+Vec2 v = Vec2{3.0, 4.0};
+Vec2 w = Vec2{y: 1.0};          // 名前付き初期化
+```
+
+- メソッド、演算子オーバーロード、static メンバを持てる。
+- C++ と同じく、**自身を書き換えないメソッドに `const` を付ける**。`const` のないメソッドは自身を書き換えてよい。
+
+```cpp
+struct Counter {
+    int n = 0;
+    int get() const => n;        // 読むだけ
+    void inc() { n += 1; }       // 書き換える
+};
+
+const Counter c = Counter{};
+c.get();    // OK
+c.inc();    // エラー: const な値に対して書き換えるメソッドは呼べない
+```
+
+- `const` メソッドの中でフィールドを書き換えるとコンパイルエラー。C++ の `mutable` に当たる抜け道はない。
+- class のメソッドにも同じ規則を適用する。
+
+### 6.4 class
+
+```cpp
+class File {
+    private Handle handle;
+
+    public File(string path) {          // コンストラクタ
+        handle = os.open(path);
+    }
+
+    public ~File() {                    // デストラクタ（参照ゼロで必ず呼ばれる）
+        os.close(handle);
+    }
+
+    public void write(string s) { ... }
+};
+```
+
+- アクセス修飾子: `public` / `private` / `protected`。class メンバのデフォルトは `private`、struct のデフォルトは `public`。
+- **メソッドはデフォルトで非仮想**。動的ディスパッチには `virtual`、オーバーライドには `override` が必須。
+
+```cpp
+class Shape {
+    public virtual float area() const => 0.0;
+};
+
+class Circle : Shape {
+    float r;
+    public Circle(float r) { this.r = r; }
+    public override float area() const => 3.14159 * r * r;
+};
+```
+
+### 6.5 interface
+
+```cpp
+interface Drawable {
+    void draw() const;
+};
+
+class Sprite : Drawable {
+    public void draw() const { ... }
+};
+
+struct Pixel : Drawable {   // 値型も interface を実装できる
+    void draw() const { ... }
+};
+```
+
+- interface はジェネリクスの制約（静的ディスパッチ）としても、`Drawable` 型の値（動的ディスパッチ）としても使える。
+
+### 6.6 enum（直和型）
+
+```cpp
+enum Color { Red, Green, Blue };
+
+enum Shape {
+    Circle(float radius),
+    Rect(float w, float h),
+};
+```
+
+---
+
+## 7. 文と式
+
+### 7.1 制御構文
+
+```cpp
+if (x > 0) { ... } else if (x == 0) { ... } else { ... }
+
+while (cond) { ... }
+
+for (int i = 0; i < 10; i++) { ... }    // C スタイル
+for (auto item in list) { ... }         // 範囲 for
+for (auto i in 0..10) { ... }           // 範囲（0 から 9 まで）
+for (auto (k, v) in map) { ... }        // 分割代入
+
+defer cleanup();                         // スコープを抜けるときに実行
+```
+
+### 7.2 パターンマッチ
+
+```cpp
+float area = match (shape) {
+    Circle(r)  => 3.14159 * r * r,
+    Rect(w, h) => w * h,
+};
+```
+
+- すべての場合を網羅しているかをコンパイラが検査する。
+
+### 7.3 ラムダ
+
+```cpp
+auto doubled = list.map((int x) => x * 2);
+auto evens   = list.filter((x) => x % 2 == 0);     // 引数の型は推論できる
+auto handler = (string msg) {
+    log(msg);
+};
+```
+
+- ARC があるので、通常は C++ のキャプチャリスト `[&]` / `[=]` は不要。変数は自動でキャプチャされる（値型はコピー、参照型は共有）。
+
+#### 7.3.1 キャプチャした変数の書き換え
+
+- 自動キャプチャした値型は**読み取り専用**。ラムダの中で書き換えるとコンパイルエラー（「書き換えたつもりがコピーだった」という事故を防ぐ）。
+- 外側の変数を書き換えたいときは、`ref` キャプチャを明示する。
+
+```cpp
+int total = 0;
+list.for_each([ref total](int x) { total += x; });   // 外側の total が書き換わる
+println("{total}");
+```
+
+- `ref` キャプチャしたラムダは、キャプチャした変数より長生きできない。コンパイラが検査し、違反はエラーにする（ダングリング参照を防ぐ）。
+  - 関数型の引数はデフォルトで**その関数の中でしか使われない**（非エスケープ）とみなす。`for_each` や `map` のような引数には `ref` キャプチャのラムダを渡せる。
+  - 引数のラムダをフィールドに保存したり、別スレッドに渡したりする関数は、引数に `escaping` を付ける。`escaping` な引数には `ref` キャプチャのラムダを渡せない。
+
+```cpp
+class Button {
+    List<fn(void)> handlers;
+    public void on_click(escaping fn(void) h) { handlers.push(h); }
+};
+```
+
+- 長生きするラムダで状態を共有・更新したい場合は、状態を `class` に入れてキャプチャする（参照型なので共有され、書き換えも見える）。
+- `unique struct` をキャプチャすると、所有権がラムダに移る（§5.6 のルールに従う）。
+
+### 7.4 文字列補間
+
+```cpp
+string msg = "Hello, {name}! You are {age} years old.";
+string f   = "pi = {pi:.2}";      // 書式指定
+```
+
+---
+
+## 8. ジェネリクス
+
+```cpp
+T max<T: Comparable>(T a, T b) => a > b ? a : b;
+
+struct Pair<A, B> {
+    A first;
+    B second;
+};
+
+class Stack<T> {
+    List<T> items;
+    public void push(T v) { items.push(v); }
+};
+```
+
+- C++ テンプレートと同じく、使われる型ごとに専用のコードを生成する（単相化）ので、実行時コストはない。
+- 制約（`T: Comparable`）は宣言の時点で検査する。C++ テンプレートのように、使ったときに長いエラーが出ることはない。
+
+---
+
+## 9. C++ 連携
+
+C++ へ変換する方式なので、C++ のライブラリをそのまま使える。
+
+```cpp
+import cpp "<vector>";
+import cpp "mylib/engine.hpp";
+
+void main() {
+    cpp::std::vector<int> v;
+    v.push_back(1);
+    auto e = cpp::Engine("config.json");
+}
+```
+
+### 9.1 段階的な実装方針
+
+| 段階 | 内容 |
+|---|---|
+| Phase 1 | `extern cpp { ... }` で C++ の宣言を手書きする。kirsch はその宣言を信じて型検査する |
+| Phase 2 | libclang でヘッダを解析し、宣言を自動で取り込む（`import cpp "..."`） |
+| Phase 3 | C++ のテンプレートやクラスをそのまま使えるようにする |
+
+### 9.2 境界でのルール
+
+- C++ のオブジェクトは kirsch 内で値として扱う（C++ のコピー / ムーブの規則は生成コード側で処理する）。
+- C++ の生ポインタを受け取る API は `unsafe` でのみ呼べる。
+- **kirsch に例外はない**。C++ 側から例外が飛んできて境界を越えようとした場合は、境界で捕まえて `panic` する（プロセスを停止し、例外のメッセージを表示する）。
+  - 例外を投げる可能性がある C++ 関数を使いたい場合は、C++ 側に `Result` を返す薄いラッパーを書いて、そちらを呼ぶ。
+  - 将来、`extern cpp` の宣言に注釈を付けて、例外を自動で `Result` に変換するラッパーを生成する機能を検討する。
+  - 例外を捕まえるラッパーの部分だけは例外を有効にしてコンパイルする。kirsch が生成するコード本体は例外を使わない。
+- kirsch から C++ 向けのヘッダを出力し、C++ 側から kirsch のコードを呼べるようにする（将来）。
+
+---
+
+## 10. モジュールシステム
+
+- **ヘッダファイルは存在しない。** 1つのファイルが1つのモジュールになる。
+- ディレクトリ構造がそのままモジュールのパスになる。
+
+```
+src/
+  main.ks
+  geometry/
+    vec.ks       → module geometry.vec
+```
+
+```cpp
+import std.io;
+import geometry.vec;
+import geometry.vec { Vec2, dot };   // 特定のものだけ取り込む
+
+public struct Vec2 { ... }           // public を付けたものだけがモジュール外から見える
+```
+
+- 循環 import は許可しない。【未決】
+
+---
+
+## 11. ツールチェーン / ビルド
+
+公式ツール `kirsch` が CMake + パッケージマネージャの役割をすべて担う。
+
+```
+kirsch new myapp        # プロジェクト作成
+kirsch build            # ビルド (--release)
+kirsch run              # ビルドして実行
+kirsch test             # テスト実行
+kirsch add json         # 依存パッケージを追加
+kirsch fmt              # フォーマッタ
+```
+
+### 11.1 kirsch.toml
+
+```toml
+[package]
+name = "myapp"
+version = "0.1.0"
+
+[dependencies]
+json = "1.2"                                        # kirsch パッケージ
+mathlib = { git = "https://github.com/foo/mathlib" }
+
+[cpp.dependencies]                                  # C/C++ ライブラリ（vcpkg から取得）
+fmt  = "11.0"
+sdl3 = { version = "3.2", features = ["vulkan"] }
+
+[build]
+cpp-compiler = "auto"                               # clang++ / g++ を自動検出
+```
+
+- インクルードパス、リンクフラグ、リンク順はツールが自動で解決する。ユーザーが書く必要はない。
+
+### 11.2 C/C++ ライブラリの管理（vcpkg）
+
+- C/C++ ライブラリは **vcpkg** で管理する。
+- `kirsch` は `[cpp.dependencies]` から vcpkg の manifest（`vcpkg.json`）を内部で生成し、vcpkg を呼び出してライブラリを取得・ビルドする。ユーザーが `vcpkg.json` を書く必要はない。
+- 取得したバージョンはロックファイル（`kirsch.lock`）に記録し、同じバージョンでビルドできるようにする。
+- `kirsch add --cpp fmt` で C++ ライブラリを追加できる。
+- ビルドは差分ビルド（変更したモジュールだけを再コンパイル）。
+
+---
+
+## 12. 標準ライブラリ（初期スコープ）
+
+| モジュール | 内容 |
+|---|---|
+| `std.core` | 組み込み型、`Optional`, `Result<T, E>` |
+| `std.collections` | `List<T>`, `Map<K,V>`, `Set<T>`。`map/filter/reduce/sort/find/any/all/zip/enumerate` などのメソッド |
+| `std.string` | 分割、置換、トリム、検索、書式化 |
+| `std.io` | `print`, `println`, ファイル入出力 |
+| `std.math` | 数学関数 |
+| `std.test` | テストフレームワーク |
+
+---
+
+## 13. エラー処理
+
+**Result 型 + `?` で伝播**する。**例外は言語に存在しない**（`throw` / `try` / `catch` はない）。
+
+```cpp
+Result<Config, IoError> load(string path) {
+    string text = read_file(path)?;   // エラーならここで return
+    return parse(text);
+}
+
+match (load("app.toml")) {
+    Ok(cfg)  => run(cfg),
+    Err(e)   => println("読み込み失敗: {e}"),
+}
+```
+
+- `Result<T, E>` は `Ok(T)` と `Err(E)` の2つを持つ enum（§6.6）。
+- `?` は `Err` ならその場で関数から `Err` を返し、`Ok` なら中身を取り出す。`?` を使える関数は戻り値が `Result`（または Optional）のものだけ。
+- `Result` の戻り値を無視するとコンパイル警告。
+- 致命的なバグ（配列の範囲外アクセス、`unwrap()` の失敗、境界を越えた C++ 例外など）は `panic` でプロセスを停止する。`panic` は回復できない（捕まえる手段はない）。
+
+---
+
+## 14. 並行・並列処理
+
+方針: **まずスレッドベースの並列処理を用意し、async は将来検討する。** データ競合はコンパイル時に防ぐ。
+
+### 14.1 スレッドを越えて渡せるもの
+
+| 型 | 別スレッドに渡せるか | 参照カウント |
+|---|---|---|
+| 組み込み型・`struct`・`enum` | 渡せる（コピーされる） | なし |
+| `string`, `List<T>` などの COW 値型 | 渡せる（要素が渡せる型なら） | アトミック（複製の判定に使うだけなので、競合はまれ） |
+| `unique struct` | 渡せる（所有権ごと移る） | なし |
+| 普通の `class` | **渡せない**（コンパイルエラー） | 非アトミック（速い） |
+| `shared class` | 渡せる | アトミック |
+
+- 普通の `class` はスレッドをまたがないことが保証されるので、参照カウントを非アトミックにできる（C++ の `shared_ptr` より速い）。
+- 複数スレッドで共有したいオブジェクトは `shared class` と宣言する。`shared class` のフィールドは、`const` か、スレッド間で安全な型（`Mutex<T>`、`Atomic<T>`、別の `shared class` など）でなければならない。コンパイラが検査する。
+
+```cpp
+shared class Stats {
+    Mutex<Map<string, int>> counts;
+    Atomic<i64> total;
+
+    public void add(string key) {
+        counts.lock((ref Map<string, int> m) { m[key] = (m.get(key) ?? 0) + 1; });
+        total.fetch_add(1);
+    }
+};
+```
+
+### 14.2 スレッドの起動（構造化並行性）
+
+- スレッドは `std.thread.scope` の中で起動する。スコープを抜けるときに、中で起動したスレッドがすべて終わるのを待つ。「起動したまま忘れられたスレッド」が残らない。
+
+```cpp
+import std.thread;
+
+List<int> data = load();
+auto (a, b) = thread.scope((ref thread.Scope s) {
+    auto h1 = s.spawn(() => sum(data[0 .. data.len / 2]));
+    auto h2 = s.spawn(() => sum(data[data.len / 2 ..]));
+    return (h1.join(), h2.join());
+});
+```
+
+- `spawn` に渡すラムダは `escaping` 扱いで、§14.1 で「渡せる」型だけをキャプチャできる。
+- スレッドどうしの受け渡しには `Channel<T>` を使える。
+
+### 14.3 並列コレクション操作
+
+- コレクションに並列版のメソッドを用意する: `par_map`, `par_filter`, `par_for_each`, `par_reduce` など。内部でスレッドプールを使う。
+
+```cpp
+auto results = images.par_map((Image img) => img.resize(256, 256));
+```
+
+### 14.4 将来
+
+- async / await（I/O 待ちの多い処理向け）は、スレッド版が固まってから検討する。
+
+---
+
+## 15. 生成される C++ の対応（実装メモ）
+
+| kirsch | 生成される C++ |
+|---|---|
+| `struct` | C++ の `struct`（コピー / ムーブはデフォルトのもの） |
+| `class` | 参照カウント（非アトミック）を内蔵したオブジェクト + `kirsch::Rc<T>` ハンドル |
+| `shared class` | 参照カウント（アトミック）を内蔵したオブジェクト + `kirsch::Arc<T>` ハンドル |
+| `unique struct` | コピーコンストラクタを `delete` した C++ の `struct`。所有権の移動は生成コード側で `std::move` を挿入 |
+| `Result<T, E>` | `std::expected<T, E>`（C++23） |
+| `weak T?` | `kirsch::Weak<T>` |
+| `string` / `List<T>` | ランタイムライブラリの COW 型 |
+| `T?`（値型） | `std::optional<T>` 相当 |
+| `enum`（値を持つもの） | タグ付き共用体（`std::variant` 相当） |
+| モジュール | 1モジュールにつき `.hpp` と `.cpp` を内部で生成 |
+
+---
+
+## 16. 決定事項・未決事項一覧
+
+| # | 項目 | 状態 | 内容 | 該当節 |
+|---|---|---|---|---|
+| 1 | 生成先の C++ バージョン | 決定 | C++23 | §2 |
+| 2 | 変更可能性のデフォルト | 決定 | デフォルトは変更可能、`const` を明示 | §4.5 |
+| 3 | 暗黙の拡大変換 | 決定 | 許さない（すべて明示的に変換） | §4.1 |
+| 4 | `unique struct` | 決定 | 導入する | §5.6 |
+| 5 | 自身を書き換えるメソッドの表し方 | 決定 | C++ 流。書き換えないメソッドに `const` | §6.3 |
+| 6 | ラムダのキャプチャの書き換え | 決定 | 自動キャプチャは読み取り専用、書き換えは `[ref x]` を明示 | §7.3.1 |
+| 7 | エラー処理 | 決定 | Result 型 + `?`。例外は禁止 | §13 |
+| 8 | 参照カウントのアトミック化 | 決定 | `class` は非アトミック、`shared class` と COW 値型はアトミック | §14.1 |
+| 9 | 並行処理モデル | 決定 | スレッド + 構造化並行性 + 並列コレクション操作。async は将来 | §14 |
+| 10 | C++ パッケージ管理 | 決定 | vcpkg | §11.2 |
+| 11 | C++ 例外の境界での扱い | 決定 | 境界で捕まえて `panic` | §9.2 |
+| 12 | unsafe と生ポインタ | 決定 | `unsafe` ブロック / 関数、`*T` / `*const T` | §5.8 |
+| 13 | 循環 import | 未決 | 許可しない方向 | §10 |
