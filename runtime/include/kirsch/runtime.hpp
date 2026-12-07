@@ -1,0 +1,9 @@
+// kirsch のランタイムライブラリ (kirsch-rt) をまとめて読み込むヘッダ。
+// 生成された C++ コードはこのヘッダだけをインクルードすればよい
+// (docs/tech-stack.md §3)。
+//
+// 個々の機能 (Rc, COW の String / List, panic など) は kirsch/ の下に
+// 別のヘッダとして追加し、ここからインクルードする。
+#pragma once
+
+namespace kirsch {} // namespace kirsch
