@@ -30,6 +30,24 @@ target_link_libraries(kirsch_source PRIVATE
     kirsch::warnings
 )
 
+# エラーメッセージ（診断）: エラーコード、診断の組み立て、rustc 風の表示。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_diag STATIC
+    diag/code.cpp
+    diag/diagnostic.cpp
+    diag/render.cpp
+)
+add_library(kirsch::diag ALIAS kirsch_diag)
+target_include_directories(kirsch_diag PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_diag
+    PUBLIC
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )
@@ -40,6 +58,7 @@ target_include_directories(kirsch PRIVATE
 
 target_link_libraries(kirsch PRIVATE
     CLI11::CLI11
+    kirsch::diag
     kirsch::source
     kirsch::version
     kirsch::warnings
