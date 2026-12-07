@@ -1,5 +1,24 @@
+# ビルド成果物
 /build/
+/out/
 /target/
+/Testing/
+
+# vcpkg
 /vcpkg_installed/
+
+# CMake（個人用のプリセットはコミットしない）
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+
+# clangd / clang-tidy
 .cache/
 compile_commands.json
+
+# エディタ・OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store

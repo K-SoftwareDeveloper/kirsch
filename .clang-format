@@ -1,0 +1,43 @@
+# kirsch の C++ コード（compiler/, runtime/, tests/）のスタイル
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: Latest
+
+IndentWidth: 4
+ContinuationIndentWidth: 4
+AccessModifierOffset: -4
+ColumnLimit: 100
+UseTab: Never
+
+PointerAlignment: Left
+ReferenceAlignment: Left
+QualifierAlignment: Left
+
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: All
+AlwaysBreakTemplateDeclarations: Yes
+BreakBeforeBraces: Attach
+InsertBraces: true
+InsertNewlineAtEOF: true
+IndentCaseLabels: true
+NamespaceIndentation: None
+FixNamespaceComments: true
+SeparateDefinitionBlocks: Always
+
+IncludeBlocks: Regroup
+IncludeCategories:
+  # 自分のプロジェクトのヘッダ
+  - Regex: '^"'
+    Priority: 1
+  # kirsch ランタイム
+  - Regex: '^<kirsch/'
+    Priority: 2
+  # 外部ライブラリ（拡張子付き）
+  - Regex: '^<.*\.(h|hpp|hxx)>'
+    Priority: 3
+  # 標準ライブラリ
+  - Regex: '^<'
+    Priority: 4
+SortIncludes: CaseSensitive
