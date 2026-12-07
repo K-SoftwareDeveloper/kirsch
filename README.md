@@ -12,7 +12,7 @@ C++ の良いところを残し、悪いところを解消することを目指�
 
 ## 開発環境
 
-必要なもの: Clang 18 以上または GCC 14 以上、CMake、Ninja、git、vcpkg（詳細は [技術スタック](docs/tech-stack.md)）。
+必要なもの: Clang 19 以上または GCC 14 以上、CMake、Ninja、git、vcpkg（詳細は [技術スタック](docs/tech-stack.md)）。
 
 vcpkg は manifest モードで使う。未導入なら次のように入れて、`VCPKG_ROOT` を設定する（場所は任意）。
 
@@ -36,6 +36,14 @@ ctest --preset debug
 ```
 
 コンパイラを指定するときは `CXX=clang++ cmake --preset debug` のようにする。
+
+### CI
+
+GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、push（`main`）と PR のたびに次の4通りでビルド・テストする。どれも警告をエラーとして扱う（`KIRSCH_WARNINGS_AS_ERRORS=ON`）。
+
+| コンパイラ | プリセット |
+|---|---|
+| GCC 14 / Clang 19（対応する最低バージョン） | `debug` / `asan` |
 
 ## ライセンス
 

@@ -26,12 +26,12 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 # Minimum supported compilers (docs/tech-stack.md §2.1).
-if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 18)
-    message(FATAL_ERROR "kirsch requires Clang 18 or newer (found ${CMAKE_CXX_COMPILER_VERSION})")
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
+    message(FATAL_ERROR "kirsch requires Clang 19 or newer (found ${CMAKE_CXX_COMPILER_VERSION})")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 14)
     message(FATAL_ERROR "kirsch requires GCC 14 or newer (found ${CMAKE_CXX_COMPILER_VERSION})")
 elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
-    message(WARNING "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Clang 18+ or GCC 14+ is expected.")
+    message(WARNING "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Clang 19+ or GCC 14+ is expected.")
 endif()
 
 # ---------------------------------------------------------------------------

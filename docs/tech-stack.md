@@ -33,7 +33,7 @@ kirsch のリポジトリで作るものは次の3つ。
 | 項目 | 選定 | 理由 |
 |---|---|---|
 | 実装言語 | **C++23** | spec §2 で決定済み。生成先と同じ言語なので、ランタイムの知識を共有できる |
-| 対応する C++ コンパイラ | **Clang 18 以上 / GCC 14 以上**（開発は Clang が中心） | `std::expected`, `std::print`, `std::format` が揃う最低ライン |
+| 対応する C++ コンパイラ | **Clang 19 以上 / GCC 14 以上**（開発は Clang が中心） | `std::expected`, `std::print`, `std::format` が揃う最低ライン。Clang 18 は `__cpp_concepts` が古く、libstdc++ の `<expected>` が使えない |
 | ビルドシステム | **CMake + Ninja**（`CMakePresets.json` を使う） | C++ の定番。vcpkg との相性がよい |
 | 依存ライブラリの取得 | **vcpkg**（manifest モード） | kirsch 本体と同じ仕組みを自分でも使う |
 | 例外 | **コンパイラ本体でも使わない**（`std::expected` で返す） | kirsch の方針と揃える。ライブラリは例外なしの設定で使う |
@@ -194,6 +194,6 @@ kirsch/
 |---|---|---|
 | 1 | 最初に対応するプラットフォーム | Linux (x86_64) のみ |
 | 2 | C++ のビルド方法 | 内部で CMake を使う（§4.1） |
-| 3 | 対応する C++ コンパイラの最低バージョン | Clang 18 / GCC 14 |
+| 3 | 対応する C++ コンパイラの最低バージョン | Clang 19 / GCC 14（当初は Clang 18 としたが、Clang 18 は libstdc++ の `std::expected` を使えないため引き上げた） |
 | 4 | バージョン管理・CI | git + GitHub Actions |
 | 5 | ライセンス | MIT / Apache-2.0 のデュアルライセンス |
