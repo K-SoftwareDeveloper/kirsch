@@ -25,6 +25,18 @@ export VCPKG_ROOT="$HOME/.local/share/vcpkg"
 export PATH="$VCPKG_ROOT:$PATH"
 ```
 
+### ビルド
+
+`CMakePresets.json` に `debug` / `release` / `asan`（Debug + AddressSanitizer / UndefinedBehaviorSanitizer）の3つのプリセットがある。初回の configure で `vcpkg.json` の依存ライブラリが自動で取得される。
+
+```sh
+cmake --preset debug          # build/debug に configure
+cmake --build --preset debug
+ctest --preset debug
+```
+
+コンパイラを指定するときは `CXX=clang++ cmake --preset debug` のようにする。
+
 ## ライセンス
 
 以下のどちらかを選んで利用できます（デュアルライセンス）。
