@@ -1,0 +1,45 @@
+#pragma once
+
+// エラーコード（`error[E0001]` の `E0001` の部分）。
+//
+// - エラーは `E` + 4 桁、警告は `W` + 4 桁。
+// - 番号は段階ごとにまとめて振る。
+//     E0001〜E0099  ソースファイルの読み込み・ドライバ
+//     E0100〜E0199  字句解析
+//     E0200〜E0299  構文解析
+//     E0300〜       意味解析
+// - 一度使った番号は、そのエラーを廃止しても別の意味に使い回さない
+//   （スナップショットテストの `// expect-error:` や、利用者の検索が壊れないように）。
+//
+// コードを追加するときは、Code に値を足し、code.cpp の表にも同じ順で 1 行足す。
+
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace kirsch::diag {
+
+// コードは数百個まで増えうるので 16 ビットにしておく
+enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
+    CannotReadFile,               // E0001
+    InvalidUtf8,                  // E0002
+};
+
+struct CodeInfo {
+    Code code;
+    // "E0001" のような、表示と検索に使う文字列。
+    std::string_view id;
+    // 何のエラーかの短い説明（一覧や将来の `kirsch explain` 用。メッセージそのものではない）。
+    std::string_view summary;
+};
+
+[[nodiscard]] const CodeInfo& code_info(Code code);
+
+[[nodiscard]] inline std::string_view code_id(Code code) {
+    return code_info(code).id;
+}
+
+// 登録されているすべてのコード（Code の値の順）。
+[[nodiscard]] std::span<const CodeInfo> all_codes();
+
+} // namespace kirsch::diag
