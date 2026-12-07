@@ -81,14 +81,14 @@ struct Diagnostic {
     // 以下は、一時オブジェクトにも変数にも続けて呼べるように自身を返す。
 
     template <typename Self>
-    Self&& primary(this Self&& self, source::Span span, std::string message = {}) {
-        self.add_label(span, std::move(message), true);
+    Self&& primary(this Self&& self, source::Span span, std::string label_message = {}) {
+        self.add_label(span, std::move(label_message), true);
         return std::forward<Self>(self);
     }
 
     template <typename Self>
-    Self&& secondary(this Self&& self, source::Span span, std::string message = {}) {
-        self.add_label(span, std::move(message), false);
+    Self&& secondary(this Self&& self, source::Span span, std::string label_message = {}) {
+        self.add_label(span, std::move(label_message), false);
         return std::forward<Self>(self);
     }
 
