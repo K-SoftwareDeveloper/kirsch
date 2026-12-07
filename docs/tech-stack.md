@@ -153,6 +153,7 @@ kirsch/
 ├── CMakePresets.json
 ├── vcpkg.json
 ├── compiler/            # kirsch コマンド本体
+│   ├── source/          # ソースファイルの読み込み・位置情報（行・列）
 │   ├── lexer/
 │   ├── parser/
 │   ├── ast/

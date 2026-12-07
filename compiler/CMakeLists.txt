@@ -17,6 +17,19 @@ target_include_directories(kirsch_version INTERFACE
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 
+# ソース管理: ファイルの読み込みと位置情報（行・列）。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_source STATIC
+    source/source_manager.cpp
+)
+add_library(kirsch::source ALIAS kirsch_source)
+target_include_directories(kirsch_source PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_source PRIVATE
+    kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )
@@ -27,6 +40,7 @@ target_include_directories(kirsch PRIVATE
 
 target_link_libraries(kirsch PRIVATE
     CLI11::CLI11
+    kirsch::source
     kirsch::version
     kirsch::warnings
 )
