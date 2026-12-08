@@ -1025,6 +1025,8 @@ private:
                 return check_this(*ast::cast<ast::ThisExpr>(expr));
             case ast::ExprKind::StructLiteral:
                 return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr));
+            case ast::ExprKind::InterpolatedString:
+                return check_interpolated_string(*ast::cast<ast::InterpolatedStringExpr>(expr));
             case ast::ExprKind::Ref: {
                 // ref 引数でないところの `ref x`（ref 引数に渡すものは check_arg で調べる）
                 const auto* ref = ast::cast<ast::RefExpr>(expr);
@@ -2646,6 +2648,123 @@ private:
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, target);
+    }
+
+    // 文字列補間。値は数値・bool・char・string のどれか。
+    Type check_interpolated_string(const ast::InterpolatedStringExpr& expr) {
+        for (const ast::Interpolation& hole : expr.holes()) {
+            const Type type = check_expr(hole.value, std::nullopt);
+            if (type.is_error()) {
+                continue;
+            }
+            if (!type.is_numeric() && !type.is_bool() && !type.is_char() &&
+                type.kind() != TypeKind::String) {
+                report(
+                    Diagnostic::error(Code::InvalidInterpolation,
+                                      std::format("{} の値は文字列に補間できない", quoted(type)))
+                        .primary(hole.value->span(), std::format("この式の型は {}", quoted(type)))
+                        .note("補間できるのは数値・`bool`・`char`・`string` だけ"));
+                continue;
+            }
+            if (const std::optional<std::string> error = format_spec_error(hole.spec, type)) {
+                report(Diagnostic::error(Code::InvalidFormatSpec,
+                                         std::format("書式指定 `{}` が正しくない", hole.spec))
+                           .primary(hole.spec_span, *error)
+                           .note("書式指定は `[[埋める文字]揃え][符号][0][幅][.精度][型]`。"
+                                 "揃えは `<` `>` `^`、型は整数なら `d` `x` `X` `b` `o`、"
+                                 "浮動小数なら `f` `e` `E` `g` `G`"));
+            }
+        }
+        return record(&expr, TypeKind::String);
+    }
+
+    // 書式指定 spec を type の値に使えなければ、その理由。
+    static std::optional<std::string> format_spec_error(std::string_view spec, Type type) {
+        const auto is_align = [](char c) { return c == '<' || c == '>' || c == '^'; };
+        const auto is_digit = [](char c) { return c >= '0' && c <= '9'; };
+        std::size_t i = 0;
+        // 埋める文字と揃え
+        // 埋める文字は 1 文字（UTF-8 で 1〜4 バイト）
+        std::size_t fill_length = 0;
+        if (!spec.empty()) {
+            const auto lead = static_cast<unsigned char>(spec.front());
+            if (lead < 0x80) {
+                fill_length = 1;
+            } else if (lead < 0xE0) {
+                fill_length = 2;
+            } else if (lead < 0xF0) {
+                fill_length = 3;
+            } else {
+                fill_length = 4;
+            }
+        }
+        if (fill_length > 0 && fill_length < spec.size() && is_align(spec.at(fill_length))) {
+            const std::string_view fill = spec.substr(0, fill_length);
+            if (fill == "{" || fill == "}") {
+                return "`{` と `}` は埋める文字にできない";
+            }
+            i = fill_length + 1;
+        } else if (!spec.empty() && is_align(spec.front())) {
+            i = 1;
+        }
+        const bool numeric = type.is_numeric();
+        if (i < spec.size() && (spec.at(i) == '+' || spec.at(i) == '-' || spec.at(i) == ' ')) {
+            if (!numeric) {
+                return std::format("符号の指定は数値にだけ使える（値の型は {}）", quoted(type));
+            }
+            ++i;
+        }
+        if (i < spec.size() && spec.at(i) == '0') {
+            if (!numeric) {
+                return std::format("`0` 埋めは数値にだけ使える（値の型は {}）", quoted(type));
+            }
+            ++i;
+        }
+        const auto digits = [&] {
+            const std::size_t begin = i;
+            while (i < spec.size() && is_digit(spec.at(i))) {
+                ++i;
+            }
+            return i - begin;
+        };
+        constexpr std::size_t kMaxDigits = 3;
+        if (digits() > kMaxDigits) {
+            return "幅は 3 桁まで";
+        }
+        if (i < spec.size() && spec.at(i) == '.') {
+            ++i;
+            const std::size_t n = digits();
+            if (n == 0) {
+                return "`.` の後に精度の数字が必要";
+            }
+            if (n > kMaxDigits) {
+                return "精度は 3 桁まで";
+            }
+            if (!type.is_float()) {
+                return std::format("精度は浮動小数にだけ使える（値の型は {}）", quoted(type));
+            }
+        }
+        if (i < spec.size()) {
+            const char t = spec.at(i);
+            std::string_view allowed;
+            if (type.is_integer()) {
+                allowed = "dxXbo";
+            } else if (type.is_float()) {
+                allowed = "feEgG";
+            }
+            if (!allowed.contains(t)) {
+                if (allowed.empty()) {
+                    return std::format("{} の値には型の指定を使えない", quoted(type));
+                }
+                return std::format("型の指定 `{}` は {} に使えない", spec.substr(i, 1),
+                                   quoted(type));
+            }
+            ++i;
+        }
+        if (i != spec.size()) {
+            return std::format("`{}` を書式指定として読めない", spec.substr(i));
+        }
+        return std::nullopt;
     }
 
     Type check_println(const ast::CallExpr& expr) {

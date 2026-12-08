@@ -312,6 +312,29 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::Interpolate: {
+                const auto& str = *cast<InterpolateExpr>(&e);
+                open("interp", e);
+                out_ += ' ';
+                string_literal(str.texts().front());
+                std::size_t i = 1;
+                for (const InterpolatedValue& v : str.values()) {
+                    if (v.spec.empty()) {
+                        operand(*v.value);
+                    } else {
+                        out_ += " (fmt";
+                        operand(*v.value);
+                        out_ += ' ';
+                        string_literal(v.spec);
+                        out_ += ')';
+                    }
+                    out_ += ' ';
+                    string_literal(str.texts().subspan(i, 1).front());
+                    ++i;
+                }
+                out_ += ')';
+                return;
+            }
             case ExprKind::Convert: {
                 open("convert", e);
                 operand(*cast<ConvertExpr>(&e)->operand());

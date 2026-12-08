@@ -142,6 +142,7 @@ enum class ExprKind : std::uint8_t {
     This,
     StructLiteral,
     Ref,
+    InterpolatedString,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -446,6 +447,35 @@ public:
 struct FieldInit {
     Identifier name;
     Expr* value = nullptr;
+};
+
+// 文字列補間の `{値:書式}` の 1 つ。
+struct Interpolation {
+    Expr* value = nullptr;
+    // 書式指定（`:` の後ろ）。なければ空。
+    std::string_view spec;
+    // 書式指定の範囲（`:` を含む）。なければ値の直後の空の範囲。
+    source::Span spec_span;
+};
+
+// 補間のある文字列リテラル `"x = {x}, pi = {pi:.2}"`。
+class InterpolatedStringExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::InterpolatedString;
+
+    // texts と holes は Arena に置いたものであること。texts は holes より 1 つ多く、
+    // texts[0] holes[0] texts[1] holes[1] ... texts[n] の順に並ぶ（エスケープを解いた中身）。
+    InterpolatedStringExpr(source::Span span, std::span<std::string_view> texts,
+                           std::span<Interpolation> holes)
+        : Expr(kKind, span), texts_(texts), holes_(holes) {}
+
+    [[nodiscard]] std::span<const std::string_view> texts() const { return texts_; }
+
+    [[nodiscard]] std::span<const Interpolation> holes() const { return holes_; }
+
+private:
+    std::span<std::string_view> texts_;
+    std::span<Interpolation> holes_;
 };
 
 // ref 引数に渡す値 `ref x`。構文上は呼び出しの引数にだけ現れる。

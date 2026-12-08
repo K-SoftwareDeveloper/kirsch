@@ -237,6 +237,14 @@ Effects effects_of(const kir::Expr& expr) {
             }
             return result;
         }
+        case ExprKind::Interpolate: {
+            Effects result;
+            for (const kir::InterpolatedValue& v :
+                 kir::cast<kir::InterpolateExpr>(&expr)->values()) {
+                result = result | effects_of(*v.value);
+            }
+            return result;
+        }
     }
     bug("知らない種類の式");
 }
@@ -807,6 +815,8 @@ private:
                 return method_call(*kir::cast<kir::MethodCallExpr>(&e));
             case ExprKind::StructLiteral:
                 return struct_literal(*kir::cast<kir::StructLiteralExpr>(&e));
+            case ExprKind::Interpolate:
+                return interpolate(*kir::cast<kir::InterpolateExpr>(&e));
             case ExprKind::Convert: {
                 const auto* convert = kir::cast<kir::ConvertExpr>(&e);
                 return std::format("{}convert<{}>({})", kRuntime, cpp_type(convert->type()),
@@ -990,6 +1000,56 @@ private:
         const auto [prelude, names] = sequenced_args(method, args, e.order());
         return std::format("[&] {{ auto&& self = {}; {}return self.{}({}); }}()", expr(*e.object()),
                            prelude, function_name(method), names);
+    }
+
+    // 文字列補間。書式指定のある値は std::format で文字列にしてから渡す。値どうしの評価の順番が
+    // 結果に関わるなら、先に左から順に一時変数に入れる。
+    std::string interpolate(const kir::InterpolateExpr& e) {
+        std::vector<const kir::Expr*> values;
+        for (const kir::InterpolatedValue& v : e.values()) {
+            values.push_back(v.value);
+        }
+        const bool sequence = args_need_sequencing(values);
+        std::string prelude;
+        std::vector<std::string> parts;
+        const auto add_text = [&](std::string_view text) {
+            if (!text.empty()) {
+                parts.push_back(
+                    std::format("std::string_view{{{}, {}}}", string_literal(text), text.size()));
+            }
+        };
+        add_text(e.texts().front());
+        std::size_t i = 0;
+        for (const kir::InterpolatedValue& v : e.values()) {
+            std::string value = expr(*v.value);
+            if (sequence) {
+                prelude += std::format("const auto a{} = {}; ", i, value);
+                value = std::format("a{}", i);
+            }
+            if (v.spec.empty()) {
+                parts.push_back(value);
+            } else {
+                if (v.value->type().is_char()) {
+                    // std::format は char32_t を書式化できないので、先に文字列にする
+                    value = std::format("{}to_string({})", kRuntime, value);
+                }
+                std::string spec{v.spec};
+                if (v.value->type().is_float() && spec.contains('.') &&
+                    !std::string_view{"feEgG"}.contains(spec.back())) {
+                    // `{pi:.2}` は小数点以下 2 桁（std::format の既定は有効数字の桁数）
+                    spec += 'f';
+                }
+                parts.push_back(std::format("std::format({}, {})",
+                                            string_literal(std::format("{{:{}}}", spec)), value));
+            }
+            ++i;
+            add_text(e.texts().subspan(i, 1).front());
+        }
+        std::string call = std::format("{}interpolate({})", kRuntime, join(parts));
+        if (!sequence) {
+            return call;
+        }
+        return std::format("[&] {{ {}return {}; }}()", prelude, call);
     }
 
     // struct のリテラル。C++ の指示付き初期化子はフィールドの宣言順に書く必要がある。値を書かれた

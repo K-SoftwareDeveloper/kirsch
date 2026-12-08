@@ -2,12 +2,14 @@
 
 #include "lexer/char_class.hpp"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdlib>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace kirsch::lexer {
 
@@ -174,6 +176,122 @@ std::string decode_string_literal(std::string_view text) {
     return decode_escaped(text.substr(1, text.size() - 2));
 }
 
+StringDelimiters string_delimiters(std::string_view first) {
+    StringDelimiters d;
+    if (first.starts_with('r')) {
+        d.raw = true;
+        first.remove_prefix(1);
+    }
+    d.multiline = first.starts_with(R"(""")");
+    return d;
+}
+
+std::string_view string_body(std::string_view text, StringDelimiters d) {
+    const std::size_t quotes = d.multiline ? 3 : 1;
+    if (text.starts_with('}')) {
+        text.remove_prefix(1);
+    } else {
+        if (d.raw) {
+            text.remove_prefix(1);
+        }
+        text.remove_prefix(std::min(quotes, text.size()));
+    }
+    if (text.ends_with('{')) {
+        text.remove_suffix(1);
+    } else {
+        text.remove_suffix(std::min(quotes, text.size()));
+    }
+    return text;
+}
+
+std::string decode_string_body(std::string_view body, bool raw) {
+    if (raw) {
+        return std::string{body};
+    }
+    return decode_escaped(body);
+}
+
+namespace {
+
+// 改行（`\n` か `\r\n`）なら、そのバイト数。改行でなければ 0。
+std::size_t newline_length(std::string_view text, std::size_t i) {
+    if (i < text.size() && text.at(i) == '\n') {
+        return 1;
+    }
+    if (i + 1 < text.size() && text.at(i) == '\r' && text.at(i + 1) == '\n') {
+        return 2;
+    }
+    return 0;
+}
+
+bool is_indent_char(char c) {
+    return c == ' ' || c == '\t';
+}
+
+} // namespace
+
+std::vector<std::string> strip_multiline_indent(const std::vector<std::string_view>& bodies) {
+    std::vector<std::string> result(bodies.begin(), bodies.end());
+    if (result.empty()) {
+        return result;
+    }
+    // 開きの `"""` の直後の改行は中身に含めない
+    if (const std::size_t n = newline_length(result.front(), 0); n > 0) {
+        result.front().erase(0, n);
+    }
+    // 閉じの `"""` の行が空白だけなら、その空白がインデント。直前の改行とともに取り除く
+    std::string indent;
+    std::string& last = result.back();
+    std::size_t line_start = last.size();
+    while (line_start > 0 && is_indent_char(last.at(line_start - 1))) {
+        --line_start;
+    }
+    const bool closing_on_own_line =
+        (line_start > 0 && last.at(line_start - 1) == '\n') ||
+        (result.size() == 1 && line_start == 0 && bodies.front().starts_with('\n'));
+    if (closing_on_own_line) {
+        indent = last.substr(line_start);
+        std::size_t cut = line_start;
+        if (cut > 0 && last.at(cut - 1) == '\n') {
+            --cut;
+            if (cut > 0 && last.at(cut - 1) == '\r') {
+                --cut;
+            }
+        }
+        last.erase(cut);
+    }
+    // 各行の先頭から、インデントと同じだけの空白を取り除く。改行は `\n` にそろえる
+    bool at_line_start = true;
+    for (std::string& body : result) {
+        std::string out;
+        out.reserve(body.size());
+        std::size_t i = 0;
+        while (i < body.size()) {
+            if (at_line_start) {
+                std::size_t k = 0;
+                while (k < indent.size() && i + k < body.size() && body.at(i + k) == indent.at(k)) {
+                    ++k;
+                }
+                i += k;
+                at_line_start = false;
+                continue;
+            }
+            if (const std::size_t n = newline_length(body, i); n > 0) {
+                out.push_back('\n');
+                i += n;
+                at_line_start = true;
+                continue;
+            }
+            out.push_back(body.at(i));
+            ++i;
+        }
+        body = std::move(out);
+        // 補間の後ろは同じ行の続き
+        at_line_start = false;
+    }
+    return result;
+}
+
 char32_t decode_char_literal(std::string_view text) {
     if (text.size() < 3 || text.front() != '\'' || text.back() != '\'') {
         precondition_violated();
@@ -200,7 +318,7 @@ char32_t decode_char_literal(std::string_view text) {
 namespace {
 
 std::string decode_escaped(std::string_view body) {
-
+    // 正しくないエスケープ（字句解析で報告済み）は読み飛ばす
     std::string out;
     out.reserve(body.size());
     std::size_t i = 0;
@@ -211,24 +329,32 @@ std::string decode_escaped(std::string_view body) {
             ++i;
             continue;
         }
+        if (i + 1 >= body.size()) {
+            break;
+        }
         const char escaped = body.at(i + 1);
         if (escaped == 'u') {
             // \u{1F600}
-            i += 3;
-            char32_t cp = 0;
-            while (body.at(i) != '}') {
-                cp = (cp * 16) + static_cast<char32_t>(digit_value(body.at(i)));
-                ++i;
+            const std::size_t close = body.find('}', i);
+            if (i + 2 >= body.size() || body.at(i + 2) != '{' || close == std::string_view::npos) {
+                i += 2;
+                continue;
             }
-            append_utf8(out, cp);
-            ++i;
+            char32_t cp = 0;
+            bool ok = close > i + 3 && close - (i + 3) <= 6;
+            for (std::size_t j = i + 3; j < close && ok; ++j) {
+                ok = is_hex_digit(body.at(j));
+                cp = (cp * 16) + static_cast<char32_t>(digit_value(body.at(j)));
+            }
+            if (ok && cp <= 0x10FFFF && (cp < 0xD800 || cp > 0xDFFF)) {
+                append_utf8(out, cp);
+            }
+            i = close + 1;
             continue;
         }
-        const auto value = simple_escape_value(escaped);
-        if (!value) {
-            precondition_violated();
+        if (const auto value = simple_escape_value(escaped)) {
+            out.push_back(*value);
         }
-        out.push_back(*value);
         i += 2;
     }
     return out;

@@ -119,6 +119,7 @@ enum class ExprKind : std::uint8_t {
     This,
     MethodCall,
     StructLiteral,
+    Interpolate,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -530,6 +531,33 @@ public:
 
 private:
     std::span<FieldValue> values_;
+};
+
+// 文字列補間の値 1 つ。
+struct InterpolatedValue {
+    Expr* value = nullptr;
+    // 書式指定（意味解析で検査済み。std::format の `{:...}` の中身と同じ書き方）。なければ空。
+    std::string_view spec;
+};
+
+// 文字列補間 `"x = {x}"`。値は左から順に評価する。型は string。
+class InterpolateExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Interpolate;
+
+    // texts と values は Module の Arena に置いたものであること。texts は values より 1 つ多く、
+    // texts[0] values[0] texts[1] ... texts[n] の順につなぐ。
+    InterpolateExpr(source::Span span, Type type, std::span<std::string_view> texts,
+                    std::span<InterpolatedValue> values)
+        : Expr(kKind, type, span), texts_(texts), values_(values) {}
+
+    [[nodiscard]] std::span<const std::string_view> texts() const { return texts_; }
+
+    [[nodiscard]] std::span<const InterpolatedValue> values() const { return values_; }
+
+private:
+    std::span<std::string_view> texts_;
+    std::span<InterpolatedValue> values_;
 };
 
 // ---------------------------------------------------------------------------

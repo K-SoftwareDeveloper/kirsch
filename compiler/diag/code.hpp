@@ -41,6 +41,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     NumberTooLarge,           // E0106
     UnsupportedLiteral,       // E0107
     InvalidCharLiteral,       // E0108
+    InvalidFormatSpec,        // E0109
 
     // 構文解析
     ExpectedToken,       // E0200
@@ -84,6 +85,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     NoMatchingOverload,       // E0331
     AmbiguousCall,            // E0332
     InvalidRefArgument,       // E0333
+    InvalidInterpolation,     // E0334
 };
 
 struct CodeInfo {

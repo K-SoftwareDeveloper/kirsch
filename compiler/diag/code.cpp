@@ -99,6 +99,11 @@ constexpr std::array kCodes{
         .summary = "文字リテラルの中身が 1 文字ではない",
     },
     CodeInfo{
+        .code = Code::InvalidFormatSpec,
+        .id = "E0109",
+        .summary = "文字列補間の書式指定が正しくない",
+    },
+    CodeInfo{
         .code = Code::ExpectedToken,
         .id = "E0200",
         .summary = "必要な記号・識別子がない（`;` や `)` の書き忘れなど）",
@@ -292,6 +297,11 @@ constexpr std::array kCodes{
         .code = Code::InvalidRefArgument,
         .id = "E0333",
         .summary = "ref 引数の渡し方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidInterpolation,
+        .id = "E0334",
+        .summary = "文字列補間に使えない型の値",
     },
 };
 

@@ -409,16 +409,48 @@ TEST_CASE("正しくないエスケープ", "[lexer][string]") {
     CHECK(l->kinds() == std::vector{TokenKind::Error, TokenKind::Identifier});
 }
 
-TEST_CASE("まだ対応していない文字列リテラル", "[lexer][string]") {
-    expect_single_error(R"("x = {x}")", Code::UnsupportedLiteral);
-    expect_single_error(R"("}")", Code::UnsupportedLiteral);
-    expect_single_error(R"(r"C:\path")", Code::UnsupportedLiteral);
-    expect_single_error("\"\"\"\nline1\nline2\n\"\"\"", Code::UnsupportedLiteral);
-
-    // 読み飛ばした後は普通に続ける
-    const auto l = lex(R"(r"abc" + 'a' + """x""" + 1)");
+TEST_CASE("文字列補間のトークン", "[lexer][string]") {
     using enum TokenKind;
-    CHECK(l->kinds() == std::vector{Error, Plus, CharLiteral, Plus, Error, Plus, IntegerLiteral});
+    {
+        const auto l = lex(R"("a{x}b{f(y):.2}c")");
+        CHECK(l->codes().empty());
+        CHECK(l->kinds() == std::vector{StringHead, Identifier, StringMiddle, Identifier, LParen,
+                                        Identifier, RParen, FormatSpec, StringTail});
+    }
+
+    {
+        // 補間の中の括弧・文字列リテラル
+        const auto l = lex(R"("{V{}.x} {"{n}"} {a[0]}" + 1)");
+        CHECK(l->codes().empty());
+        CHECK(l->kinds() == std::vector{StringHead, Identifier, LBrace, RBrace, Dot, Identifier,
+                                        StringMiddle, StringHead, Identifier, StringTail,
+                                        StringMiddle, Identifier, LBracket, IntegerLiteral,
+                                        RBracket, StringTail, Plus, IntegerLiteral});
+    }
+    expect_single_error(R"("}")", Code::UnsupportedLiteral);
+    CHECK(lex(R"("{x)")->codes() == std::vector{Code::UnterminatedString});
+    CHECK(lex(R"("{x:.2" + 1)")->codes() == std::vector{Code::InvalidFormatSpec});
+}
+
+TEST_CASE("raw 文字列と複数行の文字列", "[lexer][string]") {
+    using enum TokenKind;
+    const auto l = lex("r\"C:\\path\\{x}\" \"\"\"\nline1\n  \"q\"\n\"\"\" r\"\"\"a\"\"\"");
+    CHECK(l->codes().empty());
+    CHECK(l->kinds() == std::vector{StringLiteral, StringLiteral, StringLiteral});
+    expect_single_error("\"\"\"abc", Code::UnterminatedString);
+    expect_single_error("\"abc", Code::UnterminatedString);
+}
+
+TEST_CASE("複数行の文字列のインデントを取り除く", "[lexer][string]") {
+    using kirsch::lexer::strip_multiline_indent;
+    using Bodies = std::vector<std::string_view>;
+    using Result = std::vector<std::string>;
+    CHECK(strip_multiline_indent(Bodies{"\n    a\n      b\n    "}) == Result{"a\n  b"});
+    CHECK(strip_multiline_indent(Bodies{"one line"}) == Result{"one line"});
+    CHECK(strip_multiline_indent(Bodies{"\r\n  a\r\n  "}) == Result{"a"});
+    // 補間で区切られた部分: 補間の後ろは行の続きなのでインデントを取らない
+    CHECK(strip_multiline_indent(Bodies{"\n  x = ", "  !\n  y\n  "}) == Result{"x = ", "  !\ny"});
+    CHECK(strip_multiline_indent(Bodies{"\n    "}) == Result{""});
 }
 
 TEST_CASE("文字リテラル", "[lexer][char]") {
