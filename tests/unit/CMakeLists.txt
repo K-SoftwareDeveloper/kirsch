@@ -10,6 +10,8 @@ add_executable(kirsch_unit_tests
     diag_test.cpp
     lexer_test.cpp
     parser_test.cpp
+    sema_test.cpp
+    sema_type_test.cpp
     snapshot_expectation_test.cpp
     source_manager_test.cpp
     version_test.cpp
@@ -21,6 +23,7 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     kirsch::diag
     kirsch::lexer
     kirsch::parser
+    kirsch::sema
     kirsch::snapshot
     kirsch::source
     kirsch::version

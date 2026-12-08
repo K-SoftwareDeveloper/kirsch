@@ -1,0 +1,197 @@
+#pragma once
+
+// 意味解析（docs/tech-stack.md §2.3）。
+//
+// 構文解析の結果（ast::File）を調べて、次のことを行う。
+//
+//   名前解決       名前（NameExpr）が、どの変数・関数を指すかを決める。
+//   型検査         すべての式の型を決め、型が合っているかを検査する。暗黙の型変換はしない
+//                  （i32 の値を i64 の変数に入れるのもエラー。docs/spec.md §4.1）。
+//   未初期化の検査 初期値のない変数（`int x;`）を、代入する前に読んでいないかを検査する（§6.1）。
+//
+// 結果は AST に書き込まず、Analysis にノードをキーとした表として持つ（AST は構文だけを表す）。
+// AST → KIR の変換（#16）はこの表を引いて型や名前の指す先を知る。
+//
+// エラーを見つけても止まらず、DiagnosticEngine に報告して続ける。型が決まらなかった式は
+// TypeKind::Error にし、それを含む式では同じ原因のエラーを重ねて出さない。構文エラーの
+// 跡（ErrorExpr / ErrorTypeExpr、名前の空の引数）も TypeKind::Error として黙って扱う。
+//
+// ## 規則（M1）
+//
+// スコープ
+//   - トップレベルの関数は、宣言の前からでも呼べる（相互再帰ができる）。同じ名前の関数を
+//     2 つ書くとエラー（オーバーロードは M2 の #24）。
+//   - `{ }` ごとにスコープを作る。同じスコープで同じ名前を 2 回宣言するとエラー。内側の
+//     スコープで外側と同じ名前を宣言する（隠す）のはよい。ただし C++ と同じく、関数の本体の
+//     一番外側は引数と、for の本体の一番外側は for の初期化部と、同じスコープとして扱う。
+//   - 変数は宣言の後から使える。初期化式の中ではまだ使えない（`int x = x;` の右辺の x は
+//     外側の x を指す）。
+//   - 組み込み関数 `println` は、トップレベルの関数のさらに外側のスコープにある。
+//
+// 型
+//   - 演算子の両辺は同じ型でなければならない。シフト（<< >>）の右辺だけは、どの整数型でもよい。
+//   - 算術・ビット演算は整数だけ、論理演算（&& || !）は bool だけ、== != は整数か bool、
+//     < <= > >= は整数だけに使える。単項の `-` は符号付きの整数だけに使える。
+//   - if / while / for の条件は bool でなければならない（整数を条件にはできない）。
+//   - 代入と ++ / -- の式の型は、代入先の変数の型。
+//   - 関数の引数（ref なし）は読み取り専用なので、代入できない（§4.5）。
+//   - println には整数か文字列リテラルを 1 つだけ渡せる。
+//
+// 整数リテラルの型
+//   - サフィックスがあれば（`10u8`）、その型。
+//   - なければ、置かれた場所から期待される型（代入先の変数、引数、戻り値、二項演算の
+//     もう一方の辺）。期待される整数型がなければ i32。
+//   - 値が型の範囲に収まらなければエラー。単項の `-` の直下（括弧を挟んでもよい）にある
+//     リテラルは負の値として検査する（`i8 x = -128;` はよい）。このとき、リテラルの値
+//     そのもの（128）は型に収まらないことがあるので、KIR では `-` と合わせて 1 つの定数にすること。
+//
+// 未初期化の検査・制御の流れ
+//   - 変数が「必ず代入済み」かを、制御の流れに沿って調べる。if は両方の枝で代入したときだけ
+//     代入済みになる。while / for の本体の中での代入は、ループの後では代入済みとみなさない
+//     （条件が最初から偽かもしれないので）。&& / || の右辺の中での代入も同じ。
+//   - 条件がリテラルの `true` の while と、条件を省略した for は無限ループとして扱う
+//     （ループの後に進むのは break したときだけ）。
+//   - void でない関数で、return せずに本体の終わりに達しうるときはエラー。
+//   - return / break / continue の後ろの到達できないコードでは、未初期化のエラーを出さない。
+//
+// 今は M1 の範囲だけを扱う。浮動小数リテラルと、`f64` や `string` などのまだ使えない型は
+// E0316 にする。
+
+#include "ast/ast.hpp"
+#include "diag/diagnostic.hpp"
+#include "sema/type.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string_view>
+#include <unordered_map>
+#include <variant>
+#include <vector>
+
+namespace kirsch::sema {
+
+class Function;
+
+// ローカル変数か、関数の引数。
+class Variable {
+public:
+    enum class Kind : std::uint8_t {
+        Local,
+        Param,
+    };
+
+    Variable(Kind kind, ast::Identifier name, Type type, const Function& owner, std::uint32_t index)
+        : kind_(kind), name_(name), type_(type), owner_(&owner), index_(index) {}
+
+    [[nodiscard]] Kind kind() const { return kind_; }
+
+    [[nodiscard]] bool is_param() const { return kind_ == Kind::Param; }
+
+    // 宣言したところの名前。
+    [[nodiscard]] const ast::Identifier& name() const { return name_; }
+
+    // 型が書き間違っていたときは TypeKind::Error。
+    [[nodiscard]] Type type() const { return type_; }
+
+    // 変数を宣言した関数。
+    [[nodiscard]] const Function& owner() const { return *owner_; }
+
+    // 関数の中での通し番号（0 から。引数が先で、ローカル変数は宣言した順）。
+    // 同じ名前の変数がいくつあっても、それぞれ別の番号になる。
+    [[nodiscard]] std::uint32_t index() const { return index_; }
+
+private:
+    Kind kind_;
+    ast::Identifier name_;
+    Type type_;
+    const Function* owner_;
+    std::uint32_t index_;
+};
+
+// ソースに書かれた関数。
+class Function {
+public:
+    explicit Function(const ast::FunctionDecl& decl) : decl_(&decl) {}
+
+    [[nodiscard]] const ast::FunctionDecl& decl() const { return *decl_; }
+
+    [[nodiscard]] std::string_view name() const { return decl_->name().name; }
+
+    [[nodiscard]] Type return_type() const { return return_type_; }
+
+    // 引数（書かれた順）。名前を読めなかった引数（構文エラー）も、数を合わせるために含む。
+    [[nodiscard]] const std::vector<const Variable*>& params() const { return params_; }
+
+    // 引数とローカル変数のすべて（Variable::index() の順）。
+    [[nodiscard]] const std::vector<const Variable*>& variables() const { return variables_; }
+
+    // 同じ名前の関数がすでにあったため、名前で呼べない関数なら true（本体の検査はしてある）。
+    [[nodiscard]] bool is_duplicate() const { return is_duplicate_; }
+
+private:
+    friend class Analyzer;
+
+    const ast::FunctionDecl* decl_;
+    Type return_type_ = TypeKind::Error;
+    std::vector<const Variable*> params_;
+    std::vector<const Variable*> variables_;
+    bool is_duplicate_ = false;
+};
+
+// 組み込み関数。
+enum class BuiltinFunction : std::uint8_t {
+    // `println(x)`: 整数か文字列リテラルを 1 つ受け取り、改行を付けて標準出力に書く。
+    Println,
+};
+
+// 名前が指すもの。
+using Symbol = std::variant<const Variable*, const Function*, BuiltinFunction>;
+
+// 意味解析の結果。解析した ast::File（とその Arena）が生きている間だけ使える。
+class Analysis {
+public:
+    Analysis() = default;
+    Analysis(const Analysis&) = delete;
+    Analysis& operator=(const Analysis&) = delete;
+    Analysis(Analysis&&) = default;
+    Analysis& operator=(Analysis&&) = default;
+    ~Analysis() = default;
+
+    // トップレベルの関数（書かれた順。is_duplicate() のものも含む）。
+    [[nodiscard]] const std::vector<std::unique_ptr<Function>>& functions() const {
+        return functions_;
+    }
+
+    // 名前で関数を探す（is_duplicate() のものは見つからない）。
+    [[nodiscard]] const Function* find_function(std::string_view name) const;
+
+    [[nodiscard]] const Function* function_of(const ast::FunctionDecl& decl) const;
+
+    // 式の型。呼び出しの callee（`f(x)` の `f`）には型がないので nullopt。
+    // 整数リテラルは、決まった型になる。
+    [[nodiscard]] std::optional<Type> type_of(const ast::Expr& expr) const;
+
+    // 名前の指すもの。見つからなかった名前（エラーは報告済み）は nullopt。
+    [[nodiscard]] std::optional<Symbol> symbol_of(const ast::NameExpr& expr) const;
+
+    // 変数の宣言が作った変数。
+    [[nodiscard]] const Variable* variable_of(const ast::VarDeclStmt& stmt) const;
+
+private:
+    friend class Analyzer;
+
+    std::vector<std::unique_ptr<Function>> functions_;
+    std::vector<std::unique_ptr<Variable>> variables_;
+    std::unordered_map<std::string_view, const Function*> functions_by_name_;
+    std::unordered_map<const ast::FunctionDecl*, const Function*> function_decls_;
+    std::unordered_map<const ast::Expr*, Type> expr_types_;
+    std::unordered_map<const ast::NameExpr*, Symbol> symbols_;
+    std::unordered_map<const ast::VarDeclStmt*, const Variable*> var_decls_;
+};
+
+// file を意味解析する。エラーがあっても、調べられたところまでの結果を返す
+// （エラーの有無は diagnostics で確かめる）。
+[[nodiscard]] Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics);
+
+} // namespace kirsch::sema

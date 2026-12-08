@@ -40,6 +40,25 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     ExpectedType,        // E0202
     ExpectedDeclaration, // E0203
     UnsupportedSyntax,   // E0204
+
+    // 意味解析
+    UndefinedName,           // E0300
+    DuplicateDefinition,     // E0301
+    UnknownType,             // E0302
+    TypeMismatch,            // E0303
+    InvalidOperandType,      // E0304
+    IntegerOutOfRange,       // E0305
+    NotCallable,             // E0306
+    ArgumentCountMismatch,   // E0307
+    InvalidAssignmentTarget, // E0308
+    AssignToReadOnly,        // E0309
+    UninitializedVariable,   // E0310
+    MissingReturn,           // E0311
+    InvalidReturn,           // E0312
+    JumpOutsideLoop,         // E0313
+    InvalidVoidType,         // E0314
+    FunctionAsValue,         // E0315
+    UnsupportedFeature,      // E0316
 };
 
 struct CodeInfo {

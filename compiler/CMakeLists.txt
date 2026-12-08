@@ -105,6 +105,26 @@ target_link_libraries(kirsch_parser
         kirsch::warnings
 )
 
+# 意味解析: 名前解決、型検査、未初期化変数の検査。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_sema STATIC
+    sema/sema.cpp
+    sema/type.cpp
+)
+add_library(kirsch::sema ALIAS kirsch_sema)
+target_include_directories(kirsch_sema PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_sema
+    PUBLIC
+        kirsch::ast
+        kirsch::diag
+        kirsch::lexer
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )

@@ -1,0 +1,198 @@
+#include "sema/type.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <limits>
+#include <optional>
+#include <string_view>
+
+namespace kirsch::sema {
+
+namespace {
+
+struct NamedType {
+    std::string_view name;
+    TypeKind kind;
+};
+
+constexpr std::array kBuiltinTypes{
+    NamedType{.name = "void", .kind = TypeKind::Void},
+    NamedType{.name = "bool", .kind = TypeKind::Bool},
+    NamedType{.name = "i8", .kind = TypeKind::I8},
+    NamedType{.name = "i16", .kind = TypeKind::I16},
+    NamedType{.name = "i32", .kind = TypeKind::I32},
+    NamedType{.name = "i64", .kind = TypeKind::I64},
+    NamedType{.name = "isize", .kind = TypeKind::ISize},
+    NamedType{.name = "u8", .kind = TypeKind::U8},
+    NamedType{.name = "u16", .kind = TypeKind::U16},
+    NamedType{.name = "u32", .kind = TypeKind::U32},
+    NamedType{.name = "u64", .kind = TypeKind::U64},
+    NamedType{.name = "usize", .kind = TypeKind::USize},
+    // 別名
+    NamedType{.name = "int", .kind = TypeKind::I32},
+    NamedType{.name = "uint", .kind = TypeKind::U32},
+};
+
+constexpr std::array<std::string_view, 6> kUnsupportedTypeNames{
+    "f32", "f64", "float", "double", "char", "string",
+};
+
+} // namespace
+
+bool Type::is_integer() const {
+    return is_signed_integer() || is_unsigned_integer();
+}
+
+bool Type::is_signed_integer() const {
+    switch (kind_) {
+        case TypeKind::I8:
+        case TypeKind::I16:
+        case TypeKind::I32:
+        case TypeKind::I64:
+        case TypeKind::ISize:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool Type::is_unsigned_integer() const {
+    switch (kind_) {
+        case TypeKind::U8:
+        case TypeKind::U16:
+        case TypeKind::U32:
+        case TypeKind::U64:
+        case TypeKind::USize:
+            return true;
+        default:
+            return false;
+    }
+}
+
+unsigned Type::bit_width() const {
+    switch (kind_) {
+        case TypeKind::I8:
+        case TypeKind::U8:
+            return 8;
+        case TypeKind::I16:
+        case TypeKind::U16:
+            return 16;
+        case TypeKind::I32:
+        case TypeKind::U32:
+            return 32;
+        case TypeKind::I64:
+        case TypeKind::U64:
+        case TypeKind::ISize:
+        case TypeKind::USize:
+            return 64;
+        default:
+            return 0;
+    }
+}
+
+std::uint64_t Type::max_value() const {
+    const unsigned bits = bit_width();
+    if (bits == 0) {
+        return 0;
+    }
+    const unsigned value_bits = is_signed_integer() ? bits - 1 : bits;
+    if (value_bits == 64) {
+        return std::numeric_limits<std::uint64_t>::max();
+    }
+    return (std::uint64_t{1} << value_bits) - 1;
+}
+
+std::string_view Type::name() const {
+    switch (kind_) {
+        case TypeKind::Error:
+            return "<error>";
+        case TypeKind::Void:
+            return "void";
+        case TypeKind::Bool:
+            return "bool";
+        case TypeKind::I8:
+            return "i8";
+        case TypeKind::I16:
+            return "i16";
+        case TypeKind::I32:
+            return "i32";
+        case TypeKind::I64:
+            return "i64";
+        case TypeKind::ISize:
+            return "isize";
+        case TypeKind::U8:
+            return "u8";
+        case TypeKind::U16:
+            return "u16";
+        case TypeKind::U32:
+            return "u32";
+        case TypeKind::U64:
+            return "u64";
+        case TypeKind::USize:
+            return "usize";
+        case TypeKind::String:
+            return "string";
+    }
+    return "<unknown>";
+}
+
+std::optional<Type> builtin_type(std::string_view name) {
+    for (const auto& entry : kBuiltinTypes) {
+        if (entry.name == name) {
+            return Type{entry.kind};
+        }
+    }
+    return std::nullopt;
+}
+
+bool is_unsupported_builtin_type_name(std::string_view name) {
+    return std::ranges::find(kUnsupportedTypeNames, name) != kUnsupportedTypeNames.end();
+}
+
+std::optional<Type> integer_type_of_suffix(lexer::NumericSuffix suffix) {
+    using lexer::NumericSuffix;
+    switch (suffix) {
+        case NumericSuffix::I8:
+            return TypeKind::I8;
+        case NumericSuffix::I16:
+            return TypeKind::I16;
+        case NumericSuffix::I32:
+            return TypeKind::I32;
+        case NumericSuffix::I64:
+            return TypeKind::I64;
+        case NumericSuffix::ISize:
+            return TypeKind::ISize;
+        case NumericSuffix::U8:
+            return TypeKind::U8;
+        case NumericSuffix::U16:
+            return TypeKind::U16;
+        case NumericSuffix::U32:
+            return TypeKind::U32;
+        case NumericSuffix::U64:
+            return TypeKind::U64;
+        case NumericSuffix::USize:
+            return TypeKind::USize;
+        case NumericSuffix::None:
+        case NumericSuffix::F32:
+        case NumericSuffix::F64:
+            return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+bool integer_fits(std::uint64_t value, bool negated, Type type) {
+    if (!type.is_integer()) {
+        return false;
+    }
+    if (negated) {
+        if (type.is_unsigned_integer()) {
+            return value == 0;
+        }
+        // 符号付きの最小値の絶対値は最大値 + 1（i8 なら 128）
+        return value == 0 || value - 1 <= type.max_value();
+    }
+    return value <= type.max_value();
+}
+
+} // namespace kirsch::sema
