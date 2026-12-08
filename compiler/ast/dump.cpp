@@ -133,7 +133,17 @@ public:
             case StmtKind::If: {
                 const auto& i = *cast<IfStmt>(&s);
                 out_ += "(if ";
-                expr(*i.cond());
+                if (const VarDeclStmt* b = i.binding()) {
+                    out_ += "(let ";
+                    type(*b->type());
+                    out_ += ' ';
+                    out_ += b->name().name;
+                    out_ += ' ';
+                    expr(*i.cond());
+                    out_ += ')';
+                } else {
+                    expr(*i.cond());
+                }
                 child_stmt(i.then_branch());
                 child_stmt(i.else_branch());
                 out_ += ')';
@@ -222,6 +232,9 @@ public:
             }
             case ExprKind::BoolLiteral:
                 out_ += cast<BoolLiteralExpr>(&e)->value() ? "true" : "false";
+                return;
+            case ExprKind::NullLiteral:
+                out_ += "null";
                 return;
             case ExprKind::StringLiteral:
                 string_literal(cast<StringLiteralExpr>(&e)->value());
@@ -393,6 +406,10 @@ public:
             }
             case TypeExprKind::Auto:
                 out_ += "auto";
+                return;
+            case TypeExprKind::Optional:
+                type(*cast<OptionalTypeExpr>(&t)->inner());
+                out_ += '?';
                 return;
             case TypeExprKind::Error:
                 out_ += "<error>";

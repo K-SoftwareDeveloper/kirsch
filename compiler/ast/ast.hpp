@@ -89,6 +89,8 @@ enum class TypeExprKind : std::uint8_t {
     Generic,
     // `auto`（初期化式の型にする。変数の宣言と範囲 for にだけ書ける）。
     Auto,
+    // `T?`（値がないこともある型）。
+    Optional,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -143,6 +145,19 @@ public:
     explicit AutoTypeExpr(source::Span span) : TypeExpr(kKind, span) {}
 };
 
+// `T?`
+class OptionalTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Optional;
+
+    OptionalTypeExpr(source::Span span, TypeExpr* inner) : TypeExpr(kKind, span), inner_(inner) {}
+
+    [[nodiscard]] TypeExpr* inner() const { return inner_; }
+
+private:
+    TypeExpr* inner_;
+};
+
 class ErrorTypeExpr final : public TypeExpr {
 public:
     static constexpr TypeExprKind kKind = TypeExprKind::Error;
@@ -158,6 +173,7 @@ enum class ExprKind : std::uint8_t {
     IntegerLiteral,
     FloatLiteral,
     BoolLiteral,
+    NullLiteral,
     StringLiteral,
     CharLiteral,
     Name,
@@ -206,6 +222,7 @@ enum class BinaryOp : std::uint8_t {
     Ge,         // >=
     LogicalAnd, // &&
     LogicalOr,  // ||
+    Coalesce,   // ??
 };
 
 enum class AssignOp : std::uint8_t {
@@ -298,6 +315,14 @@ public:
 
 private:
     bool value_;
+};
+
+// `null`（`T?` の値がないこと）。
+class NullLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::NullLiteral;
+
+    explicit NullLiteralExpr(source::Span span) : Expr(kKind, span) {}
 };
 
 // 文字列リテラル "..."。
@@ -667,10 +692,16 @@ class IfStmt final : public Stmt {
 public:
     static constexpr StmtKind kKind = StmtKind::If;
 
-    IfStmt(source::Span span, Expr* cond, Stmt* then_branch, Stmt* else_branch)
-        : Stmt(kKind, span), cond_(cond), then_branch_(then_branch), else_branch_(else_branch) {}
+    IfStmt(source::Span span, Expr* cond, Stmt* then_branch, Stmt* else_branch,
+           VarDeclStmt* binding = nullptr)
+        : Stmt(kKind, span), cond_(cond), then_branch_(then_branch), else_branch_(else_branch),
+          binding_(binding) {}
 
+    // 条件。`if (T x = opt)` なら取り出す `T?` の値（opt）。
     [[nodiscard]] Expr* cond() const { return cond_; }
+
+    // `if (T x = opt)` の `T x`（初期化式は持たず、cond が初期化式になる）。なければ nullptr。
+    [[nodiscard]] VarDeclStmt* binding() const { return binding_; }
 
     [[nodiscard]] Stmt* then_branch() const { return then_branch_; }
 
@@ -681,6 +712,7 @@ private:
     Expr* cond_;
     Stmt* then_branch_;
     Stmt* else_branch_;
+    VarDeclStmt* binding_;
 };
 
 // `while (cond) body`

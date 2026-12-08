@@ -141,6 +141,16 @@ std::string_view builtin_name(Builtin builtin) {
             return "list.clear";
         case Builtin::ListContains:
             return "list.contains";
+        case Builtin::OptionalNone:
+            return "null";
+        case Builtin::OptionalWrap:
+            return "optional.wrap";
+        case Builtin::OptionalHasValue:
+            return "optional.has_value";
+        case Builtin::OptionalValue:
+            return "optional.value";
+        case Builtin::OptionalCoalesce:
+            return "??";
     }
     std::abort();
 }

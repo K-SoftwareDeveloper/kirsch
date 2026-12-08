@@ -70,6 +70,8 @@ BinaryOp lower_op(ast::BinaryOp op) {
             return BinaryOp::LogicalAnd;
         case ast::BinaryOp::LogicalOr:
             return BinaryOp::LogicalOr;
+        case ast::BinaryOp::Coalesce:
+            break; // 組み込み関数の呼び出しにする（Lowerer::lower_expr_unchecked）
     }
     std::abort();
 }
@@ -268,6 +270,9 @@ private:
                 return lower_var_decl(*ast::cast<ast::VarDeclStmt>(&stmt));
             case ast::StmtKind::If: {
                 const auto& s = *ast::cast<ast::IfStmt>(&stmt);
+                if (s.binding() != nullptr) {
+                    return lower_if_binding(s);
+                }
                 Expr* cond = lower_expr(*s.cond());
                 BlockStmt* then_branch = lower_as_block(s.then_branch());
                 BlockStmt* else_branch =
@@ -304,6 +309,34 @@ private:
         // 初期化式は変数の宣言より前に変換する（`int x = x;` の右辺は外側の x）
         Expr* init = stmt.init() != nullptr ? lower_expr(*stmt.init()) : nullptr;
         return make<LetStmt>(stmt.span(), local_of(*var), init);
+    }
+
+    // `if (T x = opt) A else B`
+    //   → `{ let holder = opt; if (has_value(holder)) { let x = value(holder); A } else B }`
+    Stmt* lower_if_binding(const ast::IfStmt& stmt) {
+        const sema::Analysis::IfBinding* binding = analysis_.if_binding_of(stmt);
+        if (binding == nullptr) {
+            bug("`if (T x = ...)` に変数が対応していない");
+        }
+        const source::Span span = stmt.span();
+        const Local& holder = local_of(*binding->holder);
+        const Local& var = local_of(*binding->var);
+        Stmt* let_holder = make<LetStmt>(span, holder, lower_expr(*stmt.cond()));
+        Expr* has_value = builtin(span, Type{TypeKind::Bool}, Builtin::OptionalHasValue,
+                                  {make<LocalRefExpr>(span, holder)});
+        Expr* value =
+            builtin(span, var.type(), Builtin::OptionalValue, {make<LocalRefExpr>(span, holder)});
+
+        const BlockStmt* then_block = lower_as_block(stmt.then_branch());
+        std::vector<Stmt*> then_stmts{make<LetStmt>(span, var, value)};
+        then_stmts.insert(then_stmts.end(), then_block->stmts().begin(), then_block->stmts().end());
+        BlockStmt* else_branch =
+            stmt.else_branch() != nullptr ? lower_as_block(stmt.else_branch()) : nullptr;
+        auto* if_stmt = make<IfStmt>(span, has_value,
+                                     make<BlockStmt>(then_block->span(), arena().copy(then_stmts)),
+                                     else_branch);
+        const std::vector<Stmt*> stmts{let_holder, if_stmt};
+        return make<BlockStmt>(span, arena().copy(stmts));
     }
 
     // `for (init; cond; step) body` → `{ init; loop(cond, step) { body } }`
@@ -379,12 +412,39 @@ private:
     }
 
     // expr を変換する。変換した式の型が、意味解析で決めた型と同じであることも確かめる。
+    // `T?` の値が要る所に置いた T の式は、`T?` の値にする。
     Expr* lower_expr(const ast::Expr& expr) {
         Expr* result = lower_expr_unchecked(expr);
         if (result->type() != type_of(expr)) {
             bug("変換した式の型が意味解析の結果と違う");
         }
+        if (const std::optional<sema::Type> wrap = analysis_.optional_wrap_of(expr)) {
+            return builtin(expr.span(), checked(*wrap, "式"), Builtin::OptionalWrap, {result});
+        }
         return result;
+    }
+
+    // `x == null` → `!has_value(x)`、`x != null` → `has_value(x)`。null との比較でなければ
+    // nullptr。
+    Expr* lower_null_comparison(const ast::BinaryExpr& expr) {
+        const bool eq = expr.op() == ast::BinaryOp::Eq;
+        if (!eq && expr.op() != ast::BinaryOp::Ne) {
+            return nullptr;
+        }
+        const bool null_lhs = ast::isa<ast::NullLiteralExpr>(*strip_parens(expr.lhs()));
+        const bool null_rhs = ast::isa<ast::NullLiteralExpr>(*strip_parens(expr.rhs()));
+        if (null_lhs == null_rhs) {
+            return nullptr; // `null == null` は意味解析でエラーになる
+        }
+        Expr* value = lower_expr(null_lhs ? *expr.rhs() : *expr.lhs());
+        Expr* has_value =
+            builtin(expr.span(), Type{TypeKind::Bool}, Builtin::OptionalHasValue, {value});
+        return eq ? make<UnaryExpr>(expr.span(), UnaryOp::Not, has_value) : has_value;
+    }
+
+    Expr* builtin(source::Span span, Type type, Builtin which, std::initializer_list<Expr*> args) {
+        const std::vector<Expr*> list{args};
+        return make<BuiltinCallExpr>(span, type, which, arena().copy(list));
     }
 
     Expr* lower_expr_unchecked(const ast::Expr& expr) {
@@ -401,6 +461,8 @@ private:
             case ast::ExprKind::BoolLiteral:
                 return make<BoolConstExpr>(expr.span(),
                                            ast::cast<ast::BoolLiteralExpr>(&expr)->value());
+            case ast::ExprKind::NullLiteral:
+                return builtin(expr.span(), type_of(expr), Builtin::OptionalNone, {});
             case ast::ExprKind::StringLiteral:
                 return make<StringConstExpr>(
                     expr.span(), arena().copy(ast::cast<ast::StringLiteralExpr>(&expr)->value()));
@@ -412,10 +474,17 @@ private:
                 return lower_unary(*ast::cast<ast::UnaryExpr>(&expr));
             case ast::ExprKind::Binary: {
                 const auto& b = *ast::cast<ast::BinaryExpr>(&expr);
+                if (Expr* compared = lower_null_comparison(b)) {
+                    return compared;
+                }
                 Expr* lhs = lower_expr(*b.lhs());
                 Expr* rhs = lower_expr(*b.rhs());
                 if (const sema::Function* method = analysis_.operator_of(expr)) {
                     return method_call(expr.span(), lhs, *method, {rhs});
+                }
+                if (b.op() == ast::BinaryOp::Coalesce) {
+                    return builtin(expr.span(), type_of(expr), Builtin::OptionalCoalesce,
+                                   {lhs, rhs});
                 }
                 return make<BinaryExpr>(expr.span(), type_of(expr), lower_op(b.op()), lhs, rhs);
             }

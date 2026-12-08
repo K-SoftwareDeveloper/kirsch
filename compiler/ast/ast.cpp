@@ -28,6 +28,8 @@ static_assert(std::is_trivially_destructible_v<WhileStmt>);
 static_assert(std::is_trivially_destructible_v<ForStmt>);
 static_assert(std::is_trivially_destructible_v<ForInStmt>);
 static_assert(std::is_trivially_destructible_v<AutoTypeExpr>);
+static_assert(std::is_trivially_destructible_v<OptionalTypeExpr>);
+static_assert(std::is_trivially_destructible_v<NullLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<ReturnStmt>);
 static_assert(std::is_trivially_destructible_v<BreakStmt>);
 static_assert(std::is_trivially_destructible_v<ContinueStmt>);
@@ -100,6 +102,8 @@ std::string_view op_spelling(BinaryOp op) {
             return "&&";
         case BinaryOp::LogicalOr:
             return "||";
+        case BinaryOp::Coalesce:
+            return "??";
     }
     std::abort();
 }

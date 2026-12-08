@@ -454,6 +454,16 @@ enum class Builtin : std::uint8_t {
     ListClear,
     // `xs.contains(v)`: bool を返す。
     ListContains,
+    // `null`: 引数なし。式の型（`T?`）の値がないこと。
+    OptionalNone,
+    // T の値（引数 1 つ）を `T?`（式の型）の値にする。
+    OptionalWrap,
+    // `T?` の値（引数 1 つ）に値があれば true。
+    OptionalHasValue,
+    // `T?` の値（引数 1 つ。値があるローカル変数）の中の値。
+    OptionalValue,
+    // `a ?? b`: a（`T?`）に値があれば中の値、なければ b。b は a に値がないときだけ評価する。
+    OptionalCoalesce,
 };
 
 // 最初の引数（リスト）を書き換える組み込み関数なら true。
