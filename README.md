@@ -2,7 +2,24 @@
 
 C++ の良いところを残し、悪いところを解消することを目指すプログラミング言語。kirsch のソースは C++23 に変換してからネイティブコンパイルする。
 
-> 現在は設計段階（実装前）。
+> 現在は開発の初期段階（M1: 関数・整数・制御構文・`println` だけが使える）。
+
+## 使い方
+
+```sh
+kirsch run hello.ks            # ビルドして実行する
+kirsch build hello.ks          # 実行ファイル ./hello を作る（-o で出力先を指定）
+kirsch build --release a.ks    # 最適化する（整数のオーバーフローは panic せずラップアラウンド）
+kirsch build --emit-cpp a.cpp a.ks  # 生成した C++ も書き出す
+```
+
+```
+void main() {
+    println("Hello, kirsch!");
+}
+```
+
+C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `g++` → `c++`）で、生成した C++ をコンパイルする。
 
 ## ドキュメント
 
@@ -36,6 +53,8 @@ ctest --preset debug
 ```
 
 コンパイラを指定するときは `CXX=clang++ cmake --preset debug` のようにする。
+
+ビルドした kirsch は `build/debug/compiler/kirsch` にある。開発中はソースツリーの `runtime/include` をランタイムとして使う。
 
 ### CI
 

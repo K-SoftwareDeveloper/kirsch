@@ -23,6 +23,13 @@ namespace kirsch::diag {
 enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     CannotReadFile,               // E0001
     InvalidUtf8,                  // E0002
+    MissingMain,                  // E0003
+    InvalidMain,                  // E0004
+    CxxCompilerNotFound,          // E0005
+    CxxCompileFailed,             // E0006
+    RuntimeNotFound,              // E0007
+    CannotWriteFile,              // E0008
+    CannotRunProgram,             // E0009
 
     // 字句解析
     UnexpectedCharacter,      // E0100

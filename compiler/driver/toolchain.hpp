@@ -1,0 +1,63 @@
+#pragma once
+
+// 生成した C++ をコンパイルするための道具立て（docs/tech-stack.md §4）。
+//
+// M1 では単一の .ks ファイルを C++ コンパイラで直接コンパイルする（CMake を使うビルドは M7）。
+//
+// ## C++ コンパイラの探し方
+//
+//   1. 環境変数 CXX（`ccache clang++` のように前に別のコマンドを付けてもよい）
+//   2. PATH にある clang++ → g++ → c++ の順
+//
+// ## ランタイムのヘッダの探し方
+//
+//   1. 環境変数 KIRSCH_RUNTIME_INCLUDE
+//   2. kirsch の実行ファイルから見た ../share/kirsch/runtime/include（インストールした場合）
+//   3. kirsch をビルドしたソースツリーの runtime/include（開発中）
+//
+// どれも kirsch/runtime.hpp があるディレクトリだけを採用する。
+//
+// ## コンパイルのオプション
+//
+//   共通       -std=c++23 -fno-exceptions -I<ランタイム>
+//   デバッグ   -g -O0（オーバーフローを検出する）
+//   リリース   -O2 -DNDEBUG（オーバーフローはラップアラウンド）
+//
+// 環境変数 KIRSCH_CXXFLAGS に書いたオプション（空白区切り）を最後に足す。テストで生成コードを
+// `-Wall -Werror` でコンパイルするのに使う（docs/tech-stack.md §2.5）。
+
+#include "diag/diagnostic.hpp"
+
+#include <expected>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace kirsch::driver {
+
+struct Toolchain {
+    // C++ コンパイラを起動するコマンド（先頭がプログラム、残りはその引数）。
+    std::vector<std::string> cxx;
+    // kirsch/runtime.hpp のあるディレクトリ。
+    std::filesystem::path runtime_include;
+};
+
+struct CompileOptions {
+    bool release = false;
+};
+
+// text を空白で区切る（引用符やエスケープは扱わない）。
+[[nodiscard]] std::vector<std::string> split_words(std::string_view text);
+
+// C++ コンパイラとランタイムを探す。見つからなければ E0005 / E0007 の診断を返す。
+[[nodiscard]] std::expected<Toolchain, diag::Diagnostic> find_toolchain();
+
+// C++ のソース source をコンパイルして、実行ファイル output を作る。失敗したら E0006 の診断を
+// 返す（コンパイラの出力を note に入れる）。
+[[nodiscard]] std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
+                                                                const std::filesystem::path& source,
+                                                                const std::filesystem::path& output,
+                                                                const CompileOptions& options);
+
+} // namespace kirsch::driver

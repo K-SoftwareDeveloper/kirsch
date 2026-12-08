@@ -3,6 +3,8 @@
 このディレクトリの `*.ks` は、1ファイルが1つのテストになる（docs/tech-stack.md §2.5）。
 各ファイルは `kirsch run <file>` で実行され、ファイル中のコメントに書いた期待値と比べられる。
 
+生成した C++ は警告をエラーにしてコンパイルする（`KIRSCH_CXXFLAGS="-Wall -Wextra ... -Werror"` を設定して実行する。`tests/snapshot/CMakeLists.txt`）。生成コードの警告は kirsch のバグとして扱う。
+
 ## 書き方
 
 ### 実行結果を期待する: `// expect:`

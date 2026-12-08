@@ -25,6 +25,7 @@ add_executable(kirsch_unit_tests
     ast_test.cpp
     codegen_test.cpp
     diag_test.cpp
+    driver_test.cpp
     kir_test.cpp
     lexer_test.cpp
     parser_test.cpp
@@ -43,6 +44,7 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     kirsch::ast
     kirsch::codegen
     kirsch::diag
+    kirsch::driver
     kirsch::kir
     kirsch::lexer
     kirsch::parser
