@@ -125,6 +125,26 @@ target_link_libraries(kirsch_sema
         kirsch::warnings
 )
 
+# KIR: 型付き中間表現の定義、AST → KIR の変換、デバッグ用の出力。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_kir STATIC
+    kir/dump.cpp
+    kir/kir.cpp
+    kir/lower.cpp
+)
+add_library(kirsch::kir ALIAS kirsch_kir)
+target_include_directories(kirsch_kir PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_kir
+    PUBLIC
+        kirsch::ast
+        kirsch::sema
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )
