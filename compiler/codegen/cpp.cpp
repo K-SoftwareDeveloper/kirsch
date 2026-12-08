@@ -68,7 +68,7 @@ std::string cpp_type(Type type) {
         case TypeKind::Char:
             return "char32_t";
         case TypeKind::String:
-            return "std::string_view";
+            return "::kirsch::rt::String";
         case TypeKind::Struct:
             return std::format("t_{}", type.name());
         case TypeKind::Error:
@@ -109,7 +109,7 @@ std::string_view runtime_function(BinaryOp op) {
 // operand_type の値どうしの演算 op が panic しうる（オーバーフロー、0 での割り算、シフト量の
 // 範囲外）なら true。浮動小数の演算は IEEE 754 に従い、panic しない。
 bool may_panic(BinaryOp op, Type operand_type) {
-    if (operand_type.is_float()) {
+    if (operand_type.is_float() || operand_type.kind() == TypeKind::String) {
         return false;
     }
     switch (op) {
@@ -767,8 +767,8 @@ private:
                 return kir::cast<kir::BoolConstExpr>(&e)->value() ? "true" : "false";
             case ExprKind::StringConst: {
                 const std::string_view value = kir::cast<kir::StringConstExpr>(&e)->value();
-                return std::format("std::string_view{{{}, {}}}", string_literal(value),
-                                   value.size());
+                return std::format("{}String::literal(std::string_view{{{}, {}}})", kRuntime,
+                                   string_literal(value), value.size());
             }
             case ExprKind::LocalRef:
                 return local_name(kir::cast<kir::LocalRefExpr>(&e)->local());
@@ -836,7 +836,8 @@ private:
     // operand_type は左辺の型（浮動小数なら、算術も C++ の演算子のまま書く）。
     static std::string apply(BinaryOp op, Type operand_type, std::string_view lhs,
                              std::string_view rhs, bool parenthesize = true) {
-        if (kir::is_comparison(op) || kir::is_logical(op) || operand_type.is_float()) {
+        if (kir::is_comparison(op) || kir::is_logical(op) || operand_type.is_float() ||
+            operand_type.kind() == TypeKind::String) {
             if (!parenthesize) {
                 return std::format("{} {} {}", lhs, kir::op_spelling(op), rhs);
             }
@@ -1039,14 +1040,14 @@ private:
     }
 
     std::string builtin_call(const kir::BuiltinCallExpr& e) {
-        // 組み込み関数は今は println だけだが、増えたときに漏れなく扱うため switch で書く
-        switch (e.builtin()) { // NOLINT(readability-trivial-switch)
-            case kir::Builtin::Println: {
-                if (e.args().size() != 1) {
-                    bug("println の引数が 1 つではない");
-                }
+        if (e.args().size() != 1) {
+            bug(std::format("{} の引数が 1 つではない", kir::builtin_name(e.builtin())));
+        }
+        switch (e.builtin()) {
+            case kir::Builtin::Println:
                 return std::format("{}println({})", kRuntime, expr(*e.args().front()));
-            }
+            case kir::Builtin::StringLen:
+                return std::format("{}len({})", kRuntime, expr(*e.args().front()));
         }
         bug("知らない組み込み関数");
     }

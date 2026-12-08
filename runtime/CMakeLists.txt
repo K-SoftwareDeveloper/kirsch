@@ -10,6 +10,7 @@ set(KIRSCH_RT_HEADERS
     kirsch/io.hpp
     kirsch/panic.hpp
     kirsch/runtime.hpp
+    kirsch/string.hpp
 )
 
 add_library(kirsch_rt INTERFACE)

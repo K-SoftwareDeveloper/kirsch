@@ -119,9 +119,11 @@ bool is_shift(BinaryOp op) {
 
 std::string_view builtin_name(Builtin builtin) {
     // Builtin が増えたときに書き漏れを警告させるため、switch で書く
-    switch (builtin) { // NOLINT(readability-trivial-switch)
+    switch (builtin) {
         case Builtin::Println:
             return "println";
+        case Builtin::StringLen:
+            return "string.len";
     }
     std::abort();
 }

@@ -265,6 +265,12 @@ private:
 };
 
 // 組み込み関数。
+// 組み込みの型（string など）のメンバ。
+enum class BuiltinMember : std::uint8_t {
+    // `s.len`: 文字列のバイト数（int）。読むだけ。
+    StringLen,
+};
+
 enum class BuiltinFunction : std::uint8_t {
     // `println(x)`: 整数か文字列リテラルを 1 つ受け取り、改行を付けて標準出力に書く。
     Println,
@@ -322,6 +328,9 @@ public:
     [[nodiscard]] const std::vector<const Field*>*
     literal_fields_of(const ast::StructLiteralExpr& expr) const;
 
+    // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
+    [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
+
     // 関数・メソッドの呼び出しで、引数ごとに渡した値（CallExpr::args() の位置）。
     // std::nullopt ならデフォルト引数を使う。関数・メソッドの呼び出しでなければ空。
     [[nodiscard]] std::span<const std::optional<std::uint32_t>>
@@ -331,6 +340,7 @@ private:
     friend class Analyzer;
 
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
+    std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
     std::vector<std::unique_ptr<Function>> functions_;
     std::vector<std::unique_ptr<Variable>> variables_;
     std::unordered_map<std::string_view, const Function*> functions_by_name_;

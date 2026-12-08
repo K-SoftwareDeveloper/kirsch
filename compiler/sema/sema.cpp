@@ -237,6 +237,14 @@ Analysis::call_args_of(const ast::CallExpr& expr) const {
     return it->second;
 }
 
+std::optional<BuiltinMember> Analysis::builtin_member_of(const ast::MemberExpr& expr) const {
+    const auto it = builtin_members_.find(&expr);
+    if (it == builtin_members_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
 std::optional<Type> Analysis::conversion_of(const ast::CallExpr& expr) const {
     const auto it = conversions_.find(&expr);
     if (it == conversions_.end()) {
@@ -377,7 +385,7 @@ private:
             report(Diagnostic::error(Code::UnsupportedFeature,
                                      std::format("型 `{}` にはまだ対応していない", name))
                        .primary(named->span())
-                       .note("今使えるのは整数型（`int`, `i64`, `u8` など）と `bool`、`void`"));
+                       .note("今使えるのは数値型・`bool`・`char`・`string`・`void` と struct"));
             return TypeKind::Error;
         }
         report(Diagnostic::error(Code::UnknownType, std::format("型 `{}` が見つからない", name))
@@ -1149,7 +1157,27 @@ private:
     struct ResolvedMember {
         Member member;
         bool via_type = false;
+        // 組み込みの型のメンバなら、そのメンバ（member は使わない）。
+        std::optional<BuiltinMember> builtin;
     };
+
+    // 組み込みの型 object のメンバ name。なければ std::nullopt。
+    static std::optional<BuiltinMember> find_builtin_member(Type object, std::string_view name) {
+        if (object.kind() == TypeKind::String && name == "len") {
+            return BuiltinMember::StringLen;
+        }
+        return std::nullopt;
+    }
+
+    // 組み込みの型のメンバを読んだときの型。
+    static Type builtin_member_type(BuiltinMember member) {
+        // 組み込みのメンバが増えたときに書き漏れを警告させるため、switch で書く
+        switch (member) { // NOLINT(readability-trivial-switch)
+            case BuiltinMember::StringLen:
+                return TypeKind::I32;
+        }
+        return TypeKind::Error;
+    }
 
     std::optional<ResolvedMember> resolve_member(const ast::MemberExpr& expr) {
         const ast::Identifier& name = expr.member();
@@ -1179,7 +1207,11 @@ private:
                         return std::nullopt;
                     }
                     result_.members_.insert_or_assign(&expr, *member);
-                    return ResolvedMember{.member = *member, .via_type = true};
+                    return ResolvedMember{
+                        .member = *member,
+                        .via_type = true,
+                        .builtin = std::nullopt,
+                    };
                 }
             }
         }
@@ -1189,6 +1221,14 @@ private:
             return std::nullopt;
         }
         const Struct* st = object.as_struct();
+        if (const std::optional<BuiltinMember> builtin = find_builtin_member(object, name.name)) {
+            result_.builtin_members_.insert_or_assign(&expr, *builtin);
+            return ResolvedMember{
+                .member = {},
+                .via_type = false,
+                .builtin = builtin,
+            };
+        }
         if (st == nullptr) {
             report(Diagnostic::error(Code::NoSuchMember, std::format("{} にはメンバ `{}` がない",
                                                                      quoted(object), name.name))
@@ -1211,7 +1251,11 @@ private:
             return std::nullopt;
         }
         result_.members_.insert_or_assign(&expr, *member);
-        return ResolvedMember{.member = *member, .via_type = false};
+        return ResolvedMember{
+            .member = *member,
+            .via_type = false,
+            .builtin = std::nullopt,
+        };
     }
 
     static bool member_is_static(const Member& member) {
@@ -1229,6 +1273,9 @@ private:
         const std::optional<ResolvedMember> resolved = resolve_member(expr);
         if (!resolved) {
             return record(&expr, TypeKind::Error);
+        }
+        if (resolved->builtin) {
+            return record(&expr, builtin_member_type(*resolved->builtin));
         }
         if (const auto* const* field = std::get_if<const Field*>(&resolved->member)) {
             return record(&expr, (*field)->type());
@@ -1541,6 +1588,12 @@ private:
         if (type.is_error()) {
             return std::nullopt;
         }
+        if (result_.builtin_member_of(member)) {
+            report(Diagnostic::error(Code::AssignToReadOnly,
+                                     std::format("`{}` は書き換えられない", member.member().name))
+                       .primary(member.member().span, "読み取り専用のメンバ"));
+            return std::nullopt;
+        }
         const std::optional<Member> m = result_.member_of(member);
         const auto* const* field = m ? std::get_if<const Field*>(&*m) : nullptr;
         if (field == nullptr) {
@@ -1833,7 +1886,8 @@ private:
                 }
                 const bool equality = op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
                 const auto usable = [&](Type t) {
-                    return t.is_numeric() || t.is_char() || (equality && t.is_bool());
+                    return t.is_numeric() || t.is_char() || t.kind() == TypeKind::String ||
+                           (equality && t.is_bool());
                 };
                 bool ok = true;
                 if (!usable(l)) {
@@ -1870,7 +1924,8 @@ private:
                 }
                 const bool float_ok = allows_float(op);
                 const auto usable = [&](Type t) {
-                    return t.is_integer() || (float_ok && t.is_float());
+                    return t.is_integer() || (float_ok && t.is_float()) ||
+                           (op == ast::BinaryOp::Add && t.kind() == TypeKind::String);
                 };
                 bool ok = true;
                 if (!usable(l)) {
@@ -1953,7 +2008,8 @@ private:
             }
             return record(&expr, type);
         }
-        if (!type.is_integer() && !(type.is_float() && allows_float(binary_op))) {
+        const bool string_ok = type.kind() == TypeKind::String && binary_op == ast::BinaryOp::Add;
+        if (!type.is_integer() && !(type.is_float() && allows_float(binary_op)) && !string_ok) {
             report_invalid_operand(expr.target(), ast::op_spelling(op), type);
             return record(&expr, TypeKind::Error);
         }
@@ -2143,6 +2199,15 @@ private:
     Type check_method_call(const ast::CallExpr& expr, const ast::MemberExpr& callee) {
         const std::optional<ResolvedMember> resolved = resolve_member(callee);
         if (!resolved) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (resolved->builtin) {
+            report(Diagnostic::error(Code::NotCallable,
+                                     std::format("`{}` は呼び出せない", callee.member().name))
+                       .primary(callee.member().span, "メソッドではない")
+                       .help(std::format("値を読むなら `()` を付けずに `.{}` と書く",
+                                         callee.member().name)));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -2594,7 +2659,7 @@ private:
                     Diagnostic::error(Code::InvalidOperandType,
                                       std::format("`println` に {} の値は渡せない", quoted(type)))
                         .primary(arg->span(), std::format("この式の型は {}", quoted(type)))
-                        .note("`println` に渡せるのは数値・`bool`・`char`・文字列リテラルだけ"));
+                        .note("`println` に渡せるのは数値・`bool`・`char`・`string` だけ"));
             }
         }
         return record(&expr, TypeKind::Void);
