@@ -71,7 +71,7 @@ public:
                 return;
             case StmtKind::Let: {
                 const auto& l = *cast<LetStmt>(&s);
-                out_ += "(let ";
+                out_ += l.local().is_const() ? "(let const " : "(let ";
                 out_ += l.local().type().name();
                 out_ += ' ';
                 local(l.local());

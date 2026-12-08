@@ -133,7 +133,7 @@ private:
             }
             locals_.push_back(make<Local>(arena().copy(var->name().name),
                                           checked(var->type(), "変数"), var->is_param(),
-                                          var->index(), var->name().span));
+                                          var->index(), var->name().span, var->is_const()));
         }
         kfn.set_locals(arena().copy(locals_), fn.params().size());
 

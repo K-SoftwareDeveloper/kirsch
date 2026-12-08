@@ -448,7 +448,15 @@ private:
         }
 
         Variable& var = new_variable(Variable::Kind::Local, stmt.name(), type);
+        var.is_const_ = stmt.is_const();
         result_.var_decls_.emplace(&stmt, &var);
+        if (stmt.is_const() && stmt.init() == nullptr) {
+            report(
+                Diagnostic::error(Code::ConstWithoutInitializer,
+                                  std::format("const 変数 `{}` に初期値がない", stmt.name().name))
+                    .primary(stmt.span(), "初期値が必要")
+                    .note("const 変数は後から代入できないので、宣言のときに値を決める"));
+        }
         flow_.set_assigned(var.index(), stmt.init() != nullptr || !flow_.reachable);
         if (!stmt.name().name.empty()) {
             declare(stmt.name(), &var, "変数");
@@ -761,7 +769,14 @@ private:
         if (reads) {
             check_read(*name, **var);
         }
-        if ((*var)->is_param()) {
+        if ((*var)->is_const()) {
+            report(Diagnostic::error(
+                       Code::AssignToReadOnly,
+                       std::format("const 変数 `{}` は書き換えられない", (*var)->name().name))
+                       .primary(name->span(), "const 変数を書き換えている")
+                       .secondary((*var)->name().span, "ここで const として宣言している")
+                       .help("書き換えたいなら、宣言から `const` を外す"));
+        } else if ((*var)->is_param()) {
             report(
                 Diagnostic::error(Code::AssignToReadOnly,
                                   std::format("引数 `{}` は書き換えられない", (*var)->name().name))

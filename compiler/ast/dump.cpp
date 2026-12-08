@@ -78,7 +78,7 @@ public:
                 return;
             case StmtKind::VarDecl: {
                 const auto& v = *cast<VarDeclStmt>(&s);
-                out_ += "(var ";
+                out_ += v.is_const() ? "(const " : "(var ";
                 type(*v.type());
                 out_ += ' ';
                 out_ += v.name().name;

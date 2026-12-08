@@ -174,7 +174,6 @@ bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
         case TokenKind::KwAuto:
         case TokenKind::KwClass:
-        case TokenKind::KwConst:
         case TokenKind::KwDefer:
         case TokenKind::KwEnum:
         case TokenKind::KwEscaping:
@@ -324,6 +323,9 @@ private:
 
     // `型 名前` の並び（変数の宣言の始まり）。M1 の型は名前 1 つだけなので 2 トークンで決まる。
     [[nodiscard]] bool looks_like_var_decl() const {
+        if (at(TokenKind::KwConst)) {
+            return true;
+        }
         return at(TokenKind::Identifier) && peek(1).is(TokenKind::Identifier);
     }
 
@@ -673,13 +675,20 @@ private:
     // 変数の宣言（`;` の手前まで）。span は呼び出し側で finish_simple_stmt() が付け直す。
     ast::Stmt* parse_var_decl() {
         const std::uint32_t begin = peek().span.begin;
+        const bool is_const = eat(TokenKind::KwConst);
         ast::TypeExpr* type = parse_type();
-        const ast::Identifier name = identifier(advance());
+        ast::Identifier name{.name = {}, .span = after_prev()};
+        if (at(TokenKind::Identifier)) {
+            name = identifier(advance());
+        } else if (!ast::isa<ast::ErrorTypeExpr>(*type) && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("変数の名前"))
+                       .primary(peek().span));
+        }
         ast::Expr* init = nullptr;
         if (eat(TokenKind::Equal)) {
             init = parse_expr();
         }
-        return arena_.make<ast::VarDeclStmt>(span_from(begin), type, name, init);
+        return arena_.make<ast::VarDeclStmt>(span_from(begin), is_const, type, name, init);
     }
 
     // 式文（`;` の手前まで）。span は呼び出し側で finish_simple_stmt() が付け直す。
@@ -693,7 +702,8 @@ private:
     ast::Stmt* finish_simple_stmt(ast::Stmt* s, std::uint32_t begin) {
         const Span full = span_from(begin);
         if (const auto* v = ast::dyn_cast<ast::VarDeclStmt>(s)) {
-            return arena_.make<ast::VarDeclStmt>(full, v->type(), v->name(), v->init());
+            return arena_.make<ast::VarDeclStmt>(full, v->is_const(), v->type(), v->name(),
+                                                 v->init());
         }
         return arena_.make<ast::ExprStmt>(full, ast::cast<ast::ExprStmt>(s)->expr());
     }

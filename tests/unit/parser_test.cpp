@@ -499,13 +499,9 @@ TEST_CASE("トップレベルの宣言でないものは読み飛ばす", "[pars
 }
 
 TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
-    SECTION("const / auto の変数") {
-        auto p = parse("void f() { const int x = 1; auto y = 2; z; }");
-        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax, Code::UnsupportedSyntax});
-        CHECK(p->diags.diagnostics().at(0).message == "`const` にはまだ対応していない");
-        // const の後ろの宣言は読めている（後の意味解析で x が未定義にならないように）
-        CHECK(ast::dump(p->body_stmt(0)) == "(expr <error>)");
-        CHECK(ast::dump(p->body_stmt(1)) == "(var int x 1)");
+    SECTION("auto の変数") {
+        auto p = parse("void f() { auto y = 2; z; }");
+        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
     }
     SECTION("struct の宣言") {
         auto p = parse("struct Vec2 { int x; int y; };\n"
@@ -609,4 +605,15 @@ TEST_CASE("1 文字を置き換えても止まらずに終わる", "[parser]") {
         auto p = parse(s);
         CHECK_FALSE(ast::dump(p->file).empty());
     }
+}
+
+TEST_CASE("const の変数", "[parser]") {
+    auto p = parse("void f() { const int x = 1; const bool b; for (const int i = 0; ; ) {} }");
+    CHECK(p->codes().empty());
+    CHECK(ast::dump(p->body_stmt(0)) == "(const int x 1)");
+    CHECK(ast::dump(p->body_stmt(1)) == "(const bool b)");
+    CHECK(ast::cast<ast::VarDeclStmt>(&p->body_stmt(0))->is_const());
+
+    auto q = parse("void f() { const = 1; }");
+    CHECK(q->codes() == std::vector{Code::ExpectedType});
 }

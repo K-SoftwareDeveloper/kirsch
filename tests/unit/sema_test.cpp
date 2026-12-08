@@ -715,3 +715,17 @@ void main() {
         CHECK(analysis.functions().size() <= 2);
     }
 }
+
+TEST_CASE("const 変数には再代入できない", "[sema][const]") {
+    analyze_ok(in_main("const int x = 1; int y = x + 1; const i64 z = i64(y);"));
+    CHECK(codes_in_main("const int x = 1; x = 2;") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("const int x = 1; x += 2;") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("const int x = 1; x++;") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("const int x = 1; --x;") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("const int x;") == Codes{Code::ConstWithoutInitializer});
+    // 内側のスコープで隠した変数は別もの
+    analyze_ok(in_main("const int x = 1; { int x = 2; x = 3; }"));
+
+    auto a = analyze(in_main("const int x = 1; x = 2;"));
+    CHECK_THAT(a->rendered(), ContainsSubstring("const 変数 `x` は書き換えられない"));
+}
