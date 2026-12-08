@@ -19,6 +19,41 @@ constexpr std::array kCodes{
         .summary = "ソースファイルが UTF-8 として正しくない",
     },
     CodeInfo{
+        .code = Code::MissingMain,
+        .id = "E0003",
+        .summary = "入口の main 関数がない",
+    },
+    CodeInfo{
+        .code = Code::InvalidMain,
+        .id = "E0004",
+        .summary = "main 関数の形が入口として正しくない",
+    },
+    CodeInfo{
+        .code = Code::CxxCompilerNotFound,
+        .id = "E0005",
+        .summary = "C++ コンパイラが見つからない",
+    },
+    CodeInfo{
+        .code = Code::CxxCompileFailed,
+        .id = "E0006",
+        .summary = "生成した C++ のコンパイルに失敗した（kirsch の内部エラー）",
+    },
+    CodeInfo{
+        .code = Code::RuntimeNotFound,
+        .id = "E0007",
+        .summary = "kirsch のランタイムライブラリが見つからない",
+    },
+    CodeInfo{
+        .code = Code::CannotWriteFile,
+        .id = "E0008",
+        .summary = "ファイルを書き込めない",
+    },
+    CodeInfo{
+        .code = Code::CannotRunProgram,
+        .id = "E0009",
+        .summary = "ビルドしたプログラムを起動できない",
+    },
+    CodeInfo{
         .code = Code::UnexpectedCharacter,
         .id = "E0100",
         .summary = "ソースコードに使えない文字がある",

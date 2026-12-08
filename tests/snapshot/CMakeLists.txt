@@ -28,12 +28,13 @@ target_link_libraries(kirsch_snapshot_runner PRIVATE
 )
 
 # kirsch_add_snapshot_tests(<名前の接頭辞> <.ks のあるディレクトリ> <kirsch のターゲット>
-#                           [WILL_FAIL])
+#                           [WILL_FAIL] [ENVIRONMENT <変数=値>...])
 #
 # ディレクトリ内の *.ks を「<接頭辞>/<ファイル名>」という名前のテストとして登録する。
 # WILL_FAIL を付けると、不合格（[FAIL]）になることを確かめるテストになる。
+# ENVIRONMENT に書いた環境変数を設定してテストを実行する。
 function(kirsch_add_snapshot_tests prefix dir compiler)
-    cmake_parse_arguments(PARSE_ARGV 3 arg "WILL_FAIL" "" "")
+    cmake_parse_arguments(PARSE_ARGV 3 arg "WILL_FAIL" "" "ENVIRONMENT")
 
     # CONFIGURE_DEPENDS: .ks を追加・削除したら次のビルドで自動的に登録し直す
     file(GLOB cases CONFIGURE_DEPENDS ${dir}/*.ks)
@@ -47,6 +48,9 @@ function(kirsch_add_snapshot_tests prefix dir compiler)
             LABELS snapshot
             TIMEOUT 60
         )
+        if(arg_ENVIRONMENT)
+            set_tests_properties(${test_name} PROPERTIES ENVIRONMENT "${arg_ENVIRONMENT}")
+        endif()
         if(arg_WILL_FAIL)
             # 終了コードではなく出力で判定する。起動失敗（[ERROR]）やクラッシュ、
             # 別の理由での不合格を「期待どおりの不合格」と取り違えないため、
@@ -66,8 +70,12 @@ function(kirsch_add_snapshot_tests prefix dir compiler)
     endforeach()
 endfunction()
 
-# 本物のテストケース
-kirsch_add_snapshot_tests(snapshot ${PROJECT_SOURCE_DIR}/tests/cases kirsch)
+# 本物のテストケース。生成した C++ は警告をエラーにしてコンパイルする（生成コードの警告は
+# kirsch のバグ。docs/tech-stack.md §2.5）。KIRSCH_CXXFLAGS は compiler/driver/toolchain.hpp。
+kirsch_add_snapshot_tests(snapshot ${PROJECT_SOURCE_DIR}/tests/cases kirsch
+    ENVIRONMENT
+        "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+)
 
 # 仕組み自体のテスト（偽のコンパイラを使う）
 add_executable(kirsch_fake_compiler

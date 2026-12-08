@@ -162,6 +162,34 @@ target_link_libraries(kirsch_codegen
         kirsch::warnings
 )
 
+# ドライバ: .ks → C++ の一連の処理と、C++ コンパイラの呼び出し。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+find_package(reproc++ CONFIG REQUIRED)
+add_library(kirsch_driver STATIC
+    driver/compile.cpp
+    driver/toolchain.cpp
+)
+add_library(kirsch::driver ALIAS kirsch_driver)
+target_include_directories(kirsch_driver PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_driver
+    PUBLIC
+        kirsch::diag
+        kirsch::sema
+        kirsch::source
+    PRIVATE
+        kirsch::codegen
+        kirsch::kir
+        kirsch::parser
+        kirsch::warnings
+        reproc++
+)
+# 開発中（インストールしていないとき）にランタイムのヘッダを見つけるため
+target_compile_definitions(kirsch_driver PRIVATE
+    KIRSCH_SOURCE_RUNTIME_INCLUDE="${PROJECT_SOURCE_DIR}/runtime/include"
+)
+
 add_executable(kirsch
     driver/main.cpp
 )
@@ -173,7 +201,9 @@ target_include_directories(kirsch PRIVATE
 target_link_libraries(kirsch PRIVATE
     CLI11::CLI11
     kirsch::diag
+    kirsch::driver
     kirsch::source
     kirsch::version
     kirsch::warnings
+    reproc++
 )
