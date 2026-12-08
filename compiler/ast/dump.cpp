@@ -1,0 +1,347 @@
+#include "ast/dump.hpp"
+
+#include "lexer/literal.hpp"
+
+#include <cstddef>
+#include <cstdlib>
+#include <format>
+#include <string_view>
+#include <utility>
+
+namespace kirsch::ast {
+
+namespace {
+
+constexpr std::string_view kOmitted = "_";
+
+class Dumper {
+public:
+    std::string take() { return std::move(out_); }
+
+    void file(const File& f) {
+        out_ += "(file";
+        indented([&] {
+            for (const Decl* d : f.decls) {
+                newline();
+                decl(*d);
+            }
+        });
+        out_ += ')';
+    }
+
+    void decl(const Decl& d) {
+        // DeclKind が増えたら switch にする
+        const auto* fn = dyn_cast<FunctionDecl>(&d);
+        if (fn == nullptr) {
+            std::abort();
+        }
+        out_ += "(fn ";
+        type(*fn->return_type());
+        out_ += ' ';
+        out_ += fn->name().name;
+        out_ += " (";
+        bool first = true;
+        for (const Param& p : fn->params()) {
+            if (!first) {
+                out_ += ' ';
+            }
+            first = false;
+            out_ += '(';
+            type(*p.type);
+            out_ += ' ';
+            out_ += p.name.name;
+            out_ += ')';
+        }
+        out_ += ')';
+        child_stmt(fn->body());
+        out_ += ')';
+    }
+
+    void stmt(const Stmt& s) {
+        switch (s.kind()) {
+            case StmtKind::Block: {
+                out_ += "(block";
+                indented([&] {
+                    for (const Stmt* child : cast<BlockStmt>(&s)->stmts()) {
+                        newline();
+                        stmt(*child);
+                    }
+                });
+                out_ += ')';
+                return;
+            }
+            case StmtKind::Expr:
+                out_ += "(expr ";
+                expr(*cast<ExprStmt>(&s)->expr());
+                out_ += ')';
+                return;
+            case StmtKind::VarDecl: {
+                const auto& v = *cast<VarDeclStmt>(&s);
+                out_ += "(var ";
+                type(*v.type());
+                out_ += ' ';
+                out_ += v.name().name;
+                if (v.init() != nullptr) {
+                    out_ += ' ';
+                    expr(*v.init());
+                }
+                out_ += ')';
+                return;
+            }
+            case StmtKind::If: {
+                const auto& i = *cast<IfStmt>(&s);
+                out_ += "(if ";
+                expr(*i.cond());
+                child_stmt(i.then_branch());
+                child_stmt(i.else_branch());
+                out_ += ')';
+                return;
+            }
+            case StmtKind::While: {
+                const auto& w = *cast<WhileStmt>(&s);
+                out_ += "(while ";
+                expr(*w.cond());
+                child_stmt(w.body());
+                out_ += ')';
+                return;
+            }
+            case StmtKind::For: {
+                const auto& f = *cast<ForStmt>(&s);
+                out_ += "(for";
+                child_stmt(f.init());
+                indented([&] {
+                    newline();
+                    optional_expr(f.cond());
+                    newline();
+                    optional_expr(f.step());
+                });
+                child_stmt(f.body());
+                out_ += ')';
+                return;
+            }
+            case StmtKind::Return: {
+                const auto& r = *cast<ReturnStmt>(&s);
+                out_ += "(return";
+                if (r.value() != nullptr) {
+                    out_ += ' ';
+                    expr(*r.value());
+                }
+                out_ += ')';
+                return;
+            }
+            case StmtKind::Break:
+                out_ += "(break)";
+                return;
+            case StmtKind::Continue:
+                out_ += "(continue)";
+                return;
+        }
+        std::abort();
+    }
+
+    void expr(const Expr& e) {
+        switch (e.kind()) {
+            case ExprKind::IntegerLiteral: {
+                const auto& lit = *cast<IntegerLiteralExpr>(&e);
+                out_ += std::format("{}", lit.value());
+                out_ += lexer::numeric_suffix_spelling(lit.suffix());
+                return;
+            }
+            case ExprKind::FloatLiteral: {
+                const auto& lit = *cast<FloatLiteralExpr>(&e);
+                const std::string text = std::format("{}", lit.value());
+                out_ += text;
+                // 整数と見分けられるように、`1` は `1.0` と書く
+                if (text.find_first_of(".eEn") == std::string::npos) {
+                    out_ += ".0";
+                }
+                out_ += lexer::numeric_suffix_spelling(lit.suffix());
+                return;
+            }
+            case ExprKind::BoolLiteral:
+                out_ += cast<BoolLiteralExpr>(&e)->value() ? "true" : "false";
+                return;
+            case ExprKind::StringLiteral:
+                string_literal(cast<StringLiteralExpr>(&e)->value());
+                return;
+            case ExprKind::Name:
+                out_ += cast<NameExpr>(&e)->name().name;
+                return;
+            case ExprKind::Paren:
+                out_ += "(paren ";
+                expr(*cast<ParenExpr>(&e)->inner());
+                out_ += ')';
+                return;
+            case ExprKind::Unary: {
+                const auto& u = *cast<UnaryExpr>(&e);
+                out_ += '(';
+                if (u.op() == UnaryOp::PreInc || u.op() == UnaryOp::PreDec) {
+                    out_ += "pre";
+                } else if (is_postfix(u.op())) {
+                    out_ += "post";
+                }
+                out_ += op_spelling(u.op());
+                out_ += ' ';
+                expr(*u.operand());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Binary: {
+                const auto& b = *cast<BinaryExpr>(&e);
+                out_ += '(';
+                out_ += op_spelling(b.op());
+                out_ += ' ';
+                expr(*b.lhs());
+                out_ += ' ';
+                expr(*b.rhs());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Assign: {
+                const auto& a = *cast<AssignExpr>(&e);
+                out_ += '(';
+                out_ += op_spelling(a.op());
+                out_ += ' ';
+                expr(*a.target());
+                out_ += ' ';
+                expr(*a.value());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Call: {
+                const auto& c = *cast<CallExpr>(&e);
+                out_ += "(call ";
+                expr(*c.callee());
+                for (const Expr* arg : c.args()) {
+                    out_ += ' ';
+                    expr(*arg);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Error:
+                out_ += "<error>";
+                return;
+        }
+        std::abort();
+    }
+
+    void type(const TypeExpr& t) {
+        switch (t.kind()) {
+            case TypeExprKind::Named:
+                out_ += cast<NamedTypeExpr>(&t)->name().name;
+                return;
+            case TypeExprKind::Error:
+                out_ += "<error>";
+                return;
+        }
+        std::abort();
+    }
+
+private:
+    void newline() {
+        out_ += '\n';
+        out_.append(indent_ * 2, ' ');
+    }
+
+    template <typename F>
+    void indented(F&& body) {
+        ++indent_;
+        std::forward<F>(body)();
+        --indent_;
+    }
+
+    // 子の文を 1 段下げた次の行に書く。nullptr なら `_`。
+    void child_stmt(const Stmt* s) {
+        indented([&] {
+            newline();
+            if (s == nullptr) {
+                out_ += kOmitted;
+            } else {
+                stmt(*s);
+            }
+        });
+    }
+
+    void optional_expr(const Expr* e) {
+        if (e == nullptr) {
+            out_ += kOmitted;
+        } else {
+            expr(*e);
+        }
+    }
+
+    // value を `"..."` の形で書く。表示できない文字はエスケープする。
+    void string_literal(std::string_view value) {
+        out_ += '"';
+        for (const char c : value) {
+            switch (c) {
+                case '"':
+                    out_ += "\\\"";
+                    break;
+                case '\\':
+                    out_ += "\\\\";
+                    break;
+                case '\n':
+                    out_ += "\\n";
+                    break;
+                case '\r':
+                    out_ += "\\r";
+                    break;
+                case '\t':
+                    out_ += "\\t";
+                    break;
+                case '\0':
+                    out_ += "\\0";
+                    break;
+                default: {
+                    const auto byte = static_cast<unsigned char>(c);
+                    if (byte < 0x20 || byte == 0x7F) {
+                        out_ += std::format("\\u{{{:X}}}", byte);
+                    } else {
+                        out_ += c; // UTF-8 の多バイト文字はそのまま
+                    }
+                    break;
+                }
+            }
+        }
+        out_ += '"';
+    }
+
+    std::string out_;
+    std::size_t indent_ = 0;
+};
+
+} // namespace
+
+std::string dump(const File& file) {
+    Dumper d;
+    d.file(file);
+    return d.take();
+}
+
+std::string dump(const Decl& decl) {
+    Dumper d;
+    d.decl(decl);
+    return d.take();
+}
+
+std::string dump(const Stmt& stmt) {
+    Dumper d;
+    d.stmt(stmt);
+    return d.take();
+}
+
+std::string dump(const Expr& expr) {
+    Dumper d;
+    d.expr(expr);
+    return d.take();
+}
+
+std::string dump(const TypeExpr& type) {
+    Dumper d;
+    d.type(type);
+    return d.take();
+}
+
+} // namespace kirsch::ast
