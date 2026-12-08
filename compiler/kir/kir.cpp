@@ -1,0 +1,128 @@
+#include "kir/kir.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <span>
+#include <string_view>
+#include <type_traits>
+
+namespace kirsch::kir {
+
+// Arena はデストラクタを呼ばないので、すべてのノードが trivially destructible であること。
+static_assert(std::is_trivially_destructible_v<Local>);
+static_assert(std::is_trivially_destructible_v<IntConstExpr>);
+static_assert(std::is_trivially_destructible_v<BoolConstExpr>);
+static_assert(std::is_trivially_destructible_v<StringConstExpr>);
+static_assert(std::is_trivially_destructible_v<LocalRefExpr>);
+static_assert(std::is_trivially_destructible_v<UnaryExpr>);
+static_assert(std::is_trivially_destructible_v<BinaryExpr>);
+static_assert(std::is_trivially_destructible_v<IncDecExpr>);
+static_assert(std::is_trivially_destructible_v<AssignExpr>);
+static_assert(std::is_trivially_destructible_v<CompoundAssignExpr>);
+static_assert(std::is_trivially_destructible_v<CallExpr>);
+static_assert(std::is_trivially_destructible_v<BuiltinCallExpr>);
+static_assert(std::is_trivially_destructible_v<BlockStmt>);
+static_assert(std::is_trivially_destructible_v<ExprStmt>);
+static_assert(std::is_trivially_destructible_v<LetStmt>);
+static_assert(std::is_trivially_destructible_v<IfStmt>);
+static_assert(std::is_trivially_destructible_v<LoopStmt>);
+static_assert(std::is_trivially_destructible_v<ReturnStmt>);
+static_assert(std::is_trivially_destructible_v<BreakStmt>);
+static_assert(std::is_trivially_destructible_v<ContinueStmt>);
+static_assert(std::is_trivially_destructible_v<Function>);
+
+std::string_view op_spelling(UnaryOp op) {
+    switch (op) {
+        case UnaryOp::Neg:
+            return "-";
+        case UnaryOp::Not:
+            return "!";
+        case UnaryOp::BitNot:
+            return "~";
+    }
+    std::abort();
+}
+
+std::string_view op_spelling(BinaryOp op) {
+    switch (op) {
+        case BinaryOp::Add:
+            return "+";
+        case BinaryOp::Sub:
+            return "-";
+        case BinaryOp::Mul:
+            return "*";
+        case BinaryOp::Div:
+            return "/";
+        case BinaryOp::Rem:
+            return "%";
+        case BinaryOp::Shl:
+            return "<<";
+        case BinaryOp::Shr:
+            return ">>";
+        case BinaryOp::BitAnd:
+            return "&";
+        case BinaryOp::BitOr:
+            return "|";
+        case BinaryOp::BitXor:
+            return "^";
+        case BinaryOp::Eq:
+            return "==";
+        case BinaryOp::Ne:
+            return "!=";
+        case BinaryOp::Lt:
+            return "<";
+        case BinaryOp::Le:
+            return "<=";
+        case BinaryOp::Gt:
+            return ">";
+        case BinaryOp::Ge:
+            return ">=";
+        case BinaryOp::LogicalAnd:
+            return "&&";
+        case BinaryOp::LogicalOr:
+            return "||";
+    }
+    std::abort();
+}
+
+bool is_comparison(BinaryOp op) {
+    switch (op) {
+        case BinaryOp::Eq:
+        case BinaryOp::Ne:
+        case BinaryOp::Lt:
+        case BinaryOp::Le:
+        case BinaryOp::Gt:
+        case BinaryOp::Ge:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool is_logical(BinaryOp op) {
+    return op == BinaryOp::LogicalAnd || op == BinaryOp::LogicalOr;
+}
+
+bool is_shift(BinaryOp op) {
+    return op == BinaryOp::Shl || op == BinaryOp::Shr;
+}
+
+std::string_view builtin_name(Builtin builtin) {
+    // Builtin が増えたときに書き漏れを警告させるため、switch で書く
+    switch (builtin) { // NOLINT(readability-trivial-switch)
+        case Builtin::Println:
+            return "println";
+    }
+    std::abort();
+}
+
+CallExpr::CallExpr(source::Span span, const Function& callee, std::span<Expr*> args)
+    : Expr(kKind, callee.return_type(), span), callee_(&callee), args_(args) {}
+
+const Function* Module::find_function(std::string_view name) const {
+    const auto it =
+        std::ranges::find_if(functions_, [&](const Function* fn) { return fn->name() == name; });
+    return it == functions_.end() ? nullptr : *it;
+}
+
+} // namespace kirsch::kir

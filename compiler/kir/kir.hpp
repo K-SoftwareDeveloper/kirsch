@@ -1,0 +1,613 @@
+#pragma once
+
+// KIR（kirsch の型付き中間表現。docs/spec.md §2、docs/tech-stack.md §2.3）。
+//
+// 意味解析を通った AST を、バックエンド（今は C++ 生成。将来は LLVM なども）が扱いやすい形に
+// したもの。AST との違いは次のとおり。
+//
+//   - すべての式が型を持つ。名前は解決済みで、変数は Local、関数は Function を直接指す。
+//   - 構文だけの情報を落とす。括弧（ParenExpr）はなく、`-128` のような負のリテラルは
+//     1 つの定数（IntConstExpr）になる。
+//   - 形をそろえる。if の枝とループの本体は必ず BlockStmt。while と C スタイルの for は
+//     LoopStmt 1 つで表す（for の初期化部は、LoopStmt を囲む BlockStmt の中に置く）。
+//   - 代入と複合代入、前置・後置の ++ / -- を別の種類に分ける。
+//
+// 制御の流れは構造のまま（if / ループ / break / continue）で持ち、基本ブロックには分けない。
+// C++ 生成ではこの方が読みやすいコードになるため。制御フローグラフが必要になったら
+// （M6 の「最後の使用」の解析など）、KIR から作る。
+//
+// 各ノードはソース上の範囲（span()）を持つ。C++ 生成で `#line` を出すのに使う。
+//
+// ノードは Module が持つ Arena に作り、Module と一緒にまとめて解放する（AST と同じく、
+// どのノードも trivially destructible に保つ）。名前と文字列は Module の Arena にコピーするので、
+// Module は AST や意味解析の結果より長く生きてよい（ただし span() の指すソースファイルは別）。
+//
+// 種類の判定と変換は AST と同じく isa<T>() / dyn_cast<T>() / cast<T>() を使う。
+//
+// 今は M1 の範囲（関数、整数・bool、演算子、ローカル変数、if / ループ、return、関数呼び出し、
+// println）だけを表す。
+
+#include "ast/arena.hpp"
+#include "ast/ast.hpp"
+#include "sema/type.hpp"
+#include "source/source_manager.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string_view>
+#include <vector>
+
+namespace kirsch::kir {
+
+using ast::cast;
+using ast::dyn_cast;
+using ast::isa;
+using sema::Type;
+using sema::TypeKind;
+
+class Function;
+
+// ---------------------------------------------------------------------------
+// ローカル変数
+// ---------------------------------------------------------------------------
+
+// 関数の引数か、ローカル変数。
+class Local {
+public:
+    Local(std::string_view name, Type type, bool is_param, std::uint32_t index, source::Span span)
+        : name_(name), type_(type), is_param_(is_param), index_(index), span_(span) {}
+
+    // ソースに書かれた名前。同じ関数の中に同じ名前の Local がいくつもありうる（内側の
+    // スコープで隠した場合）ので、バックエンドで名前を付けるときは index() で区別すること。
+    [[nodiscard]] std::string_view name() const { return name_; }
+
+    [[nodiscard]] Type type() const { return type_; }
+
+    [[nodiscard]] bool is_param() const { return is_param_; }
+
+    // 関数の中での通し番号（0 から。引数が先で、ローカル変数は宣言した順）。
+    // Function::locals() の添字と同じ。
+    [[nodiscard]] std::uint32_t index() const { return index_; }
+
+    // 宣言したところの名前の範囲。
+    [[nodiscard]] source::Span span() const { return span_; }
+
+private:
+    std::string_view name_;
+    Type type_;
+    bool is_param_;
+    std::uint32_t index_;
+    source::Span span_;
+};
+
+// ---------------------------------------------------------------------------
+// 式
+// ---------------------------------------------------------------------------
+
+enum class ExprKind : std::uint8_t {
+    IntConst,
+    BoolConst,
+    StringConst,
+    LocalRef,
+    Unary,
+    Binary,
+    IncDec,
+    Assign,
+    CompoundAssign,
+    Call,
+    BuiltinCall,
+};
+
+enum class UnaryOp : std::uint8_t {
+    Neg,    // -x
+    Not,    // !x
+    BitNot, // ~x
+};
+
+enum class BinaryOp : std::uint8_t {
+    Add,        // +
+    Sub,        // -
+    Mul,        // *
+    Div,        // /
+    Rem,        // %
+    Shl,        // <<
+    Shr,        // >>
+    BitAnd,     // &
+    BitOr,      // |
+    BitXor,     // ^
+    Eq,         // ==
+    Ne,         // !=
+    Lt,         // <
+    Le,         // <=
+    Gt,         // >
+    Ge,         // >=
+    LogicalAnd, // && （右辺は左辺が true のときだけ評価する）
+    LogicalOr,  // || （右辺は左辺が false のときだけ評価する）
+};
+
+// 演算子の綴り（"-", "+" など）。
+[[nodiscard]] std::string_view op_spelling(UnaryOp op);
+[[nodiscard]] std::string_view op_spelling(BinaryOp op);
+
+// 比較演算子（==, !=, <, <=, >, >=）なら true。結果は bool で、両辺は同じ型。
+[[nodiscard]] bool is_comparison(BinaryOp op);
+
+// 論理演算子（&&, ||）なら true。
+[[nodiscard]] bool is_logical(BinaryOp op);
+
+// シフト（<<, >>）なら true。右辺（シフトする量）だけは左辺と違う整数型でありうる。
+[[nodiscard]] bool is_shift(BinaryOp op);
+
+class Expr {
+public:
+    [[nodiscard]] ExprKind kind() const { return kind_; }
+
+    // 式の型。TypeKind::Error になることはない（意味解析でエラーがあれば KIR は作らない）。
+    [[nodiscard]] Type type() const { return type_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    Expr(ExprKind kind, Type type, source::Span span) : kind_(kind), type_(type), span_(span) {}
+
+private:
+    ExprKind kind_;
+    Type type_;
+    source::Span span_;
+};
+
+// 整数の定数。型は決まっていて、値はその型の範囲に収まる。
+class IntConstExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::IntConst;
+
+    // bits は値を 2 の補数で 64 ビットに表したもの（`-1` の i32 なら 0xFFFF'FFFF'FFFF'FFFF）。
+    IntConstExpr(source::Span span, Type type, std::uint64_t bits)
+        : Expr(kKind, type, span), bits_(bits) {}
+
+    // 値を 2 の補数で 64 ビットに表したもの。
+    [[nodiscard]] std::uint64_t bits() const { return bits_; }
+
+    // 符号付きの型のときの値。
+    [[nodiscard]] std::int64_t signed_value() const { return static_cast<std::int64_t>(bits_); }
+
+    // 符号なしの型のときの値。
+    [[nodiscard]] std::uint64_t unsigned_value() const { return bits_; }
+
+    // 負の値なら true（符号なしの型では常に false）。
+    [[nodiscard]] bool is_negative() const {
+        return type().is_signed_integer() && signed_value() < 0;
+    }
+
+private:
+    std::uint64_t bits_;
+};
+
+class BoolConstExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::BoolConst;
+
+    BoolConstExpr(source::Span span, bool value)
+        : Expr(kKind, TypeKind::Bool, span), value_(value) {}
+
+    [[nodiscard]] bool value() const { return value_; }
+
+private:
+    bool value_;
+};
+
+// 文字列の定数（M1 では println に渡すことしかできない）。
+class StringConstExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::StringConst;
+
+    // value はエスケープを解いた中身（UTF-8）で、Module の Arena に置いたものであること。
+    StringConstExpr(source::Span span, std::string_view value)
+        : Expr(kKind, TypeKind::String, span), value_(value) {}
+
+    // エスケープを解いた中身。NUL 文字を含むこともある。
+    [[nodiscard]] std::string_view value() const { return value_; }
+
+private:
+    std::string_view value_;
+};
+
+// ローカル変数（引数を含む）の参照。値として読むときにも、代入先としても使う。
+class LocalRefExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::LocalRef;
+
+    LocalRefExpr(source::Span span, const Local& local)
+        : Expr(kKind, local.type(), span), local_(&local) {}
+
+    [[nodiscard]] const Local& local() const { return *local_; }
+
+private:
+    const Local* local_;
+};
+
+// 単項演算。型はオペランドと同じ（Not は bool、Neg は符号付き整数、BitNot は整数）。
+class UnaryExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Unary;
+
+    UnaryExpr(source::Span span, UnaryOp op, Expr* operand)
+        : Expr(kKind, operand->type(), span), op_(op), operand_(operand) {}
+
+    [[nodiscard]] UnaryOp op() const { return op_; }
+
+    [[nodiscard]] Expr* operand() const { return operand_; }
+
+private:
+    UnaryOp op_;
+    Expr* operand_;
+};
+
+// 二項演算。比較と論理演算の型は bool、それ以外は左辺と同じ型。
+class BinaryExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Binary;
+
+    BinaryExpr(source::Span span, Type type, BinaryOp op, Expr* lhs, Expr* rhs)
+        : Expr(kKind, type, span), op_(op), lhs_(lhs), rhs_(rhs) {}
+
+    [[nodiscard]] BinaryOp op() const { return op_; }
+
+    [[nodiscard]] Expr* lhs() const { return lhs_; }
+
+    [[nodiscard]] Expr* rhs() const { return rhs_; }
+
+private:
+    BinaryOp op_;
+    Expr* lhs_;
+    Expr* rhs_;
+};
+
+// `++x` / `--x` / `x++` / `x--`。型は代入先と同じ（整数）。
+class IncDecExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::IncDec;
+
+    IncDecExpr(source::Span span, bool increment, bool prefix, Expr* target)
+        : Expr(kKind, target->type(), span), increment_(increment), prefix_(prefix),
+          target_(target) {}
+
+    // ++ なら true、-- なら false。
+    [[nodiscard]] bool is_increment() const { return increment_; }
+
+    // 前置（`++x`。式の値は書き換えた後の値）なら true、後置（`x++`。書き換える前の値）なら false。
+    [[nodiscard]] bool is_prefix() const { return prefix_; }
+
+    // 書き換える場所（今は LocalRefExpr だけ）。
+    [[nodiscard]] Expr* target() const { return target_; }
+
+private:
+    bool increment_;
+    bool prefix_;
+    Expr* target_;
+};
+
+// 代入 `x = v`。型は代入先と同じで、式の値は代入した後の値。
+class AssignExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Assign;
+
+    AssignExpr(source::Span span, Expr* target, Expr* value)
+        : Expr(kKind, target->type(), span), target_(target), value_(value) {}
+
+    // 代入先（今は LocalRefExpr だけ）。
+    [[nodiscard]] Expr* target() const { return target_; }
+
+    [[nodiscard]] Expr* value() const { return value_; }
+
+private:
+    Expr* target_;
+    Expr* value_;
+};
+
+// 複合代入 `x += v` など。`x = x op v` と同じ意味（ただし x は 1 回だけ評価する）。
+// 型は代入先と同じで、式の値は代入した後の値。
+class CompoundAssignExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::CompoundAssign;
+
+    // op は算術・ビット演算・シフトのどれか（比較と論理演算は使えない）。
+    CompoundAssignExpr(source::Span span, BinaryOp op, Expr* target, Expr* value)
+        : Expr(kKind, target->type(), span), op_(op), target_(target), value_(value) {}
+
+    [[nodiscard]] BinaryOp op() const { return op_; }
+
+    // 代入先（今は LocalRefExpr だけ）。
+    [[nodiscard]] Expr* target() const { return target_; }
+
+    // シフトのときは、target と違う整数型でありうる。
+    [[nodiscard]] Expr* value() const { return value_; }
+
+private:
+    BinaryOp op_;
+    Expr* target_;
+    Expr* value_;
+};
+
+// ソースに書かれた関数の呼び出し。引数は書かれた順（左から右）に評価する。
+class CallExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Call;
+
+    // args は Module の Arena に置いたものであること。
+    CallExpr(source::Span span, const Function& callee, std::span<Expr*> args);
+
+    [[nodiscard]] const Function& callee() const { return *callee_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+private:
+    const Function* callee_;
+    std::span<Expr*> args_;
+};
+
+// 組み込み関数。
+enum class Builtin : std::uint8_t {
+    // `println(x)`: 引数は 1 つで、整数か文字列。改行を付けて標準出力に書く。型は void。
+    Println,
+};
+
+[[nodiscard]] std::string_view builtin_name(Builtin builtin);
+
+// 組み込み関数の呼び出し。
+class BuiltinCallExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::BuiltinCall;
+
+    // args は Module の Arena に置いたものであること。
+    BuiltinCallExpr(source::Span span, Type type, Builtin builtin, std::span<Expr*> args)
+        : Expr(kKind, type, span), builtin_(builtin), args_(args) {}
+
+    [[nodiscard]] Builtin builtin() const { return builtin_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+private:
+    Builtin builtin_;
+    std::span<Expr*> args_;
+};
+
+// ---------------------------------------------------------------------------
+// 文
+// ---------------------------------------------------------------------------
+
+enum class StmtKind : std::uint8_t {
+    Block,
+    Expr,
+    Let,
+    If,
+    Loop,
+    Return,
+    Break,
+    Continue,
+};
+
+class Stmt {
+public:
+    [[nodiscard]] StmtKind kind() const { return kind_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    Stmt(StmtKind kind, source::Span span) : kind_(kind), span_(span) {}
+
+private:
+    StmtKind kind_;
+    source::Span span_;
+};
+
+// 文の並び。1 つのスコープになる（中で宣言した Local はブロックの終わりまで有効）。
+class BlockStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Block;
+
+    // stmts は Module の Arena に置いたものであること。
+    BlockStmt(source::Span span, std::span<Stmt*> stmts) : Stmt(kKind, span), stmts_(stmts) {}
+
+    [[nodiscard]] std::span<Stmt* const> stmts() const { return stmts_; }
+
+private:
+    std::span<Stmt*> stmts_;
+};
+
+// 式を評価して、値は捨てる。
+class ExprStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Expr;
+
+    ExprStmt(source::Span span, Expr* expr) : Stmt(kKind, span), expr_(expr) {}
+
+    [[nodiscard]] Expr* expr() const { return expr_; }
+
+private:
+    Expr* expr_;
+};
+
+// ローカル変数の宣言。
+class LetStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Let;
+
+    LetStmt(source::Span span, const Local& local, Expr* init)
+        : Stmt(kKind, span), local_(&local), init_(init) {}
+
+    [[nodiscard]] const Local& local() const { return *local_; }
+
+    // 初期値。省略したとき（`int x;`）は nullptr。このとき、値を読む前に必ず代入されることを
+    // 意味解析で確かめてある。
+    [[nodiscard]] Expr* init() const { return init_; }
+
+private:
+    const Local* local_;
+    Expr* init_;
+};
+
+// `if (cond) then else else_branch`。cond は bool。
+class IfStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::If;
+
+    IfStmt(source::Span span, Expr* cond, BlockStmt* then_branch, BlockStmt* else_branch)
+        : Stmt(kKind, span), cond_(cond), then_branch_(then_branch), else_branch_(else_branch) {}
+
+    [[nodiscard]] Expr* cond() const { return cond_; }
+
+    [[nodiscard]] BlockStmt* then_branch() const { return then_branch_; }
+
+    // else がなければ nullptr。`else if` は、IfStmt を 1 つだけ含む BlockStmt になる。
+    [[nodiscard]] BlockStmt* else_branch() const { return else_branch_; }
+
+private:
+    Expr* cond_;
+    BlockStmt* then_branch_;
+    BlockStmt* else_branch_;
+};
+
+// ループ。次の順に実行する。
+//
+//   1. cond を評価し、false ならループを抜ける（cond がなければ抜けない）。
+//   2. body を実行する。
+//   3. step を評価する（あれば）。1 に戻る。
+//
+// body の中の continue は 3 へ、break はループの後へ進む。
+// while (c) b は「cond = c, step なし」、for (init; c; s) b は「init を置いた BlockStmt の中の、
+// cond = c, step = s のループ」になる。
+class LoopStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Loop;
+
+    LoopStmt(source::Span span, Expr* cond, BlockStmt* body, Expr* step)
+        : Stmt(kKind, span), cond_(cond), body_(body), step_(step) {}
+
+    // bool。省略したとき（`for (;;)`）は nullptr。`while (true)` はリテラルの true のまま残る。
+    [[nodiscard]] Expr* cond() const { return cond_; }
+
+    [[nodiscard]] BlockStmt* body() const { return body_; }
+
+    // 省略したとき（while、step のない for）は nullptr。
+    [[nodiscard]] Expr* step() const { return step_; }
+
+private:
+    Expr* cond_;
+    BlockStmt* body_;
+    Expr* step_;
+};
+
+// `return;` / `return value;`
+class ReturnStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Return;
+
+    ReturnStmt(source::Span span, Expr* value) : Stmt(kKind, span), value_(value) {}
+
+    // 戻り値が void の関数では nullptr。それ以外では関数の戻り値と同じ型の式。
+    [[nodiscard]] Expr* value() const { return value_; }
+
+private:
+    Expr* value_;
+};
+
+// 一番内側のループを抜ける。
+class BreakStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Break;
+
+    explicit BreakStmt(source::Span span) : Stmt(kKind, span) {}
+};
+
+// 一番内側のループの step へ進む。
+class ContinueStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Continue;
+
+    explicit ContinueStmt(source::Span span) : Stmt(kKind, span) {}
+};
+
+// ---------------------------------------------------------------------------
+// 関数・モジュール
+// ---------------------------------------------------------------------------
+
+// ソースに書かれた関数。
+//
+// 関数どうしは互いに呼び合えるので、AST → KIR の変換では先にすべての Function を作り、
+// その後で set_body() などで中身を入れる。
+class Function {
+public:
+    Function(std::string_view name, Type return_type, source::Span span)
+        : name_(name), return_type_(return_type), span_(span) {}
+
+    // ソースに書かれた名前（同じ Module の中で重複しない）。
+    [[nodiscard]] std::string_view name() const { return name_; }
+
+    [[nodiscard]] Type return_type() const { return return_type_; }
+
+    // 関数の宣言全体の範囲。
+    [[nodiscard]] source::Span span() const { return span_; }
+
+    // 引数（書かれた順）。locals() の先頭と同じもの。
+    [[nodiscard]] std::span<const Local* const> params() const {
+        return locals().first(param_count_);
+    }
+
+    // 引数とローカル変数のすべて（Local::index() の順）。
+    [[nodiscard]] std::span<const Local* const> locals() const { return locals_; }
+
+    // 本体。AST → KIR の変換が終わっていれば nullptr ではない。
+    [[nodiscard]] BlockStmt* body() const { return body_; }
+
+    // AST → KIR の変換で使う。locals は Module の Arena に置いたもので、先頭の param_count 個が
+    // 引数であること。
+    void set_locals(std::span<const Local*> locals, std::size_t param_count) {
+        locals_ = locals;
+        param_count_ = param_count;
+    }
+
+    // AST → KIR の変換で使う。
+    void set_body(BlockStmt* body) { body_ = body; }
+
+private:
+    std::string_view name_;
+    Type return_type_;
+    source::Span span_;
+    std::span<const Local*> locals_;
+    std::size_t param_count_ = 0;
+    BlockStmt* body_ = nullptr;
+};
+
+// 1 つのソースファイルを変換した結果。すべてのノードを持つ。
+class Module {
+public:
+    Module() : arena_(std::make_unique<ast::Arena>()) {}
+
+    // ムーブしてもノードの場所は変わらない（Arena を unique_ptr で持つ）。
+    Module(Module&&) = default;
+    Module& operator=(Module&&) = default;
+    Module(const Module&) = delete;
+    Module& operator=(const Module&) = delete;
+    ~Module() = default;
+
+    // ソースに書かれた順。
+    [[nodiscard]] std::span<Function* const> functions() const { return functions_; }
+
+    // 名前で関数を探す。なければ nullptr。
+    [[nodiscard]] const Function* find_function(std::string_view name) const;
+
+    // ノードを置く Arena（AST → KIR の変換で使う）。
+    [[nodiscard]] ast::Arena& arena() { return *arena_; }
+
+    // AST → KIR の変換で使う。fn は arena() に作ったものであること。
+    void add_function(Function* fn) { functions_.push_back(fn); }
+
+private:
+    std::unique_ptr<ast::Arena> arena_;
+    std::vector<Function*> functions_;
+};
+
+} // namespace kirsch::kir

@@ -8,6 +8,7 @@ add_executable(kirsch_unit_tests
     arena_test.cpp
     ast_test.cpp
     diag_test.cpp
+    kir_test.cpp
     lexer_test.cpp
     parser_test.cpp
     sema_test.cpp
@@ -21,6 +22,7 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     Catch2::Catch2WithMain
     kirsch::ast
     kirsch::diag
+    kirsch::kir
     kirsch::lexer
     kirsch::parser
     kirsch::sema
