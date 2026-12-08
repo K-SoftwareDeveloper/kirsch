@@ -306,6 +306,14 @@ TEST_CASE("T? と null と ??", "[parser]") {
                .empty());
 }
 
+TEST_CASE("defer", "[parser]") {
+    CHECK(stmt("defer f();") == "(defer\n"
+                                "  (expr (call f)))");
+    CHECK(stmt("defer { a = 1; }") == "(defer\n"
+                                      "  (block\n"
+                                      "    (expr (= a 1))))");
+}
+
 TEST_CASE("return / break / continue", "[parser]") {
     CHECK(stmt("return;") == "(return)");
     CHECK(stmt("return a + 1;") == "(return (+ a 1))");

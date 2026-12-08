@@ -619,6 +619,7 @@ enum class StmtKind : std::uint8_t {
     Return,
     Break,
     Continue,
+    Defer,
 };
 
 class Stmt {
@@ -802,6 +803,19 @@ public:
 
 private:
     Expr* value_;
+};
+
+// `defer body`。body（式文かブロック）を、囲むスコープを抜けるときに実行する。
+class DeferStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Defer;
+
+    DeferStmt(source::Span span, Stmt* body) : Stmt(kKind, span), body_(body) {}
+
+    [[nodiscard]] Stmt* body() const { return body_; }
+
+private:
+    Stmt* body_;
 };
 
 class BreakStmt final : public Stmt {

@@ -41,6 +41,7 @@ static_assert(std::is_trivially_destructible_v<IfStmt>);
 static_assert(std::is_trivially_destructible_v<LoopStmt>);
 static_assert(std::is_trivially_destructible_v<ReturnStmt>);
 static_assert(std::is_trivially_destructible_v<BreakStmt>);
+static_assert(std::is_trivially_destructible_v<DeferStmt>);
 static_assert(std::is_trivially_destructible_v<ContinueStmt>);
 static_assert(std::is_trivially_destructible_v<Function>);
 

@@ -31,6 +31,7 @@ add_executable(kirsch_unit_tests
     parser_test.cpp
     runtime_int_test.cpp
     runtime_int_wrapping_test.cpp
+    runtime_defer_test.cpp
     runtime_list_test.cpp
     runtime_panic_test.cpp
     runtime_string_test.cpp

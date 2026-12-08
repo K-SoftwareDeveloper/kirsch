@@ -308,6 +308,11 @@ constexpr std::array kCodes{
         .id = "E0335",
         .summary = "型を決められない",
     },
+    CodeInfo{
+        .code = Code::InvalidDefer,
+        .id = "E0336",
+        .summary = "defer の書き方が正しくない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）
