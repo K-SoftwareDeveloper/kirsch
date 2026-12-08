@@ -729,3 +729,137 @@ TEST_CASE("const 変数には再代入できない", "[sema][const]") {
     auto a = analyze(in_main("const int x = 1; x = 2;"));
     CHECK_THAT(a->rendered(), ContainsSubstring("const 変数 `x` は書き換えられない"));
 }
+
+// ---------------------------------------------------------------------------
+// struct
+// ---------------------------------------------------------------------------
+
+namespace {
+
+constexpr std::string_view kVec2 = R"(
+struct Vec2 {
+    f64 x = 0.0;
+    f64 y = 0.0;
+    static int count = 0;
+    f64 len2() const { return x * x + y * y; }
+    void scale(f64 s) { x *= s; this.y *= s; count++; }
+    static Vec2 zero() { return Vec2{}; }
+    Vec2 operator+(Vec2 o) const { return Vec2{x + o.x, y + o.y}; }
+    Vec2 operator*(f64 s) const { return Vec2{x * s, y * s}; }
+    Vec2 operator-() const { return Vec2{-x, -y}; }
+    bool operator==(Vec2 o) const { return x == o.x && y == o.y; }
+};
+)";
+
+std::string with_vec2(std::string_view body) {
+    return std::string{kVec2} + "void main() { " + std::string{body} + " }";
+}
+
+} // namespace
+
+TEST_CASE("struct のフィールドとメソッド", "[sema][struct]") {
+    analyze_ok(with_vec2("Vec2 v = Vec2{1.0, 2.0}; f64 a = v.x + v.len2(); v.scale(2.0);"
+                         "v.x = 3; Vec2 w = Vec2{y: 1}; Vec2 z = Vec2.zero(); int c = Vec2.count;"
+                         "Vec2.count = 3; Vec2 s = v + w * 2.0; Vec2 n = -v; bool e = v == w;"
+                         "v += w; Vec2 u; u = v;"));
+    const auto a = analyze(with_vec2("Vec2 v = Vec2{};"));
+    const sema::Struct& st = *a->analysis.structs().front();
+    CHECK(st.name() == "Vec2");
+    CHECK(st.fields().size() == 2);
+    CHECK(st.static_fields().size() == 1);
+    CHECK(st.methods().size() == 7);
+    CHECK(st.type().name() == "Vec2");
+    CHECK(st.type().as_struct() == &st);
+    CHECK(st.find_operator(ast::OverloadableOp::Sub, 0) != nullptr);
+    CHECK(st.find_operator(ast::OverloadableOp::Sub, 1) == nullptr);
+}
+
+TEST_CASE("struct のリテラル", "[sema][struct]") {
+    const std::string decl = "struct P { int x; int y = 5; } ";
+    const auto ok = [&](std::string_view body) {
+        analyze_ok(decl + "void main() { " + std::string{body} + " }");
+    };
+    const auto errs = [&](std::string_view body) {
+        return codes(decl + "void main() { " + std::string{body} + " }");
+    };
+    ok("P a = P{1}; P b = P{1, 2}; P c = P{x: 1}; P d = P{y: 2, x: 1};");
+    CHECK(errs("P a = P{};") == Codes{Code::InvalidStructLiteral});
+    CHECK(errs("P a = P{y: 1};") == Codes{Code::InvalidStructLiteral});
+    CHECK(errs("P a = P{1, 2, 3};") == Codes{Code::InvalidStructLiteral});
+    CHECK(errs("P a = P{x: 1, x: 2};") == Codes{Code::InvalidStructLiteral});
+    CHECK(errs("P a = P{1, y: 2};") == Codes{Code::InvalidStructLiteral});
+    CHECK(errs("P a = P{x: 1, z: 2};") == Codes{Code::NoSuchMember});
+    CHECK(errs("P a = P{x: true};") == Codes{Code::TypeMismatch});
+    CHECK(errs("P a = Q{x: 1};") == Codes{Code::UnknownType});
+}
+
+TEST_CASE("const メソッドと読み取り専用の値", "[sema][struct][const]") {
+    CHECK(codes(with_vec2("const Vec2 v = Vec2{}; v.scale(2.0);")) ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes(with_vec2("const Vec2 v = Vec2{}; v.x = 1;")) == Codes{Code::AssignToReadOnly});
+    analyze_ok(with_vec2("const Vec2 v = Vec2{}; f64 a = v.len2(); Vec2 w = v + v;"));
+    CHECK(codes(std::string{kVec2} + "void f(Vec2 p) { p.x = 1; } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes(std::string{kVec2} + "void f(Vec2 p) { p.scale(1.0); } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    // 一時的な値に対しては、書き換えるメソッドも呼べる
+    analyze_ok(with_vec2("Vec2.zero().scale(2.0);"));
+    CHECK(codes(with_vec2("Vec2.zero().x = 1;")) == Codes{Code::InvalidAssignmentTarget});
+
+    CHECK(codes("struct C { int n = 0; int get() const { n = 1; return n; } } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("struct C { int n = 0; void inc() { n++; } void f() const { inc(); } }"
+                "void main() {}") == Codes{Code::AssignToReadOnly});
+    CHECK(codes("struct C { int n = 0; void f() const { this.n = 1; } } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    // static フィールドは const メソッドの中でも書き換えられる
+    analyze_ok("struct C { static int k = 0; void f() const { k = 1; } } void main() {}");
+}
+
+TEST_CASE("static メンバ", "[sema][struct]") {
+    CHECK(codes(with_vec2("f64 a = Vec2.x;")) == Codes{Code::StaticMemberMismatch});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; int c = v.count;")) ==
+          Codes{Code::StaticMemberMismatch});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; Vec2 z = v.zero();")) ==
+          Codes{Code::StaticMemberMismatch});
+    CHECK(codes(with_vec2("Vec2.scale(1.0);")) == Codes{Code::StaticMemberMismatch});
+    CHECK(codes("struct C { int n = 0; static void f() { n = 1; } } void main() {}") ==
+          Codes{Code::ThisOutsideMethod});
+    CHECK(codes("struct C { static void f() { C c = this; } } void main() {}") ==
+          Codes{Code::ThisOutsideMethod});
+    CHECK(codes("void main() { int x = this; }") == Codes{Code::ThisOutsideMethod});
+    CHECK(codes("struct C { static int k; } void main() {}") ==
+          Codes{Code::MissingStaticInitializer});
+}
+
+TEST_CASE("struct の宣言のエラー", "[sema][struct]") {
+    CHECK(codes("struct A { B b; } struct B { A a; } void main() {}") ==
+          Codes{Code::RecursiveStruct});
+    CHECK(codes("struct A { int x; int x; } void main() {}") == Codes{Code::DuplicateDefinition});
+    CHECK(codes("struct A { int x; void x() {} } void main() {}") ==
+          Codes{Code::DuplicateDefinition});
+    CHECK(codes("struct A {} struct A {} void main() {}") == Codes{Code::DuplicateDefinition});
+    CHECK(codes("struct A { int operator+(A a, A b) const { return 1; } } void main() {}") ==
+          Codes{Code::InvalidOperatorDecl});
+    CHECK(codes("struct A { int operator<(A a) const { return 1; } } void main() {}") ==
+          Codes{Code::InvalidOperatorDecl});
+    CHECK(codes("struct A { static A operator+(A a) { return a; } } void main() {}") ==
+          Codes{Code::InvalidOperatorDecl});
+    CHECK(codes("int f() const { return 1; } void main() {}") == Codes{Code::InvalidModifier});
+    CHECK(codes("struct A { int x = true; } void main() {}") == Codes{Code::TypeMismatch});
+    CHECK(codes("struct A { void x; } void main() {}") == Codes{Code::InvalidVoidType});
+}
+
+TEST_CASE("struct の値の使い方のエラー", "[sema][struct]") {
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; f64 a = v.z;")) == Codes{Code::NoSuchMember});
+    CHECK(codes(with_vec2("int a = 1; int b = a.x;")) == Codes{Code::NoSuchMember});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; f64 a = v.len2;")) == Codes{Code::FunctionAsValue});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; v.x();")) == Codes{Code::NotCallable});
+    CHECK(codes(with_vec2("Vec2 v = Vec2(1.0, 2.0);")) == Codes{Code::NotCallable});
+    CHECK(codes(with_vec2("Vec2 v = Vec2;")) == Codes{Code::TypeAsValue});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; Vec2 w = v - v;")) == Codes{Code::InvalidOperandType});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; bool b = v < v;")) == Codes{Code::InvalidOperandType});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; Vec2 w = v + 1.0;")) == Codes{Code::TypeMismatch});
+    CHECK(codes(with_vec2("Vec2 v = Vec2{}; println(v);")) == Codes{Code::InvalidOperandType});
+    CHECK(codes(with_vec2("Vec2 v; f64 a = v.x;")) == Codes{Code::UninitializedVariable});
+}

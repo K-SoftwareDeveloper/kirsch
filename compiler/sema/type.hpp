@@ -2,9 +2,10 @@
 
 // 意味解析で使う型の表現。
 //
-// 今は組み込みの数値型・bool・char・void と、println に渡す文字列リテラルだけを表す。
-// どの型も種類（TypeKind）だけで決まるので、Type は TypeKind を包んだ小さな値として持ち回る。
-// struct などの利用者が定義する型（M2〜）を足すときに、中身を変える。
+// Type は種類（TypeKind）と、種類だけでは決まらない型の情報（TypeNode）へのポインタの組で、
+// 小さな値として持ち回る。組み込み型は TypeNode を持たない。struct などの型は TypeNode を
+// 持ち、TypeNode は意味解析の結果（sema::Analysis）が持つ。そのため、そうした型は Analysis が
+// 生きている間だけ使える。同じ型の TypeNode は 1 つだけ作るので、ポインタを比べれば型を比べられる。
 //
 // `int` / `uint` は別名で、それぞれ i32 / u32 と同じ型になる（docs/spec.md §4.1）。
 // isize / usize は対象プラットフォーム（今は Linux x86_64 だけ。docs/tech-stack.md §6）に
@@ -14,9 +15,13 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace kirsch::sema {
+
+class Struct;
+struct TypeNode;
 
 enum class TypeKind : std::uint8_t {
     // 型が決められなかった式（エラーは報告済み）。同じ原因でエラーを重ねて出さないために使う。
@@ -37,6 +42,8 @@ enum class TypeKind : std::uint8_t {
     F64,
     // Unicode スカラ値（32 ビット）。
     Char,
+    // ソースに書かれた struct。TypeNode::struct_decl が指す。
+    Struct,
     // 文字列リテラルの型。M1 では変数や引数の型には書けず、println に渡すことしかできない
     // （COW の string 型は M2 で入る）。
     String,
@@ -48,7 +55,12 @@ public:
     // NOLINTNEXTLINE(cppcoreguidelines-explicit-constructor,misc-explicit-constructor)
     constexpr Type(TypeKind kind) : kind_(kind) {}
 
+    // TypeNode を持つ型（struct など）。node は Analysis が持つもの。
+    constexpr Type(TypeKind kind, const TypeNode* node) : kind_(kind), node_(node) {}
+
     [[nodiscard]] constexpr TypeKind kind() const { return kind_; }
+
+    [[nodiscard]] constexpr const TypeNode* node() const { return node_; }
 
     [[nodiscard]] constexpr bool is_error() const { return kind_ == TypeKind::Error; }
 
@@ -71,6 +83,11 @@ public:
 
     [[nodiscard]] constexpr bool is_char() const { return kind_ == TypeKind::Char; }
 
+    [[nodiscard]] constexpr bool is_struct() const { return kind_ == TypeKind::Struct; }
+
+    // struct の型なら、その struct。そうでなければ nullptr。
+    [[nodiscard]] const Struct* as_struct() const;
+
     // 整数型のビット数。整数型でなければ 0。
     [[nodiscard]] unsigned bit_width() const;
 
@@ -84,7 +101,20 @@ public:
 
 private:
     TypeKind kind_;
+    const TypeNode* node_ = nullptr;
 };
+
+// 種類だけでは決まらない型の情報。
+struct TypeNode {
+    // 表示用の名前。
+    std::string name;
+    // TypeKind::Struct のとき、その struct。
+    const Struct* struct_decl = nullptr;
+};
+
+inline const Struct* Type::as_struct() const {
+    return kind_ == TypeKind::Struct && node_ != nullptr ? node_->struct_decl : nullptr;
+}
 
 // 型の名前（`int`, `i64`, `f64`, `bool`, `char`, `void` など）から組み込み型を引く。
 // 組み込み型の名前でなければ nullopt。まだ対応していない組み込み型（string）も nullopt。

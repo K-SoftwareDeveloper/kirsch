@@ -168,6 +168,37 @@ std::optional<ast::UnaryOp> prefix_op(TokenKind kind) {
     }
 }
 
+// `operator` の後ろに書ける演算子。
+std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
+    using ast::OverloadableOp;
+    switch (kind) {
+        case TokenKind::Plus:
+            return OverloadableOp::Add;
+        case TokenKind::Minus:
+            return OverloadableOp::Sub;
+        case TokenKind::Star:
+            return OverloadableOp::Mul;
+        case TokenKind::Slash:
+            return OverloadableOp::Div;
+        case TokenKind::Percent:
+            return OverloadableOp::Rem;
+        case TokenKind::EqualEqual:
+            return OverloadableOp::Eq;
+        case TokenKind::BangEqual:
+            return OverloadableOp::Ne;
+        case TokenKind::Less:
+            return OverloadableOp::Lt;
+        case TokenKind::LessEqual:
+            return OverloadableOp::Le;
+        case TokenKind::Greater:
+            return OverloadableOp::Gt;
+        case TokenKind::GreaterEqual:
+            return OverloadableOp::Ge;
+        default:
+            return std::nullopt;
+    }
+}
+
 // 仕様（docs/spec.md）にはあるが、まだ構文解析が対応していない予約語。
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
@@ -192,10 +223,7 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwRef:
         case TokenKind::KwSelf:
         case TokenKind::KwShared:
-        case TokenKind::KwStatic:
-        case TokenKind::KwStruct:
         case TokenKind::KwSuper:
-        case TokenKind::KwThis:
         case TokenKind::KwUnique:
         case TokenKind::KwUnsafe:
         case TokenKind::KwVirtual:
@@ -242,6 +270,10 @@ public:
     ast::File parse_file() {
         std::vector<ast::Decl*> decls;
         while (!at(TokenKind::Eof)) {
+            if (at(TokenKind::KwStruct)) {
+                decls.push_back(parse_struct());
+                continue;
+            }
             if (looks_like_function_start()) {
                 decls.push_back(parse_function());
                 continue;
@@ -250,10 +282,9 @@ public:
                 if (is_unsupported_keyword(peek().kind)) {
                     report_unsupported_keyword();
                 } else {
-                    report(
-                        Diagnostic::error(Code::ExpectedDeclaration, expected_message("関数の宣言"))
-                            .primary(peek().span)
-                            .note("ファイルのトップレベルに書けるのは関数の宣言だけ"));
+                    report(Diagnostic::error(Code::ExpectedDeclaration, expected_message("宣言"))
+                               .primary(peek().span)
+                               .note("ファイルのトップレベルに書けるのは関数と struct の宣言だけ"));
                 }
             }
             advance();
@@ -500,11 +531,11 @@ private:
         }
     }
 
-    // 次の関数宣言らしいところ（`{ ... }` の外にある `型 名前 (`）まで読み飛ばす。
+    // 次の宣言らしいところ（`{ ... }` の外にある `型 名前 (` か `struct`）まで読み飛ばす。
     void skip_to_decl_boundary() {
         std::size_t depth = 0;
         while (!at(TokenKind::Eof)) {
-            if (depth == 0 && looks_like_function_start()) {
+            if (depth == 0 && (looks_like_function_start() || at(TokenKind::KwStruct))) {
                 return;
             }
             if (at(TokenKind::LBrace)) {
@@ -540,13 +571,19 @@ private:
 
     // `型 名前 ( 引数, ... ) { ... }`。looks_like_function_start() のときに呼ぶ。
     // 本体の `{` がなければ、本体を空とみなして次の宣言まで読み飛ばす。
-    ast::Decl* parse_function() {
+    ast::FunctionDecl* parse_function() {
         const std::uint32_t begin = peek().span.begin;
         ast::TypeExpr* return_type = parse_type();
         const ast::Identifier name = identifier(advance());
+        return parse_function_rest(begin, return_type, name, {});
+    }
 
+    // 関数の名前の後ろ（`(` から本体の終わりまで）。今のトークンは `(`。
+    // 引数の後ろの `const` も読む（メソッドでないのに書いたときのエラーは意味解析で報告する）。
+    ast::FunctionDecl* parse_function_rest(std::uint32_t begin, ast::TypeExpr* return_type,
+                                           ast::Identifier name, ast::FunctionModifiers modifiers) {
         const Span open = peek().span;
-        advance(); // `(`（looks_like_function_start() で確認済み）
+        advance(); // `(`（呼び出し側で確認済み）
 
         std::vector<ast::Param> params;
         if (!at(TokenKind::RParen)) {
@@ -555,6 +592,9 @@ private:
             } while (eat(TokenKind::Comma));
         }
         expect_closing(TokenKind::RParen, open);
+        if (eat(TokenKind::KwConst)) {
+            modifiers.is_const = true;
+        }
 
         ast::BlockStmt* body = nullptr;
         if (at(TokenKind::LBrace)) {
@@ -573,10 +613,144 @@ private:
             }
             // 本体は空とみなし、次の宣言まで読み飛ばす
             body = arena_.make<ast::BlockStmt>(after_prev(), std::span<ast::Stmt*>{});
-            skip_to_decl_boundary();
+            if (in_struct_) {
+                skip_to_member_boundary();
+            } else {
+                skip_to_decl_boundary();
+            }
         }
         return arena_.make<ast::FunctionDecl>(span_from(begin), return_type, name,
-                                              arena_.copy(params), body);
+                                              arena_.copy(params), body, modifiers);
+    }
+
+    // `struct 名前 { メンバ... }`。最後の `;` は省略できる。
+    ast::Decl* parse_struct() {
+        const std::uint32_t begin = advance().span.begin; // `struct`
+        ast::Identifier name{.name = {}, .span = after_prev()};
+        if (at(TokenKind::Identifier)) {
+            name = identifier(advance());
+        } else if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("struct の名前"))
+                       .primary(peek().span));
+        }
+
+        std::vector<ast::FieldDecl> fields;
+        std::vector<ast::FunctionDecl*> methods;
+        const Span open = peek().span;
+        if (!eat(TokenKind::LBrace)) {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
+                           .primary(peek().span, "ここに struct の本体 `{ ... }` が必要"));
+            }
+            skip_to_decl_boundary();
+            return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
+                                                arena_.copy(methods));
+        }
+
+        in_struct_ = true;
+        while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
+            const std::size_t start = pos_;
+            parse_member(fields, methods);
+            if (pos_ == start) {
+                advance(); // 必ず先に進む
+            }
+        }
+        in_struct_ = false;
+        expect_closing(TokenKind::RBrace, open);
+        eat(TokenKind::Semicolon);
+        return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
+                                            arena_.copy(methods));
+    }
+
+    // struct のメンバを 1 つ読む。
+    //   フィールド    `[static] 型 名前 [= 式];`
+    //   メソッド      `[static] 型 名前(引数...) [const] { ... }`
+    //   演算子        `型 operator+(引数...) [const] { ... }`
+    void parse_member(std::vector<ast::FieldDecl>& fields,
+                      std::vector<ast::FunctionDecl*>& methods) {
+        const std::uint32_t begin = peek().span.begin;
+        const bool is_static = eat(TokenKind::KwStatic);
+        ast::TypeExpr* type = parse_type();
+        if (ast::isa<ast::ErrorTypeExpr>(*type)) {
+            skip_to_member_boundary();
+            return;
+        }
+
+        if (at(TokenKind::Identifier) && text(peek()) == "operator") {
+            if (const std::optional<ast::OverloadableOp> op = overloadable_op(peek(1).kind);
+                op && peek(2).is(TokenKind::LParen)) {
+                const Token& kw = advance();
+                const Token& op_token = advance();
+                const ast::Identifier name{
+                    .name = text_of(span(kw.span.begin, op_token.span.end)),
+                    .span = span(kw.span.begin, op_token.span.end),
+                };
+                methods.push_back(parse_function_rest(begin, type, name,
+                                                      {
+                                                          .is_static = is_static,
+                                                          .is_const = false,
+                                                          .op = op,
+                                                      }));
+                return;
+            }
+        }
+        if (!at(TokenKind::Identifier)) {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken,
+                                         expected_message("フィールドかメソッドの名前"))
+                           .primary(peek().span));
+            }
+            skip_to_member_boundary();
+            return;
+        }
+        const ast::Identifier name = identifier(advance());
+        if (at(TokenKind::LParen)) {
+            methods.push_back(parse_function_rest(
+                begin, type, name,
+                {.is_static = is_static, .is_const = false, .op = std::nullopt}));
+            return;
+        }
+        ast::Expr* default_value = nullptr;
+        if (eat(TokenKind::Equal)) {
+            default_value = parse_expr();
+        }
+        if (!expect_semicolon()) {
+            skip_to_member_boundary();
+        }
+        fields.push_back({
+            .is_static = is_static,
+            .type = type,
+            .name = name,
+            .default_value = default_value,
+            .span = span_from(begin),
+        });
+    }
+
+    // struct のメンバの区切りまで読み飛ばす。`;` は読んでやめ、`}` は読まずにやめる。
+    // 途中の `{ ... }` は中身ごと読み飛ばす。
+    void skip_to_member_boundary() {
+        std::size_t depth = 0;
+        while (!at(TokenKind::Eof)) {
+            if (depth == 0) {
+                if (at(TokenKind::RBrace)) {
+                    return;
+                }
+                if (at(TokenKind::Semicolon)) {
+                    advance();
+                    return;
+                }
+            }
+            if (at(TokenKind::LBrace)) {
+                ++depth;
+            } else if (at(TokenKind::RBrace)) {
+                --depth;
+                if (depth == 0) {
+                    advance();
+                    return;
+                }
+            }
+            advance();
+        }
     }
 
     // 関数の引数 `型 名前`。名前を読めなければ name.name は空にする（エラーは報告済み）。
@@ -756,7 +930,9 @@ private:
                        .primary(peek().span)
                        .help(std::format("`{}` の条件は `(` と `)` で囲む", text(kw))));
         }
+        const bool saved = std::exchange(allow_struct_literal_, has_paren);
         ast::Expr* cond = parse_expr();
+        allow_struct_literal_ = saved;
         if (has_paren) {
             expect_closing(TokenKind::RParen, open);
         }
@@ -846,6 +1022,18 @@ private:
                 lhs = parse_call(lhs);
                 continue;
             }
+            if (t.is(TokenKind::Dot)) {
+                advance();
+                ast::Identifier member{.name = {}, .span = after_prev()};
+                if (at(TokenKind::Identifier)) {
+                    member = identifier(advance());
+                } else if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedToken, expected_message("メンバの名前"))
+                               .primary(peek().span));
+                }
+                lhs = arena_.make<ast::MemberExpr>(span_from(lhs->span().begin), lhs, member);
+                continue;
+            }
             if (t.is(TokenKind::PlusPlus) || t.is(TokenKind::MinusMinus)) {
                 advance();
                 const auto op =
@@ -903,11 +1091,19 @@ private:
                 advance();
                 return arena_.make<ast::BoolLiteralExpr>(t.span, t.is(TokenKind::KwTrue));
             case TokenKind::Identifier:
+                if (allow_struct_literal_ && peek(1).is(TokenKind::LBrace)) {
+                    return parse_struct_literal();
+                }
                 advance();
                 return arena_.make<ast::NameExpr>(identifier(t));
+            case TokenKind::KwThis:
+                advance();
+                return arena_.make<ast::ThisExpr>(t.span);
             case TokenKind::LParen: {
                 advance();
+                const bool saved = std::exchange(allow_struct_literal_, true);
                 ast::Expr* inner = parse_expr();
+                allow_struct_literal_ = saved;
                 expect_closing(TokenKind::RParen, t.span);
                 return arena_.make<ast::ParenExpr>(span_from(t.span.begin), inner);
             }
@@ -930,15 +1126,40 @@ private:
         return arena_.make<ast::ErrorExpr>(after_prev());
     }
 
+    // `型名 { 値, ... }` / `型名 { 名前: 値, ... }`。今のトークンは型名。最後の `,` は書いてよい。
+    ast::Expr* parse_struct_literal() {
+        const ast::Identifier type_name = identifier(advance());
+        const Span open = advance().span; // `{`
+        const bool saved = std::exchange(allow_struct_literal_, true);
+        std::vector<ast::FieldInit> inits;
+        while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
+            ast::Identifier name{.name = {}, .span = {}};
+            if (at(TokenKind::Identifier) && peek(1).is(TokenKind::Colon)) {
+                name = identifier(advance());
+                advance(); // `:`
+            }
+            inits.push_back({.name = name, .value = parse_expr()});
+            if (!eat(TokenKind::Comma)) {
+                break;
+            }
+        }
+        allow_struct_literal_ = saved;
+        expect_closing(TokenKind::RBrace, open);
+        return arena_.make<ast::StructLiteralExpr>(span_from(type_name.span.begin), type_name,
+                                                   arena_.copy(inits));
+    }
+
     // `callee(args...)`。今のトークンは `(`。
     ast::Expr* parse_call(ast::Expr* callee) {
         const Span open = advance().span;
+        const bool saved = std::exchange(allow_struct_literal_, true);
         std::vector<ast::Expr*> args;
         if (!at(TokenKind::RParen)) {
             do {
                 args.push_back(parse_expr());
             } while (eat(TokenKind::Comma));
         }
+        allow_struct_literal_ = saved;
         expect_closing(TokenKind::RParen, open);
         return arena_.make<ast::CallExpr>(span_from(callee->span().begin), callee,
                                           arena_.copy(args));
@@ -952,6 +1173,11 @@ private:
     diag::DiagnosticEngine& diagnostics_;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::size_t pos_ = 0;
+    // struct の本体を読んでいる間 true（エラーから回復するときの読み飛ばし方を変える）。
+    bool in_struct_ = false;
+    // false の間は `名前 {` を struct のリテラルとして読まない（`(` のない `if x {` の `{` を
+    // 本体として読むため）。
+    bool allow_struct_literal_ = true;
     // 最後に構文のエラーを報告したトークンの位置。
     std::size_t last_error_pos_ = std::numeric_limits<std::size_t>::max();
 };

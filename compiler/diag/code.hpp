@@ -50,26 +50,35 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     UnsupportedSyntax,   // E0204
 
     // 意味解析
-    UndefinedName,           // E0300
-    DuplicateDefinition,     // E0301
-    UnknownType,             // E0302
-    TypeMismatch,            // E0303
-    InvalidOperandType,      // E0304
-    IntegerOutOfRange,       // E0305
-    NotCallable,             // E0306
-    ArgumentCountMismatch,   // E0307
-    InvalidAssignmentTarget, // E0308
-    AssignToReadOnly,        // E0309
-    UninitializedVariable,   // E0310
-    MissingReturn,           // E0311
-    InvalidReturn,           // E0312
-    JumpOutsideLoop,         // E0313
-    InvalidVoidType,         // E0314
-    FunctionAsValue,         // E0315
-    UnsupportedFeature,      // E0316
-    InvalidConversion,       // E0317
-    FloatOutOfRange,         // E0318
-    ConstWithoutInitializer, // E0319
+    UndefinedName,            // E0300
+    DuplicateDefinition,      // E0301
+    UnknownType,              // E0302
+    TypeMismatch,             // E0303
+    InvalidOperandType,       // E0304
+    IntegerOutOfRange,        // E0305
+    NotCallable,              // E0306
+    ArgumentCountMismatch,    // E0307
+    InvalidAssignmentTarget,  // E0308
+    AssignToReadOnly,         // E0309
+    UninitializedVariable,    // E0310
+    MissingReturn,            // E0311
+    InvalidReturn,            // E0312
+    JumpOutsideLoop,          // E0313
+    InvalidVoidType,          // E0314
+    FunctionAsValue,          // E0315
+    UnsupportedFeature,       // E0316
+    InvalidConversion,        // E0317
+    FloatOutOfRange,          // E0318
+    ConstWithoutInitializer,  // E0319
+    MissingStaticInitializer, // E0320
+    TypeAsValue,              // E0321
+    NoSuchMember,             // E0322
+    ThisOutsideMethod,        // E0323
+    InvalidStructLiteral,     // E0324
+    InvalidModifier,          // E0325
+    RecursiveStruct,          // E0326
+    StaticMemberMismatch,     // E0327
+    InvalidOperatorDecl,      // E0328
 };
 
 struct CodeInfo {

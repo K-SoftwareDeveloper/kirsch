@@ -31,12 +31,43 @@ public:
     }
 
     void decl(const Decl& d) {
-        // DeclKind が増えたら switch にする
-        const auto* fn = dyn_cast<FunctionDecl>(&d);
-        if (fn == nullptr) {
-            std::abort();
+        if (const auto* st = dyn_cast<StructDecl>(&d)) {
+            struct_decl(*st);
+            return;
         }
+        function(*cast<FunctionDecl>(&d));
+    }
+
+    void struct_decl(const StructDecl& st) {
+        out_ += "(struct ";
+        out_ += st.name().name;
+        indented([&] {
+            for (const FieldDecl& f : st.fields()) {
+                newline();
+                out_ += f.is_static ? "(static-field " : "(field ";
+                type(*f.type);
+                out_ += ' ';
+                out_ += f.name.name;
+                if (f.default_value != nullptr) {
+                    out_ += ' ';
+                    expr(*f.default_value);
+                }
+                out_ += ')';
+            }
+            for (const FunctionDecl* m : st.methods()) {
+                newline();
+                function(*m);
+            }
+        });
+        out_ += ')';
+    }
+
+    void function(const FunctionDecl& fn_ref) {
+        const FunctionDecl* fn = &fn_ref;
         out_ += "(fn ";
+        if (fn->is_static()) {
+            out_ += "static ";
+        }
         type(*fn->return_type());
         out_ += ' ';
         out_ += fn->name().name;
@@ -54,6 +85,9 @@ public:
             out_ += ')';
         }
         out_ += ')';
+        if (fn->is_const()) {
+            out_ += " const";
+        }
         child_stmt(fn->body());
         out_ += ')';
     }
@@ -172,6 +206,33 @@ public:
             case ExprKind::Name:
                 out_ += cast<NameExpr>(&e)->name().name;
                 return;
+            case ExprKind::Member: {
+                const auto& m = *cast<MemberExpr>(&e);
+                out_ += "(. ";
+                expr(*m.object());
+                out_ += ' ';
+                out_ += m.member().name;
+                out_ += ')';
+                return;
+            }
+            case ExprKind::This:
+                out_ += "this";
+                return;
+            case ExprKind::StructLiteral: {
+                const auto& lit = *cast<StructLiteralExpr>(&e);
+                out_ += "(new ";
+                out_ += lit.type_name().name;
+                for (const FieldInit& init : lit.inits()) {
+                    out_ += ' ';
+                    if (!init.name.name.empty()) {
+                        out_ += init.name.name;
+                        out_ += ": ";
+                    }
+                    expr(*init.value);
+                }
+                out_ += ')';
+                return;
+            }
             case ExprKind::Paren:
                 out_ += "(paren ";
                 expr(*cast<ParenExpr>(&e)->inner());

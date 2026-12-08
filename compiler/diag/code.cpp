@@ -223,6 +223,51 @@ constexpr std::array kCodes{
         .id = "E0319",
         .summary = "const 変数に初期値がない",
     },
+    CodeInfo{
+        .code = Code::MissingStaticInitializer,
+        .id = "E0320",
+        .summary = "static フィールドに初期値がない",
+    },
+    CodeInfo{
+        .code = Code::TypeAsValue,
+        .id = "E0321",
+        .summary = "型を値として使っている",
+    },
+    CodeInfo{
+        .code = Code::NoSuchMember,
+        .id = "E0322",
+        .summary = "その名前のメンバがない",
+    },
+    CodeInfo{
+        .code = Code::ThisOutsideMethod,
+        .id = "E0323",
+        .summary = "メソッドの外で this やフィールドを使っている",
+    },
+    CodeInfo{
+        .code = Code::InvalidStructLiteral,
+        .id = "E0324",
+        .summary = "struct のリテラルが正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidModifier,
+        .id = "E0325",
+        .summary = "その宣言には付けられない修飾子がある",
+    },
+    CodeInfo{
+        .code = Code::RecursiveStruct,
+        .id = "E0326",
+        .summary = "struct が自分自身を値として含んでいる",
+    },
+    CodeInfo{
+        .code = Code::StaticMemberMismatch,
+        .id = "E0327",
+        .summary = "static メンバとインスタンスのメンバの使い方を取り違えている",
+    },
+    CodeInfo{
+        .code = Code::InvalidOperatorDecl,
+        .id = "E0328",
+        .summary = "演算子オーバーロードの宣言が正しくない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

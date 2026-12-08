@@ -26,6 +26,7 @@
 #include <concepts>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -137,6 +138,9 @@ enum class ExprKind : std::uint8_t {
     Binary,
     Assign,
     Call,
+    Member,
+    This,
+    StructLiteral,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -394,6 +398,58 @@ private:
     std::span<Expr*> args_;
 };
 
+// メンバの参照 `a.b`（フィールド、メソッド、`Vec2.zero` のような static メンバ）。
+// 何を指すかは意味解析で決める。
+class MemberExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Member;
+
+    MemberExpr(source::Span span, Expr* object, Identifier member)
+        : Expr(kKind, span), object_(object), member_(member) {}
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    // 構文エラーで名前を読めなかったときは member().name が空（エラーは報告済み）。
+    [[nodiscard]] const Identifier& member() const { return member_; }
+
+private:
+    Expr* object_;
+    Identifier member_;
+};
+
+// `this`（メソッドの中で、メソッドを呼んだ値を指す）。
+class ThisExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::This;
+
+    explicit ThisExpr(source::Span span) : Expr(kKind, span) {}
+};
+
+// struct のリテラルの 1 つのフィールドの値。名前付き（`y: 1.0`）なら name が空でない。
+struct FieldInit {
+    Identifier name;
+    Expr* value = nullptr;
+};
+
+// struct のリテラル `Vec2{3.0, 4.0}` / `Vec2{y: 1.0}`。
+class StructLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::StructLiteral;
+
+    // inits は Arena に置いたものであること。
+    StructLiteralExpr(source::Span span, Identifier type_name, std::span<FieldInit> inits)
+        : Expr(kKind, span), type_name_(type_name), inits_(inits) {}
+
+    [[nodiscard]] const Identifier& type_name() const { return type_name_; }
+
+    // 書かれた順。
+    [[nodiscard]] std::span<const FieldInit> inits() const { return inits_; }
+
+private:
+    Identifier type_name_;
+    std::span<FieldInit> inits_;
+};
+
 class ErrorExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Error;
@@ -581,6 +637,7 @@ public:
 
 enum class DeclKind : std::uint8_t {
     Function,
+    Struct,
 };
 
 class Decl {
@@ -606,15 +663,50 @@ struct Param {
     source::Span span;
 };
 
-// 関数の宣言 `int add(int a, int b) { ... }`。
+// 演算子オーバーロードで定義できる演算子（`Vec2 operator+(Vec2 o) const`）。
+// `-` は引数がなければ単項の符号反転、1 つあれば二項の減算。
+enum class OverloadableOp : std::uint8_t {
+    Add, // +
+    Sub, // -
+    Mul, // *
+    Div, // /
+    Rem, // %
+    Eq,  // ==
+    Ne,  // !=
+    Lt,  // <
+    Le,  // <=
+    Gt,  // >
+    Ge,  // >=
+};
+
+[[nodiscard]] std::string_view op_spelling(OverloadableOp op);
+
+// メソッドに付く修飾。トップレベルの関数ではすべて false / なし。
+struct FunctionModifiers {
+    // `static`（struct の static メソッド）。
+    bool is_static = false;
+    // 引数の後ろの `const`（自身を書き換えないメソッド）。
+    bool is_const = false;
+    // 演算子オーバーロード（`operator+`）なら、その演算子。
+    std::optional<OverloadableOp> op;
+};
+
+// 関数の宣言 `int add(int a, int b) { ... }`。struct のメソッドもこれで表す。
 class FunctionDecl final : public Decl {
 public:
     static constexpr DeclKind kKind = DeclKind::Function;
 
     // params は Arena に置いたものであること。
     FunctionDecl(source::Span span, TypeExpr* return_type, Identifier name, std::span<Param> params,
-                 BlockStmt* body)
-        : Decl(kKind, span), return_type_(return_type), name_(name), params_(params), body_(body) {}
+                 BlockStmt* body, FunctionModifiers modifiers = {})
+        : Decl(kKind, span), return_type_(return_type), name_(name), params_(params), body_(body),
+          modifiers_(modifiers) {}
+
+    [[nodiscard]] const FunctionModifiers& modifiers() const { return modifiers_; }
+
+    [[nodiscard]] bool is_static() const { return modifiers_.is_static; }
+
+    [[nodiscard]] bool is_const() const { return modifiers_.is_const; }
 
     [[nodiscard]] TypeExpr* return_type() const { return return_type_; }
 
@@ -629,6 +721,42 @@ private:
     Identifier name_;
     std::span<Param> params_;
     BlockStmt* body_;
+    FunctionModifiers modifiers_;
+};
+
+// struct のフィールド `float x = 0.0;` / `static int count = 0;`。
+struct FieldDecl {
+    bool is_static = false;
+    TypeExpr* type = nullptr;
+    // 構文エラーで名前を読めなかったときは name.name が空（エラーは報告済み）。
+    Identifier name;
+    // デフォルト値。なければ nullptr。
+    Expr* default_value = nullptr;
+    source::Span span;
+};
+
+// struct の宣言 `struct Vec2 { ... };`。
+class StructDecl final : public Decl {
+public:
+    static constexpr DeclKind kKind = DeclKind::Struct;
+
+    // fields と methods は Arena に置いたものであること。
+    StructDecl(source::Span span, Identifier name, std::span<FieldDecl> fields,
+               std::span<FunctionDecl*> methods)
+        : Decl(kKind, span), name_(name), fields_(fields), methods_(methods) {}
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    // フィールド（static のものも含む。書かれた順）。
+    [[nodiscard]] std::span<const FieldDecl> fields() const { return fields_; }
+
+    // メソッド（static のもの、演算子も含む。書かれた順）。
+    [[nodiscard]] std::span<FunctionDecl* const> methods() const { return methods_; }
+
+private:
+    Identifier name_;
+    std::span<FieldDecl> fields_;
+    std::span<FunctionDecl*> methods_;
 };
 
 // ---------------------------------------------------------------------------

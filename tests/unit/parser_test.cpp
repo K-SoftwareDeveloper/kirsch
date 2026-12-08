@@ -492,7 +492,7 @@ TEST_CASE("トップレベルの宣言でないものは読み飛ばす", "[pars
                    "} }\n"
                    "int g() { return 1; }\n");
     CHECK(p->codes() == std::vector{Code::ExpectedDeclaration, Code::ExpectedDeclaration});
-    CHECK(p->diags.diagnostics().at(0).message == "関数の宣言が必要なところに整数リテラルがある");
+    CHECK(p->diags.diagnostics().at(0).message == "宣言が必要なところに整数リテラルがある");
     REQUIRE(p->file.decls.size() == 2);
     CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 0))->name().name == "main");
     CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 1))->name().name == "g");
@@ -502,13 +502,6 @@ TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
     SECTION("auto の変数") {
         auto p = parse("void f() { auto y = 2; z; }");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
-    }
-    SECTION("struct の宣言") {
-        auto p = parse("struct Vec2 { int x; int y; };\n"
-                       "void main() {}\n");
-        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
-        REQUIRE(p->file.decls.size() == 1);
-        CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 0))->name().name == "main");
     }
     SECTION("`=>` の関数") {
         auto p = parse("int sq(int x) => x * x;\n"
@@ -616,4 +609,64 @@ TEST_CASE("const の変数", "[parser]") {
 
     auto q = parse("void f() { const = 1; }");
     CHECK(q->codes() == std::vector{Code::ExpectedType});
+}
+
+TEST_CASE("struct の宣言", "[parser][struct]") {
+    auto p = parse("struct Vec2 {\n"
+                   "    f64 x = 0.0;\n"
+                   "    f64 y;\n"
+                   "    static int count = 0;\n"
+                   "    f64 len() const { return x; }\n"
+                   "    static Vec2 zero() { return Vec2{}; }\n"
+                   "    Vec2 operator+(Vec2 o) const { return o; }\n"
+                   "    Vec2 operator-() const { return this; }\n"
+                   "};\n"
+                   "struct Empty {}\n"
+                   "void main() {}\n");
+    CHECK(p->codes().empty());
+    REQUIRE(p->file.decls.size() == 3);
+    const auto* st = ast::cast<ast::StructDecl>(nth(p->file.decls, 0));
+    CHECK(st->name().name == "Vec2");
+    CHECK(st->fields().size() == 3);
+    CHECK(st->methods().size() == 4);
+    CHECK(ast::dump(*st) == "(struct Vec2\n"
+                            "  (field f64 x 0.0)\n"
+                            "  (field f64 y)\n"
+                            "  (static-field int count 0)\n"
+                            "  (fn f64 len () const\n"
+                            "    (block\n"
+                            "      (return x)))\n"
+                            "  (fn static Vec2 zero ()\n"
+                            "    (block\n"
+                            "      (return (new Vec2))))\n"
+                            "  (fn Vec2 operator+ ((Vec2 o)) const\n"
+                            "    (block\n"
+                            "      (return o)))\n"
+                            "  (fn Vec2 operator- () const\n"
+                            "    (block\n"
+                            "      (return this))))");
+    const auto* plus = nth(st->methods(), 2);
+    CHECK(plus->modifiers().op == ast::OverloadableOp::Add);
+    CHECK(nth(st->methods(), 0)->is_const());
+    CHECK(nth(st->methods(), 1)->is_static());
+}
+
+TEST_CASE("メンバの参照と struct のリテラル", "[parser][struct]") {
+    CHECK(expr("a.b.c") == "(. (. a b) c)");
+    CHECK(expr("v.len() + 1") == "(+ (call (. v len)) 1)");
+    CHECK(expr("Vec2{1, 2}") == "(new Vec2 1 2)");
+    CHECK(expr("Vec2{y: 1.5, x: 2,}") == "(new Vec2 y: 1.5 x: 2)");
+    CHECK(expr("Vec2{}.len()") == "(call (. (new Vec2) len))");
+    CHECK(expr("f(Vec2{x: 1})") == "(call f (new Vec2 x: 1))");
+    // `(` のない条件の後ろの `{` は本体として読む
+    auto p = parse("void f() { if x { return; } }");
+    CHECK(p->codes() == std::vector{Code::ExpectedToken});
+    CHECK(ast::dump(p->body_stmt(0)) == "(if x\n  (block\n    (return))\n  _)");
+}
+
+TEST_CASE("struct の宣言のエラーから回復する", "[parser][struct]") {
+    auto p = parse("struct S { int x int y; void f() { } };\nvoid main() {}\n");
+    CHECK(p->codes() == std::vector{Code::ExpectedToken});
+    REQUIRE(p->file.decls.size() == 2);
+    CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 1))->name().name == "main");
 }

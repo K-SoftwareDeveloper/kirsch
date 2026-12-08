@@ -30,6 +30,10 @@ static_assert(std::is_trivially_destructible_v<ReturnStmt>);
 static_assert(std::is_trivially_destructible_v<BreakStmt>);
 static_assert(std::is_trivially_destructible_v<ContinueStmt>);
 static_assert(std::is_trivially_destructible_v<FunctionDecl>);
+static_assert(std::is_trivially_destructible_v<StructDecl>);
+static_assert(std::is_trivially_destructible_v<MemberExpr>);
+static_assert(std::is_trivially_destructible_v<ThisExpr>);
+static_assert(std::is_trivially_destructible_v<StructLiteralExpr>);
 static_assert(std::is_trivially_copyable_v<Param>);
 static_assert(std::is_trivially_destructible_v<Param>);
 
@@ -89,6 +93,34 @@ std::string_view op_spelling(BinaryOp op) {
             return "&&";
         case BinaryOp::LogicalOr:
             return "||";
+    }
+    std::abort();
+}
+
+std::string_view op_spelling(OverloadableOp op) {
+    switch (op) {
+        case OverloadableOp::Add:
+            return "+";
+        case OverloadableOp::Sub:
+            return "-";
+        case OverloadableOp::Mul:
+            return "*";
+        case OverloadableOp::Div:
+            return "/";
+        case OverloadableOp::Rem:
+            return "%";
+        case OverloadableOp::Eq:
+            return "==";
+        case OverloadableOp::Ne:
+            return "!=";
+        case OverloadableOp::Lt:
+            return "<";
+        case OverloadableOp::Le:
+            return "<=";
+        case OverloadableOp::Gt:
+            return ">";
+        case OverloadableOp::Ge:
+            return ">=";
     }
     std::abort();
 }

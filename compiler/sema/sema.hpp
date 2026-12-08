@@ -69,9 +69,11 @@
 #include "diag/diagnostic.hpp"
 #include "sema/type.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <variant>
@@ -80,6 +82,7 @@
 namespace kirsch::sema {
 
 class Function;
+class Struct;
 
 // ローカル変数か、関数の引数。
 class Variable {
@@ -123,14 +126,32 @@ private:
     friend class Analyzer;
 };
 
-// ソースに書かれた関数。
+// ソースに書かれた関数。struct のメソッドもこれで表す。
 class Function {
 public:
-    explicit Function(const ast::FunctionDecl& decl) : decl_(&decl) {}
+    explicit Function(const ast::FunctionDecl& decl, const Struct* owner = nullptr)
+        : decl_(&decl), owner_(owner) {}
 
     [[nodiscard]] const ast::FunctionDecl& decl() const { return *decl_; }
 
     [[nodiscard]] std::string_view name() const { return decl_->name().name; }
+
+    // メソッドなら、それを持つ struct。トップレベルの関数なら nullptr。
+    [[nodiscard]] const Struct* owner() const { return owner_; }
+
+    [[nodiscard]] bool is_method() const { return owner_ != nullptr; }
+
+    // static メソッドなら true。
+    [[nodiscard]] bool is_static() const { return decl_->is_static(); }
+
+    // const メソッド（自身を書き換えない）なら true。
+    [[nodiscard]] bool is_const() const { return decl_->is_const(); }
+
+    // `this` を使えるメソッド（static でないメソッド）なら true。
+    [[nodiscard]] bool has_this() const { return is_method() && !is_static(); }
+
+    // 演算子オーバーロードなら、その演算子。
+    [[nodiscard]] std::optional<ast::OverloadableOp> op() const { return decl_->modifiers().op; }
 
     [[nodiscard]] Type return_type() const { return return_type_; }
 
@@ -147,10 +168,90 @@ private:
     friend class Analyzer;
 
     const ast::FunctionDecl* decl_;
+    const Struct* owner_;
     Type return_type_ = TypeKind::Error;
     std::vector<const Variable*> params_;
     std::vector<const Variable*> variables_;
     bool is_duplicate_ = false;
+};
+
+// struct のフィールド（static フィールドも含む）。
+class Field {
+public:
+    Field(const ast::FieldDecl& decl, Type type, const Struct& owner, std::uint32_t index)
+        : decl_(&decl), type_(type), owner_(&owner), index_(index) {}
+
+    [[nodiscard]] const ast::FieldDecl& decl() const { return *decl_; }
+
+    [[nodiscard]] std::string_view name() const { return decl_->name.name; }
+
+    [[nodiscard]] Type type() const { return type_; }
+
+    [[nodiscard]] const Struct& owner() const { return *owner_; }
+
+    [[nodiscard]] bool is_static() const { return decl_->is_static; }
+
+    // デフォルト値（static フィールドなら初期値）。なければ nullptr。
+    [[nodiscard]] const ast::Expr* default_value() const { return decl_->default_value; }
+
+    // インスタンスのフィールドなら Struct::fields() の、static フィールドなら
+    // Struct::static_fields() の中での位置。
+    [[nodiscard]] std::uint32_t index() const { return index_; }
+
+private:
+    const ast::FieldDecl* decl_;
+    Type type_;
+    const Struct* owner_;
+    std::uint32_t index_;
+};
+
+// struct のメンバ（名前で引いた結果）。
+using Member = std::variant<const Field*, const Function*>;
+
+// ソースに書かれた struct。
+class Struct {
+public:
+    explicit Struct(const ast::StructDecl& decl) : decl_(&decl) {
+        node_.name = std::string{decl.name().name};
+        node_.struct_decl = this;
+    }
+
+    Struct(const Struct&) = delete;
+    Struct& operator=(const Struct&) = delete;
+    Struct(Struct&&) = delete;
+    Struct& operator=(Struct&&) = delete;
+    ~Struct() = default;
+
+    [[nodiscard]] const ast::StructDecl& decl() const { return *decl_; }
+
+    [[nodiscard]] std::string_view name() const { return decl_->name().name; }
+
+    [[nodiscard]] Type type() const { return Type{TypeKind::Struct, &node_}; }
+
+    // インスタンスのフィールド（書かれた順）。
+    [[nodiscard]] const std::vector<const Field*>& fields() const { return fields_; }
+
+    // static フィールド（書かれた順）。
+    [[nodiscard]] const std::vector<const Field*>& static_fields() const { return static_fields_; }
+
+    // メソッド（static メソッド、演算子も含む。書かれた順）。
+    [[nodiscard]] const std::vector<std::unique_ptr<Function>>& methods() const { return methods_; }
+
+    // 名前でメンバ（フィールドかメソッド）を引く。演算子は引けない。
+    [[nodiscard]] std::optional<Member> find_member(std::string_view name) const;
+    // 演算子オーバーロードのメソッド。arity は演算子の左辺を除いた引数の数（二項なら 1）。
+    [[nodiscard]] const Function* find_operator(ast::OverloadableOp op, std::size_t arity) const;
+
+private:
+    friend class Analyzer;
+
+    const ast::StructDecl* decl_;
+    TypeNode node_;
+    std::vector<std::unique_ptr<Field>> field_storage_;
+    std::vector<const Field*> fields_;
+    std::vector<const Field*> static_fields_;
+    std::vector<std::unique_ptr<Function>> methods_;
+    std::unordered_map<std::string_view, Member> members_;
 };
 
 // 組み込み関数。
@@ -159,8 +260,10 @@ enum class BuiltinFunction : std::uint8_t {
     Println,
 };
 
-// 名前が指すもの。
-using Symbol = std::variant<const Variable*, const Function*, BuiltinFunction>;
+// 名前が指すもの。Field は、メソッドの中で `x` のように書いたフィールド（`this.x` の意味）か
+// static フィールド。Function はメソッドのこともある（メソッドの中で書いた `length()`）。
+using Symbol =
+    std::variant<const Variable*, const Function*, BuiltinFunction, const Field*, const Struct*>;
 
 // 意味解析の結果。解析した ast::File（とその Arena）が生きている間だけ使える。
 class Analysis {
@@ -176,6 +279,9 @@ public:
     [[nodiscard]] const std::vector<std::unique_ptr<Function>>& functions() const {
         return functions_;
     }
+
+    // struct（書かれた順）。
+    [[nodiscard]] const std::vector<std::unique_ptr<Struct>>& structs() const { return structs_; }
 
     // 名前で関数を探す（is_duplicate() のものは見つからない）。
     [[nodiscard]] const Function* find_function(std::string_view name) const;
@@ -195,6 +301,17 @@ public:
     // 呼び出しの形の型変換（`i64(x)`）なら、変換先の型。関数呼び出しなら nullopt。
     [[nodiscard]] std::optional<Type> conversion_of(const ast::CallExpr& expr) const;
 
+    // メンバの参照が指すもの。`Vec2.zero` のような static メンバも含む。
+    [[nodiscard]] std::optional<Member> member_of(const ast::MemberExpr& expr) const;
+
+    // 演算子オーバーロードを呼ぶ式（BinaryExpr / UnaryExpr / 複合代入の AssignExpr）なら、
+    // 呼ぶメソッド。
+    [[nodiscard]] const Function* operator_of(const ast::Expr& expr) const;
+
+    // struct のリテラルの各値（書かれた順）が入るフィールド。
+    [[nodiscard]] const std::vector<const Field*>*
+    literal_fields_of(const ast::StructLiteralExpr& expr) const;
+
 private:
     friend class Analyzer;
 
@@ -206,6 +323,10 @@ private:
     std::unordered_map<const ast::NameExpr*, Symbol> symbols_;
     std::unordered_map<const ast::VarDeclStmt*, const Variable*> var_decls_;
     std::unordered_map<const ast::CallExpr*, Type> conversions_;
+    std::vector<std::unique_ptr<Struct>> structs_;
+    std::unordered_map<const ast::MemberExpr*, Member> members_;
+    std::unordered_map<const ast::Expr*, const Function*> operators_;
+    std::unordered_map<const ast::StructLiteralExpr*, std::vector<const Field*>> literal_fields_;
 };
 
 // file を意味解析する。エラーがあっても、調べられたところまでの結果を返す

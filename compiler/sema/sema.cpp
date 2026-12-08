@@ -192,6 +192,42 @@ const Variable* Analysis::variable_of(const ast::VarDeclStmt& stmt) const {
     return it == var_decls_.end() ? nullptr : it->second;
 }
 
+std::optional<Member> Struct::find_member(std::string_view name) const {
+    const auto it = members_.find(name);
+    if (it == members_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+const Function* Struct::find_operator(ast::OverloadableOp op, std::size_t arity) const {
+    for (const auto& method : methods_) {
+        if (method->op() == op && method->params().size() == arity && !method->is_static()) {
+            return method.get();
+        }
+    }
+    return nullptr;
+}
+
+std::optional<Member> Analysis::member_of(const ast::MemberExpr& expr) const {
+    const auto it = members_.find(&expr);
+    if (it == members_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+const Function* Analysis::operator_of(const ast::Expr& expr) const {
+    const auto it = operators_.find(&expr);
+    return it == operators_.end() ? nullptr : it->second;
+}
+
+const std::vector<const Field*>*
+Analysis::literal_fields_of(const ast::StructLiteralExpr& expr) const {
+    const auto it = literal_fields_.find(&expr);
+    return it == literal_fields_.end() ? nullptr : &it->second;
+}
+
 std::optional<Type> Analysis::conversion_of(const ast::CallExpr& expr) const {
     const auto it = conversions_.find(&expr);
     if (it == conversions_.end()) {
@@ -214,13 +250,31 @@ public:
         scopes_.back().emplace("println", Entry{.symbol = BuiltinFunction::Println, .span = {}});
         scopes_.emplace_back(); // トップレベル
 
+        // struct の名前を先に登録する（関数の引数やフィールドの型に使えるように）
+        for (const ast::Decl* decl : file.decls) {
+            if (const auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
+                declare_struct(*st);
+            }
+        }
         for (const ast::Decl* decl : file.decls) {
             if (const auto* fn = ast::dyn_cast<ast::FunctionDecl>(decl)) {
                 declare_function(*fn);
             }
         }
+        for (const auto& st : result_.structs_) {
+            declare_members(*st);
+        }
+        check_recursive_structs();
+        for (const auto& st : result_.structs_) {
+            check_field_defaults(*st);
+        }
         for (const auto& fn : result_.functions_) {
             check_function(*fn);
+        }
+        for (const auto& st : result_.structs_) {
+            for (const auto& method : st->methods_) {
+                check_function(*method);
+            }
         }
     }
 
@@ -295,6 +349,11 @@ private:
         if (const std::optional<Type> builtin = builtin_type(name)) {
             return *builtin;
         }
+        if (const Entry* entry = lookup(name)) {
+            if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+                return (*st)->type();
+            }
+        }
         if (is_unsupported_builtin_type_name(name)) {
             report(Diagnostic::error(Code::UnsupportedFeature,
                                      std::format("型 `{}` にはまだ対応していない", name))
@@ -323,8 +382,27 @@ private:
     void declare_function(const ast::FunctionDecl& decl) {
         auto& fn = *result_.functions_.emplace_back(std::make_unique<Function>(decl));
         result_.function_decls_.emplace(&decl, &fn);
-        function_ = &fn;
+        if (decl.is_const() || decl.is_static()) {
+            report(Diagnostic::error(Code::InvalidModifier,
+                                     std::format("`{}` は struct のメソッドにだけ付けられる",
+                                                 decl.is_const() ? "const" : "static"))
+                       .primary(decl.name().span, "トップレベルの関数に付けている"));
+        }
+        resolve_signature(fn);
 
+        if (!decl.name().name.empty()) {
+            if (declare(decl.name(), &fn, "関数")) {
+                result_.functions_by_name_.emplace(decl.name().name, &fn);
+            } else {
+                fn.is_duplicate_ = true;
+            }
+        }
+    }
+
+    // 戻り値と引数の型を決める。
+    void resolve_signature(Function& fn) {
+        const ast::FunctionDecl& decl = fn.decl();
+        function_ = &fn;
         fn.return_type_ = resolve_type(decl.return_type());
         for (const ast::Param& param : decl.params()) {
             Type type = resolve_type(param.type);
@@ -335,21 +413,192 @@ private:
             }
             fn.params_.push_back(&new_variable(Variable::Kind::Param, param.name, type));
         }
+        function_ = nullptr;
+    }
 
+    // -----------------------------------------------------------------------
+    // struct
+    // -----------------------------------------------------------------------
+
+    void declare_struct(const ast::StructDecl& decl) {
+        auto& st = *result_.structs_.emplace_back(std::make_unique<Struct>(decl));
         if (!decl.name().name.empty()) {
-            if (declare(decl.name(), &fn, "関数")) {
-                result_.functions_by_name_.emplace(decl.name().name, &fn);
-            } else {
-                fn.is_duplicate_ = true;
+            declare(decl.name(), &st, "struct");
+        }
+    }
+
+    // メンバの名前を struct に登録する。同じ名前のメンバが 2 つあればエラー。
+    bool add_member(Struct& st, const ast::Identifier& name, Member member) {
+        if (name.name.empty()) {
+            return false;
+        }
+        const auto [it, inserted] = st.members_.emplace(name.name, member);
+        if (!inserted) {
+            const Span first = std::visit(
+                [](const auto* m) -> Span {
+                    using T = std::remove_cvref_t<decltype(*m)>;
+                    if constexpr (std::is_same_v<T, Field>) {
+                        return m->decl().name.span;
+                    } else {
+                        return m->decl().name().span;
+                    }
+                },
+                it->second);
+            report(Diagnostic::error(
+                       Code::DuplicateDefinition,
+                       std::format("`{}` にメンバ `{}` はすでにある", st.name(), name.name))
+                       .primary(name.span, "同じ名前のメンバをもう一度宣言している")
+                       .secondary(first, "最初の宣言はここ"));
+        }
+        return inserted;
+    }
+
+    // フィールドの型とメソッドの型を決めて、struct に登録する。
+    void declare_members(Struct& st) {
+        for (const ast::FieldDecl& decl : st.decl().fields()) {
+            Type type = resolve_type(decl.type);
+            if (type.is_void()) {
+                report(
+                    Diagnostic::error(Code::InvalidVoidType, "フィールドの型に `void` は使えない")
+                        .primary(decl.type->span()));
+                type = TypeKind::Error;
+            }
+            auto& list = decl.is_static ? st.static_fields_ : st.fields_;
+            auto& field = *st.field_storage_.emplace_back(
+                std::make_unique<Field>(decl, type, st, static_cast<std::uint32_t>(list.size())));
+            list.push_back(&field);
+            add_member(st, decl.name, &field);
+            if (decl.is_static && decl.default_value == nullptr) {
+                report(Diagnostic::error(
+                           Code::MissingStaticInitializer,
+                           std::format("static フィールド `{}` に初期値がない", decl.name.name))
+                           .primary(decl.span, "初期値が必要")
+                           .help(std::format("`static {} {} = ...;` のように初期値を書く",
+                                             type.name(), decl.name.name)));
             }
         }
-        function_ = nullptr;
+        for (const ast::FunctionDecl* decl : st.decl().methods()) {
+            auto& method = *st.methods_.emplace_back(std::make_unique<Function>(*decl, &st));
+            result_.function_decls_.emplace(decl, &method);
+            resolve_signature(method);
+            if (const auto op = method.op()) {
+                check_operator_decl(method, *op);
+            } else {
+                add_member(st, decl->name(), &method);
+            }
+        }
+    }
+
+    // 演算子オーバーロードの形を検査する。
+    void check_operator_decl(const Function& method, ast::OverloadableOp op) {
+        const ast::FunctionDecl& decl = method.decl();
+        const std::size_t arity = method.params().size();
+        const auto bad = [&](std::string message, std::string label) {
+            report(Diagnostic::error(Code::InvalidOperatorDecl, std::move(message))
+                       .primary(decl.name().span, std::move(label)));
+        };
+        if (method.is_static()) {
+            bad(std::format("`operator{}` は static にできない", ast::op_spelling(op)),
+                "static を付けている");
+            return;
+        }
+        const bool unary_ok = op == ast::OverloadableOp::Sub;
+        if (arity != 1 && (!unary_ok || arity != 0)) {
+            bad(std::format("`operator{}` の引数は 1 つ{}", ast::op_spelling(op),
+                            unary_ok ? "（単項の `-` なら 0 個）" : ""),
+                std::format("引数が {} 個ある", arity));
+            return;
+        }
+        const bool comparison = op == ast::OverloadableOp::Eq || op == ast::OverloadableOp::Ne ||
+                                op == ast::OverloadableOp::Lt || op == ast::OverloadableOp::Le ||
+                                op == ast::OverloadableOp::Gt || op == ast::OverloadableOp::Ge;
+        if (comparison && !method.return_type().is_bool() && !method.return_type().is_error()) {
+            bad(std::format("`operator{}` の戻り値の型は `bool` でなければならない",
+                            ast::op_spelling(op)),
+                std::format("戻り値の型が {} になっている", quoted(method.return_type())));
+            return;
+        }
+        for (const auto& other : method.owner()->methods_) {
+            if (other.get() == &method) {
+                break;
+            }
+            if (other->op() == op && other->params().size() == arity) {
+                report(Diagnostic::error(
+                           Code::DuplicateDefinition,
+                           std::format("`operator{}` はすでに宣言されている", ast::op_spelling(op)))
+                           .primary(decl.name().span, "同じ演算子をもう一度宣言している")
+                           .secondary(other->decl().name().span, "最初の宣言はここ"));
+                return;
+            }
+        }
+    }
+
+    // struct が自分自身を（ほかの struct のフィールドを通してでも）値として含んでいないか。
+    void check_recursive_structs() {
+        // 0: 未訪問、1: 訪問中、2: 済み
+        std::unordered_map<const Struct*, int> state;
+        std::vector<const Struct*> path;
+        const auto visit = [&](const auto& self, const Struct* st) -> void {
+            state[st] = 1;
+            path.push_back(st);
+            for (const Field* field : st->fields_) {
+                const Struct* inner = field->type().as_struct();
+                if (inner == nullptr) {
+                    continue;
+                }
+                const int s = state[inner];
+                if (s == 1) {
+                    report(
+                        Diagnostic::error(Code::RecursiveStruct,
+                                          std::format("struct `{}` が自分自身を値として含んでいる",
+                                                      inner->name()))
+                            .primary(field->decl().type->span(),
+                                     std::format("このフィールドの型は {}", quoted(field->type())))
+                            .note("struct は値型なので、自分自身を含むと大きさが決まらない"));
+                    continue;
+                }
+                if (s == 0) {
+                    self(self, inner);
+                }
+            }
+            path.pop_back();
+            state[st] = 2;
+        };
+        for (const auto& st : result_.structs_) {
+            if (state[st.get()] == 0) {
+                visit(visit, st.get());
+            }
+        }
+    }
+
+    // フィールドのデフォルト値と static フィールドの初期値を検査する。ローカル変数も
+    // `this` もないところで検査する（ほかのフィールドは参照できない）。
+    void check_field_defaults(const Struct& st) {
+        for (const auto& field : st.field_storage_) {
+            const ast::Expr* value = field->default_value();
+            if (value == nullptr) {
+                continue;
+            }
+            flow_ = FlowState{};
+            const Type type = check_expr(value, field->type());
+            require_type(value, type, field->type(), field->decl().type->span());
+        }
     }
 
     void check_function(Function& fn) {
         function_ = &fn;
         flow_ = FlowState{};
         loops_.clear();
+
+        // メソッドの中では、struct のメンバを名前だけで参照できる（引数とローカル変数が優先）
+        const Struct* owner = fn.owner();
+        if (owner != nullptr) {
+            Scope& members = scopes_.emplace_back();
+            for (const auto& [name, member] : owner->members_) {
+                const Symbol symbol = std::visit([](const auto* m) -> Symbol { return m; }, member);
+                members.emplace(name, Entry{.symbol = symbol, .span = {}});
+            }
+        }
 
         // 引数と本体の一番外側は同じスコープ（C++ と同じく、本体で引数と同じ名前を宣言できない）
         scopes_.emplace_back();
@@ -376,6 +625,9 @@ private:
             }
         }
         scopes_.pop_back();
+        if (owner != nullptr) {
+            scopes_.pop_back();
+        }
         function_ = nullptr;
     }
 
@@ -632,6 +884,12 @@ private:
                 return check_assign(*ast::cast<ast::AssignExpr>(expr));
             case ast::ExprKind::Call:
                 return check_call(*ast::cast<ast::CallExpr>(expr));
+            case ast::ExprKind::Member:
+                return check_member(*ast::cast<ast::MemberExpr>(expr));
+            case ast::ExprKind::This:
+                return check_this(*ast::cast<ast::ThisExpr>(expr));
+            case ast::ExprKind::StructLiteral:
+                return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr));
             case ast::ExprKind::Error:
                 return record(expr, TypeKind::Error);
         }
@@ -702,11 +960,251 @@ private:
             check_read(expr, **var);
             return record(&expr, (*var)->type());
         }
+        if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
+            if (!check_implicit_this(expr.name(), std::format("フィールド `{}`", expr.name().name),
+                                     **field)) {
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, (*field)->type());
+        }
+        if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+            report(Diagnostic::error(Code::TypeAsValue,
+                                     std::format("型 `{}` は値として使えない", (*st)->name()))
+                       .primary(expr.span(), "型を値として使っている")
+                       .help(std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
+            return record(&expr, TypeKind::Error);
+        }
         report(Diagnostic::error(Code::FunctionAsValue,
                                  std::format("関数 `{}` は値として使えない", expr.name().name))
                    .primary(expr.span(), "関数を値として使っている")
                    .help(std::format("呼び出すなら `{}(...)` と書く", expr.name().name)));
         return record(&expr, TypeKind::Error);
+    }
+
+    // メソッドの中で名前だけで書いたフィールド（`this.x` の意味）を使えるか。static フィールドは
+    // いつでも使える。インスタンスのフィールドは、static でないメソッドの中でだけ使える。
+    bool check_implicit_this(const ast::Identifier& name, std::string_view what,
+                             const Field& field) {
+        if (field.is_static() || (function_ != nullptr && function_->has_this())) {
+            return true;
+        }
+        report(Diagnostic::error(Code::ThisOutsideMethod,
+                                 std::format("static メソッドの中では{} を使えない", what))
+                   .primary(name.span, "`this` がないところで使っている")
+                   .note("static メソッドは値に対してではなく、型に対して呼ぶ"));
+        return false;
+    }
+
+    Type check_this(const ast::ThisExpr& expr) {
+        if (function_ != nullptr && function_->has_this()) {
+            return record(&expr, function_->owner()->type());
+        }
+        report(Diagnostic::error(Code::ThisOutsideMethod,
+                                 function_ != nullptr && function_->is_method()
+                                     ? "static メソッドの中では `this` を使えない"
+                                     : "`this` はメソッドの中でしか使えない")
+                   .primary(expr.span()));
+        return record(&expr, TypeKind::Error);
+    }
+
+    // メンバの参照を解決する。解決できなければ報告して nullopt。
+    // via_type は `Vec2.zero` のように型の名前から static メンバを参照したかどうか。
+    struct ResolvedMember {
+        Member member;
+        bool via_type = false;
+    };
+
+    std::optional<ResolvedMember> resolve_member(const ast::MemberExpr& expr) {
+        const ast::Identifier& name = expr.member();
+        // `Vec2.zero`: 左辺が struct の名前なら static メンバ
+        if (const auto* type_name = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.object()))) {
+            const Entry* entry = lookup(type_name->name().name);
+            if (entry != nullptr) {
+                if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+                    result_.symbols_.insert_or_assign(type_name, entry->symbol);
+                    if (name.name.empty()) {
+                        return std::nullopt;
+                    }
+                    const std::optional<Member> member = (*st)->find_member(name.name);
+                    if (!member) {
+                        report_no_member(expr, (*st)->type());
+                        return std::nullopt;
+                    }
+                    if (!member_is_static(*member)) {
+                        report(
+                            Diagnostic::error(
+                                Code::StaticMemberMismatch,
+                                std::format("`{}` は static メンバではないので、型からは使えない",
+                                            name.name))
+                                .primary(name.span)
+                                .help(std::format("`{}` の値に対して `値.{}` と書く", (*st)->name(),
+                                                  name.name)));
+                        return std::nullopt;
+                    }
+                    result_.members_.insert_or_assign(&expr, *member);
+                    return ResolvedMember{.member = *member, .via_type = true};
+                }
+            }
+        }
+
+        const Type object = check_expr(expr.object(), std::nullopt);
+        if (object.is_error() || name.name.empty()) {
+            return std::nullopt;
+        }
+        const Struct* st = object.as_struct();
+        if (st == nullptr) {
+            report(Diagnostic::error(Code::NoSuchMember, std::format("{} にはメンバ `{}` がない",
+                                                                     quoted(object), name.name))
+                       .primary(name.span)
+                       .secondary(expr.object()->span(),
+                                  std::format("この式の型は {}", quoted(object))));
+            return std::nullopt;
+        }
+        const std::optional<Member> member = st->find_member(name.name);
+        if (!member) {
+            report_no_member(expr, object);
+            return std::nullopt;
+        }
+        if (member_is_static(*member)) {
+            report(Diagnostic::error(
+                       Code::StaticMemberMismatch,
+                       std::format("`{}` は static メンバなので、型の名前から使う", name.name))
+                       .primary(name.span)
+                       .help(std::format("`{}.{}` と書く", st->name(), name.name)));
+            return std::nullopt;
+        }
+        result_.members_.insert_or_assign(&expr, *member);
+        return ResolvedMember{.member = *member, .via_type = false};
+    }
+
+    static bool member_is_static(const Member& member) {
+        return std::visit([](const auto* m) { return m->is_static(); }, member);
+    }
+
+    void report_no_member(const ast::MemberExpr& expr, Type type) {
+        report(Diagnostic::error(Code::NoSuchMember, std::format("{} にメンバ `{}` がない",
+                                                                 quoted(type), expr.member().name))
+                   .primary(expr.member().span, "この名前のフィールド・メソッドはない"));
+    }
+
+    // 値として使うメンバの参照（フィールドを読む）。
+    Type check_member(const ast::MemberExpr& expr) {
+        const std::optional<ResolvedMember> resolved = resolve_member(expr);
+        if (!resolved) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (const auto* const* field = std::get_if<const Field*>(&resolved->member)) {
+            return record(&expr, (*field)->type());
+        }
+        report(
+            Diagnostic::error(Code::FunctionAsValue,
+                              std::format("メソッド `{}` は値として使えない", expr.member().name))
+                .primary(expr.member().span, "メソッドを値として使っている")
+                .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
+        return record(&expr, TypeKind::Error);
+    }
+
+    // struct のリテラル `Vec2{...}`。
+    Type check_struct_literal(const ast::StructLiteralExpr& expr) {
+        const auto check_values_without_types = [&] {
+            for (const ast::FieldInit& init : expr.inits()) {
+                check_expr(init.value, std::nullopt);
+            }
+            return record(&expr, TypeKind::Error);
+        };
+        const std::string_view type_name = expr.type_name().name;
+        const Entry* entry = lookup(type_name);
+        const auto* const* found =
+            entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
+        if (found == nullptr) {
+            report(Diagnostic::error(Code::UnknownType,
+                                     std::format("struct `{}` が見つからない", type_name))
+                       .primary(expr.type_name().span, "この名前の struct はない"));
+            return check_values_without_types();
+        }
+        const Struct& st = **found;
+
+        const bool any_named = std::ranges::any_of(
+            expr.inits(), [](const ast::FieldInit& i) { return !i.name.name.empty(); });
+        const bool any_positional = std::ranges::any_of(
+            expr.inits(), [](const ast::FieldInit& i) { return i.name.name.empty(); });
+        if (any_named && any_positional) {
+            report(Diagnostic::error(Code::InvalidStructLiteral,
+                                     "位置で指定する値と名前で指定する値は混ぜられない")
+                       .primary(expr.span())
+                       .help(std::format("すべて `{}{{x: 1, y: 2}}` のように名前で書くか、すべて"
+                                         "位置で書く",
+                                         st.name())));
+            return check_values_without_types();
+        }
+
+        std::vector<const Field*> targets;
+        bool ok = true;
+        std::size_t index = 0;
+        for (const ast::FieldInit& init : expr.inits()) {
+            const Field* field = nullptr;
+            if (init.name.name.empty()) {
+                if (index < st.fields_.size()) {
+                    field = st.fields_.at(index);
+                } else if (index == st.fields_.size()) {
+                    report(
+                        Diagnostic::error(Code::InvalidStructLiteral,
+                                          std::format("`{}` のフィールドは {} 個だが、値が多すぎる",
+                                                      st.name(), st.fields_.size()))
+                            .primary(init.value->span(), "余分な値"));
+                }
+            } else {
+                const std::optional<Member> member = st.find_member(init.name.name);
+                const auto* const* f = member ? std::get_if<const Field*>(&*member) : nullptr;
+                if (f == nullptr || (*f)->is_static()) {
+                    report(Diagnostic::error(Code::NoSuchMember,
+                                             std::format("`{}` にフィールド `{}` がない", st.name(),
+                                                         init.name.name))
+                               .primary(init.name.span));
+                } else if (std::ranges::find(targets, *f) != targets.end()) {
+                    report(Diagnostic::error(
+                               Code::InvalidStructLiteral,
+                               std::format("フィールド `{}` を 2 回指定している", init.name.name))
+                               .primary(init.name.span));
+                } else {
+                    field = *f;
+                }
+            }
+            if (field == nullptr) {
+                ok = false;
+                check_expr(init.value, std::nullopt);
+            } else {
+                const Type type = check_expr(init.value, field->type());
+                require_type(init.value, type, field->type(), field->decl().type->span());
+            }
+            targets.push_back(field);
+            ++index;
+        }
+
+        std::vector<std::string_view> missing;
+        for (const Field* field : st.fields_) {
+            if (field->default_value() == nullptr &&
+                std::ranges::find(targets, field) == targets.end()) {
+                missing.push_back(field->name());
+            }
+        }
+        if (ok && !missing.empty()) {
+            std::string names;
+            for (const std::string_view name : missing) {
+                names += names.empty() ? "" : ", ";
+                names += std::format("`{}`", name);
+            }
+            report(Diagnostic::error(Code::InvalidStructLiteral,
+                                     std::format("フィールド {} の値がない", names))
+                       .primary(expr.span())
+                       .note("デフォルト値のないフィールドは必ず値を指定する"));
+            ok = false;
+        }
+        if (!ok) {
+            return record(&expr, TypeKind::Error);
+        }
+        result_.literal_fields_.insert_or_assign(&expr, std::move(targets));
+        return record(&expr, st.type());
     }
 
     void report_undefined(const ast::NameExpr& expr) {
@@ -733,59 +1231,218 @@ private:
         flow_.set_assigned(var.index(), true);
     }
 
-    // 代入先として使う式を調べ、書き換える変数を返す。代入できなければ報告して nullptr。
+    // 代入先。var は、代入先が変数そのものなら、その変数（未初期化の検査に使う）。
+    struct Place {
+        Type type = TypeKind::Error;
+        const Variable* var = nullptr;
+        // 代入先の型を決めているところ（変数の宣言など）。
+        std::optional<Span> declared;
+    };
+
+    // 書き換えられない値の大元（const 変数、引数、const メソッドの中の this）。
+    struct ReadOnly {
+        Span span;
+        std::string what;
+        std::optional<Span> declared;
+        bool is_param = false;
+    };
+
+    // e（検査済みの式）が書き換えられない値の一部なら、その大元。一時的な値（関数の戻り値など）
+    // は書き換えてよい。
+    std::optional<ReadOnly> read_only_root(const ast::Expr* e) const {
+        e = strip_parens(e);
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(e)) {
+            const std::optional<Symbol> symbol = result_.symbol_of(*name);
+            if (!symbol) {
+                return std::nullopt;
+            }
+            if (const auto* const* var = std::get_if<const Variable*>(&*symbol)) {
+                if ((*var)->is_const()) {
+                    return ReadOnly{
+                        .span = name->span(),
+                        .what = std::format("const 変数 `{}`", (*var)->name().name),
+                        .declared = (*var)->name().span,
+                    };
+                }
+                if ((*var)->is_param()) {
+                    return ReadOnly{
+                        .span = name->span(),
+                        .what = std::format("引数 `{}`", (*var)->name().name),
+                        .declared = (*var)->name().span,
+                        .is_param = true,
+                    };
+                }
+                return std::nullopt;
+            }
+            const auto* const* field = std::get_if<const Field*>(&*symbol);
+            if (field != nullptr && !(*field)->is_static() && function_ != nullptr &&
+                function_->is_const()) {
+                return ReadOnly{
+                    .span = name->span(),
+                    .what = "const メソッドの中の `this`",
+                    .declared = std::nullopt,
+                };
+            }
+            return std::nullopt;
+        }
+        if (ast::isa<ast::ThisExpr>(*e)) {
+            if (function_ != nullptr && function_->is_const()) {
+                return ReadOnly{
+                    .span = e->span(),
+                    .what = "const メソッドの中の `this`",
+                    .declared = std::nullopt,
+                };
+            }
+            return std::nullopt;
+        }
+        if (const auto* member = ast::dyn_cast<ast::MemberExpr>(e)) {
+            const std::optional<Member> m = result_.member_of(*member);
+            if (m && member_is_static(*m)) {
+                return std::nullopt;
+            }
+            return read_only_root(member->object());
+        }
+        return std::nullopt;
+    }
+
+    // 書き換えられない値を書き換えようとしていることを報告する。method は、自身を書き換える
+    // メソッドを呼んだときのメソッド名。
+    void report_read_only(const ReadOnly& ro, Span target, const ast::Identifier* method) {
+        auto d = Diagnostic::error(
+            Code::AssignToReadOnly,
+            method == nullptr ? std::format("{} は書き換えられない", ro.what)
+                              : std::format("{} に対して、自身を書き換えるメソッド `{}` は呼べない",
+                                            ro.what, method->name));
+        d.primary(method == nullptr ? target : method->span,
+                  method == nullptr ? "読み取り専用の値を書き換えている"
+                                    : "このメソッドは const ではない");
+        if (ro.span != target || method != nullptr) {
+            d.secondary(ro.span, "読み取り専用");
+        }
+        if (ro.declared) {
+            d.secondary(*ro.declared, ro.is_param ? "ここで引数として宣言している"
+                                                  : "ここで const として宣言している");
+        }
+        if (ro.is_param) {
+            d.note("`ref` の付かない引数は読み取り専用");
+            d.help("書き換えたいなら、ローカル変数にコピーしてから使う");
+        } else if (method != nullptr) {
+            d.note("`const` の付いていないメソッドは自身を書き換える");
+        }
+        report(std::move(d));
+    }
+
+    // 代入先として使う式を調べる。代入できなければ報告して nullopt。
     // reads が true なら（複合代入・++ / --）、今の値も読む。
-    const Variable* check_place(const ast::Expr* target, bool reads) {
+    std::optional<Place> check_place(const ast::Expr* target, bool reads) {
         const ast::Expr* inner = strip_parens(target);
-        const auto* name = ast::dyn_cast<ast::NameExpr>(inner);
-        if (name == nullptr) {
+        std::optional<Place> place;
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(inner)) {
+            place = place_of_name(*name, reads);
+        } else if (const auto* member = ast::dyn_cast<ast::MemberExpr>(inner)) {
+            place = place_of_member(*member);
+        } else {
             const Type type = check_expr(target, std::nullopt);
             if (!type.is_error()) {
                 report(Diagnostic::error(Code::InvalidAssignmentTarget, "この式には代入できない")
-                           .primary(target->span(), "代入できるのは変数だけ"));
+                           .primary(target->span(), "代入できるのは変数とフィールドだけ"));
             }
-            return nullptr;
-        }
-        const Entry* entry = lookup(name->name().name);
-        if (entry == nullptr) {
-            report_undefined(*name);
-            record(target, TypeKind::Error);
-            return nullptr;
-        }
-        result_.symbols_.insert_or_assign(name, entry->symbol);
-        const auto* const* var = std::get_if<const Variable*>(&entry->symbol);
-        if (var == nullptr) {
-            report(Diagnostic::error(Code::InvalidAssignmentTarget,
-                                     std::format("関数 `{}` には代入できない", name->name().name))
-                       .primary(name->span(), "代入できるのは変数だけ"));
-            record(target, TypeKind::Error);
-            return nullptr;
+            return std::nullopt;
         }
         for (const ast::Expr* e = target; e != nullptr;) {
-            record(e, (*var)->type());
+            record(e, place ? place->type : Type{TypeKind::Error});
             const auto* paren = ast::dyn_cast<ast::ParenExpr>(e);
             e = paren != nullptr ? paren->inner() : nullptr;
         }
-        if (reads) {
-            check_read(*name, **var);
+        if (!place) {
+            return std::nullopt;
         }
-        if ((*var)->is_const()) {
-            report(Diagnostic::error(
-                       Code::AssignToReadOnly,
-                       std::format("const 変数 `{}` は書き換えられない", (*var)->name().name))
-                       .primary(name->span(), "const 変数を書き換えている")
-                       .secondary((*var)->name().span, "ここで const として宣言している")
-                       .help("書き換えたいなら、宣言から `const` を外す"));
-        } else if ((*var)->is_param()) {
-            report(
-                Diagnostic::error(Code::AssignToReadOnly,
-                                  std::format("引数 `{}` は書き換えられない", (*var)->name().name))
-                    .primary(name->span(), "読み取り専用の引数を書き換えている")
-                    .secondary((*var)->name().span, "ここで引数として宣言している")
-                    .note("`ref` の付かない引数は読み取り専用")
-                    .help("書き換えたいなら、ローカル変数にコピーしてから使う"));
+        if (const std::optional<ReadOnly> ro = read_only_root(inner)) {
+            report_read_only(*ro, inner->span(), nullptr);
         }
-        return *var;
+        return place;
+    }
+
+    std::optional<Place> place_of_name(const ast::NameExpr& name, bool reads) {
+        const Entry* entry = lookup(name.name().name);
+        if (entry == nullptr) {
+            report_undefined(name);
+            return std::nullopt;
+        }
+        result_.symbols_.insert_or_assign(&name, entry->symbol);
+        if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
+            if (reads) {
+                check_read(name, **var);
+            }
+            return Place{
+                .type = (*var)->type(),
+                .var = *var,
+                .declared = (*var)->name().span,
+            };
+        }
+        if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
+            if (!check_implicit_this(name.name(), std::format("フィールド `{}`", name.name().name),
+                                     **field)) {
+                return std::nullopt;
+            }
+            return Place{
+                .type = (*field)->type(),
+                .var = nullptr,
+                .declared = (*field)->decl().type->span(),
+            };
+        }
+        const std::string_view what =
+            std::holds_alternative<const Struct*>(entry->symbol) ? "型" : "関数";
+        report(Diagnostic::error(Code::InvalidAssignmentTarget,
+                                 std::format("{} `{}` には代入できない", what, name.name().name))
+                   .primary(name.span(), "代入できるのは変数とフィールドだけ"));
+        return std::nullopt;
+    }
+
+    std::optional<Place> place_of_member(const ast::MemberExpr& member) {
+        const Type type = check_member(member);
+        if (type.is_error()) {
+            return std::nullopt;
+        }
+        const std::optional<Member> m = result_.member_of(member);
+        const auto* const* field = m ? std::get_if<const Field*>(&*m) : nullptr;
+        if (field == nullptr) {
+            return std::nullopt;
+        }
+        // 一時的な値（関数の戻り値など）のフィールドには代入できない
+        if (!(*field)->is_static() && !is_place_expr(member.object())) {
+            report(Diagnostic::error(Code::InvalidAssignmentTarget,
+                                     "一時的な値のフィールドには代入できない")
+                       .primary(member.span())
+                       .help("値をいったん変数に入れてから書き換える"));
+            return std::nullopt;
+        }
+        return Place{
+            .type = type,
+            .var = nullptr,
+            .declared = (*field)->decl().type->span(),
+        };
+    }
+
+    // 変数・フィールド・this のように、名前の付いた場所を指す式なら true。
+    bool is_place_expr(const ast::Expr* e) const {
+        e = strip_parens(e);
+        if (ast::isa<ast::ThisExpr>(*e)) {
+            return true;
+        }
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(e)) {
+            const std::optional<Symbol> symbol = result_.symbol_of(*name);
+            return symbol && (std::holds_alternative<const Variable*>(*symbol) ||
+                              std::holds_alternative<const Field*>(*symbol));
+        }
+        if (const auto* member = ast::dyn_cast<ast::MemberExpr>(e)) {
+            const std::optional<Member> m = result_.member_of(*member);
+            if (m && member_is_static(*m)) {
+                return true;
+            }
+            return is_place_expr(member->object());
+        }
+        return false;
     }
 
     Type check_unary(const ast::UnaryExpr& expr, std::optional<Type> hint) {
@@ -795,11 +1452,11 @@ private:
             case ast::UnaryOp::PreDec:
             case ast::UnaryOp::PostInc:
             case ast::UnaryOp::PostDec: {
-                const Variable* var = check_place(expr.operand(), true);
-                if (var == nullptr) {
+                const std::optional<Place> place = check_place(expr.operand(), true);
+                if (!place) {
                     return record(&expr, TypeKind::Error);
                 }
-                const Type type = var->type();
+                const Type type = place->type;
                 if (!type.is_error() && !type.is_integer()) {
                     report_invalid_operand(expr.operand(), ast::op_spelling(op), type);
                     return record(&expr, TypeKind::Error);
@@ -826,6 +1483,15 @@ private:
                 }
                 if (type.is_error()) {
                     return record(&expr, TypeKind::Error);
+                }
+                if (const Struct* st = type.as_struct()) {
+                    const Function* method = st->find_operator(ast::OverloadableOp::Sub, 0);
+                    if (method == nullptr) {
+                        report_missing_operator(expr.operand(), "-", type);
+                        return record(&expr, TypeKind::Error);
+                    }
+                    result_.operators_.insert_or_assign(&expr, method);
+                    return record(&expr, method->return_type());
                 }
                 if (!type.is_signed_integer() && !type.is_float()) {
                     auto d =
@@ -874,6 +1540,62 @@ private:
         }
     }
 
+    // 二項演算子に当たる演算子オーバーロード。オーバーロードできない演算子なら nullopt。
+    static std::optional<ast::OverloadableOp> overloadable(ast::BinaryOp op) {
+        switch (op) {
+            case ast::BinaryOp::Add:
+                return ast::OverloadableOp::Add;
+            case ast::BinaryOp::Sub:
+                return ast::OverloadableOp::Sub;
+            case ast::BinaryOp::Mul:
+                return ast::OverloadableOp::Mul;
+            case ast::BinaryOp::Div:
+                return ast::OverloadableOp::Div;
+            case ast::BinaryOp::Rem:
+                return ast::OverloadableOp::Rem;
+            case ast::BinaryOp::Eq:
+                return ast::OverloadableOp::Eq;
+            case ast::BinaryOp::Ne:
+                return ast::OverloadableOp::Ne;
+            case ast::BinaryOp::Lt:
+                return ast::OverloadableOp::Lt;
+            case ast::BinaryOp::Le:
+                return ast::OverloadableOp::Le;
+            case ast::BinaryOp::Gt:
+                return ast::OverloadableOp::Gt;
+            case ast::BinaryOp::Ge:
+                return ast::OverloadableOp::Ge;
+            default:
+                return std::nullopt;
+        }
+    }
+
+    // 左辺の型 lhs の struct に定義された、二項演算子 op のメソッド。
+    static const Function* binary_operator(Type lhs, ast::BinaryOp op) {
+        const Struct* st = lhs.as_struct();
+        const std::optional<ast::OverloadableOp> oop = overloadable(op);
+        if (st == nullptr || !oop) {
+            return nullptr;
+        }
+        return st->find_operator(*oop, 1);
+    }
+
+    void report_missing_operator(const ast::Expr* operand, std::string_view op, Type type) {
+        report(Diagnostic::error(Code::InvalidOperandType,
+                                 std::format("`{}` は {} に使えない", op, quoted(type)))
+                   .primary(operand->span(), std::format("この式の型は {}", quoted(type)))
+                   .help(std::format("`{}` に `operator{}` を定義すると使える", type.name(), op)));
+    }
+
+    // 演算子オーバーロードを呼ぶ二項演算。method の引数の型に右辺を合わせる。
+    Type check_operator_call(const ast::Expr& expr, const Function& method, const ast::Expr* rhs,
+                             Type r) {
+        const Variable* param = method.params().front();
+        require_type(rhs, r, param->type(), method.decl().params().front().type->span());
+        result_.operators_.insert_or_assign(&expr, &method);
+        return record(&expr, method.return_type());
+    }
+
     void report_invalid_operand(const ast::Expr* operand, std::string_view op, Type type) {
         report(Diagnostic::error(Code::InvalidOperandType,
                                  std::format("`{}` は {} に使えない", op, quoted(type)))
@@ -883,7 +1605,7 @@ private:
     // 二項演算の両辺の型を決める。片方だけがサフィックスのない整数リテラルなら、
     // もう一方を先に調べて、その型をリテラルの型にする。
     std::pair<Type, Type> check_operands(const ast::Expr* lhs, const ast::Expr* rhs,
-                                         std::optional<Type> hint) {
+                                         std::optional<Type> hint, ast::BinaryOp op) {
         if (is_untyped_integer(lhs) && is_untyped_integer(rhs) &&
             (has_float_literal(lhs) || has_float_literal(rhs)) && !(hint && hint->is_float())) {
             // `1 + 2.5` は両辺とも f64 にする
@@ -896,6 +1618,10 @@ private:
             return {l, r};
         }
         const Type l = check_expr(lhs, hint);
+        if (const Function* method = binary_operator(l, op)) {
+            // 演算子オーバーロードなら、右辺は引数の型に合わせる（`v * 2.0` の 2.0 など）
+            return {l, check_expr(rhs, method->params().front()->type())};
+        }
         const Type r = check_expr(rhs, l.is_numeric() ? std::optional<Type>{l} : hint);
         return {l, r};
     }
@@ -957,8 +1683,15 @@ private:
             case ast::BinaryOp::Le:
             case ast::BinaryOp::Gt:
             case ast::BinaryOp::Ge: {
-                const auto [l, r] = check_operands(expr.lhs(), expr.rhs(), std::nullopt);
+                const auto [l, r] = check_operands(expr.lhs(), expr.rhs(), std::nullopt, op);
                 if (l.is_error() || r.is_error()) {
+                    return record(&expr, TypeKind::Error);
+                }
+                if (l.is_struct()) {
+                    if (const Function* method = binary_operator(l, op)) {
+                        return check_operator_call(expr, *method, expr.rhs(), r);
+                    }
+                    report_missing_operator(expr.lhs(), spelling, l);
                     return record(&expr, TypeKind::Error);
                 }
                 const bool equality = op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
@@ -987,8 +1720,15 @@ private:
             case ast::BinaryOp::BitAnd:
             case ast::BinaryOp::BitOr:
             case ast::BinaryOp::BitXor: {
-                const auto [l, r] = check_operands(expr.lhs(), expr.rhs(), hint);
+                const auto [l, r] = check_operands(expr.lhs(), expr.rhs(), hint, op);
                 if (l.is_error() || r.is_error()) {
+                    return record(&expr, TypeKind::Error);
+                }
+                if (l.is_struct()) {
+                    if (const Function* method = binary_operator(l, op)) {
+                        return check_operator_call(expr, *method, expr.rhs(), r);
+                    }
+                    report_missing_operator(expr.lhs(), spelling, l);
                     return record(&expr, TypeKind::Error);
                 }
                 const bool float_ok = allows_float(op);
@@ -1016,28 +1756,67 @@ private:
     Type check_assign(const ast::AssignExpr& expr) {
         const ast::AssignOp op = expr.op();
         if (op == ast::AssignOp::Assign) {
-            // 右辺を先に評価してから代入する（`x = x + 1` の右辺の x は代入前の値）。
-            // 右辺の型のヒントにするため、代入先の変数の型だけは先に引いておく。
-            const Type value = check_expr(expr.value(), peek_place_type(expr.target()));
-            const Variable* var = check_place(expr.target(), false);
-            if (var == nullptr) {
+            std::optional<Place> place;
+            Type value = TypeKind::Error;
+            if (ast::isa<ast::NameExpr>(*strip_parens(expr.target()))) {
+                // 右辺を先に評価してから代入する（`x = x + 1` の右辺の x は代入前の値）。
+                // 右辺の型のヒントにするため、代入先の変数の型だけは先に引いておく。
+                value = check_expr(expr.value(), peek_place_type(expr.target()));
+                place = check_place(expr.target(), false);
+            } else {
+                // フィールドへの代入。代入先は変数を書き換えず関数も呼ばないので、先に調べても
+                // 結果は変わらない（右辺の型のヒントにする）
+                place = check_place(expr.target(), false);
+                value = check_expr(expr.value(),
+                                   place ? std::optional<Type>{place->type} : std::nullopt);
+            }
+            if (!place) {
                 return record(&expr, TypeKind::Error);
             }
-            require_type(expr.value(), value, var->type(), var->name().span);
-            flow_.set_assigned(var->index(), true);
-            return record(&expr, var->type());
+            require_type(expr.value(), value, place->type, place->declared);
+            if (place->var != nullptr) {
+                flow_.set_assigned(place->var->index(), true);
+            }
+            return record(&expr, place->type);
         }
 
-        const Variable* var = check_place(expr.target(), true);
+        const std::optional<Place> place = check_place(expr.target(), true);
         const bool is_shift = op == ast::AssignOp::ShlAssign || op == ast::AssignOp::ShrAssign;
-        const std::optional<Type> target =
-            var != nullptr ? std::optional<Type>{var->type()} : std::nullopt;
-        const Type value = check_expr(expr.value(), is_shift ? std::nullopt : target);
-        if (var == nullptr || var->type().is_error()) {
+        const ast::BinaryOp binary_op = ast::compound_binary_op(op);
+        const Function* method = place ? binary_operator(place->type, binary_op) : nullptr;
+        std::optional<Type> hint;
+        if (method != nullptr) {
+            hint = method->params().front()->type();
+        } else if (place && !is_shift) {
+            hint = place->type;
+        }
+        const Type value = check_expr(expr.value(), hint);
+        if (!place || place->type.is_error()) {
             return record(&expr, TypeKind::Error);
         }
-        const Type type = var->type();
-        if (!type.is_integer() && !(type.is_float() && allows_float(ast::compound_binary_op(op)))) {
+        const Type type = place->type;
+        if (type.is_struct()) {
+            // `v += w` は `v = v + w`
+            if (method == nullptr) {
+                report_missing_operator(expr.target(), ast::op_spelling(binary_op), type);
+                return record(&expr, TypeKind::Error);
+            }
+            check_operator_call(expr, *method, expr.value(), value);
+            if (method->return_type() != type && !method->return_type().is_error()) {
+                report(
+                    Diagnostic::error(
+                        Code::TypeMismatch,
+                        std::format("`operator{}` の戻り値の型が {} ではないので `{}` は使えない",
+                                    ast::op_spelling(binary_op), quoted(type),
+                                    ast::op_spelling(op)))
+                        .primary(expr.span())
+                        .secondary(method->decl().return_type()->span(),
+                                   std::format("戻り値の型は {}", quoted(method->return_type()))));
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, type);
+        }
+        if (!type.is_integer() && !(type.is_float() && allows_float(binary_op))) {
             report_invalid_operand(expr.target(), ast::op_spelling(op), type);
             return record(&expr, TypeKind::Error);
         }
@@ -1046,7 +1825,7 @@ private:
                 report_invalid_operand(expr.value(), ast::op_spelling(op), value);
             }
         } else {
-            require_type(expr.value(), value, type, var->name().span);
+            require_type(expr.value(), value, type, place->declared);
         }
         return record(&expr, type);
     }
@@ -1075,6 +1854,9 @@ private:
     }
 
     Type check_call(const ast::CallExpr& expr) {
+        if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
+            return check_method_call(expr, *member);
+        }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
             const Type type = check_expr(expr.callee(), std::nullopt);
@@ -1105,10 +1887,79 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
+        if (std::holds_alternative<const Field*>(entry->symbol)) {
+            report(
+                Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",
+                                                                 callee->name().name))
+                    .primary(callee->span(), "関数ではない"));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+            report(Diagnostic::error(Code::NotCallable,
+                                     std::format("struct `{}` は呼び出せない", (*st)->name()))
+                       .primary(callee->span())
+                       .help(std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
         if (std::holds_alternative<BuiltinFunction>(entry->symbol)) {
             return check_println(expr);
         }
-        return check_function_call(expr, *std::get<const Function*>(entry->symbol));
+        const Function& fn = *std::get<const Function*>(entry->symbol);
+        // メソッドの中で書いた `length()`（`this.length()` の意味）
+        if (fn.is_method() && !fn.is_static() && !check_implicit_this_call(callee->name(), fn)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        return check_function_call(expr, fn);
+    }
+
+    // メソッドの中で名前だけで呼んだメソッド（`this.f()` の意味）を呼べるか。
+    bool check_implicit_this_call(const ast::Identifier& name, const Function& method) {
+        if (function_ == nullptr || !function_->has_this()) {
+            report(Diagnostic::error(Code::ThisOutsideMethod,
+                                     std::format("static メソッドの中では、static でないメソッド "
+                                                 "`{}` を呼べない",
+                                                 name.name))
+                       .primary(name.span, "`this` がないところで呼んでいる"));
+            return false;
+        }
+        if (function_->is_const() && !method.is_const()) {
+            report_read_only(
+                ReadOnly{
+                    .span = name.span,
+                    .what = "const メソッドの中の `this`",
+                    .declared = std::nullopt,
+                },
+                name.span, &name);
+        }
+        return true;
+    }
+
+    // `値.メソッド(...)` / `型.static メソッド(...)`。
+    Type check_method_call(const ast::CallExpr& expr, const ast::MemberExpr& callee) {
+        const std::optional<ResolvedMember> resolved = resolve_member(callee);
+        if (!resolved) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const auto* const* method = std::get_if<const Function*>(&resolved->member);
+        if (method == nullptr) {
+            report(
+                Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",
+                                                                 callee.member().name))
+                    .primary(callee.member().span, "メソッドではない"));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (!resolved->via_type && !(*method)->is_const()) {
+            // 自身を書き換えるメソッドは、書き換えられる値に対してだけ呼べる
+            if (const std::optional<ReadOnly> ro = read_only_root(callee.object())) {
+                report_read_only(*ro, callee.object()->span(), &callee.member());
+            }
+        }
+        return check_function_call(expr, **method);
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,
