@@ -69,6 +69,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     UnsupportedFeature,      // E0316
     InvalidConversion,       // E0317
     FloatOutOfRange,         // E0318
+    ConstWithoutInitializer, // E0319
 };
 
 struct CodeInfo {

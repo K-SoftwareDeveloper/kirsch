@@ -117,7 +117,7 @@ TEST_CASE("dump: 文は子を 1 段下げて書く", "[ast][dump]") {
     Arena& a = b.arena;
 
     // for (int i = 0; i < 10; i++) { if (i == 5) { break; } else { continue; } }
-    Stmt* init = a.make<VarDeclStmt>(kSpan, b.type("int"), ident("i"), b.integer(0));
+    Stmt* init = a.make<VarDeclStmt>(kSpan, false, b.type("int"), ident("i"), b.integer(0));
     Expr* cond = b.binary(BinaryOp::Lt, b.name("i"), b.integer(10));
     Expr* step = a.make<UnaryExpr>(kSpan, UnaryOp::PostInc, b.name("i"));
     Stmt* if_stmt =
@@ -155,7 +155,7 @@ TEST_CASE("dump: 文は子を 1 段下げて書く", "[ast][dump]") {
                                "  (expr (call f))\n"
                                "  _)");
 
-    CHECK(dump(*a.make<VarDeclStmt>(kSpan, b.type("bool"), ident("ok"), nullptr)) ==
+    CHECK(dump(*a.make<VarDeclStmt>(kSpan, false, b.type("bool"), ident("ok"), nullptr)) ==
           "(var bool ok)");
 }
 

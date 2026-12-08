@@ -218,6 +218,11 @@ constexpr std::array kCodes{
         .id = "E0318",
         .summary = "浮動小数リテラルの値が型の範囲に収まらない",
     },
+    CodeInfo{
+        .code = Code::ConstWithoutInitializer,
+        .id = "E0319",
+        .summary = "const 変数に初期値がない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

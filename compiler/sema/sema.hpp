@@ -39,6 +39,7 @@
 //   - if / while / for の条件は bool でなければならない（整数を条件にはできない）。
 //   - 代入と ++ / -- の式の型は、代入先の変数の型。
 //   - 関数の引数（ref なし）は読み取り専用なので、代入できない（§4.5）。
+//   - `const` の変数には再代入できない。`const` の変数は宣言のときに初期値が必要。
 //   - println には数値・bool・char・文字列リテラルを 1 つだけ渡せる。
 //
 // 数値リテラルの型
@@ -95,6 +96,9 @@ public:
 
     [[nodiscard]] bool is_param() const { return kind_ == Kind::Param; }
 
+    // `const` を付けて宣言したローカル変数なら true（再代入できない）。
+    [[nodiscard]] bool is_const() const { return is_const_; }
+
     // 宣言したところの名前。
     [[nodiscard]] const ast::Identifier& name() const { return name_; }
 
@@ -114,6 +118,9 @@ private:
     Type type_;
     const Function* owner_;
     std::uint32_t index_;
+    bool is_const_ = false;
+
+    friend class Analyzer;
 };
 
 // ソースに書かれた関数。

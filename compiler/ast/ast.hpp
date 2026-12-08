@@ -458,13 +458,16 @@ private:
     Expr* expr_;
 };
 
-// 変数の宣言 `int x = 1;` / `int x;`。
+// 変数の宣言 `int x = 1;` / `int x;` / `const int x = 1;`。
 class VarDeclStmt final : public Stmt {
 public:
     static constexpr StmtKind kKind = StmtKind::VarDecl;
 
-    VarDeclStmt(source::Span span, TypeExpr* type, Identifier name, Expr* init)
-        : Stmt(kKind, span), type_(type), name_(name), init_(init) {}
+    VarDeclStmt(source::Span span, bool is_const, TypeExpr* type, Identifier name, Expr* init)
+        : Stmt(kKind, span), is_const_(is_const), type_(type), name_(name), init_(init) {}
+
+    // `const` が付いていれば true（再代入できない）。
+    [[nodiscard]] bool is_const() const { return is_const_; }
 
     [[nodiscard]] TypeExpr* type() const { return type_; }
 
@@ -474,6 +477,7 @@ public:
     [[nodiscard]] Expr* init() const { return init_; }
 
 private:
+    bool is_const_;
     TypeExpr* type_;
     Identifier name_;
     Expr* init_;

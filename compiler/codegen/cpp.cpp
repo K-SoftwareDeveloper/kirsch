@@ -471,7 +471,8 @@ private:
                 const kir::Local& local = let->local();
                 line_directive(s.span());
                 if (let->init() != nullptr) {
-                    line(std::format("[[maybe_unused]] {} {} = {};", cpp_type(local.type()),
+                    line(std::format("[[maybe_unused]] {}{} {} = {};",
+                                     local.is_const() ? "const " : "", cpp_type(local.type()),
                                      local_name(local), expr(*let->init())));
                 } else {
                     // 代入する前に読まないことは意味解析で確かめてある。C++ コンパイラの

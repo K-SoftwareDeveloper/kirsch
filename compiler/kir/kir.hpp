@@ -56,8 +56,13 @@ class Function;
 // 関数の引数か、ローカル変数。
 class Local {
 public:
-    Local(std::string_view name, Type type, bool is_param, std::uint32_t index, source::Span span)
-        : name_(name), type_(type), is_param_(is_param), index_(index), span_(span) {}
+    Local(std::string_view name, Type type, bool is_param, std::uint32_t index, source::Span span,
+          bool is_const = false)
+        : name_(name), type_(type), is_param_(is_param), is_const_(is_const), index_(index),
+          span_(span) {}
+
+    // `const` の変数なら true。
+    [[nodiscard]] bool is_const() const { return is_const_; }
 
     // ソースに書かれた名前。同じ関数の中に同じ名前の Local がいくつもありうる（内側の
     // スコープで隠した場合）ので、バックエンドで名前を付けるときは index() で区別すること。
@@ -78,6 +83,7 @@ private:
     std::string_view name_;
     Type type_;
     bool is_param_;
+    bool is_const_;
     std::uint32_t index_;
     source::Span span_;
 };
