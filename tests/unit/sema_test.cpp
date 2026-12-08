@@ -1,0 +1,679 @@
+#include "ast/arena.hpp"
+#include "ast/ast.hpp"
+#include "diag/code.hpp"
+#include "diag/diagnostic.hpp"
+#include "diag/render.hpp"
+#include "parser/parser.hpp"
+#include "sema/sema.hpp"
+#include "sema/type.hpp"
+#include "source/source_manager.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_tostring.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <variant>
+#include <vector>
+
+using Catch::Matchers::ContainsSubstring;
+using kirsch::diag::Code;
+using kirsch::diag::DiagnosticEngine;
+using kirsch::sema::BuiltinFunction;
+using kirsch::sema::Type;
+using kirsch::sema::TypeKind;
+using kirsch::sema::Variable;
+using kirsch::source::SourceManager;
+
+namespace ast = kirsch::ast;
+namespace sema = kirsch::sema;
+
+template <>
+struct Catch::StringMaker<Code> {
+    static std::string convert(Code code) { return std::string{kirsch::diag::code_id(code)}; }
+};
+
+template <>
+struct Catch::StringMaker<Type> {
+    static std::string convert(Type type) { return std::string{type.name()}; }
+};
+
+namespace {
+
+// span の i 番目（範囲外ならテストを失敗させる）。
+template <typename T>
+T& nth(std::span<T> items, std::size_t i) {
+    REQUIRE(i < items.size());
+    return items.subspan(i).front();
+}
+
+// text を構文解析・意味解析した結果。Arena はムーブできないので unique_ptr で持ち回る。
+struct Analyzed {
+    SourceManager sm;
+    ast::Arena arena;
+    DiagnosticEngine diags;
+    ast::File file;
+    sema::Analysis analysis;
+    std::string_view text;
+
+    [[nodiscard]] std::vector<Code> codes() const {
+        std::vector<Code> result;
+        result.reserve(diags.diagnostics().size());
+        for (const auto& d : diags.diagnostics()) {
+            result.push_back(d.code);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::string rendered(std::size_t i = 0) const {
+        return kirsch::diag::render(diags.diagnostics().at(i), sm);
+    }
+
+    // i 番目の関数の本体の j 番目の文。
+    [[nodiscard]] const ast::Stmt& stmt(std::size_t i, std::size_t j) const {
+        const auto* fn = ast::cast<ast::FunctionDecl>(nth(file.decls, i));
+        return *nth(fn->body()->stmts(), j);
+    }
+
+    [[nodiscard]] Type type_of(const ast::Expr* expr) const {
+        REQUIRE(expr != nullptr);
+        const std::optional<Type> type = analysis.type_of(*expr);
+        REQUIRE(type.has_value());
+        return type.value_or(TypeKind::Error);
+    }
+
+    // i 番目の関数の j 番目の文（変数の宣言）の初期化式の型。
+    [[nodiscard]] Type init_type(std::size_t i, std::size_t j) const {
+        return type_of(ast::cast<ast::VarDeclStmt>(&stmt(i, j))->init());
+    }
+};
+
+// 構文解析（エラーがないこと）と意味解析をする。
+std::unique_ptr<Analyzed> analyze(std::string text) {
+    auto a = std::make_unique<Analyzed>();
+    const auto id = a->sm.add_file("test.ks", std::move(text));
+    REQUIRE(id.has_value());
+    const auto& file = a->sm.file(*id);
+    a->text = file.text();
+    a->file = kirsch::parser::parse_file(file, a->arena, a->diags);
+    INFO(a->text);
+    REQUIRE_FALSE(a->diags.has_errors());
+    a->analysis = sema::analyze(a->file, a->diags);
+    return a;
+}
+
+std::unique_ptr<Analyzed> analyze_ok(std::string text) {
+    auto a = analyze(std::move(text));
+    std::string rendered;
+    for (std::size_t i = 0; i < a->diags.diagnostics().size(); ++i) {
+        rendered += a->rendered(i);
+    }
+    INFO(a->text);
+    INFO(rendered);
+    REQUIRE(a->codes().empty());
+    return a;
+}
+
+std::vector<Code> codes(std::string text) {
+    return analyze(std::move(text))->codes();
+}
+
+// `void main() { body }`
+std::string in_main(std::string_view body) {
+    return "void main() { " + std::string{body} + " }";
+}
+
+std::vector<Code> codes_in_main(std::string_view body) {
+    return codes(in_main(body));
+}
+
+using Codes = std::vector<Code>;
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// 全体
+// ---------------------------------------------------------------------------
+
+TEST_CASE("FizzBuzz とフィボナッチ数", "[sema]") {
+    auto a = analyze_ok(R"(
+int fib(int n) {
+    if (n < 2) {
+        return n;
+    }
+    return fib(n - 1) + fib(n - 2);
+}
+
+void main() {
+    for (int i = 1; i <= 100; i++) {
+        if (i % 15 == 0) {
+            println("FizzBuzz");
+        } else if (i % 3 == 0) {
+            println("Fizz");
+        } else if (i % 5 == 0) {
+            println("Buzz");
+        } else {
+            println(i);
+        }
+    }
+    println(fib(10));
+}
+)");
+    const sema::Function* fib = a->analysis.find_function("fib");
+    REQUIRE(fib != nullptr);
+    CHECK(fib->return_type() == Type{TypeKind::I32});
+    REQUIRE(fib->params().size() == 1);
+    CHECK(fib->params().front()->type() == Type{TypeKind::I32});
+    CHECK(fib->params().front()->is_param());
+    CHECK(a->analysis.function_of(fib->decl()) == fib);
+
+    const sema::Function* main_fn = a->analysis.find_function("main");
+    REQUIRE(main_fn != nullptr);
+    CHECK(main_fn->return_type() == Type{TypeKind::Void});
+    CHECK(main_fn->variables().size() == 1); // i
+}
+
+TEST_CASE("空のファイル", "[sema]") {
+    auto a = analyze_ok("");
+    CHECK(a->analysis.functions().empty());
+}
+
+TEST_CASE("1 回の意味解析で複数のエラーを報告する", "[sema]") {
+    CHECK(codes_in_main("x; bool b = 1; foo y;") ==
+          Codes{Code::UndefinedName, Code::TypeMismatch, Code::UnknownType});
+}
+
+TEST_CASE("エラーメッセージ", "[sema]") {
+    auto a = analyze(in_main("i32 a = 10; i64 b = a;"));
+    REQUIRE(a->codes() == Codes{Code::TypeMismatch});
+    const std::string r = a->rendered();
+    CHECK_THAT(r, ContainsSubstring("error[E0303]"));
+    CHECK_THAT(r, ContainsSubstring("`i64` が必要だが、この式の型は `i32`"));
+    CHECK_THAT(r, ContainsSubstring("ここで `i64` と決めている"));
+}
+
+// ---------------------------------------------------------------------------
+// 名前解決
+// ---------------------------------------------------------------------------
+
+TEST_CASE("名前は引数・変数・関数を指す", "[sema][name]") {
+    auto a = analyze_ok(R"(
+int add(int a, int b) { return a + b; }
+void main() { int x = add(1, 2); println(x); }
+)");
+    const sema::Function* add = a->analysis.find_function("add");
+    REQUIRE(add != nullptr);
+
+    // return a + b
+    const auto* ret = ast::cast<ast::ReturnStmt>(&a->stmt(0, 0));
+    const auto* sum = ast::cast<ast::BinaryExpr>(ret->value());
+    const auto sym_a = a->analysis.symbol_of(*ast::cast<ast::NameExpr>(sum->lhs()));
+    REQUIRE(sym_a.has_value());
+    CHECK(sym_a == sema::Symbol{add->params().at(0)});
+    const auto sym_b = a->analysis.symbol_of(*ast::cast<ast::NameExpr>(sum->rhs()));
+    REQUIRE(sym_b.has_value());
+    CHECK(sym_b == sema::Symbol{add->params().at(1)});
+
+    // int x = add(1, 2)
+    const auto* decl = ast::cast<ast::VarDeclStmt>(&a->stmt(1, 0));
+    const auto* call = ast::cast<ast::CallExpr>(decl->init());
+    const auto callee = a->analysis.symbol_of(*ast::cast<ast::NameExpr>(call->callee()));
+    REQUIRE(callee.has_value());
+    CHECK(callee == sema::Symbol{add});
+    CHECK_FALSE(a->analysis.type_of(*call->callee()).has_value());
+    CHECK(a->type_of(call) == Type{TypeKind::I32});
+
+    // println(x)
+    const Variable* x = a->analysis.variable_of(*decl);
+    REQUIRE(x != nullptr);
+    CHECK(x->type() == Type{TypeKind::I32});
+    CHECK(x->name().name == "x");
+    const auto* print = ast::cast<ast::CallExpr>(ast::cast<ast::ExprStmt>(&a->stmt(1, 1))->expr());
+    const auto println = a->analysis.symbol_of(*ast::cast<ast::NameExpr>(print->callee()));
+    REQUIRE(println.has_value());
+    CHECK(println == sema::Symbol{BuiltinFunction::Println});
+    const auto arg = a->analysis.symbol_of(*ast::cast<ast::NameExpr>(nth(print->args(), 0)));
+    REQUIRE(arg.has_value());
+    CHECK(arg == sema::Symbol{x});
+    CHECK(a->type_of(print) == Type{TypeKind::Void});
+}
+
+TEST_CASE("見つからない名前", "[sema][name]") {
+    CHECK(codes_in_main("println(x);") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("foo(1);") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("x = 1;") == Codes{Code::UndefinedName});
+    // ブロックを抜けると見えなくなる
+    CHECK(codes_in_main("{ int x = 1; } println(x);") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("for (int i = 0; i < 3; i++) {} println(i);") ==
+          Codes{Code::UndefinedName});
+    // 宣言より前では使えない
+    CHECK(codes_in_main("println(x); int x = 1;") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("int x = x;") == Codes{Code::UndefinedName});
+}
+
+TEST_CASE("関数は宣言より前から呼べる", "[sema][name]") {
+    analyze_ok(R"(
+bool is_even(int n) { if (n == 0) { return true; } return is_odd(n - 1); }
+bool is_odd(int n) { if (n == 0) { return false; } return is_even(n - 1); }
+)");
+}
+
+TEST_CASE("同じスコープでの二重の宣言", "[sema][name]") {
+    CHECK(codes_in_main("int x = 1; int x = 2;") == Codes{Code::DuplicateDefinition});
+    CHECK(codes("void f() {} void f() {}") == Codes{Code::DuplicateDefinition});
+    CHECK(codes("void f(int a, int a) {}") == Codes{Code::DuplicateDefinition});
+    // C++ と同じく、本体の一番外側は引数と、for の本体の一番外側は初期化部と同じスコープ
+    CHECK(codes("void f(int a) { int a = 1; }") == Codes{Code::DuplicateDefinition});
+    CHECK(codes_in_main("for (int i = 0; i < 3; i++) { int i = 1; }") ==
+          Codes{Code::DuplicateDefinition});
+
+    auto a = analyze(in_main("int x = 1; int x = 2;"));
+    CHECK_THAT(a->rendered(), ContainsSubstring("最初の宣言はここ"));
+}
+
+TEST_CASE("内側のスコープで外側の名前を隠せる", "[sema][name]") {
+    auto a = analyze_ok(in_main("int x = 1; { i64 x = 2; println(x); } { int x = x + 1; }"));
+    // { int x = x + 1; } の右辺の x は外側の x
+    const auto* outer = a->analysis.variable_of(*ast::cast<ast::VarDeclStmt>(&a->stmt(0, 0)));
+    const auto* block = ast::cast<ast::BlockStmt>(&a->stmt(0, 2));
+    const auto* inner_decl = ast::cast<ast::VarDeclStmt>(nth(block->stmts(), 0));
+    const auto* rhs =
+        ast::cast<ast::NameExpr>(ast::cast<ast::BinaryExpr>(inner_decl->init())->lhs());
+    CHECK(a->analysis.symbol_of(*rhs) == sema::Symbol{outer});
+    CHECK(a->analysis.variable_of(*inner_decl) != outer);
+
+    // 隣どうしのブロックで同じ名前を使える
+    analyze_ok(in_main("{ int x = 1; } { bool x = true; }"));
+    // ローカル変数で関数の名前を隠せる
+    analyze_ok("int f() { return 1; } void main() { int f = f(); println(f); }");
+    analyze_ok("void println() {} void main() { println(); }");
+}
+
+TEST_CASE("変数の通し番号", "[sema][name]") {
+    auto a = analyze_ok("void f(int a, int b) { int x = 1; { int x = 2; } int y = 3; }");
+    const sema::Function* f = a->analysis.find_function("f");
+    REQUIRE(f != nullptr);
+    REQUIRE(f->variables().size() == 5);
+    for (std::size_t i = 0; i < f->variables().size(); ++i) {
+        CHECK(f->variables().at(i)->index() == i);
+        CHECK(&f->variables().at(i)->owner() == f);
+    }
+    CHECK(f->variables().at(3)->name().name == "x");
+    CHECK(f->variables().at(4)->name().name == "y");
+}
+
+// ---------------------------------------------------------------------------
+// 型
+// ---------------------------------------------------------------------------
+
+TEST_CASE("型の名前", "[sema][type]") {
+    analyze_ok(in_main("int a = 1; i8 b = 1; i16 c = 1; i32 d = 1; i64 e = 1; isize f = 1;"
+                       "uint g = 1; u8 h = 1; u16 i = 1; u32 j = 1; u64 k = 1; usize l = 1;"
+                       "bool m = true;"));
+    analyze_ok(in_main("int a = 1; i32 b = a; uint c = 1u32;")); // int は i32、uint は u32
+
+    CHECK(codes_in_main("foo x = 1;") == Codes{Code::UnknownType});
+    CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
+    CHECK(codes("void f(Bar b) {}") == Codes{Code::UnknownType});
+    CHECK(codes_in_main("f64 x;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("string s;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("char c;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("void x;") == Codes{Code::InvalidVoidType});
+    CHECK(codes("void f(void x) {}") == Codes{Code::InvalidVoidType});
+}
+
+TEST_CASE("浮動小数はまだ使えない", "[sema][type]") {
+    CHECK(codes_in_main("println(1.5);") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("println(2f64);") == Codes{Code::UnsupportedFeature});
+    // 型の決まらない式から、エラーを重ねて出さない
+    CHECK(codes_in_main("int x = 1.5 + 1;") == Codes{Code::UnsupportedFeature});
+}
+
+TEST_CASE("暗黙の型変換はしない", "[sema][type]") {
+    CHECK(codes_in_main("i32 a = 10; i64 b = a;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("u8 a = 1; u16 b = a;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("i32 a = 1; u32 b = a;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("bool b = 1;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("int x = true;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("i64 x = 1i32;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("i64 a = 1; i32 b = 2; println(a + b);") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("i64 a = 1; i32 b = 2; bool c = a < b;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("i64 a = 1; int b; b = a;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("i64 a = 1; int b = 0; b += a;") == Codes{Code::TypeMismatch});
+    CHECK(codes("i64 f() { i32 x = 1; return x; }") == Codes{Code::TypeMismatch});
+    CHECK(codes("void f(i64 x) {} void main() { i32 a = 1; f(a); }") == Codes{Code::TypeMismatch});
+    CHECK(codes("void f() {} void main() { int x = f(); }") == Codes{Code::TypeMismatch});
+}
+
+TEST_CASE("条件は bool", "[sema][type]") {
+    CHECK(codes_in_main("int x = 1; if (x) {}") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("while (1) {}") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("for (; 0;) {}") == Codes{Code::TypeMismatch});
+    analyze_ok(in_main("int x = 1; if (x != 0) {} while (x > 10) {} for (; false;) {}"));
+}
+
+// ---------------------------------------------------------------------------
+// 整数リテラルの型
+// ---------------------------------------------------------------------------
+
+TEST_CASE("整数リテラルの型は置かれた場所から決まる", "[sema][literal]") {
+    auto a = analyze_ok(
+        in_main("i64 a = 10; u8 b = 255u8; int c = 1; i64 d = a + 2; i64 e = 3 * a; bool f = 4 < a;"
+                "i8 g = -128; u64 h = 18446744073709551615;"));
+    CHECK(a->init_type(0, 0) == Type{TypeKind::I64});
+    CHECK(a->init_type(0, 1) == Type{TypeKind::U8});
+    CHECK(a->init_type(0, 2) == Type{TypeKind::I32});
+
+    const auto* d = ast::cast<ast::BinaryExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(0, 3))->init());
+    CHECK(a->type_of(d->rhs()) == Type{TypeKind::I64});
+    const auto* e = ast::cast<ast::BinaryExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(0, 4))->init());
+    CHECK(a->type_of(e->lhs()) == Type{TypeKind::I64});
+    const auto* f = ast::cast<ast::BinaryExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(0, 5))->init());
+    CHECK(a->type_of(f->lhs()) == Type{TypeKind::I64});
+    CHECK(a->type_of(f) == Type{TypeKind::Bool});
+
+    const auto* g = ast::cast<ast::UnaryExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(0, 6))->init());
+    CHECK(a->type_of(g) == Type{TypeKind::I8});
+    CHECK(a->type_of(g->operand()) == Type{TypeKind::I8});
+    CHECK(a->init_type(0, 7) == Type{TypeKind::U64});
+}
+
+TEST_CASE("整数リテラルの型は引数・戻り値・代入先からも決まる", "[sema][literal]") {
+    auto a = analyze_ok(R"(
+u8 f(i64 x) { return 200; }
+void main() { u8 r = f(5000000000); i64 y; y = 6000000000; y += 7000000000; println(4000000000i64); }
+)");
+    const auto* ret = ast::cast<ast::ReturnStmt>(&a->stmt(0, 0));
+    CHECK(a->type_of(ret->value()) == Type{TypeKind::U8});
+    const auto* call =
+        ast::cast<ast::CallExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(1, 0))->init());
+    CHECK(a->type_of(nth(call->args(), 0)) == Type{TypeKind::I64});
+}
+
+TEST_CASE("期待される型がなければ i32", "[sema][literal]") {
+    auto a = analyze_ok(in_main("println(1); println(1 + 2); bool b = 1 < 2;"));
+    const auto* call = ast::cast<ast::CallExpr>(ast::cast<ast::ExprStmt>(&a->stmt(0, 0))->expr());
+    CHECK(a->type_of(nth(call->args(), 0)) == Type{TypeKind::I32});
+
+    auto r = analyze(in_main("println(3000000000);"));
+    REQUIRE(r->codes() == Codes{Code::IntegerOutOfRange});
+    CHECK_THAT(r->rendered(), ContainsSubstring("サフィックス"));
+}
+
+TEST_CASE("整数リテラルの範囲", "[sema][literal]") {
+    analyze_ok(in_main("i8 a = 127; i8 b = -128; i8 c = -(128); u8 d = 0;"
+                       "i64 f = -9223372036854775808; u64 g = 0xFFFF_FFFF_FFFF_FFFF;"));
+    CHECK(codes_in_main("u8 x = 256;") == Codes{Code::IntegerOutOfRange});
+    CHECK(codes_in_main("i8 x = 128;") == Codes{Code::IntegerOutOfRange});
+    CHECK(codes_in_main("i8 x = -129;") == Codes{Code::IntegerOutOfRange});
+    // 符号なしの型に `-` を使ったことだけを報告する
+    CHECK(codes_in_main("u8 x = -1;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("u8 x = -0;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("u8 x = -300;") ==
+          Codes{Code::IntegerOutOfRange, Code::InvalidOperandType});
+    CHECK(codes_in_main("println(-1u32);") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int x = 2147483648;") == Codes{Code::IntegerOutOfRange});
+    CHECK(codes_in_main("println(300u8);") == Codes{Code::IntegerOutOfRange});
+    CHECK(codes_in_main("i64 a = 1; println(a + 9223372036854775808);") ==
+          Codes{Code::IntegerOutOfRange});
+
+    auto a = analyze(in_main("u8 x = -1;"));
+    CHECK_THAT(a->rendered(), ContainsSubstring("符号付きの整数型にだけ使える"));
+}
+
+// ---------------------------------------------------------------------------
+// 演算子
+// ---------------------------------------------------------------------------
+
+TEST_CASE("演算子に使える型", "[sema][operator]") {
+    analyze_ok(in_main("int a = 1; int b = -a + ~a * 2 / 3 % 4 - (a & 1 | a ^ 2);"
+                       "bool c = !(a < b) && a <= b || a > b && a >= b;"
+                       "bool d = c == true; bool e = c != d;"
+                       "u64 f = 1; f = f << 3; f = f >> a; f <<= 2u8; f >>= a;"));
+    CHECK(codes_in_main("u8 a = 1; u8 b = -a;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("bool a = true; bool b = -a;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int a = 1; bool b = !a;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("bool a = true; bool b = ~a;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int a = 1; bool b = a && true;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("bool b = true || 1;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("bool a = true; bool b = a < false;") ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    CHECK(codes_in_main("bool a = true; println(a + 1);") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int a = 1; bool b = a == true;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("bool a = true; a += 1;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("bool a = true; a++;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int a = 1; a <<= true;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main(R"(println("a" + 1);)") == Codes{Code::InvalidOperandType});
+}
+
+TEST_CASE("演算の結果の型", "[sema][operator]") {
+    auto a = analyze_ok(in_main("u16 x = 1; u16 y = x << 3i8; bool b = x == 2; int c; c = 1;"
+                                "c++; u16 z = (x);"));
+    const auto* shl =
+        ast::cast<ast::BinaryExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(0, 1))->init());
+    CHECK(a->type_of(shl) == Type{TypeKind::U16});
+    CHECK(a->type_of(shl->rhs()) == Type{TypeKind::I8});
+    CHECK(a->init_type(0, 2) == Type{TypeKind::Bool});
+    CHECK(a->type_of(ast::cast<ast::ExprStmt>(&a->stmt(0, 4))->expr()) == Type{TypeKind::I32});
+    CHECK(a->type_of(ast::cast<ast::ExprStmt>(&a->stmt(0, 5))->expr()) == Type{TypeKind::I32});
+    CHECK(a->init_type(0, 6) == Type{TypeKind::U16});
+}
+
+// ---------------------------------------------------------------------------
+// 代入
+// ---------------------------------------------------------------------------
+
+TEST_CASE("代入できるのは変数だけ", "[sema][assign]") {
+    analyze_ok(in_main("int x; int y = (x = 3); (x) = 4; x += y; ++x; x--;"));
+    CHECK(codes_in_main("1 = 2;") == Codes{Code::InvalidAssignmentTarget});
+    CHECK(codes_in_main("int x = 1; x + 1 = 2;") == Codes{Code::InvalidAssignmentTarget});
+    CHECK(codes_in_main("int x = 1; x++ = 2;") == Codes{Code::InvalidAssignmentTarget});
+    CHECK(codes("void f() {} void main() { f = 1; }") == Codes{Code::InvalidAssignmentTarget});
+    CHECK(codes_in_main("1++;") == Codes{Code::InvalidAssignmentTarget});
+}
+
+TEST_CASE("引数は読み取り専用", "[sema][assign]") {
+    CHECK(codes("void f(int a) { a = 1; }") == Codes{Code::AssignToReadOnly});
+    CHECK(codes("void f(int a) { a += 1; }") == Codes{Code::AssignToReadOnly});
+    CHECK(codes("void f(int a) { a++; }") == Codes{Code::AssignToReadOnly});
+    CHECK(codes("void f(int a) { --a; }") == Codes{Code::AssignToReadOnly});
+    // 隠した後のローカル変数は書き換えられる
+    analyze_ok("void f(int a) { { int a = 1; a = 2; } }");
+
+    auto a = analyze("void f(int a) { a = 1; }");
+    CHECK_THAT(a->rendered(), ContainsSubstring("`ref` の付かない引数は読み取り専用"));
+}
+
+// ---------------------------------------------------------------------------
+// 関数呼び出し
+// ---------------------------------------------------------------------------
+
+TEST_CASE("関数呼び出し", "[sema][call]") {
+    CHECK(codes("void f(int a, int b) {} void main() { f(1); }") ==
+          Codes{Code::ArgumentCountMismatch});
+    CHECK(codes("void f() {} void main() { f(1); }") == Codes{Code::ArgumentCountMismatch});
+    // 引数の数が違っても、渡した式は調べる
+    CHECK(codes("void f() {} void main() { f(x); }") ==
+          Codes{Code::ArgumentCountMismatch, Code::UndefinedName});
+    CHECK(codes_in_main("int x = 1; x(1);") == Codes{Code::NotCallable});
+    CHECK(codes_in_main("(1)(2);") == Codes{Code::NotCallable});
+    CHECK(codes("int f() { return 1; } void main() { int x = f; }") ==
+          Codes{Code::FunctionAsValue});
+    CHECK(codes_in_main("println;") == Codes{Code::FunctionAsValue});
+    analyze_ok("int f() { return 1; } void main() { int x = (f)(); f(); }");
+}
+
+TEST_CASE("println に渡せるのは整数と文字列リテラル", "[sema][call]") {
+    analyze_ok(
+        in_main(R"(println(1); println(1u8); println(-5i64); println("hi"); println(("a"));)"));
+    CHECK(codes_in_main("println(true);") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("println();") == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes_in_main("println(1, 2);") == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes("void f() {} void main() { println(f()); }") == Codes{Code::InvalidOperandType});
+}
+
+// ---------------------------------------------------------------------------
+// return / break / continue
+// ---------------------------------------------------------------------------
+
+TEST_CASE("return の値", "[sema][return]") {
+    analyze_ok("void f() { return; } int g() { return 1; }");
+    CHECK(codes("int f() { return; }") == Codes{Code::InvalidReturn});
+    CHECK(codes("void f() { return 1; }") == Codes{Code::InvalidReturn});
+    CHECK(codes("void f() { return x; }") == Codes{Code::UndefinedName, Code::InvalidReturn});
+}
+
+TEST_CASE("値を返さずに終わる関数", "[sema][return]") {
+    CHECK(codes("int f() {}") == Codes{Code::MissingReturn});
+    CHECK(codes("int f(bool c) { if (c) { return 1; } }") == Codes{Code::MissingReturn});
+    CHECK(codes("int f(bool c) { while (c) { return 1; } }") == Codes{Code::MissingReturn});
+    CHECK(codes("int f() { while (true) { break; } }") == Codes{Code::MissingReturn});
+    analyze_ok("int f(bool c) { if (c) { return 1; } else { return 2; } }");
+    analyze_ok(
+        "int f(bool c) { if (c) { return 1; } else if (!c) { return 2; } else { return 3; } }");
+    analyze_ok("int f() { while (true) {} }");
+    analyze_ok("int f() { while ((true)) { continue; } }");
+    analyze_ok("int f() { for (;;) {} }");
+    analyze_ok("int f(bool c) { while (true) { if (c) { return 1; } } }");
+    analyze_ok("int f() { { return 1; } }");
+    analyze_ok("void f() {}");
+    // 型が決まらなかった戻り値では報告しない
+    CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
+
+    auto a = analyze("int f() {}");
+    CHECK_THAT(a->rendered(), ContainsSubstring("`return` せずにここに達する"));
+}
+
+TEST_CASE("break / continue はループの中だけ", "[sema][return]") {
+    CHECK(codes_in_main("break;") == Codes{Code::JumpOutsideLoop});
+    CHECK(codes_in_main("if (true) { continue; }") == Codes{Code::JumpOutsideLoop});
+    analyze_ok(in_main("while (true) { if (false) { continue; } break; }"
+                       "for (int i = 0; i < 3; i++) { if (i == 1) { continue; } break; }"));
+}
+
+// ---------------------------------------------------------------------------
+// 未初期化の変数
+// ---------------------------------------------------------------------------
+
+TEST_CASE("代入する前に読むとエラー", "[sema][init]") {
+    CHECK(codes_in_main("int x; println(x);") == Codes{Code::UninitializedVariable});
+    CHECK(codes_in_main("int x; x = x + 1;") == Codes{Code::UninitializedVariable});
+    CHECK(codes_in_main("int x; x += 1;") == Codes{Code::UninitializedVariable});
+    CHECK(codes_in_main("int x; x++;") == Codes{Code::UninitializedVariable});
+    CHECK(codes_in_main("int x; int y = x;") == Codes{Code::UninitializedVariable});
+    analyze_ok(in_main("int x; x = 1; println(x);"));
+    analyze_ok(in_main("int x; int y = (x = 1) + x;"));
+
+    auto a = analyze(in_main("int x; println(x);"));
+    CHECK_THAT(a->rendered(), ContainsSubstring("初期値なしで宣言している"));
+}
+
+TEST_CASE("同じ変数の未初期化は 1 回だけ報告する", "[sema][init]") {
+    CHECK(codes_in_main("int x; println(x); println(x);") == Codes{Code::UninitializedVariable});
+    CHECK(codes_in_main("int x; int y; println(x); println(y);") ==
+          Codes{Code::UninitializedVariable, Code::UninitializedVariable});
+}
+
+TEST_CASE("if の両方の枝で代入したときだけ代入済み", "[sema][init]") {
+    analyze_ok("void f(bool c) { int x; if (c) { x = 1; } else { x = 2; } println(x); }");
+    analyze_ok("void f(bool c) { int x; if (c) { x = 1; } else if (!c) { x = 2; } else { x = 3; }"
+               " println(x); }");
+    analyze_ok("void f(bool c) { int x; if (c) { x = 1; } else { return; } println(x); }");
+    analyze_ok("void f(bool c) { int x; if (c) { x = 1; println(x); } }");
+    CHECK(codes("void f(bool c) { int x; if (c) { x = 1; } println(x); }") ==
+          Codes{Code::UninitializedVariable});
+    CHECK(codes("void f(bool c) { int x; if (c) { x = 1; } else {} println(x); }") ==
+          Codes{Code::UninitializedVariable});
+    CHECK(
+        codes("void f(bool c) { int x; if (c) { x = 1; } else if (!c) { x = 2; } println(x); }") ==
+        Codes{Code::UninitializedVariable});
+}
+
+TEST_CASE("ループの中での代入は、ループの後では代入済みとみなさない", "[sema][init]") {
+    CHECK(codes("void f(bool c) { int x; while (c) { x = 1; } println(x); }") ==
+          Codes{Code::UninitializedVariable});
+    CHECK(codes("void f(int n) { int x; for (int i = 0; i < n; i++) { x = i; } println(x); }") ==
+          Codes{Code::UninitializedVariable});
+    // 前の周回の代入は、次の周回の始めでは代入済みとみなさない
+    CHECK(codes("void f(bool c) { int x; while (c) { println(x); x = 1; } }") ==
+          Codes{Code::UninitializedVariable});
+    // 条件の中の代入は、ループの後でも代入済み
+    analyze_ok("void f() { int x; while ((x = 1) < 0) {} println(x); }");
+    // 無限ループは break でしか抜けない
+    analyze_ok("void f() { int x; while (true) { x = 1; break; } println(x); }");
+    analyze_ok("void f() { int x; for (;;) { x = 1; break; } println(x); }");
+    analyze_ok("void f(bool c) { int x; while (true) { if (c) { x = 1; break; } } println(x); }");
+    CHECK(
+        codes("void f(bool c) { int x; while (true) { if (c) { break; } x = 1; } println(x); }") ==
+        Codes{Code::UninitializedVariable});
+    // for の更新部は、本体の終わりと continue の合流から続く
+    analyze_ok("void f() { int x; for (int i = 0; i < 3; x) { x = 1; } }");
+    CHECK(codes("void f(bool c) { int x; for (int i = 0; i < 3; x) { if (c) { continue; } x = 1; } "
+                "}") == Codes{Code::UninitializedVariable});
+    // ループの中で宣言した変数は、周回ごとに未初期化に戻る
+    CHECK(codes("void f(bool c) { while (c) { int x; if (c) { x = 1; } println(x); } }") ==
+          Codes{Code::UninitializedVariable});
+}
+
+TEST_CASE("&& / || の右辺での代入は後に残さない", "[sema][init]") {
+    CHECK(codes("void f(bool c) { int x; bool b = c && (x = 1) == 1; println(x); }") ==
+          Codes{Code::UninitializedVariable});
+    CHECK(codes("void f(bool c) { int x; bool b = c || (x = 1) == 1; println(x); }") ==
+          Codes{Code::UninitializedVariable});
+    analyze_ok("void f(bool c) { int x; bool b = (x = 1) == 1 && c; println(x); }");
+    analyze_ok("void f(bool c) { int x; bool b = c && (x = 1) == x; }");
+}
+
+TEST_CASE("到達できないコードでは未初期化のエラーを出さない", "[sema][init]") {
+    analyze_ok("void f() { int x; return; println(x); }");
+    analyze_ok("void f() { while (true) { int x; break; println(x); } }");
+    analyze_ok("void f() { return; int x; println(x); }");
+}
+
+// ---------------------------------------------------------------------------
+// エラーの後の扱い
+// ---------------------------------------------------------------------------
+
+TEST_CASE("同じ原因のエラーを重ねて出さない", "[sema][recovery]") {
+    CHECK(codes_in_main("i64 x = y + 1;") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("foo y = 1; println(y + 1); y = true;") == Codes{Code::UnknownType});
+    CHECK(codes_in_main("int x = 1; i64 y = -(x + true);") == Codes{Code::InvalidOperandType});
+    CHECK(codes("foo f() { return 1; } void main() { int x = f(); }") == Codes{Code::UnknownType});
+    CHECK(codes("void f(foo a) {} void main() { f(1); }") == Codes{Code::UnknownType});
+    CHECK(codes_in_main("if (y) {}") == Codes{Code::UndefinedName});
+    // 二重に宣言した関数も、本体は調べる
+    CHECK(codes("void f() {} void f() { x; }") ==
+          Codes{Code::DuplicateDefinition, Code::UndefinedName});
+}
+
+TEST_CASE("構文エラーのある AST でも止まらずに終わる", "[sema][recovery]") {
+    const std::string text = R"(
+int fib(int n) {
+    if (n < 2) { return n; }
+    return fib(n - 1) + fib(n - 2);
+}
+void main() {
+    int x;
+    for (int i = 1; i <= 100; i++) {
+        if (i % 15 == 0) { println("FizzBuzz"); } else { x = i; println(x); }
+    }
+    while (true) { break; }
+}
+)";
+    // ソースを途中で切ったものすべてを解析してみる（異常終了がないこと）
+    for (std::size_t len = 0; len <= text.size(); ++len) {
+        SourceManager sm;
+        const auto id = sm.add_file("test.ks", text.substr(0, len));
+        REQUIRE(id.has_value());
+        ast::Arena arena;
+        DiagnosticEngine diags;
+        const ast::File file = kirsch::parser::parse_file(sm.file(*id), arena, diags);
+        const sema::Analysis analysis = sema::analyze(file, diags);
+        CHECK(analysis.functions().size() <= 2);
+    }
+}

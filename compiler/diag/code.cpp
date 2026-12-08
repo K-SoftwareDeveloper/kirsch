@@ -83,6 +83,91 @@ constexpr std::array kCodes{
         .id = "E0204",
         .summary = "まだ対応していない構文",
     },
+    CodeInfo{
+        .code = Code::UndefinedName,
+        .id = "E0300",
+        .summary = "名前が見つからない（宣言していない変数・関数）",
+    },
+    CodeInfo{
+        .code = Code::DuplicateDefinition,
+        .id = "E0301",
+        .summary = "同じスコープで同じ名前を 2 回宣言している",
+    },
+    CodeInfo{
+        .code = Code::UnknownType,
+        .id = "E0302",
+        .summary = "型の名前が見つからない",
+    },
+    CodeInfo{
+        .code = Code::TypeMismatch,
+        .id = "E0303",
+        .summary = "型が一致しない（暗黙の型変換はしない）",
+    },
+    CodeInfo{
+        .code = Code::InvalidOperandType,
+        .id = "E0304",
+        .summary = "演算子や組み込み関数に使えない型の値を渡している",
+    },
+    CodeInfo{
+        .code = Code::IntegerOutOfRange,
+        .id = "E0305",
+        .summary = "整数リテラルの値が型の範囲に収まらない",
+    },
+    CodeInfo{
+        .code = Code::NotCallable,
+        .id = "E0306",
+        .summary = "関数でないものを呼び出している",
+    },
+    CodeInfo{
+        .code = Code::ArgumentCountMismatch,
+        .id = "E0307",
+        .summary = "関数呼び出しの引数の数が合わない",
+    },
+    CodeInfo{
+        .code = Code::InvalidAssignmentTarget,
+        .id = "E0308",
+        .summary = "代入できない式に代入している",
+    },
+    CodeInfo{
+        .code = Code::AssignToReadOnly,
+        .id = "E0309",
+        .summary = "読み取り専用の変数（引数など）を書き換えている",
+    },
+    CodeInfo{
+        .code = Code::UninitializedVariable,
+        .id = "E0310",
+        .summary = "初期化されていない変数を読んでいる",
+    },
+    CodeInfo{
+        .code = Code::MissingReturn,
+        .id = "E0311",
+        .summary = "値を返さずに関数の終わりに達することがある",
+    },
+    CodeInfo{
+        .code = Code::InvalidReturn,
+        .id = "E0312",
+        .summary = "`return` の値の有無が関数の戻り値の型と合わない",
+    },
+    CodeInfo{
+        .code = Code::JumpOutsideLoop,
+        .id = "E0313",
+        .summary = "ループの外で `break` / `continue` を使っている",
+    },
+    CodeInfo{
+        .code = Code::InvalidVoidType,
+        .id = "E0314",
+        .summary = "`void` 型の変数・引数を宣言している",
+    },
+    CodeInfo{
+        .code = Code::FunctionAsValue,
+        .id = "E0315",
+        .summary = "関数を値として使っている",
+    },
+    CodeInfo{
+        .code = Code::UnsupportedFeature,
+        .id = "E0316",
+        .summary = "まだ対応していない型・機能（浮動小数など）",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）
