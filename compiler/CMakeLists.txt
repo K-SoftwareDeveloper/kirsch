@@ -67,6 +67,25 @@ target_link_libraries(kirsch_lexer
         kirsch::warnings
 )
 
+# AST: 構文木のノードの定義、アリーナアロケータ、デバッグ用の出力。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_ast STATIC
+    ast/arena.cpp
+    ast/ast.cpp
+    ast/dump.cpp
+)
+add_library(kirsch::ast ALIAS kirsch_ast)
+target_include_directories(kirsch_ast PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_ast
+    PUBLIC
+        kirsch::lexer
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )

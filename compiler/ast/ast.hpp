@@ -1,0 +1,625 @@
+#pragma once
+
+// 抽象構文木（AST）の定義。
+//
+// 構文解析の結果を表す木。ノードは 4 つの系統に分かれ、それぞれ基底クラスを持つ。
+//
+//   TypeExpr  型の書き方（`int` など）
+//   Expr      式
+//   Stmt      文
+//   Decl      宣言（関数など）
+//
+// 各ノードは種類（kind()）と、ソース上の範囲（span()）を持つ。具体的な種類への変換は
+// isa<T>() / dyn_cast<T>() / cast<T>() を使う（仮想関数は使わない）。
+//
+// ノードは ast::Arena に作り、Arena と一緒にまとめて解放する。そのため、どのノードも
+// trivially destructible に保つ（子ノードの列は std::span、文字列は std::string_view で持ち、
+// 中身は Arena か SourceFile::text() にある）。
+//
+// 今は M1 の範囲（関数、整数・bool、四則演算・比較・論理演算、変数、if / while /
+// C スタイルの for、return、関数呼び出し）だけを表す。種類を追加するときは、
+// 対応する XxxKind に値を足し、dump.cpp にも出力を足す。
+
+#include "lexer/literal.hpp"
+#include "source/source_manager.hpp"
+
+#include <concepts>
+#include <cstdint>
+#include <cstdlib>
+#include <span>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+namespace kirsch::ast {
+
+// 名前と、それが書かれた位置。name は SourceFile::text() の一部を指す。
+struct Identifier {
+    std::string_view name;
+    source::Span span;
+};
+
+// ---------------------------------------------------------------------------
+// 種類の判定と変換
+// ---------------------------------------------------------------------------
+
+// T は Base から派生したノードの種類で、static constexpr kKind を持つこと。
+template <typename T, typename Base>
+concept NodeOf = std::derived_from<T, std::remove_const_t<Base>> && requires {
+    { T::kKind } -> std::convertible_to<decltype(std::declval<const Base&>().kind())>;
+};
+
+// node が T の種類なら true。
+template <typename T, typename Base>
+    requires NodeOf<T, Base>
+[[nodiscard]] bool isa(const Base& node) {
+    return node.kind() == T::kKind;
+}
+
+// node が T の種類なら T* に変換する。違えば（node が nullptr のときも）nullptr。
+template <typename T, typename Base>
+    requires NodeOf<T, Base>
+[[nodiscard]] auto dyn_cast(Base* node) -> std::conditional_t<std::is_const_v<Base>, const T*, T*> {
+    if (node == nullptr || !isa<T>(*node)) {
+        return nullptr;
+    }
+    return static_cast<std::conditional_t<std::is_const_v<Base>, const T*, T*>>(node);
+}
+
+// node を T* に変換する。node は nullptr でなく、T の種類であること
+// （満たさなければプログラムを異常終了する）。
+template <typename T, typename Base>
+    requires NodeOf<T, Base>
+[[nodiscard]] auto cast(Base* node) -> std::conditional_t<std::is_const_v<Base>, const T*, T*> {
+    if (node == nullptr || !isa<T>(*node)) {
+        std::abort(); // 前提条件の違反
+    }
+    return static_cast<std::conditional_t<std::is_const_v<Base>, const T*, T*>>(node);
+}
+
+// ---------------------------------------------------------------------------
+// 型の書き方
+// ---------------------------------------------------------------------------
+
+enum class TypeExprKind : std::uint8_t {
+    // 名前だけの型（`int`, `i64`, `bool`, `void`）。組み込み型かどうかは意味解析で判断する。
+    Named,
+    // 構文エラーで型を読めなかったところ（エラーは報告済み）。
+    Error,
+};
+
+class TypeExpr {
+public:
+    [[nodiscard]] TypeExprKind kind() const { return kind_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    TypeExpr(TypeExprKind kind, source::Span span) : kind_(kind), span_(span) {}
+
+private:
+    TypeExprKind kind_;
+    source::Span span_;
+};
+
+class NamedTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Named;
+
+    explicit NamedTypeExpr(Identifier name) : TypeExpr(kKind, name.span), name_(name) {}
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+private:
+    Identifier name_;
+};
+
+class ErrorTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Error;
+
+    explicit ErrorTypeExpr(source::Span span) : TypeExpr(kKind, span) {}
+};
+
+// ---------------------------------------------------------------------------
+// 式
+// ---------------------------------------------------------------------------
+
+enum class ExprKind : std::uint8_t {
+    IntegerLiteral,
+    FloatLiteral,
+    BoolLiteral,
+    StringLiteral,
+    Name,
+    Paren,
+    Unary,
+    Binary,
+    Assign,
+    Call,
+    // 構文エラーで式を読めなかったところ（エラーは報告済み）。
+    Error,
+};
+
+enum class UnaryOp : std::uint8_t {
+    Neg,     // -x
+    Not,     // !x
+    BitNot,  // ~x
+    PreInc,  // ++x
+    PreDec,  // --x
+    PostInc, // x++
+    PostDec, // x--
+};
+
+enum class BinaryOp : std::uint8_t {
+    Add,        // +
+    Sub,        // -
+    Mul,        // *
+    Div,        // /
+    Rem,        // %
+    Shl,        // <<
+    Shr,        // >>
+    BitAnd,     // &
+    BitOr,      // |
+    BitXor,     // ^
+    Eq,         // ==
+    Ne,         // !=
+    Lt,         // <
+    Le,         // <=
+    Gt,         // >
+    Ge,         // >=
+    LogicalAnd, // &&
+    LogicalOr,  // ||
+};
+
+enum class AssignOp : std::uint8_t {
+    Assign,    // =
+    AddAssign, // +=
+    SubAssign, // -=
+    MulAssign, // *=
+    DivAssign, // /=
+    RemAssign, // %=
+    ShlAssign, // <<=
+    ShrAssign, // >>=
+    AndAssign, // &=
+    OrAssign,  // |=
+    XorAssign, // ^=
+};
+
+// 演算子の綴り（"-", "+=" など）。UnaryOp の後置の ++ / -- も "++" / "--"。
+[[nodiscard]] std::string_view op_spelling(UnaryOp op);
+[[nodiscard]] std::string_view op_spelling(BinaryOp op);
+[[nodiscard]] std::string_view op_spelling(AssignOp op);
+
+// 後置の演算子（x++ / x--）なら true。
+[[nodiscard]] bool is_postfix(UnaryOp op);
+
+// 比較演算子（==, !=, <, <=, >, >=）なら true。
+[[nodiscard]] bool is_comparison(BinaryOp op);
+
+// 複合代入（`+=` など）が表す二項演算。単純な代入（`=`）には使わないこと。
+[[nodiscard]] BinaryOp compound_binary_op(AssignOp op);
+
+class Expr {
+public:
+    [[nodiscard]] ExprKind kind() const { return kind_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    Expr(ExprKind kind, source::Span span) : kind_(kind), span_(span) {}
+
+private:
+    ExprKind kind_;
+    source::Span span_;
+};
+
+// 整数リテラル（42, 0xFF, 10u8）。値は u64 に収まることを字句解析で確認済み。
+// 負の数は UnaryOp::Neg と組み合わせて表す。
+class IntegerLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::IntegerLiteral;
+
+    IntegerLiteralExpr(source::Span span, std::uint64_t value, lexer::NumericSuffix suffix)
+        : Expr(kKind, span), value_(value), suffix_(suffix) {}
+
+    [[nodiscard]] std::uint64_t value() const { return value_; }
+
+    // F32 / F64 のこともある（`10f32`）。
+    [[nodiscard]] lexer::NumericSuffix suffix() const { return suffix_; }
+
+private:
+    std::uint64_t value_;
+    lexer::NumericSuffix suffix_;
+};
+
+// 浮動小数リテラル（3.14, 1e-9, 2.0f32）。M1 では意味解析でエラーにする（M2 で対応）。
+class FloatLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::FloatLiteral;
+
+    FloatLiteralExpr(source::Span span, double value, lexer::NumericSuffix suffix)
+        : Expr(kKind, span), value_(value), suffix_(suffix) {}
+
+    [[nodiscard]] double value() const { return value_; }
+
+    // None / F32 / F64 のどれか。
+    [[nodiscard]] lexer::NumericSuffix suffix() const { return suffix_; }
+
+private:
+    double value_;
+    lexer::NumericSuffix suffix_;
+};
+
+// true / false
+class BoolLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::BoolLiteral;
+
+    BoolLiteralExpr(source::Span span, bool value) : Expr(kKind, span), value_(value) {}
+
+    [[nodiscard]] bool value() const { return value_; }
+
+private:
+    bool value_;
+};
+
+// 文字列リテラル "..."。
+class StringLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::StringLiteral;
+
+    // value はエスケープを解いた中身（UTF-8）で、Arena に置いたものであること。
+    StringLiteralExpr(source::Span span, std::string_view value)
+        : Expr(kKind, span), value_(value) {}
+
+    // エスケープを解いた中身（前後の `"` は含まない）。
+    [[nodiscard]] std::string_view value() const { return value_; }
+
+private:
+    std::string_view value_;
+};
+
+// 名前の参照（変数・関数）。何を指すかは意味解析で決める。
+class NameExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Name;
+
+    explicit NameExpr(Identifier name) : Expr(kKind, name.span), name_(name) {}
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+private:
+    Identifier name_;
+};
+
+// 括弧で囲んだ式 `(x)`。エラーメッセージの範囲と、将来の `kirsch fmt` のために残しておく。
+class ParenExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Paren;
+
+    ParenExpr(source::Span span, Expr* inner) : Expr(kKind, span), inner_(inner) {}
+
+    [[nodiscard]] Expr* inner() const { return inner_; }
+
+private:
+    Expr* inner_;
+};
+
+class UnaryExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Unary;
+
+    UnaryExpr(source::Span span, UnaryOp op, Expr* operand)
+        : Expr(kKind, span), op_(op), operand_(operand) {}
+
+    [[nodiscard]] UnaryOp op() const { return op_; }
+
+    [[nodiscard]] Expr* operand() const { return operand_; }
+
+private:
+    UnaryOp op_;
+    Expr* operand_;
+};
+
+class BinaryExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Binary;
+
+    BinaryExpr(source::Span span, BinaryOp op, Expr* lhs, Expr* rhs)
+        : Expr(kKind, span), op_(op), lhs_(lhs), rhs_(rhs) {}
+
+    [[nodiscard]] BinaryOp op() const { return op_; }
+
+    [[nodiscard]] Expr* lhs() const { return lhs_; }
+
+    [[nodiscard]] Expr* rhs() const { return rhs_; }
+
+private:
+    BinaryOp op_;
+    Expr* lhs_;
+    Expr* rhs_;
+};
+
+// 代入 `x = 1`、複合代入 `x += 1`。
+class AssignExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Assign;
+
+    AssignExpr(source::Span span, AssignOp op, Expr* target, Expr* value)
+        : Expr(kKind, span), op_(op), target_(target), value_(value) {}
+
+    [[nodiscard]] AssignOp op() const { return op_; }
+
+    // 代入先。代入できる式かどうかは意味解析で検査する。
+    [[nodiscard]] Expr* target() const { return target_; }
+
+    [[nodiscard]] Expr* value() const { return value_; }
+
+private:
+    AssignOp op_;
+    Expr* target_;
+    Expr* value_;
+};
+
+// 関数呼び出し `f(a, b)`。
+class CallExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Call;
+
+    // args は Arena に置いたものであること。
+    CallExpr(source::Span span, Expr* callee, std::span<Expr*> args)
+        : Expr(kKind, span), callee_(callee), args_(args) {}
+
+    [[nodiscard]] Expr* callee() const { return callee_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+private:
+    Expr* callee_;
+    std::span<Expr*> args_;
+};
+
+class ErrorExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Error;
+
+    explicit ErrorExpr(source::Span span) : Expr(kKind, span) {}
+};
+
+// ---------------------------------------------------------------------------
+// 文
+// ---------------------------------------------------------------------------
+
+enum class StmtKind : std::uint8_t {
+    Block,
+    Expr,
+    VarDecl,
+    If,
+    While,
+    For,
+    Return,
+    Break,
+    Continue,
+};
+
+class Stmt {
+public:
+    [[nodiscard]] StmtKind kind() const { return kind_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    Stmt(StmtKind kind, source::Span span) : kind_(kind), span_(span) {}
+
+private:
+    StmtKind kind_;
+    source::Span span_;
+};
+
+// `{ ... }`
+class BlockStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Block;
+
+    // stmts は Arena に置いたものであること。
+    BlockStmt(source::Span span, std::span<Stmt*> stmts) : Stmt(kKind, span), stmts_(stmts) {}
+
+    [[nodiscard]] std::span<Stmt* const> stmts() const { return stmts_; }
+
+private:
+    std::span<Stmt*> stmts_;
+};
+
+// `式;`
+class ExprStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Expr;
+
+    ExprStmt(source::Span span, Expr* expr) : Stmt(kKind, span), expr_(expr) {}
+
+    [[nodiscard]] Expr* expr() const { return expr_; }
+
+private:
+    Expr* expr_;
+};
+
+// 変数の宣言 `int x = 1;` / `int x;`。
+class VarDeclStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::VarDecl;
+
+    VarDeclStmt(source::Span span, TypeExpr* type, Identifier name, Expr* init)
+        : Stmt(kKind, span), type_(type), name_(name), init_(init) {}
+
+    [[nodiscard]] TypeExpr* type() const { return type_; }
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    // 初期化式。`int x;` のように省略したときは nullptr。
+    [[nodiscard]] Expr* init() const { return init_; }
+
+private:
+    TypeExpr* type_;
+    Identifier name_;
+    Expr* init_;
+};
+
+// `if (cond) then else else_branch`
+class IfStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::If;
+
+    IfStmt(source::Span span, Expr* cond, Stmt* then_branch, Stmt* else_branch)
+        : Stmt(kKind, span), cond_(cond), then_branch_(then_branch), else_branch_(else_branch) {}
+
+    [[nodiscard]] Expr* cond() const { return cond_; }
+
+    [[nodiscard]] Stmt* then_branch() const { return then_branch_; }
+
+    // else がなければ nullptr。`else if` は IfStmt になる。
+    [[nodiscard]] Stmt* else_branch() const { return else_branch_; }
+
+private:
+    Expr* cond_;
+    Stmt* then_branch_;
+    Stmt* else_branch_;
+};
+
+// `while (cond) body`
+class WhileStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::While;
+
+    WhileStmt(source::Span span, Expr* cond, Stmt* body)
+        : Stmt(kKind, span), cond_(cond), body_(body) {}
+
+    [[nodiscard]] Expr* cond() const { return cond_; }
+
+    [[nodiscard]] Stmt* body() const { return body_; }
+
+private:
+    Expr* cond_;
+    Stmt* body_;
+};
+
+// C スタイルの for `for (init; cond; step) body`。
+class ForStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::For;
+
+    ForStmt(source::Span span, Stmt* init, Expr* cond, Expr* step, Stmt* body)
+        : Stmt(kKind, span), init_(init), cond_(cond), step_(step), body_(body) {}
+
+    // VarDeclStmt か ExprStmt。省略したときは nullptr。
+    [[nodiscard]] Stmt* init() const { return init_; }
+
+    // 省略したとき（無限ループ）は nullptr。
+    [[nodiscard]] Expr* cond() const { return cond_; }
+
+    // 省略したときは nullptr。
+    [[nodiscard]] Expr* step() const { return step_; }
+
+    [[nodiscard]] Stmt* body() const { return body_; }
+
+private:
+    Stmt* init_;
+    Expr* cond_;
+    Expr* step_;
+    Stmt* body_;
+};
+
+// `return;` / `return value;`
+class ReturnStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Return;
+
+    ReturnStmt(source::Span span, Expr* value) : Stmt(kKind, span), value_(value) {}
+
+    // `return;` のときは nullptr。
+    [[nodiscard]] Expr* value() const { return value_; }
+
+private:
+    Expr* value_;
+};
+
+class BreakStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Break;
+
+    explicit BreakStmt(source::Span span) : Stmt(kKind, span) {}
+};
+
+class ContinueStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Continue;
+
+    explicit ContinueStmt(source::Span span) : Stmt(kKind, span) {}
+};
+
+// ---------------------------------------------------------------------------
+// 宣言
+// ---------------------------------------------------------------------------
+
+enum class DeclKind : std::uint8_t {
+    Function,
+};
+
+class Decl {
+public:
+    [[nodiscard]] DeclKind kind() const { return kind_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    Decl(DeclKind kind, source::Span span) : kind_(kind), span_(span) {}
+
+private:
+    DeclKind kind_;
+    source::Span span_;
+};
+
+// 関数の引数 `int a`。
+struct Param {
+    TypeExpr* type = nullptr;
+    Identifier name;
+    // 型から名前までの範囲。
+    source::Span span;
+};
+
+// 関数の宣言 `int add(int a, int b) { ... }`。
+class FunctionDecl final : public Decl {
+public:
+    static constexpr DeclKind kKind = DeclKind::Function;
+
+    // params は Arena に置いたものであること。
+    FunctionDecl(source::Span span, TypeExpr* return_type, Identifier name, std::span<Param> params,
+                 BlockStmt* body)
+        : Decl(kKind, span), return_type_(return_type), name_(name), params_(params), body_(body) {}
+
+    [[nodiscard]] TypeExpr* return_type() const { return return_type_; }
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    [[nodiscard]] std::span<const Param> params() const { return params_; }
+
+    [[nodiscard]] BlockStmt* body() const { return body_; }
+
+private:
+    TypeExpr* return_type_;
+    Identifier name_;
+    std::span<Param> params_;
+    BlockStmt* body_;
+};
+
+// ---------------------------------------------------------------------------
+// ファイル
+// ---------------------------------------------------------------------------
+
+// 1 つのソースファイルを構文解析した結果。
+struct File {
+    source::FileId file{};
+    // トップレベルの宣言（書かれた順）。Arena に置いたもの。
+    std::span<Decl*> decls;
+};
+
+} // namespace kirsch::ast
