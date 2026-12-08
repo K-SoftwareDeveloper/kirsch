@@ -1,0 +1,109 @@
+// ランタイムの panic と println。tests/runtime/probe.cpp を別のプロセスとして起動し、
+// 終了コードと出力を確かめる。
+
+#include <catch2/catch_test_macros.hpp>
+#include <reproc++/drain.hpp>
+#include <reproc++/reproc.hpp>
+
+#include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#ifndef KIRSCH_RT_PROBE_PATH
+#error "KIRSCH_RT_PROBE_PATH must be defined"
+#endif
+
+using namespace std::string_literals;
+
+namespace {
+
+struct ProbeResult {
+    int exit_code = -1;
+    std::string out;
+    std::string err;
+};
+
+ProbeResult run_probe(const std::string& scenario) {
+    reproc::process process;
+    reproc::options options;
+    options.redirect.in.type = reproc::redirect::discard;
+    options.redirect.out.type = reproc::redirect::pipe;
+    options.redirect.err.type = reproc::redirect::pipe;
+    // KIRSCH_PANIC=abort が環境に残っていても、終了コードで確かめられるようにする
+    options.env.behavior = reproc::env::extend;
+    options.env.extra = reproc::env{std::vector<std::pair<std::string, std::string>>{
+        {"KIRSCH_PANIC", ""},
+    }};
+
+    const std::vector<std::string> args{KIRSCH_RT_PROBE_PATH, scenario};
+    REQUIRE_FALSE(process.start(args, options));
+
+    ProbeResult result;
+    REQUIRE_FALSE(
+        reproc::drain(process, reproc::sink::string{result.out}, reproc::sink::string{result.err}));
+    const auto [status, ec] = process.wait(reproc::infinite);
+    REQUIRE_FALSE(ec);
+    result.exit_code = status;
+    return result;
+}
+
+bool contains(const std::string& text, const std::string& part) {
+    return text.contains(part);
+}
+
+// scenario が panic して、message を出すことを確かめる。
+void check_panics(const std::string& scenario, const std::string& message) {
+    INFO(scenario);
+    const ProbeResult r = run_probe(scenario);
+    INFO(r.err);
+    CHECK(r.exit_code == 101);
+    CHECK(contains(r.err, "panic: " + message + "\n"));
+    // 位置（ファイル名と行番号）が出る
+    CHECK(contains(r.err, "  --> "));
+    CHECK(contains(r.err, "probe.cpp:"));
+}
+
+} // namespace
+
+TEST_CASE("runtime println writes integers and strings", "[runtime]") {
+    const ProbeResult r = run_probe("println");
+    CHECK(r.exit_code == 0);
+    CHECK(r.err.empty());
+    CHECK(r.out == "hello\na\0b\n-128\n255\n-9223372036854775808\n"
+                   "18446744073709551615\n日本語\n"s);
+}
+
+TEST_CASE("runtime panic flushes stdout and exits with 101", "[runtime]") {
+    const ProbeResult r = run_probe("panic");
+    CHECK(r.exit_code == 101);
+    CHECK(r.out == "before\n");
+    CHECK(contains(r.err, "panic: test message\n"));
+    CHECK(contains(r.err, "probe.cpp:"));
+}
+
+TEST_CASE("runtime unreachable panics", "[runtime]") {
+    check_panics("unreachable", "到達しないはずのコードに到達した（kirsch のバグ）");
+}
+
+TEST_CASE("runtime integer overflow panics when checks are on", "[runtime]") {
+    // probe.cpp は NDEBUG なしでビルドするので検出する設定
+    check_panics("add-overflow", "整数の加算でオーバーフローした");
+    check_panics("sub-overflow-u8", "整数の減算でオーバーフローした");
+    check_panics("mul-overflow-i8", "整数の乗算でオーバーフローした");
+    check_panics("neg-overflow", "整数の符号反転でオーバーフローした");
+    check_panics("div-overflow", "整数の除算でオーバーフローした");
+    check_panics("inc-overflow", "整数の加算でオーバーフローした");
+    check_panics("shl-too-far", "シフト量が範囲外（0 以上、型のビット数未満）");
+    check_panics("shr-negative", "シフト量が範囲外（0 以上、型のビット数未満）");
+}
+
+TEST_CASE("runtime division by zero panics", "[runtime]") {
+    check_panics("div-zero", "0 で割った");
+    check_panics("rem-zero", "0 で割った余りを求めた");
+}
+
+TEST_CASE("runtime overflow panic keeps earlier output", "[runtime]") {
+    const ProbeResult r = run_probe("add-overflow");
+    CHECK(r.out == "before\n");
+}

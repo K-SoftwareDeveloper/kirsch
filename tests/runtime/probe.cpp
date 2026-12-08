@@ -1,0 +1,90 @@
+// ランタイムの panic と println を、別のプロセスとして実行して確かめるためのプログラム。
+// tests/unit/runtime_panic_test.cpp から起動する。
+//
+//   kirsch_rt_probe <場面の名前>
+//
+// 場面の名前ごとに決まった処理をする。panic する場面では戻ってこない。
+
+#include <kirsch/runtime.hpp>
+
+#include <cstdint>
+#include <cstdio>
+#include <limits>
+#include <span>
+#include <string_view>
+
+namespace rt = kirsch::rt;
+
+namespace {
+
+// 最適化で演算が消えないように、値をコンパイラから隠す。
+template <typename T>
+T opaque(T value) {
+    volatile T v = value;
+    return v;
+}
+
+int run(std::string_view scenario) {
+    if (scenario == "println") {
+        rt::println(std::string_view{"hello"});
+        rt::println(std::string_view{"a\0b", 3});
+        rt::println(std::int8_t{-128});
+        rt::println(std::uint8_t{255});
+        rt::println(std::numeric_limits<std::int64_t>::min());
+        rt::println(std::numeric_limits<std::uint64_t>::max());
+        rt::println(std::string_view{"日本語"});
+        return 0;
+    }
+    if (scenario == "panic") {
+        rt::println(std::string_view{"before"});
+        rt::panic("test message");
+    }
+    if (scenario == "unreachable") {
+        rt::unreachable();
+    }
+    if (scenario == "add-overflow") {
+        rt::println(std::string_view{"before"});
+        static_cast<void>(rt::add(opaque(std::numeric_limits<std::int32_t>::max()), 1));
+    }
+    if (scenario == "sub-overflow-u8") {
+        static_cast<void>(rt::sub(opaque(std::uint8_t{0}), std::uint8_t{1}));
+    }
+    if (scenario == "mul-overflow-i8") {
+        static_cast<void>(rt::mul(opaque(std::int8_t{64}), std::int8_t{2}));
+    }
+    if (scenario == "neg-overflow") {
+        static_cast<void>(rt::neg(opaque(std::numeric_limits<std::int64_t>::min())));
+    }
+    if (scenario == "div-zero") {
+        static_cast<void>(rt::div(opaque(1), 0));
+    }
+    if (scenario == "rem-zero") {
+        static_cast<void>(rt::rem(opaque(1U), 0U));
+    }
+    if (scenario == "div-overflow") {
+        static_cast<void>(rt::div(opaque(std::numeric_limits<std::int32_t>::min()), -1));
+    }
+    if (scenario == "shl-too-far") {
+        static_cast<void>(rt::shl(opaque(1), 32));
+    }
+    if (scenario == "shr-negative") {
+        static_cast<void>(rt::shr(opaque(1), -1));
+    }
+    if (scenario == "inc-overflow") {
+        std::uint8_t x = opaque(std::uint8_t{255});
+        static_cast<void>(rt::post_inc(x));
+    }
+    std::fputs("unknown scenario\n", stderr);
+    return 2;
+}
+
+} // namespace
+
+int main(int argc, char** argv) { // NOLINT(misc-const-correctness)
+    const std::span args{argv, static_cast<std::size_t>(argc)};
+    if (args.size() != 2) {
+        std::fputs("usage: kirsch_rt_probe <scenario>\n", stderr);
+        return 2;
+    }
+    return run(args.back());
+}

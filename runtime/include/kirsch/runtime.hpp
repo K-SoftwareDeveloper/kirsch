@@ -4,6 +4,10 @@
 //
 // 個々の機能 (Rc, COW の String / List, panic など) は kirsch/ の下に
 // 別のヘッダとして追加し、ここからインクルードする。
+//
+// ランタイムは例外を使わない（-fno-exceptions でコンパイルできる）。
 #pragma once
 
-namespace kirsch {} // namespace kirsch
+#include "kirsch/int.hpp"   // IWYU pragma: export
+#include "kirsch/io.hpp"    // IWYU pragma: export
+#include "kirsch/panic.hpp" // IWYU pragma: export

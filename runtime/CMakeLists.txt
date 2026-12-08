@@ -5,6 +5,9 @@
 
 # ヘッダを追加したらここに書き足す
 set(KIRSCH_RT_HEADERS
+    kirsch/int.hpp
+    kirsch/io.hpp
+    kirsch/panic.hpp
     kirsch/runtime.hpp
 )
 
@@ -40,3 +43,6 @@ target_link_libraries(kirsch_rt_header_check PRIVATE
     kirsch::rt
     kirsch::warnings
 )
+# 生成コードは例外なしでコンパイルする（docs/spec.md §2）ので、ランタイムも例外なしで
+# コンパイルできることを確かめる
+target_compile_options(kirsch_rt_header_check PRIVATE -fno-exceptions)

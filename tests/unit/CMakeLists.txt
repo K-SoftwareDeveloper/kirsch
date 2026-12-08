@@ -1,7 +1,23 @@
 # Catch2 による単体テスト（docs/tech-stack.md §2.5）
 
 find_package(Catch2 3 CONFIG REQUIRED)
+find_package(reproc++ CONFIG REQUIRED)
 include(Catch)
+
+# ランタイムの panic / println を別のプロセスで確かめるためのプログラム
+# （runtime_panic_test.cpp から起動する）。ビルドの種類にかかわらず、オーバーフローを
+# 検出する設定でコンパイルする。
+add_executable(kirsch_rt_probe
+    ${PROJECT_SOURCE_DIR}/tests/runtime/probe.cpp
+)
+target_link_libraries(kirsch_rt_probe PRIVATE
+    kirsch::rt
+    kirsch::warnings
+)
+target_compile_definitions(kirsch_rt_probe PRIVATE
+    KIRSCH_OVERFLOW_CHECKS=1
+)
+target_compile_options(kirsch_rt_probe PRIVATE -fno-exceptions)
 
 # テストのソースを追加したらここに書き足す
 add_executable(kirsch_unit_tests
@@ -11,6 +27,9 @@ add_executable(kirsch_unit_tests
     kir_test.cpp
     lexer_test.cpp
     parser_test.cpp
+    runtime_int_test.cpp
+    runtime_int_wrapping_test.cpp
+    runtime_panic_test.cpp
     sema_test.cpp
     sema_type_test.cpp
     snapshot_expectation_test.cpp
@@ -25,17 +44,21 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     kirsch::kir
     kirsch::lexer
     kirsch::parser
+    kirsch::rt
     kirsch::sema
     kirsch::snapshot
     kirsch::source
     kirsch::version
     kirsch::warnings
+    reproc++
 )
 
 # 生成された version.hpp の値と比べるため、CMake 側のバージョンを渡す
 target_compile_definitions(kirsch_unit_tests PRIVATE
     KIRSCH_EXPECTED_VERSION="${PROJECT_VERSION}"
+    KIRSCH_RT_PROBE_PATH="$<TARGET_FILE:kirsch_rt_probe>"
 )
+add_dependencies(kirsch_unit_tests kirsch_rt_probe)
 
 # TEST_CASE ごとに CTest のテストとして登録する
 catch_discover_tests(kirsch_unit_tests)
