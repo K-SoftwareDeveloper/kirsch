@@ -33,6 +33,7 @@ constexpr std::array kBuiltinTypes{
     NamedType{.name = "f32", .kind = TypeKind::F32},
     NamedType{.name = "f64", .kind = TypeKind::F64},
     NamedType{.name = "char", .kind = TypeKind::Char},
+    NamedType{.name = "string", .kind = TypeKind::String},
     // 別名
     NamedType{.name = "int", .kind = TypeKind::I32},
     NamedType{.name = "uint", .kind = TypeKind::U32},
@@ -40,8 +41,10 @@ constexpr std::array kBuiltinTypes{
     NamedType{.name = "double", .kind = TypeKind::F64},
 };
 
-constexpr std::array<std::string_view, 1> kUnsupportedTypeNames{
-    "string",
+constexpr std::array<std::string_view, 3> kUnsupportedTypeNames{
+    "List",
+    "Map",
+    "Set",
 };
 
 } // namespace

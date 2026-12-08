@@ -321,7 +321,7 @@ TEST_CASE("型の名前", "[sema][type]") {
     CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
     CHECK(codes("void f(Bar b) {}") == Codes{Code::UnknownType});
     analyze_ok(in_main("f32 a = 1.0; f64 b = 1.0; float c = a; double d = b; char e = 'x';"));
-    CHECK(codes_in_main("string s;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("List s;") == Codes{Code::UnsupportedFeature});
     CHECK(codes_in_main("void x;") == Codes{Code::InvalidVoidType});
     CHECK(codes("void f(void x) {}") == Codes{Code::InvalidVoidType});
 }
@@ -486,7 +486,8 @@ TEST_CASE("演算子に使える型", "[sema][operator]") {
     CHECK(codes_in_main("bool a = true; a += 1;") == Codes{Code::InvalidOperandType});
     CHECK(codes_in_main("bool a = true; a++;") == Codes{Code::InvalidOperandType});
     CHECK(codes_in_main("int a = 1; a <<= true;") == Codes{Code::InvalidOperandType});
-    CHECK(codes_in_main(R"(println("a" + 1);)") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main(R"(println("a" + 1);)") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main(R"(println("a" - 1);)") == Codes{Code::InvalidOperandType});
 }
 
 TEST_CASE("演算の結果の型", "[sema][operator]") {
@@ -937,4 +938,19 @@ TEST_CASE("ref 引数", "[sema][ref]") {
 TEST_CASE("ref の有無でオーバーロードを選ぶ", "[sema][ref]") {
     analyze_ok("int f(ref int x) => 1; int f(i64 x) => 2; "
                "void main() { int n = 1; f(ref n); f(1i64); }");
+}
+
+// ---------------------------------------------------------------------------
+// string
+
+TEST_CASE("string の値", "[sema][string]") {
+    analyze_ok(R"(string f(string s) => s + "!"; void main() { string a = "x"; a += f(a);
+                  bool b = a == "x!" || a < "y"; int n = a.len; println(a); })");
+    CHECK(codes_in_main(R"(string s = "a"; s -= "b";)") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main(R"(string s = 1;)") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main(R"(string s = "a"; s.len = 2;)") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main(R"(string s = "a"; int n = s.len();)") == Codes{Code::NotCallable});
+    CHECK(codes_in_main(R"(string s = "a"; int n = s.size;)") == Codes{Code::NoSuchMember});
+    CHECK(codes_in_main(R"(bool b = "a" == 1;)") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main(R"(string s = string(1);)") == Codes{Code::InvalidConversion});
 }

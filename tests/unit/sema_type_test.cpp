@@ -26,9 +26,9 @@ TEST_CASE("組み込み型の名前と別名", "[sema][type]") {
     CHECK(builtin_type("float") == Type{TypeKind::F32});
     CHECK(builtin_type("char") == Type{TypeKind::Char});
     CHECK_FALSE(builtin_type("Int").has_value());
-    CHECK_FALSE(builtin_type("string").has_value());
+    CHECK(builtin_type("string") == Type{TypeKind::String});
 
-    CHECK(is_unsupported_builtin_type_name("string"));
+    CHECK(is_unsupported_builtin_type_name("List"));
     CHECK_FALSE(is_unsupported_builtin_type_name("f64"));
     CHECK_FALSE(is_unsupported_builtin_type_name("int"));
     CHECK_FALSE(is_unsupported_builtin_type_name("Foo"));

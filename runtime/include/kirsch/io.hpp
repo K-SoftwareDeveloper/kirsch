@@ -5,6 +5,7 @@
 
 #include "kirsch/convert.hpp"
 #include "kirsch/int.hpp"
+#include "kirsch/string.hpp"
 
 #include <array>
 #include <charconv>
@@ -53,6 +54,10 @@ inline std::size_t encode_utf8(char32_t cp, char* out) noexcept {
 // 文字列（UTF-8。NUL 文字を含んでもよい）を改行付きで書く。
 inline void println(std::string_view text) noexcept {
     detail::write_line(text);
+}
+
+inline void println(const String& text) noexcept {
+    detail::write_line(text.view());
 }
 
 // 整数を 10 進で改行付きで書く。i8 / u8 も文字ではなく数として書く。

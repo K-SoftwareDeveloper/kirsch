@@ -457,6 +457,15 @@ private:
     }
 
     Expr* lower_member(const ast::MemberExpr& expr) {
+        if (const std::optional<sema::BuiltinMember> builtin = analysis_.builtin_member_of(expr)) {
+            const std::vector<Expr*> args{lower_expr(*expr.object())};
+            switch (*builtin) { // NOLINT(readability-trivial-switch)
+                case sema::BuiltinMember::StringLen:
+                    return make<BuiltinCallExpr>(expr.span(), type_of(expr), Builtin::StringLen,
+                                                 arena().copy(args));
+            }
+            std::abort();
+        }
         const sema::Member member = member_of(expr);
         const auto* const* field = std::get_if<const sema::Field*>(&member);
         if (field == nullptr) {

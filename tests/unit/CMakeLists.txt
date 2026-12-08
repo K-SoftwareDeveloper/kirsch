@@ -32,6 +32,7 @@ add_executable(kirsch_unit_tests
     runtime_int_test.cpp
     runtime_int_wrapping_test.cpp
     runtime_panic_test.cpp
+    runtime_string_test.cpp
     sema_test.cpp
     sema_type_test.cpp
     snapshot_expectation_test.cpp

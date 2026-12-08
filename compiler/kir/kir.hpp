@@ -432,8 +432,11 @@ private:
 
 // 組み込み関数。
 enum class Builtin : std::uint8_t {
-    // `println(x)`: 引数は 1 つで、整数か文字列。改行を付けて標準出力に書く。型は void。
+    // `println(x)`: 引数は 1 つで、数値・bool・char・文字列。改行を付けて標準出力に書く。型は
+    // void。
     Println,
+    // `s.len`: 引数は文字列 1 つ。バイト数を i32 で返す。
+    StringLen,
 };
 
 [[nodiscard]] std::string_view builtin_name(Builtin builtin);
