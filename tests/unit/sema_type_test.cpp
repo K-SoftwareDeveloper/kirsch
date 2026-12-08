@@ -21,12 +21,15 @@ TEST_CASE("組み込み型の名前と別名", "[sema][type]") {
     CHECK(builtin_type("usize") == Type{TypeKind::USize});
     CHECK(builtin_type("bool") == Type{TypeKind::Bool});
     CHECK(builtin_type("void") == Type{TypeKind::Void});
+    CHECK(builtin_type("f64") == Type{TypeKind::F64});
+    CHECK(builtin_type("double") == Type{TypeKind::F64});
+    CHECK(builtin_type("float") == Type{TypeKind::F32});
+    CHECK(builtin_type("char") == Type{TypeKind::Char});
     CHECK_FALSE(builtin_type("Int").has_value());
-    CHECK_FALSE(builtin_type("f64").has_value());
     CHECK_FALSE(builtin_type("string").has_value());
 
-    CHECK(is_unsupported_builtin_type_name("f64"));
     CHECK(is_unsupported_builtin_type_name("string"));
+    CHECK_FALSE(is_unsupported_builtin_type_name("f64"));
     CHECK_FALSE(is_unsupported_builtin_type_name("int"));
     CHECK_FALSE(is_unsupported_builtin_type_name("Foo"));
 }

@@ -2,7 +2,7 @@
 
 // 意味解析で使う型の表現。
 //
-// 今は M1 の範囲（整数・bool・void と、println に渡す文字列リテラル）だけを表す。
+// 今は組み込みの数値型・bool・char・void と、println に渡す文字列リテラルだけを表す。
 // どの型も種類（TypeKind）だけで決まるので、Type は TypeKind を包んだ小さな値として持ち回る。
 // struct などの利用者が定義する型（M2〜）を足すときに、中身を変える。
 //
@@ -33,6 +33,10 @@ enum class TypeKind : std::uint8_t {
     U32,
     U64,
     USize,
+    F32,
+    F64,
+    // Unicode スカラ値（32 ビット）。
+    Char,
     // 文字列リテラルの型。M1 では変数や引数の型には書けず、println に渡すことしかできない
     // （COW の string 型は M2 で入る）。
     String,
@@ -58,6 +62,15 @@ public:
 
     [[nodiscard]] bool is_unsigned_integer() const;
 
+    [[nodiscard]] constexpr bool is_float() const {
+        return kind_ == TypeKind::F32 || kind_ == TypeKind::F64;
+    }
+
+    // 整数か浮動小数。
+    [[nodiscard]] bool is_numeric() const { return is_integer() || is_float(); }
+
+    [[nodiscard]] constexpr bool is_char() const { return kind_ == TypeKind::Char; }
+
     // 整数型のビット数。整数型でなければ 0。
     [[nodiscard]] unsigned bit_width() const;
 
@@ -73,9 +86,8 @@ private:
     TypeKind kind_;
 };
 
-// 型の名前（`int`, `i64`, `bool`, `void` など）から組み込み型を引く。
-// 組み込み型の名前でなければ nullopt。まだ対応していない組み込み型（浮動小数・char・string）も
-// nullopt。
+// 型の名前（`int`, `i64`, `f64`, `bool`, `char`, `void` など）から組み込み型を引く。
+// 組み込み型の名前でなければ nullopt。まだ対応していない組み込み型（string）も nullopt。
 [[nodiscard]] std::optional<Type> builtin_type(std::string_view name);
 
 // 仕様にはあるが、まだ型として書けない組み込み型の名前（`f64`, `string` など）なら true。
@@ -83,6 +95,12 @@ private:
 
 // 数値リテラルのサフィックスが表す整数型。None と浮動小数のサフィックスは nullopt。
 [[nodiscard]] std::optional<Type> integer_type_of_suffix(lexer::NumericSuffix suffix);
+
+// 数値リテラルのサフィックスが表す型（整数型か浮動小数型）。None は nullopt。
+[[nodiscard]] std::optional<Type> type_of_suffix(lexer::NumericSuffix suffix);
+
+// 浮動小数の値 value が浮動小数型 type で表せる（無限大にならない）なら true。
+[[nodiscard]] bool float_fits(double value, Type type);
 
 // 整数リテラルの値 value（negated なら -value）が整数型 type に収まれば true。
 [[nodiscard]] bool integer_fits(std::uint64_t value, bool negated, Type type);

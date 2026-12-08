@@ -12,6 +12,7 @@ static_assert(std::is_trivially_destructible_v<IntegerLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<FloatLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<BoolLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<StringLiteralExpr>);
+static_assert(std::is_trivially_destructible_v<CharLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<NameExpr>);
 static_assert(std::is_trivially_destructible_v<ParenExpr>);
 static_assert(std::is_trivially_destructible_v<UnaryExpr>);

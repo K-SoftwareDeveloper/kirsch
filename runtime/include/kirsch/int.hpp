@@ -62,9 +62,11 @@
 
 namespace kirsch::rt {
 
-// kirsch の整数型に当たる C++ の型（bool は除く）。
+// kirsch の整数型に当たる C++ の型（bool と文字型は除く。kirsch の char は char32_t）。
 template <typename T>
-concept Integer = std::integral<T> && !std::same_as<T, bool>;
+concept Integer = std::integral<T> && !std::same_as<T, bool> && !std::same_as<T, char> &&
+                  !std::same_as<T, wchar_t> && !std::same_as<T, char8_t> &&
+                  !std::same_as<T, char16_t> && !std::same_as<T, char32_t>;
 
 // kirsch の isize / usize は 64 ビット（docs/tech-stack.md §6 の対象は Linux x86_64 だけ）。
 static_assert(sizeof(std::ptrdiff_t) == 8 && sizeof(std::size_t) == 8);

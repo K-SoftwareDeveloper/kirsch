@@ -1,8 +1,10 @@
 #include "kir/dump.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -131,6 +133,19 @@ public:
                 typed_suffix(e);
                 return;
             }
+            case ExprKind::FloatConst: {
+                const std::string text = std::format("{}", cast<FloatConstExpr>(&e)->value());
+                out_ += text;
+                if (text.find_first_of(".eEn") == std::string::npos) {
+                    out_ += ".0";
+                }
+                typed_suffix(e);
+                return;
+            }
+            case ExprKind::CharConst:
+                out_ += std::format("(char U+{:04X})",
+                                    static_cast<std::uint32_t>(cast<CharConstExpr>(&e)->value()));
+                return;
             case ExprKind::BoolConst:
                 out_ += cast<BoolConstExpr>(&e)->value() ? "true" : "false";
                 return;
@@ -197,6 +212,12 @@ public:
                 for (const Expr* arg : c.args()) {
                     operand(*arg);
                 }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Convert: {
+                open("convert", e);
+                operand(*cast<ConvertExpr>(&e)->operand());
                 out_ += ')';
                 return;
             }

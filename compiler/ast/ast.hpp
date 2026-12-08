@@ -130,6 +130,7 @@ enum class ExprKind : std::uint8_t {
     FloatLiteral,
     BoolLiteral,
     StringLiteral,
+    CharLiteral,
     Name,
     Paren,
     Unary,
@@ -232,7 +233,7 @@ private:
     lexer::NumericSuffix suffix_;
 };
 
-// 浮動小数リテラル（3.14, 1e-9, 2.0f32）。M1 では意味解析でエラーにする（M2 で対応）。
+// 浮動小数リテラル（3.14, 1e-9, 2.0f32）。
 class FloatLiteralExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::FloatLiteral;
@@ -277,6 +278,20 @@ public:
 
 private:
     std::string_view value_;
+};
+
+// 文字リテラル 'a'。
+class CharLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::CharLiteral;
+
+    CharLiteralExpr(source::Span span, char32_t value) : Expr(kKind, span), value_(value) {}
+
+    // Unicode スカラ値。
+    [[nodiscard]] char32_t value() const { return value_; }
+
+private:
+    char32_t value_;
 };
 
 // 名前の参照（変数・関数）。何を指すかは意味解析で決める。

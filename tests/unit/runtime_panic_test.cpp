@@ -98,6 +98,12 @@ TEST_CASE("runtime integer overflow panics when checks are on", "[runtime]") {
     check_panics("shr-negative", "シフト量が範囲外（0 以上、型のビット数未満）");
 }
 
+TEST_CASE("runtime conversions panic when the value does not fit", "[runtime]") {
+    check_panics("convert-narrowing", "整数の型変換で値が変換先の型に収まらない");
+    check_panics("convert-nan", "浮動小数を整数に変換できない（NaN か、変換先の型の範囲外）");
+    check_panics("convert-char", "char に変換できない値（Unicode のスカラ値ではない）");
+}
+
 TEST_CASE("runtime division by zero panics", "[runtime]") {
     check_panics("div-zero", "0 で割った");
     check_panics("rem-zero", "0 で割った余りを求めた");

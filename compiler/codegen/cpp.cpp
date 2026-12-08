@@ -59,6 +59,12 @@ std::string_view cpp_type(Type type) {
             return "std::uint64_t";
         case TypeKind::USize:
             return "std::size_t";
+        case TypeKind::F32:
+            return "float";
+        case TypeKind::F64:
+            return "double";
+        case TypeKind::Char:
+            return "char32_t";
         case TypeKind::String:
             return "std::string_view";
         case TypeKind::Error:
@@ -96,8 +102,12 @@ std::string_view runtime_function(BinaryOp op) {
     bug("比較・論理演算にはランタイムの関数がない");
 }
 
-// panic しうる演算（オーバーフロー、0 での割り算、シフト量の範囲外）なら true。
-bool may_panic(BinaryOp op) {
+// operand_type の値どうしの演算 op が panic しうる（オーバーフロー、0 での割り算、シフト量の
+// 範囲外）なら true。浮動小数の演算は IEEE 754 に従い、panic しない。
+bool may_panic(BinaryOp op, Type operand_type) {
+    if (operand_type.is_float()) {
+        return false;
+    }
     switch (op) {
         case BinaryOp::Add:
         case BinaryOp::Sub:
@@ -137,6 +147,8 @@ Effects operator|(Effects a, Effects b) {
 Effects effects_of(const kir::Expr& expr) {
     switch (expr.kind()) {
         case ExprKind::IntConst:
+        case ExprKind::FloatConst:
+        case ExprKind::CharConst:
         case ExprKind::BoolConst:
         case ExprKind::StringConst:
             return {};
@@ -145,13 +157,13 @@ Effects effects_of(const kir::Expr& expr) {
         case ExprKind::Unary: {
             const auto* e = kir::cast<kir::UnaryExpr>(&expr);
             Effects result = effects_of(*e->operand());
-            result.panics = result.panics || e->op() == UnaryOp::Neg;
+            result.panics = result.panics || (e->op() == UnaryOp::Neg && e->type().is_integer());
             return result;
         }
         case ExprKind::Binary: {
             const auto* e = kir::cast<kir::BinaryExpr>(&expr);
             Effects result = effects_of(*e->lhs()) | effects_of(*e->rhs());
-            result.panics = result.panics || may_panic(e->op());
+            result.panics = result.panics || may_panic(e->op(), e->lhs()->type());
             return result;
         }
         case ExprKind::IncDec: {
@@ -165,7 +177,7 @@ Effects effects_of(const kir::Expr& expr) {
         case ExprKind::CompoundAssign: {
             const auto* e = kir::cast<kir::CompoundAssignExpr>(&expr);
             return effects_of(*e->target()) | effects_of(*e->value()) |
-                   Effects{.writes = true, .panics = may_panic(e->op())};
+                   Effects{.writes = true, .panics = may_panic(e->op(), e->type())};
         }
         case ExprKind::Call: {
             Effects result{.calls = true};
@@ -181,6 +193,9 @@ Effects effects_of(const kir::Expr& expr) {
             }
             return result;
         }
+        case ExprKind::Convert:
+            return effects_of(*kir::cast<kir::ConvertExpr>(&expr)->operand()) |
+                   Effects{.panics = true};
     }
     bug("知らない種類の式");
 }
@@ -225,6 +240,20 @@ std::string int_literal(const kir::IntConstExpr& e) {
     const std::uint64_t value = e.unsigned_value();
     const bool fits_int = value <= std::numeric_limits<std::int32_t>::max();
     return std::format("{}{{{}{}}}", type, value, fits_int ? "" : "ULL");
+}
+
+// 浮動小数の定数（`double{1.5}`、`float{1.5f}`）。元の値に戻せる最短の 10 進で書く。
+std::string float_literal(const kir::FloatConstExpr& e) {
+    const bool is_f32 = e.type().kind() == TypeKind::F32;
+    std::string text =
+        is_f32 ? std::format("{}", static_cast<float>(e.value())) : std::format("{}", e.value());
+    if (text.find_first_of(".eE") == std::string::npos) {
+        text += ".0";
+    }
+    if (is_f32) {
+        return std::format("float{{{}f}}", text);
+    }
+    return std::format("double{{{}}}", text);
 }
 
 // C++ の文字列リテラル（`"..."`）。印字できる ASCII 以外は 8 進のエスケープにする
@@ -549,6 +578,12 @@ private:
         switch (e.kind()) {
             case ExprKind::IntConst:
                 return int_literal(*kir::cast<kir::IntConstExpr>(&e));
+            case ExprKind::FloatConst:
+                return float_literal(*kir::cast<kir::FloatConstExpr>(&e));
+            case ExprKind::CharConst:
+                return std::format(
+                    "char32_t{{0x{:X}}}",
+                    static_cast<std::uint32_t>(kir::cast<kir::CharConstExpr>(&e)->value()));
             case ExprKind::BoolConst:
                 return kir::cast<kir::BoolConstExpr>(&e)->value() ? "true" : "false";
             case ExprKind::StringConst: {
@@ -578,6 +613,11 @@ private:
                 return call(*kir::cast<kir::CallExpr>(&e));
             case ExprKind::BuiltinCall:
                 return builtin_call(*kir::cast<kir::BuiltinCallExpr>(&e));
+            case ExprKind::Convert: {
+                const auto* convert = kir::cast<kir::ConvertExpr>(&e);
+                return std::format("{}convert<{}>({})", kRuntime, cpp_type(convert->type()),
+                                   expr(*convert->operand()));
+            }
         }
         bug("知らない種類の式");
     }
@@ -588,6 +628,9 @@ private:
             case UnaryOp::Not:
                 return std::format("(!{})", operand);
             case UnaryOp::Neg:
+                if (e.type().is_float()) {
+                    return std::format("(-{})", operand);
+                }
                 return std::format("{}neg({})", kRuntime, operand);
             case UnaryOp::BitNot:
                 return std::format("{}bit_not({})", kRuntime, operand);
@@ -596,9 +639,10 @@ private:
     }
 
     // 左辺・右辺の文字列から、演算 op の式を作る。比較と論理演算は、parenthesize なら括弧で囲む。
-    static std::string apply(BinaryOp op, std::string_view lhs, std::string_view rhs,
-                             bool parenthesize = true) {
-        if (kir::is_comparison(op) || kir::is_logical(op)) {
+    // operand_type は左辺の型（浮動小数なら、算術も C++ の演算子のまま書く）。
+    static std::string apply(BinaryOp op, Type operand_type, std::string_view lhs,
+                             std::string_view rhs, bool parenthesize = true) {
+        if (kir::is_comparison(op) || kir::is_logical(op) || operand_type.is_float()) {
             if (!parenthesize) {
                 return std::format("{} {} {}", lhs, kir::op_spelling(op), rhs);
             }
@@ -613,23 +657,24 @@ private:
         const std::string lhs = expr(*e.lhs());
         const std::string rhs = expr(*e.rhs());
         // && / || は C++ でも左辺を先に評価する
+        const Type type = e.lhs()->type();
         if (kir::is_logical(e.op()) || !order_matters(effects_of(*e.lhs()), effects_of(*e.rhs()))) {
-            return apply(e.op(), lhs, rhs, parenthesize);
+            return apply(e.op(), type, lhs, rhs, parenthesize);
         }
         // 左辺を先に一時変数に入れる
         return std::format("[&] {{ const auto lhs = {}; return {}; }}()", lhs,
-                           apply(e.op(), "lhs", rhs));
+                           apply(e.op(), type, "lhs", rhs));
     }
 
     std::string compound_assign(const kir::CompoundAssignExpr& e) {
         const std::string target = expr(*e.target());
         const std::string value = expr(*e.value());
         if (!order_matters(effects_of(*e.target()), effects_of(*e.value()))) {
-            return std::format("({} = {})", target, apply(e.op(), target, value));
+            return std::format("({} = {})", target, apply(e.op(), e.type(), target, value));
         }
         // `x = x op v` の右辺の x を、v より先に読む
         return std::format("[&] {{ const auto lhs = {}; return {} = {}; }}()", target, target,
-                           apply(e.op(), "lhs", value));
+                           apply(e.op(), e.type(), "lhs", value));
     }
 
     // 引数を左から右に評価するために、一時変数に入れる必要があれば true。

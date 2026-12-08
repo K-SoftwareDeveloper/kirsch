@@ -33,7 +33,7 @@ const ast::Expr* strip_parens(const ast::Expr* expr) {
     return expr;
 }
 
-// サフィックスのない整数リテラルだけでできた式（`1`, `-(2)`, `1 + 2`）なら true。
+// サフィックスのない数値リテラルだけでできた式（`1`, `-(2)`, `1 + 2`, `1.5`）なら true。
 // こうした式の型は、置かれた場所から決まる。
 bool is_untyped_integer(const ast::Expr* expr) {
     expr = strip_parens(expr);
@@ -43,6 +43,8 @@ bool is_untyped_integer(const ast::Expr* expr) {
     switch (expr->kind()) {
         case ast::ExprKind::IntegerLiteral:
             return ast::cast<ast::IntegerLiteralExpr>(expr)->suffix() == lexer::NumericSuffix::None;
+        case ast::ExprKind::FloatLiteral:
+            return ast::cast<ast::FloatLiteralExpr>(expr)->suffix() == lexer::NumericSuffix::None;
         case ast::ExprKind::Unary: {
             const auto* unary = ast::cast<ast::UnaryExpr>(expr);
             return (unary->op() == ast::UnaryOp::Neg || unary->op() == ast::UnaryOp::BitNot) &&
@@ -66,6 +68,26 @@ bool is_untyped_integer(const ast::Expr* expr) {
                 default:
                     return false;
             }
+        }
+        default:
+            return false;
+    }
+}
+
+// 浮動小数リテラルを含む式なら true（is_untyped_integer() の式に使う）。
+bool has_float_literal(const ast::Expr* expr) {
+    expr = strip_parens(expr);
+    if (expr == nullptr) {
+        return false;
+    }
+    switch (expr->kind()) {
+        case ast::ExprKind::FloatLiteral:
+            return true;
+        case ast::ExprKind::Unary:
+            return has_float_literal(ast::cast<ast::UnaryExpr>(expr)->operand());
+        case ast::ExprKind::Binary: {
+            const auto* binary = ast::cast<ast::BinaryExpr>(expr);
+            return has_float_literal(binary->lhs()) || has_float_literal(binary->rhs());
         }
         default:
             return false;
@@ -168,6 +190,14 @@ std::optional<Symbol> Analysis::symbol_of(const ast::NameExpr& expr) const {
 const Variable* Analysis::variable_of(const ast::VarDeclStmt& stmt) const {
     const auto it = var_decls_.find(&stmt);
     return it == var_decls_.end() ? nullptr : it->second;
+}
+
+std::optional<Type> Analysis::conversion_of(const ast::CallExpr& expr) const {
+    const auto it = conversions_.find(&expr);
+    if (it == conversions_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
 }
 
 // ---------------------------------------------------------------------------
@@ -549,8 +579,9 @@ private:
         if (declared) {
             d.secondary(*declared, std::format("ここで {} と決めている", quoted(expected)));
         }
-        if (actual.is_integer() && expected.is_integer()) {
-            d.note("整数型どうしでも暗黙の型変換はしない");
+        if (actual.is_numeric() && expected.is_numeric()) {
+            d.note("数値型どうしでも暗黙の型変換はしない");
+            d.help(std::format("変換するなら `{}(...)` と書く", expected.name()));
         }
         report(std::move(d));
     }
@@ -566,7 +597,7 @@ private:
         if (expr == nullptr) {
             return TypeKind::Error;
         }
-        if (hint && !hint->is_integer()) {
+        if (hint && !hint->is_numeric()) {
             hint.reset();
         }
         switch (expr->kind()) {
@@ -574,9 +605,9 @@ private:
                 return check_integer_literal(*ast::cast<ast::IntegerLiteralExpr>(expr), hint,
                                              false);
             case ast::ExprKind::FloatLiteral:
-                report(Diagnostic::error(Code::UnsupportedFeature, "浮動小数にはまだ対応していない")
-                           .primary(expr->span()));
-                return record(expr, TypeKind::Error);
+                return check_float_literal(*ast::cast<ast::FloatLiteralExpr>(expr), hint, false);
+            case ast::ExprKind::CharLiteral:
+                return record(expr, TypeKind::Char);
             case ast::ExprKind::BoolLiteral:
                 return record(expr, TypeKind::Bool);
             case ast::ExprKind::StringLiteral:
@@ -599,20 +630,43 @@ private:
         return record(expr, TypeKind::Error);
     }
 
-    // 整数リテラルの型（サフィックス → 期待される型 → i32 の順に決める）。
+    // 整数リテラルの型（サフィックス → 期待される型 → i32 の順に決める）。期待される型が
+    // 浮動小数なら、その浮動小数型になる（`f64 x = 1;` はよい）。
     static Type integer_literal_type(const ast::IntegerLiteralExpr& lit, std::optional<Type> hint) {
-        return integer_type_of_suffix(lit.suffix()).value_or(hint.value_or(TypeKind::I32));
+        return type_of_suffix(lit.suffix()).value_or(hint.value_or(TypeKind::I32));
+    }
+
+    // 浮動小数リテラルの型（サフィックス → 期待される浮動小数型 → f64 の順に決める）。
+    static Type float_literal_type(const ast::FloatLiteralExpr& lit, std::optional<Type> hint) {
+        if (const std::optional<Type> suffix = type_of_suffix(lit.suffix())) {
+            return *suffix;
+        }
+        return hint && hint->is_float() ? *hint : Type{TypeKind::F64};
+    }
+
+    // negated は、単項の `-` の直下のリテラルかどうか（範囲の検査には影響しない）。
+    Type check_float_literal(const ast::FloatLiteralExpr& lit, std::optional<Type> hint,
+                             bool negated) {
+        const Type type = float_literal_type(lit, hint);
+        if (!float_fits(lit.value(), type)) {
+            report(Diagnostic::error(
+                       Code::FloatOutOfRange,
+                       std::format("浮動小数リテラルの値が {} の範囲に収まらない", quoted(type)))
+                       .primary(lit.span(),
+                                std::format("{}{} は {} で表せない（無限大になる）",
+                                            negated ? "-" : "", lit.value(), quoted(type))));
+        }
+        return record(&lit, type);
     }
 
     // negated なら、単項の `-` の直下のリテラルとして負の値で範囲を検査する。
     Type check_integer_literal(const ast::IntegerLiteralExpr& lit, std::optional<Type> hint,
                                bool negated) {
-        if (lexer::is_float_suffix(lit.suffix())) {
-            report(Diagnostic::error(Code::UnsupportedFeature, "浮動小数にはまだ対応していない")
-                       .primary(lit.span()));
-            return record(&lit, TypeKind::Error);
-        }
         const Type type = integer_literal_type(lit, hint);
+        if (type.is_float()) {
+            // 整数リテラルの値（u64 に収まる）は、f32 / f64 では必ず有限の値になる
+            return record(&lit, type);
+        }
         if (!integer_fits(lit.value(), negated, type)) {
             auto d =
                 Diagnostic::error(
@@ -739,30 +793,33 @@ private:
             }
             case ast::UnaryOp::Neg: {
                 Type type = TypeKind::Error;
-                if (const auto* lit =
-                        ast::dyn_cast<ast::IntegerLiteralExpr>(strip_parens(expr.operand()))) {
+                const ast::Expr* stripped = strip_parens(expr.operand());
+                if (const auto* lit = ast::dyn_cast<ast::IntegerLiteralExpr>(stripped)) {
                     // 符号なしの型になるなら、範囲ではなく `-` を使ったことを報告する
-                    const bool negated = !lexer::is_float_suffix(lit->suffix()) &&
-                                         !integer_literal_type(*lit, hint).is_unsigned_integer();
+                    const bool negated = !integer_literal_type(*lit, hint).is_unsigned_integer();
                     type = check_integer_literal(*lit, hint, negated);
-                    for (const ast::Expr* e = expr.operand(); e != lit;) {
+                } else if (const auto* flit = ast::dyn_cast<ast::FloatLiteralExpr>(stripped)) {
+                    type = check_float_literal(*flit, hint, true);
+                } else {
+                    type = check_expr(expr.operand(), hint);
+                }
+                if (stripped != expr.operand()) {
+                    for (const ast::Expr* e = expr.operand(); e != stripped;) {
                         record(e, type);
                         e = ast::cast<ast::ParenExpr>(e)->inner();
                     }
-                } else {
-                    type = check_expr(expr.operand(), hint);
                 }
                 if (type.is_error()) {
                     return record(&expr, TypeKind::Error);
                 }
-                if (!type.is_signed_integer()) {
+                if (!type.is_signed_integer() && !type.is_float()) {
                     auto d =
                         Diagnostic::error(Code::InvalidOperandType,
                                           std::format("単項の `-` は {} に使えない", quoted(type)))
                             .primary(expr.operand()->span(),
                                      std::format("この式の型は {}", quoted(type)));
                     if (type.is_unsigned_integer()) {
-                        d.note("単項の `-` は符号付きの整数型にだけ使える");
+                        d.note("単項の `-` は符号付きの整数型と浮動小数型にだけ使える");
                     }
                     report(std::move(d));
                     return record(&expr, TypeKind::Error);
@@ -789,6 +846,19 @@ private:
         return record(&expr, TypeKind::Error);
     }
 
+    // 浮動小数にも使える二項演算なら true（+ - * / だけ。% とビット演算は整数だけ）。
+    static bool allows_float(ast::BinaryOp op) {
+        switch (op) {
+            case ast::BinaryOp::Add:
+            case ast::BinaryOp::Sub:
+            case ast::BinaryOp::Mul:
+            case ast::BinaryOp::Div:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     void report_invalid_operand(const ast::Expr* operand, std::string_view op, Type type) {
         report(Diagnostic::error(Code::InvalidOperandType,
                                  std::format("`{}` は {} に使えない", op, quoted(type)))
@@ -799,14 +869,19 @@ private:
     // もう一方を先に調べて、その型をリテラルの型にする。
     std::pair<Type, Type> check_operands(const ast::Expr* lhs, const ast::Expr* rhs,
                                          std::optional<Type> hint) {
+        if (is_untyped_integer(lhs) && is_untyped_integer(rhs) &&
+            (has_float_literal(lhs) || has_float_literal(rhs)) && !(hint && hint->is_float())) {
+            // `1 + 2.5` は両辺とも f64 にする
+            hint = Type{TypeKind::F64};
+        }
         if (is_untyped_integer(lhs) && !is_untyped_integer(rhs)) {
             // リテラルだけの式は変数を読み書きしないので、先に右辺を調べても結果は変わらない
             const Type r = check_expr(rhs, hint);
-            const Type l = check_expr(lhs, r.is_integer() ? std::optional<Type>{r} : hint);
+            const Type l = check_expr(lhs, r.is_numeric() ? std::optional<Type>{r} : hint);
             return {l, r};
         }
         const Type l = check_expr(lhs, hint);
-        const Type r = check_expr(rhs, l.is_integer() ? std::optional<Type>{l} : hint);
+        const Type r = check_expr(rhs, l.is_numeric() ? std::optional<Type>{l} : hint);
         return {l, r};
     }
 
@@ -873,7 +948,7 @@ private:
                 }
                 const bool equality = op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
                 const auto usable = [&](Type t) {
-                    return t.is_integer() || (equality && t.is_bool());
+                    return t.is_numeric() || t.is_char() || (equality && t.is_bool());
                 };
                 bool ok = true;
                 if (!usable(l)) {
@@ -901,12 +976,16 @@ private:
                 if (l.is_error() || r.is_error()) {
                     return record(&expr, TypeKind::Error);
                 }
+                const bool float_ok = allows_float(op);
+                const auto usable = [&](Type t) {
+                    return t.is_integer() || (float_ok && t.is_float());
+                };
                 bool ok = true;
-                if (!l.is_integer()) {
+                if (!usable(l)) {
                     report_invalid_operand(expr.lhs(), spelling, l);
                     ok = false;
                 }
-                if (!r.is_integer()) {
+                if (!usable(r)) {
                     report_invalid_operand(expr.rhs(), spelling, r);
                     ok = false;
                 }
@@ -943,7 +1022,7 @@ private:
             return record(&expr, TypeKind::Error);
         }
         const Type type = var->type();
-        if (!type.is_integer()) {
+        if (!type.is_integer() && !(type.is_float() && allows_float(ast::compound_binary_op(op)))) {
             report_invalid_operand(expr.target(), ast::op_spelling(op), type);
             return record(&expr, TypeKind::Error);
         }
@@ -994,6 +1073,9 @@ private:
 
         const Entry* entry = lookup(callee->name().name);
         if (entry == nullptr) {
+            if (const std::optional<Type> target = builtin_type(callee->name().name)) {
+                return check_conversion(expr, *target);
+            }
             report_undefined(*callee);
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
@@ -1051,17 +1133,50 @@ private:
         return record(&expr, fn.return_type());
     }
 
+    // 型変換 `T(x)`。数値型どうし、char と整数型の間で変換できる。
+    Type check_conversion(const ast::CallExpr& expr, Type target) {
+        result_.conversions_.insert_or_assign(&expr, target);
+        const std::string_view name =
+            ast::cast<ast::NameExpr>(strip_parens(expr.callee()))->name().name;
+        if (!check_arg_count(expr, name, 1, std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const ast::Expr* arg = expr.args().front();
+        // `u8(300)` のリテラルは u8 として範囲を検査する
+        const Type from = check_expr(arg, target);
+        if (from.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        const bool ok = from == target || (from.is_numeric() && target.is_numeric()) ||
+                        (from.is_char() && target.is_integer()) ||
+                        (from.is_integer() && target.is_char());
+        if (!ok) {
+            auto d = Diagnostic::error(
+                         Code::InvalidConversion,
+                         std::format("{} は {} に変換できない", quoted(from), quoted(target)))
+                         .primary(arg->span(), std::format("この式の型は {}", quoted(from)))
+                         .note("変換できるのは数値型どうしと、`char` と整数型の間だけ");
+            if (from.is_bool() && target.is_numeric()) {
+                d.help("`b ? 1 : 0` のように条件で書き分ける");
+            }
+            report(std::move(d));
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, target);
+    }
+
     Type check_println(const ast::CallExpr& expr) {
         const bool count_ok = check_arg_count(expr, "println", 1, std::nullopt);
         for (const ast::Expr* arg : expr.args()) {
             const Type type = check_expr(arg, std::nullopt);
-            if (count_ok && !type.is_error() && !type.is_integer() &&
-                type.kind() != TypeKind::String) {
+            if (count_ok && !type.is_error() && !type.is_numeric() && !type.is_bool() &&
+                !type.is_char() && type.kind() != TypeKind::String) {
                 report(
                     Diagnostic::error(Code::InvalidOperandType,
                                       std::format("`println` に {} の値は渡せない", quoted(type)))
                         .primary(arg->span(), std::format("この式の型は {}", quoted(type)))
-                        .note("`println` に渡せるのは整数と文字列リテラルだけ"));
+                        .note("`println` に渡せるのは数値・`bool`・`char`・文字列リテラルだけ"));
             }
         }
         return record(&expr, TypeKind::Void);

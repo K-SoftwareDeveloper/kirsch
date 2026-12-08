@@ -261,8 +261,14 @@ private:
     Expr* lower_expr_unchecked(const ast::Expr& expr) {
         switch (expr.kind()) {
             case ast::ExprKind::IntegerLiteral:
-                return make<IntConstExpr>(expr.span(), type_of(expr),
-                                          ast::cast<ast::IntegerLiteralExpr>(&expr)->value());
+                return int_const(expr.span(), type_of(expr),
+                                 ast::cast<ast::IntegerLiteralExpr>(&expr)->value(), false);
+            case ast::ExprKind::FloatLiteral:
+                return float_const(expr.span(), type_of(expr),
+                                   ast::cast<ast::FloatLiteralExpr>(&expr)->value());
+            case ast::ExprKind::CharLiteral:
+                return make<CharConstExpr>(expr.span(),
+                                           ast::cast<ast::CharLiteralExpr>(&expr)->value());
             case ast::ExprKind::BoolLiteral:
                 return make<BoolConstExpr>(expr.span(),
                                            ast::cast<ast::BoolLiteralExpr>(&expr)->value());
@@ -285,12 +291,27 @@ private:
                 return lower_assign(*ast::cast<ast::AssignExpr>(&expr));
             case ast::ExprKind::Call:
                 return lower_call(*ast::cast<ast::CallExpr>(&expr));
-            case ast::ExprKind::FloatLiteral:
-                bug("浮動小数リテラルが残っている");
             case ast::ExprKind::Error:
                 bug("構文エラーの跡が残っている");
         }
         std::abort();
+    }
+
+    // 整数リテラルの定数。型が浮動小数なら（`f64 x = 1;`）浮動小数の定数にする。
+    Expr* int_const(source::Span span, Type type, std::uint64_t value, bool negated) {
+        if (type.is_float()) {
+            const auto magnitude = static_cast<double>(value);
+            return float_const(span, type, negated ? -magnitude : magnitude);
+        }
+        return make<IntConstExpr>(span, type, negated ? std::uint64_t{0} - value : value);
+    }
+
+    // 浮動小数の定数。f32 なら f32 に丸めた値にする（範囲に収まることは意味解析で確認済み）。
+    Expr* float_const(source::Span span, Type type, double value) {
+        if (type.kind() == TypeKind::F32) {
+            value = static_cast<double>(static_cast<float>(value));
+        }
+        return make<FloatConstExpr>(span, type, value);
     }
 
     const sema::Variable& variable_of(const ast::NameExpr& expr) const {
@@ -322,10 +343,12 @@ private:
         switch (expr.op()) {
             case ast::UnaryOp::Neg: {
                 // `-128` は 1 つの定数にする（128 そのものは i8 に収まらないことがあるため）
-                if (const auto* lit =
-                        ast::dyn_cast<ast::IntegerLiteralExpr>(strip_parens(expr.operand()))) {
-                    const std::uint64_t negated = std::uint64_t{0} - lit->value();
-                    return make<IntConstExpr>(expr.span(), type_of(expr), negated);
+                const ast::Expr* stripped = strip_parens(expr.operand());
+                if (const auto* lit = ast::dyn_cast<ast::IntegerLiteralExpr>(stripped)) {
+                    return int_const(expr.span(), type_of(expr), lit->value(), true);
+                }
+                if (const auto* lit = ast::dyn_cast<ast::FloatLiteralExpr>(stripped)) {
+                    return float_const(expr.span(), type_of(expr), -lit->value());
                 }
                 return make<UnaryExpr>(expr.span(), UnaryOp::Neg, lower_expr(*expr.operand()));
             }
@@ -368,6 +391,13 @@ private:
     }
 
     Expr* lower_call(const ast::CallExpr& expr) {
+        if (const std::optional<Type> target = analysis_.conversion_of(expr)) {
+            if (expr.args().size() != 1) {
+                bug("型変換の引数が 1 つではない");
+            }
+            return make<ConvertExpr>(expr.span(), checked(*target, "型変換"),
+                                     lower_expr(*expr.args().front()));
+        }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
             bug("名前でないものを呼び出している");

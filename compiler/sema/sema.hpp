@@ -30,14 +30,22 @@
 //
 // 型
 //   - 演算子の両辺は同じ型でなければならない。シフト（<< >>）の右辺だけは、どの整数型でもよい。
-//   - 算術・ビット演算は整数だけ、論理演算（&& || !）は bool だけ、== != は整数か bool、
-//     < <= > >= は整数だけに使える。単項の `-` は符号付きの整数だけに使える。
+//   - + - * / は整数と浮動小数、% とビット演算は整数だけ、論理演算（&& || !）は bool だけに
+//     使える。== != は数値・char・bool、< <= > >= は数値と char に使える。単項の `-` は
+//     符号付きの整数と浮動小数だけに使える。++ / -- は整数だけ。
+//   - 型変換は `i64(x)` のように型の名前を関数のように呼んで書く（同じ名前の変数・関数が
+//     なければ）。数値型どうしと、char と整数型の間で変換できる（実行時の規則は
+//     runtime/include/kirsch/convert.hpp）。
 //   - if / while / for の条件は bool でなければならない（整数を条件にはできない）。
 //   - 代入と ++ / -- の式の型は、代入先の変数の型。
 //   - 関数の引数（ref なし）は読み取り専用なので、代入できない（§4.5）。
-//   - println には整数か文字列リテラルを 1 つだけ渡せる。
+//   - println には数値・bool・char・文字列リテラルを 1 つだけ渡せる。
 //
-// 整数リテラルの型
+// 数値リテラルの型
+//   - 浮動小数リテラルは、サフィックス（`2.0f32`）→ 期待される浮動小数型 → f64 の順に決める。
+//     f32 で表せない（無限大になる）値はエラー。サフィックスのない整数リテラルだけの式に
+//     浮動小数リテラルが混ざっていれば（`1 + 2.5`）、全体を浮動小数にする。
+//   - 整数リテラルは、期待される型が浮動小数ならその型になる（`f64 x = 1;`）。
 //   - サフィックスがあれば（`10u8`）、その型。
 //   - なければ、置かれた場所から期待される型（代入先の変数、引数、戻り値、二項演算の
 //     もう一方の辺）。期待される整数型がなければ i32。
@@ -54,8 +62,7 @@
 //   - void でない関数で、return せずに本体の終わりに達しうるときはエラー。
 //   - return / break / continue の後ろの到達できないコードでは、未初期化のエラーを出さない。
 //
-// 今は M1 の範囲だけを扱う。浮動小数リテラルと、`f64` や `string` などのまだ使えない型は
-// E0316 にする。
+// `string` などのまだ使えない型は E0316 にする。
 
 #include "ast/ast.hpp"
 #include "diag/diagnostic.hpp"
@@ -178,6 +185,9 @@ public:
     // 変数の宣言が作った変数。
     [[nodiscard]] const Variable* variable_of(const ast::VarDeclStmt& stmt) const;
 
+    // 呼び出しの形の型変換（`i64(x)`）なら、変換先の型。関数呼び出しなら nullopt。
+    [[nodiscard]] std::optional<Type> conversion_of(const ast::CallExpr& expr) const;
+
 private:
     friend class Analyzer;
 
@@ -188,6 +198,7 @@ private:
     std::unordered_map<const ast::Expr*, Type> expr_types_;
     std::unordered_map<const ast::NameExpr*, Symbol> symbols_;
     std::unordered_map<const ast::VarDeclStmt*, const Variable*> var_decls_;
+    std::unordered_map<const ast::CallExpr*, Type> conversions_;
 };
 
 // file を意味解析する。エラーがあっても、調べられたところまでの結果を返す
