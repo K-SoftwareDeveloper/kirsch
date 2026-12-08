@@ -86,6 +86,25 @@ target_link_libraries(kirsch_ast
         kirsch::warnings
 )
 
+# 構文解析: トークンの列から AST を作る（再帰下降 + 式は Pratt パーサ）。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_parser STATIC
+    parser/parser.cpp
+)
+add_library(kirsch::parser ALIAS kirsch_parser)
+target_include_directories(kirsch_parser PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_parser
+    PUBLIC
+        kirsch::ast
+        kirsch::diag
+        kirsch::lexer
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )

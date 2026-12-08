@@ -58,6 +58,31 @@ constexpr std::array kCodes{
         .id = "E0107",
         .summary = "まだ対応していないリテラル",
     },
+    CodeInfo{
+        .code = Code::ExpectedToken,
+        .id = "E0200",
+        .summary = "必要な記号・識別子がない（`;` や `)` の書き忘れなど）",
+    },
+    CodeInfo{
+        .code = Code::ExpectedExpression,
+        .id = "E0201",
+        .summary = "式が必要なところに式がない",
+    },
+    CodeInfo{
+        .code = Code::ExpectedType,
+        .id = "E0202",
+        .summary = "型が必要なところに型がない",
+    },
+    CodeInfo{
+        .code = Code::ExpectedDeclaration,
+        .id = "E0203",
+        .summary = "ファイルのトップレベルに宣言以外のものがある",
+    },
+    CodeInfo{
+        .code = Code::UnsupportedSyntax,
+        .id = "E0204",
+        .summary = "まだ対応していない構文",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

@@ -1,0 +1,959 @@
+#include "parser/parser.hpp"
+
+#include "diag/code.hpp"
+#include "lexer/lexer.hpp"
+#include "lexer/literal.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+#include <format>
+#include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace kirsch::parser {
+
+namespace {
+
+using diag::Code;
+using diag::Diagnostic;
+using lexer::Token;
+using lexer::TokenKind;
+using source::Span;
+
+// ---------------------------------------------------------------------------
+// 演算子の表
+// ---------------------------------------------------------------------------
+
+// 二項演算子・代入演算子の結合の強さ（Pratt パーサの binding power）。
+// 左結合は right = left + 1、右結合は right = left にする。
+struct InfixOp {
+    bool is_assign = false;
+    ast::BinaryOp binary{};
+    ast::AssignOp assign{};
+    int left = 0;
+    int right = 0;
+};
+
+// 優先順位の段（parser.hpp の表の下から順に 1, 2, ...）。
+enum class Prec : std::uint8_t {
+    Assign = 1,
+    LogicalOr,
+    LogicalAnd,
+    BitOr,
+    BitXor,
+    BitAnd,
+    Equality,
+    Relational,
+    Shift,
+    Additive,
+    Multiplicative,
+    Prefix,
+};
+
+// 段の左側の結合の強さ。段の間に右結合用の隙間を空けるため 2 倍する。
+constexpr int left_power(Prec prec) {
+    return static_cast<int>(prec) * 2;
+}
+
+constexpr InfixOp binary(ast::BinaryOp op, Prec prec) {
+    return {
+        .is_assign = false,
+        .binary = op,
+        .assign = {},
+        .left = left_power(prec),
+        .right = left_power(prec) + 1,
+    };
+}
+
+constexpr InfixOp assign(ast::AssignOp op) {
+    return {
+        .is_assign = true,
+        .binary = {},
+        .assign = op,
+        .left = left_power(Prec::Assign),
+        .right = left_power(Prec::Assign),
+    };
+}
+
+// 前置演算子の後ろの式は、これより弱い二項演算子の手前で止める。
+constexpr int kPrefixBindingPower = left_power(Prec::Prefix);
+
+std::optional<InfixOp> infix_op(TokenKind kind) {
+    using ast::AssignOp;
+    using ast::BinaryOp;
+    switch (kind) {
+        case TokenKind::Star:
+            return binary(BinaryOp::Mul, Prec::Multiplicative);
+        case TokenKind::Slash:
+            return binary(BinaryOp::Div, Prec::Multiplicative);
+        case TokenKind::Percent:
+            return binary(BinaryOp::Rem, Prec::Multiplicative);
+        case TokenKind::Plus:
+            return binary(BinaryOp::Add, Prec::Additive);
+        case TokenKind::Minus:
+            return binary(BinaryOp::Sub, Prec::Additive);
+        case TokenKind::LessLess:
+            return binary(BinaryOp::Shl, Prec::Shift);
+        case TokenKind::GreaterGreater:
+            return binary(BinaryOp::Shr, Prec::Shift);
+        case TokenKind::Less:
+            return binary(BinaryOp::Lt, Prec::Relational);
+        case TokenKind::LessEqual:
+            return binary(BinaryOp::Le, Prec::Relational);
+        case TokenKind::Greater:
+            return binary(BinaryOp::Gt, Prec::Relational);
+        case TokenKind::GreaterEqual:
+            return binary(BinaryOp::Ge, Prec::Relational);
+        case TokenKind::EqualEqual:
+            return binary(BinaryOp::Eq, Prec::Equality);
+        case TokenKind::BangEqual:
+            return binary(BinaryOp::Ne, Prec::Equality);
+        case TokenKind::Amp:
+            return binary(BinaryOp::BitAnd, Prec::BitAnd);
+        case TokenKind::Caret:
+            return binary(BinaryOp::BitXor, Prec::BitXor);
+        case TokenKind::Pipe:
+            return binary(BinaryOp::BitOr, Prec::BitOr);
+        case TokenKind::AmpAmp:
+            return binary(BinaryOp::LogicalAnd, Prec::LogicalAnd);
+        case TokenKind::PipePipe:
+            return binary(BinaryOp::LogicalOr, Prec::LogicalOr);
+        case TokenKind::Equal:
+            return assign(AssignOp::Assign);
+        case TokenKind::PlusEqual:
+            return assign(AssignOp::AddAssign);
+        case TokenKind::MinusEqual:
+            return assign(AssignOp::SubAssign);
+        case TokenKind::StarEqual:
+            return assign(AssignOp::MulAssign);
+        case TokenKind::SlashEqual:
+            return assign(AssignOp::DivAssign);
+        case TokenKind::PercentEqual:
+            return assign(AssignOp::RemAssign);
+        case TokenKind::LessLessEqual:
+            return assign(AssignOp::ShlAssign);
+        case TokenKind::GreaterGreaterEqual:
+            return assign(AssignOp::ShrAssign);
+        case TokenKind::AmpEqual:
+            return assign(AssignOp::AndAssign);
+        case TokenKind::PipeEqual:
+            return assign(AssignOp::OrAssign);
+        case TokenKind::CaretEqual:
+            return assign(AssignOp::XorAssign);
+        default:
+            return std::nullopt;
+    }
+}
+
+std::optional<ast::UnaryOp> prefix_op(TokenKind kind) {
+    switch (kind) {
+        case TokenKind::Minus:
+            return ast::UnaryOp::Neg;
+        case TokenKind::Bang:
+            return ast::UnaryOp::Not;
+        case TokenKind::Tilde:
+            return ast::UnaryOp::BitNot;
+        case TokenKind::PlusPlus:
+            return ast::UnaryOp::PreInc;
+        case TokenKind::MinusMinus:
+            return ast::UnaryOp::PreDec;
+        default:
+            return std::nullopt;
+    }
+}
+
+// 仕様（docs/spec.md）にはあるが、まだ構文解析が対応していない予約語。
+// これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
+bool is_unsupported_keyword(TokenKind kind) {
+    switch (kind) {
+        case TokenKind::KwAuto:
+        case TokenKind::KwClass:
+        case TokenKind::KwConst:
+        case TokenKind::KwDefer:
+        case TokenKind::KwEnum:
+        case TokenKind::KwEscaping:
+        case TokenKind::KwExtern:
+        case TokenKind::KwFn:
+        case TokenKind::KwImport:
+        case TokenKind::KwInterface:
+        case TokenKind::KwMatch:
+        case TokenKind::KwModule:
+        case TokenKind::KwNull:
+        case TokenKind::KwOverride:
+        case TokenKind::KwPanic:
+        case TokenKind::KwPrivate:
+        case TokenKind::KwProtected:
+        case TokenKind::KwPublic:
+        case TokenKind::KwRef:
+        case TokenKind::KwSelf:
+        case TokenKind::KwShared:
+        case TokenKind::KwStatic:
+        case TokenKind::KwStruct:
+        case TokenKind::KwSuper:
+        case TokenKind::KwThis:
+        case TokenKind::KwUnique:
+        case TokenKind::KwUnsafe:
+        case TokenKind::KwVirtual:
+        case TokenKind::KwWeak:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// エラーメッセージの文の中に置く、トークンの種類の説明。
+// "`;`" のようにバッククォートで囲んだものは、前後の日本語との間に空白を入れる。
+std::string describe_subject(std::string_view description) {
+    std::string s{description};
+    if (s.ends_with('`')) {
+        s += ' ';
+    }
+    return s;
+}
+
+std::string describe_object(std::string_view description) {
+    std::string s = describe_subject(description);
+    if (s.starts_with('`')) {
+        s.insert(0, 1, ' ');
+    }
+    return s;
+}
+
+// ---------------------------------------------------------------------------
+// Parser
+// ---------------------------------------------------------------------------
+
+class Parser {
+public:
+    Parser(const source::SourceFile& file, std::span<const Token> tokens, ast::Arena& arena,
+           diag::DiagnosticEngine& diagnostics)
+        : file_(file), tokens_(tokens), arena_(arena), diagnostics_(diagnostics) {
+        // 最後は必ず Eof（tokenize() の約束）。peek() はこれを頼りに範囲外を読まない
+        if (tokens_.empty() || !tokens_.back().is(TokenKind::Eof)) {
+            std::abort(); // 前提条件の違反
+        }
+    }
+
+    ast::File parse_file() {
+        std::vector<ast::Decl*> decls;
+        while (!at(TokenKind::Eof)) {
+            if (looks_like_function_start()) {
+                decls.push_back(parse_function());
+                continue;
+            }
+            if (can_report()) {
+                if (is_unsupported_keyword(peek().kind)) {
+                    report_unsupported_keyword();
+                } else {
+                    report(
+                        Diagnostic::error(Code::ExpectedDeclaration, expected_message("関数の宣言"))
+                            .primary(peek().span)
+                            .note("ファイルのトップレベルに書けるのは関数の宣言だけ"));
+                }
+            }
+            advance();
+            skip_to_decl_boundary();
+        }
+        return {.file = file_.id(), .decls = arena_.copy(decls)};
+    }
+
+private:
+    // -----------------------------------------------------------------------
+    // トークンの読み出し
+    // -----------------------------------------------------------------------
+
+    [[nodiscard]] const Token& peek(std::size_t n = 0) const {
+        return tokens_.subspan(std::min(pos_ + n, tokens_.size() - 1)).front();
+    }
+
+    [[nodiscard]] bool at(TokenKind kind) const { return peek().is(kind); }
+
+    // 直前に読んだトークン。pos_ が 0 より大きいときだけ呼ぶ。
+    [[nodiscard]] const Token& prev() const { return tokens_.subspan(pos_ - 1).front(); }
+
+    // 今のトークンを返して次に進む。Eof の上では進まない。
+    const Token& advance() {
+        const Token& t = peek();
+        if (pos_ + 1 < tokens_.size()) {
+            ++pos_;
+        }
+        return t;
+    }
+
+    bool eat(TokenKind kind) {
+        if (at(kind)) {
+            advance();
+            return true;
+        }
+        return false;
+    }
+
+    // 直前に読んだトークンの終わり。まだ何も読んでいなければファイルの先頭。
+    [[nodiscard]] std::uint32_t prev_end() const { return pos_ == 0 ? 0 : prev().span.end; }
+
+    [[nodiscard]] Span span(std::uint32_t begin, std::uint32_t end) const {
+        return {.file = file_.id(), .begin = begin, .end = std::max(begin, end)};
+    }
+
+    // begin から直前に読んだトークンの終わりまで。
+    [[nodiscard]] Span span_from(std::uint32_t begin) const { return span(begin, prev_end()); }
+
+    // 直前に読んだトークンの直後の、幅 0 の位置（「ここに `;` が必要」を指すのに使う）。
+    [[nodiscard]] Span after_prev() const { return span(prev_end(), prev_end()); }
+
+    [[nodiscard]] std::string_view text(const Token& t) const {
+        return file_.text().substr(t.span.begin, t.span.size());
+    }
+
+    [[nodiscard]] ast::Identifier identifier(const Token& t) const {
+        return {.name = text(t), .span = t.span};
+    }
+
+    // `型 名前 (` の並び。M1 のトップレベルに書けるのは関数の宣言だけなので、
+    // エラーから回復するときの目印にもする。
+    [[nodiscard]] bool looks_like_function_start() const {
+        return at(TokenKind::Identifier) && peek(1).is(TokenKind::Identifier) &&
+               peek(2).is(TokenKind::LParen);
+    }
+
+    // `型 名前` の並び（変数の宣言の始まり）。M1 の型は名前 1 つだけなので 2 トークンで決まる。
+    [[nodiscard]] bool looks_like_var_decl() const {
+        return at(TokenKind::Identifier) && peek(1).is(TokenKind::Identifier);
+    }
+
+    // -----------------------------------------------------------------------
+    // エラーの報告
+    // -----------------------------------------------------------------------
+
+    // 今のトークンについて構文のエラーを報告してよいか。
+    // 字句のエラーのトークンとその直後は、字句解析が報告済みなので報告しない。
+    // 同じトークンについては 1 回だけ報告する。
+    [[nodiscard]] bool can_report() const {
+        if (at(TokenKind::Error) || pos_ == last_error_pos_) {
+            return false;
+        }
+        return pos_ == 0 || !prev().is(TokenKind::Error);
+    }
+
+    void report(Diagnostic diagnostic) {
+        last_error_pos_ = pos_;
+        diagnostics_.report(std::move(diagnostic));
+    }
+
+    // "式が必要なところに `;` がある" のような文。expected は "式" や "`)`" のような説明。
+    [[nodiscard]] std::string expected_message(std::string_view expected) const {
+        return std::format("{}が必要なところに{}がある", describe_subject(expected),
+                           describe_object(lexer::token_kind_description(peek().kind)));
+    }
+
+    void report_expected_token(TokenKind expected) {
+        if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken,
+                                     expected_message(lexer::token_kind_description(expected)))
+                       .primary(peek().span));
+        }
+    }
+
+    void report_unsupported_keyword() {
+        report(Diagnostic::error(Code::UnsupportedSyntax,
+                                 std::format("`{}` にはまだ対応していない",
+                                             lexer::token_kind_spelling(peek().kind)))
+                   .primary(peek().span));
+    }
+
+    bool expect(TokenKind kind) {
+        if (eat(kind)) {
+            return true;
+        }
+        report_expected_token(kind);
+        return false;
+    }
+
+    // 文の終わりの `;`。なければ、直前のトークンの直後を指して報告する。
+    //
+    // 戻り値は、呼び出し側がそのまま次を読み進めてよいか。次のトークンが改行の後にあるときは
+    // 行末の `;` を書き忘れただけとみなし、報告したうえで true を返す（次の行の文を
+    // 読み飛ばさないように）。
+    bool expect_semicolon() {
+        if (eat(TokenKind::Semicolon)) {
+            return true;
+        }
+        if (can_report()) {
+            auto d = Diagnostic::error(Code::ExpectedToken, expected_message("`;`"))
+                         .primary(after_prev(), "ここに `;` が必要");
+            if (!at(TokenKind::Eof)) {
+                d.secondary(peek().span);
+            }
+            report(std::move(d));
+        }
+        return starts_new_line();
+    }
+
+    // 今のトークンが、直前のトークンより後の行にあるか。
+    [[nodiscard]] bool starts_new_line() const {
+        if (pos_ == 0 || at(TokenKind::Eof)) {
+            return false;
+        }
+        return file_.line_column(peek().span.begin).line > file_.line_column(prev_end()).line;
+    }
+
+    // open に対応する閉じ括弧 close（`)` か `}`）。なければ報告し、`)` なら対応する `)` まで
+    // 読み飛ばす（stop_at_semicolon なら `;` の手前でもやめる）。
+    void expect_closing(TokenKind close, Span open, bool stop_at_semicolon = true) {
+        if (eat(close)) {
+            return;
+        }
+        if (can_report()) {
+            const std::string_view open_spelling = text_of(open);
+            report(
+                Diagnostic::error(Code::ExpectedToken,
+                                  expected_message(lexer::token_kind_description(close)))
+                    .primary(peek().span)
+                    .secondary(open, std::format("この `{}` に対応する `{}` がない", open_spelling,
+                                                 lexer::token_kind_spelling(close))));
+        }
+        if (close == TokenKind::RParen) {
+            skip_to_closing_paren(stop_at_semicolon);
+        }
+    }
+
+    [[nodiscard]] std::string_view text_of(Span s) const {
+        return file_.text().substr(s.begin, s.size());
+    }
+
+    // -----------------------------------------------------------------------
+    // エラーからの回復（読み飛ばし）
+    // -----------------------------------------------------------------------
+
+    // 文の区切りまで読み飛ばす。`;` は読んでやめる。`}`、次の文の始まり（`if` などの予約語、
+    // 変数の宣言らしい `型 名前`）、ファイルの終わりは読まずにやめる。
+    // 途中の `{ ... }` は中身ごと読み飛ばす。
+    void skip_to_stmt_boundary() {
+        std::size_t depth = 0;
+        while (!at(TokenKind::Eof)) {
+            if (depth == 0) {
+                switch (peek().kind) {
+                    case TokenKind::RBrace:
+                    case TokenKind::KwIf:
+                    case TokenKind::KwWhile:
+                    case TokenKind::KwFor:
+                    case TokenKind::KwReturn:
+                    case TokenKind::KwBreak:
+                    case TokenKind::KwContinue:
+                        return;
+                    case TokenKind::Semicolon:
+                        advance();
+                        return;
+                    default:
+                        if (looks_like_var_decl()) {
+                            return;
+                        }
+                        break;
+                }
+            }
+            if (at(TokenKind::LBrace)) {
+                ++depth;
+            } else if (at(TokenKind::RBrace)) {
+                --depth;
+            }
+            advance();
+        }
+    }
+
+    // 対応する `)` まで読み飛ばし、`)` を読む。途中の `(` `)` の組は数える。
+    // `{`、`}`、ファイルの終わり（stop_at_semicolon なら `;` も）に来たら、読まずにやめる。
+    void skip_to_closing_paren(bool stop_at_semicolon) {
+        std::size_t depth = 0;
+        while (true) {
+            switch (peek().kind) {
+                case TokenKind::Eof:
+                case TokenKind::LBrace:
+                case TokenKind::RBrace:
+                    return;
+                case TokenKind::Semicolon:
+                    if (stop_at_semicolon) {
+                        return;
+                    }
+                    break;
+                case TokenKind::LParen:
+                    ++depth;
+                    break;
+                case TokenKind::RParen:
+                    if (depth == 0) {
+                        advance();
+                        return;
+                    }
+                    --depth;
+                    break;
+                default:
+                    break;
+            }
+            advance();
+        }
+    }
+
+    // 次の関数宣言らしいところ（`{ ... }` の外にある `型 名前 (`）まで読み飛ばす。
+    void skip_to_decl_boundary() {
+        std::size_t depth = 0;
+        while (!at(TokenKind::Eof)) {
+            if (depth == 0 && looks_like_function_start()) {
+                return;
+            }
+            if (at(TokenKind::LBrace)) {
+                ++depth;
+            } else if (at(TokenKind::RBrace) && depth > 0) {
+                --depth;
+            }
+            advance();
+        }
+    }
+
+    // 引数 1 つ分の区切り（`,` `)`）まで読み飛ばす。区切りは読まない。
+    void skip_to_param_boundary() {
+        while (true) {
+            switch (peek().kind) {
+                case TokenKind::Comma:
+                case TokenKind::RParen:
+                case TokenKind::LBrace:
+                case TokenKind::RBrace:
+                case TokenKind::Semicolon:
+                case TokenKind::Eof:
+                    return;
+                default:
+                    advance();
+                    break;
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // 宣言
+    // -----------------------------------------------------------------------
+
+    // `型 名前 ( 引数, ... ) { ... }`。looks_like_function_start() のときに呼ぶ。
+    // 本体の `{` がなければ、本体を空とみなして次の宣言まで読み飛ばす。
+    ast::Decl* parse_function() {
+        const std::uint32_t begin = peek().span.begin;
+        ast::TypeExpr* return_type = parse_type();
+        const ast::Identifier name = identifier(advance());
+
+        const Span open = peek().span;
+        advance(); // `(`（looks_like_function_start() で確認済み）
+
+        std::vector<ast::Param> params;
+        if (!at(TokenKind::RParen)) {
+            do {
+                params.push_back(parse_param());
+            } while (eat(TokenKind::Comma));
+        }
+        expect_closing(TokenKind::RParen, open);
+
+        ast::BlockStmt* body = nullptr;
+        if (at(TokenKind::LBrace)) {
+            body = parse_block();
+        } else {
+            if (can_report()) {
+                if (at(TokenKind::FatArrow)) {
+                    report(Diagnostic::error(Code::UnsupportedSyntax,
+                                             "`=>` による関数の短い書き方にはまだ対応していない")
+                               .primary(peek().span)
+                               .help("本体を `{ return 式; }` と書く"));
+                } else {
+                    report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
+                               .primary(peek().span, "ここに関数の本体 `{ ... }` が必要"));
+                }
+            }
+            // 本体は空とみなし、次の宣言まで読み飛ばす
+            body = arena_.make<ast::BlockStmt>(after_prev(), std::span<ast::Stmt*>{});
+            skip_to_decl_boundary();
+        }
+        return arena_.make<ast::FunctionDecl>(span_from(begin), return_type, name,
+                                              arena_.copy(params), body);
+    }
+
+    // 関数の引数 `型 名前`。名前を読めなければ name.name は空にする（エラーは報告済み）。
+    ast::Param parse_param() {
+        const std::uint32_t begin = peek().span.begin;
+        ast::TypeExpr* type = parse_type();
+        if (ast::isa<ast::ErrorTypeExpr>(*type)) {
+            skip_to_param_boundary();
+            return {
+                .type = type,
+                .name = {.name = {}, .span = after_prev()},
+                .span = span_from(begin),
+            };
+        }
+        if (at(TokenKind::Identifier)) {
+            const ast::Identifier name = identifier(advance());
+            return {.type = type, .name = name, .span = span_from(begin)};
+        }
+        if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("引数の名前"))
+                       .primary(peek().span)
+                       .help("引数は `int a` のように型と名前の順に書く"));
+        }
+        const Span missing = after_prev();
+        skip_to_param_boundary();
+        return {.type = type, .name = {.name = {}, .span = missing}, .span = span_from(begin)};
+    }
+
+    // -----------------------------------------------------------------------
+    // 型
+    // -----------------------------------------------------------------------
+
+    ast::TypeExpr* parse_type() {
+        if (at(TokenKind::Identifier)) {
+            return arena_.make<ast::NamedTypeExpr>(identifier(advance()));
+        }
+        if (at(TokenKind::Error)) {
+            return arena_.make<ast::ErrorTypeExpr>(advance().span);
+        }
+        if (can_report()) {
+            if (is_unsupported_keyword(peek().kind)) {
+                report_unsupported_keyword();
+            } else {
+                report(Diagnostic::error(Code::ExpectedType, expected_message("型"))
+                           .primary(peek().span));
+            }
+        }
+        return arena_.make<ast::ErrorTypeExpr>(after_prev());
+    }
+
+    // -----------------------------------------------------------------------
+    // 文
+    // -----------------------------------------------------------------------
+
+    // 文を 1 つ読む。読めなかったときも nullptr は返さず、`(expr <error>)` の文を返す。
+    ast::Stmt* parse_stmt() {
+        switch (peek().kind) {
+            case TokenKind::LBrace:
+                return parse_block();
+            case TokenKind::KwIf:
+                return parse_if();
+            case TokenKind::KwWhile:
+                return parse_while();
+            case TokenKind::KwFor:
+                return parse_for();
+            case TokenKind::KwReturn:
+                return parse_return();
+            case TokenKind::KwBreak:
+            case TokenKind::KwContinue:
+                return parse_jump();
+            case TokenKind::Semicolon:
+                return parse_empty_stmt();
+            default:
+                break;
+        }
+        const std::uint32_t begin = peek().span.begin;
+        ast::Stmt* s = looks_like_var_decl() ? parse_var_decl() : parse_expr_stmt();
+        if (!expect_semicolon()) {
+            skip_to_stmt_boundary();
+        }
+        return finish_simple_stmt(s, begin);
+    }
+
+    // `;` だけの文は書けない。C++ の `if (x);` のような書き間違いを防ぐため。
+    ast::Stmt* parse_empty_stmt() {
+        const Token& semi = peek();
+        if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedExpression, expected_message("文"))
+                       .primary(semi.span)
+                       .help("空の文は書けない。何もしないなら `{}` と書く"));
+        }
+        advance();
+        return arena_.make<ast::ExprStmt>(semi.span, arena_.make<ast::ErrorExpr>(semi.span));
+    }
+
+    // 変数の宣言（`;` の手前まで）。span は呼び出し側で finish_simple_stmt() が付け直す。
+    ast::Stmt* parse_var_decl() {
+        const std::uint32_t begin = peek().span.begin;
+        ast::TypeExpr* type = parse_type();
+        const ast::Identifier name = identifier(advance());
+        ast::Expr* init = nullptr;
+        if (eat(TokenKind::Equal)) {
+            init = parse_expr();
+        }
+        return arena_.make<ast::VarDeclStmt>(span_from(begin), type, name, init);
+    }
+
+    // 式文（`;` の手前まで）。span は呼び出し側で finish_simple_stmt() が付け直す。
+    ast::Stmt* parse_expr_stmt() {
+        const std::uint32_t begin = peek().span.begin;
+        ast::Expr* e = parse_expr();
+        return arena_.make<ast::ExprStmt>(span_from(begin), e);
+    }
+
+    // 変数の宣言・式文の範囲を、後ろの `;` まで含むように作り直す。
+    ast::Stmt* finish_simple_stmt(ast::Stmt* s, std::uint32_t begin) {
+        const Span full = span_from(begin);
+        if (const auto* v = ast::dyn_cast<ast::VarDeclStmt>(s)) {
+            return arena_.make<ast::VarDeclStmt>(full, v->type(), v->name(), v->init());
+        }
+        return arena_.make<ast::ExprStmt>(full, ast::cast<ast::ExprStmt>(s)->expr());
+    }
+
+    ast::BlockStmt* parse_block() {
+        const Span open = advance().span; // `{`
+        std::vector<ast::Stmt*> stmts;
+        while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
+            // 関数の中に関数は書けないので、`}` を書き忘れて次の関数に入ったとみなす
+            if (looks_like_function_start()) {
+                break;
+            }
+            const std::size_t start = pos_;
+            stmts.push_back(parse_stmt());
+            if (pos_ == start) {
+                advance(); // 必ず先に進む（同じところで止まり続けないように）
+            }
+        }
+        expect_closing(TokenKind::RBrace, open);
+        return arena_.make<ast::BlockStmt>(span_from(open.begin), arena_.copy(stmts));
+    }
+
+    // `if (cond) then [else else_branch]`
+    ast::Stmt* parse_if() {
+        const Token& kw = advance();
+        ast::Expr* cond = parse_condition(kw);
+        ast::Stmt* then_branch = parse_stmt();
+        ast::Stmt* else_branch = nullptr;
+        if (eat(TokenKind::KwElse)) {
+            else_branch = parse_stmt();
+        }
+        return arena_.make<ast::IfStmt>(span_from(kw.span.begin), cond, then_branch, else_branch);
+    }
+
+    // `while (cond) body`
+    ast::Stmt* parse_while() {
+        const Token& kw = advance();
+        ast::Expr* cond = parse_condition(kw);
+        ast::Stmt* body = parse_stmt();
+        return arena_.make<ast::WhileStmt>(span_from(kw.span.begin), cond, body);
+    }
+
+    // `if` / `while` の `(cond)`。`(` を書き忘れたときは 1 回だけ報告し、式を読み続ける
+    // （Rust や Go の書き方 `if x > 0 { ... }` を想定）。
+    ast::Expr* parse_condition(const Token& kw) {
+        const Span open = peek().span;
+        const bool has_paren = eat(TokenKind::LParen);
+        if (!has_paren && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("`(`"))
+                       .primary(peek().span)
+                       .help(std::format("`{}` の条件は `(` と `)` で囲む", text(kw))));
+        }
+        ast::Expr* cond = parse_expr();
+        if (has_paren) {
+            expect_closing(TokenKind::RParen, open);
+        }
+        return cond;
+    }
+
+    // `for (init; cond; step) body`。init / cond / step はそれぞれ省略できる。
+    ast::Stmt* parse_for() {
+        const Token& kw = advance();
+        const Span open = peek().span;
+        const bool has_paren = eat(TokenKind::LParen);
+        if (!has_paren && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("`(`"))
+                       .primary(peek().span)
+                       .help("`for` の後ろは `(初期化; 条件; 更新)` と書く"));
+        }
+
+        // 途中でエラーになったら ok を false にし、残りは `)` まで読み飛ばす
+        bool ok = true;
+        ast::Stmt* init = nullptr;
+        if (!eat(TokenKind::Semicolon)) {
+            const std::uint32_t begin = peek().span.begin;
+            ast::Stmt* s = looks_like_var_decl() ? parse_var_decl() : parse_expr_stmt();
+            ok = expect_semicolon();
+            init = finish_simple_stmt(s, begin);
+        }
+        ast::Expr* cond = nullptr;
+        if (ok && !at(TokenKind::Semicolon)) {
+            cond = parse_expr();
+        }
+        if (ok) {
+            ok = expect_semicolon();
+        }
+        ast::Expr* step = nullptr;
+        if (ok && !at(TokenKind::RParen)) {
+            step = parse_expr();
+        }
+
+        if (!ok) {
+            skip_to_closing_paren(/*stop_at_semicolon=*/false);
+        } else if (has_paren) {
+            expect_closing(TokenKind::RParen, open, /*stop_at_semicolon=*/false);
+        }
+
+        ast::Stmt* body = parse_stmt();
+        return arena_.make<ast::ForStmt>(span_from(kw.span.begin), init, cond, step, body);
+    }
+
+    // `return;` / `return value;`
+    ast::Stmt* parse_return() {
+        const Token& kw = advance();
+        ast::Expr* value = nullptr;
+        if (!at(TokenKind::Semicolon) && !at(TokenKind::RBrace)) {
+            value = parse_expr();
+        }
+        if (!expect_semicolon()) {
+            skip_to_stmt_boundary();
+        }
+        return arena_.make<ast::ReturnStmt>(span_from(kw.span.begin), value);
+    }
+
+    // `break;` / `continue;`
+    ast::Stmt* parse_jump() {
+        const Token& kw = advance();
+        if (!expect_semicolon()) {
+            skip_to_stmt_boundary();
+        }
+        const Span s = span_from(kw.span.begin);
+        if (kw.is(TokenKind::KwBreak)) {
+            return arena_.make<ast::BreakStmt>(s);
+        }
+        return arena_.make<ast::ContinueStmt>(s);
+    }
+
+    // -----------------------------------------------------------------------
+    // 式（Pratt パーサ）
+    // -----------------------------------------------------------------------
+
+    // min_bp より強く結び付く演算子だけを読む。
+    ast::Expr* parse_expr(int min_bp = 0) {
+        ast::Expr* lhs = parse_prefix();
+        while (true) {
+            const Token& t = peek();
+
+            // 後置の演算子はどの二項演算子よりも強いので、min_bp に関係なく読む
+            if (t.is(TokenKind::LParen)) {
+                lhs = parse_call(lhs);
+                continue;
+            }
+            if (t.is(TokenKind::PlusPlus) || t.is(TokenKind::MinusMinus)) {
+                advance();
+                const auto op =
+                    t.is(TokenKind::PlusPlus) ? ast::UnaryOp::PostInc : ast::UnaryOp::PostDec;
+                lhs = arena_.make<ast::UnaryExpr>(span(lhs->span().begin, t.span.end), op, lhs);
+                continue;
+            }
+
+            const std::optional<InfixOp> op = infix_op(t.kind);
+            if (!op || op->left < min_bp) {
+                break;
+            }
+            advance();
+            ast::Expr* rhs = parse_expr(op->right);
+            const Span s = span(lhs->span().begin, rhs->span().end);
+            if (op->is_assign) {
+                lhs = arena_.make<ast::AssignExpr>(s, op->assign, lhs, rhs);
+            } else {
+                lhs = arena_.make<ast::BinaryExpr>(s, op->binary, lhs, rhs);
+            }
+        }
+        return lhs;
+    }
+
+    ast::Expr* parse_prefix() {
+        const Token& t = peek();
+        if (const std::optional<ast::UnaryOp> op = prefix_op(t.kind)) {
+            advance();
+            ast::Expr* operand = parse_expr(kPrefixBindingPower);
+            return arena_.make<ast::UnaryExpr>(span(t.span.begin, operand->span().end), *op,
+                                               operand);
+        }
+        switch (t.kind) {
+            case TokenKind::IntegerLiteral: {
+                advance();
+                const lexer::IntegerLiteralValue v = lexer::decode_integer_literal(text(t));
+                return arena_.make<ast::IntegerLiteralExpr>(t.span, v.value, v.suffix);
+            }
+            case TokenKind::FloatLiteral: {
+                advance();
+                const lexer::FloatLiteralValue v = lexer::decode_float_literal(text(t));
+                return arena_.make<ast::FloatLiteralExpr>(t.span, v.value, v.suffix);
+            }
+            case TokenKind::StringLiteral: {
+                advance();
+                const std::string value = lexer::decode_string_literal(text(t));
+                return arena_.make<ast::StringLiteralExpr>(t.span, arena_.copy(value));
+            }
+            case TokenKind::KwTrue:
+            case TokenKind::KwFalse:
+                advance();
+                return arena_.make<ast::BoolLiteralExpr>(t.span, t.is(TokenKind::KwTrue));
+            case TokenKind::Identifier:
+                advance();
+                return arena_.make<ast::NameExpr>(identifier(t));
+            case TokenKind::LParen: {
+                advance();
+                ast::Expr* inner = parse_expr();
+                expect_closing(TokenKind::RParen, t.span);
+                return arena_.make<ast::ParenExpr>(span_from(t.span.begin), inner);
+            }
+            case TokenKind::Error:
+                // 字句解析が報告済み。何かの式があったとみなす
+                advance();
+                return arena_.make<ast::ErrorExpr>(t.span);
+            default:
+                break;
+        }
+        if (can_report()) {
+            if (is_unsupported_keyword(t.kind)) {
+                report_unsupported_keyword();
+            } else {
+                report(Diagnostic::error(Code::ExpectedExpression, expected_message("式"))
+                           .primary(t.span));
+            }
+        }
+        // 読まずに残す（`)` や `;` なら、呼び出し側がそれを読んで続けられる）
+        return arena_.make<ast::ErrorExpr>(after_prev());
+    }
+
+    // `callee(args...)`。今のトークンは `(`。
+    ast::Expr* parse_call(ast::Expr* callee) {
+        const Span open = advance().span;
+        std::vector<ast::Expr*> args;
+        if (!at(TokenKind::RParen)) {
+            do {
+                args.push_back(parse_expr());
+            } while (eat(TokenKind::Comma));
+        }
+        expect_closing(TokenKind::RParen, open);
+        return arena_.make<ast::CallExpr>(span_from(callee->span().begin), callee,
+                                          arena_.copy(args));
+    }
+
+    // Parser は parse_file() の間だけ使う短命なオブジェクトで、コピーも代入もしない
+    // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
+    const source::SourceFile& file_;
+    std::span<const Token> tokens_;
+    ast::Arena& arena_;
+    diag::DiagnosticEngine& diagnostics_;
+    // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
+    std::size_t pos_ = 0;
+    // 最後に構文のエラーを報告したトークンの位置。
+    std::size_t last_error_pos_ = std::numeric_limits<std::size_t>::max();
+};
+
+} // namespace
+
+ast::File parse_file(const source::SourceFile& file, std::span<const lexer::Token> tokens,
+                     ast::Arena& arena, diag::DiagnosticEngine& diagnostics) {
+    Parser parser{file, tokens, arena, diagnostics};
+    return parser.parse_file();
+}
+
+ast::File parse_file(const source::SourceFile& file, ast::Arena& arena,
+                     diag::DiagnosticEngine& diagnostics) {
+    const std::vector<lexer::Token> tokens = lexer::tokenize(file, diagnostics);
+    return parse_file(file, tokens, arena, diagnostics);
+}
+
+} // namespace kirsch::parser
