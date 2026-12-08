@@ -94,6 +94,11 @@ constexpr std::array kCodes{
         .summary = "まだ対応していないリテラル",
     },
     CodeInfo{
+        .code = Code::InvalidCharLiteral,
+        .id = "E0108",
+        .summary = "文字リテラルの中身が 1 文字ではない",
+    },
+    CodeInfo{
         .code = Code::ExpectedToken,
         .id = "E0200",
         .summary = "必要な記号・識別子がない（`;` や `)` の書き忘れなど）",
@@ -202,6 +207,16 @@ constexpr std::array kCodes{
         .code = Code::UnsupportedFeature,
         .id = "E0316",
         .summary = "まだ対応していない型・機能（浮動小数など）",
+    },
+    CodeInfo{
+        .code = Code::InvalidConversion,
+        .id = "E0317",
+        .summary = "その型どうしは変換できない",
+    },
+    CodeInfo{
+        .code = Code::FloatOutOfRange,
+        .id = "E0318",
+        .summary = "浮動小数リテラルの値が型の範囲に収まらない",
     },
 };
 

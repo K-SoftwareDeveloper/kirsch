@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -29,13 +30,18 @@ constexpr std::array kBuiltinTypes{
     NamedType{.name = "u32", .kind = TypeKind::U32},
     NamedType{.name = "u64", .kind = TypeKind::U64},
     NamedType{.name = "usize", .kind = TypeKind::USize},
+    NamedType{.name = "f32", .kind = TypeKind::F32},
+    NamedType{.name = "f64", .kind = TypeKind::F64},
+    NamedType{.name = "char", .kind = TypeKind::Char},
     // 別名
     NamedType{.name = "int", .kind = TypeKind::I32},
     NamedType{.name = "uint", .kind = TypeKind::U32},
+    NamedType{.name = "float", .kind = TypeKind::F32},
+    NamedType{.name = "double", .kind = TypeKind::F64},
 };
 
-constexpr std::array<std::string_view, 6> kUnsupportedTypeNames{
-    "f32", "f64", "float", "double", "char", "string",
+constexpr std::array<std::string_view, 1> kUnsupportedTypeNames{
+    "string",
 };
 
 } // namespace
@@ -131,6 +137,12 @@ std::string_view Type::name() const {
             return "u64";
         case TypeKind::USize:
             return "usize";
+        case TypeKind::F32:
+            return "f32";
+        case TypeKind::F64:
+            return "f64";
+        case TypeKind::Char:
+            return "char";
         case TypeKind::String:
             return "string";
     }
@@ -179,6 +191,26 @@ std::optional<Type> integer_type_of_suffix(lexer::NumericSuffix suffix) {
             return std::nullopt;
     }
     return std::nullopt;
+}
+
+std::optional<Type> type_of_suffix(lexer::NumericSuffix suffix) {
+    switch (suffix) {
+        case lexer::NumericSuffix::F32:
+            return TypeKind::F32;
+        case lexer::NumericSuffix::F64:
+            return TypeKind::F64;
+        default:
+            return integer_type_of_suffix(suffix);
+    }
+}
+
+bool float_fits(double value, Type type) {
+    if (type.kind() == TypeKind::F32) {
+        // 範囲外の double を float に変換するのは未定義動作なので、先に比べる
+        return std::isfinite(value) &&
+               std::fabs(value) <= static_cast<double>(std::numeric_limits<float>::max());
+    }
+    return type.kind() == TypeKind::F64 && std::isfinite(value);
 }
 
 bool integer_fits(std::uint64_t value, bool negated, Type type) {

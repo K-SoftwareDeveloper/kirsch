@@ -160,11 +160,46 @@ FloatLiteralValue decode_float_literal(std::string_view text) {
     return {.value = value, .suffix = checked_suffix(suffix_text)};
 }
 
+namespace {
+
+// 引用符の内側の、エスケープを解いた中身（UTF-8）。
+std::string decode_escaped(std::string_view body);
+
+} // namespace
+
 std::string decode_string_literal(std::string_view text) {
     if (text.size() < 2 || text.front() != '"' || text.back() != '"') {
         precondition_violated();
     }
-    const std::string_view body = text.substr(1, text.size() - 2);
+    return decode_escaped(text.substr(1, text.size() - 2));
+}
+
+char32_t decode_char_literal(std::string_view text) {
+    if (text.size() < 3 || text.front() != '\'' || text.back() != '\'') {
+        precondition_violated();
+    }
+    const std::string bytes = decode_escaped(text.substr(1, text.size() - 2));
+    // 字句解析で 1 文字だけと確かめてあるので、先頭の 1 文字を UTF-8 として読む
+    const auto byte = [&](std::size_t i) {
+        return static_cast<char32_t>(static_cast<unsigned char>(bytes.at(i)));
+    };
+    const char32_t b0 = byte(0);
+    if (b0 < 0x80) {
+        return b0;
+    }
+    if (b0 < 0xE0) {
+        return ((b0 & 0x1FU) << 6U) | (byte(1) & 0x3FU);
+    }
+    if (b0 < 0xF0) {
+        return ((b0 & 0x0FU) << 12U) | ((byte(1) & 0x3FU) << 6U) | (byte(2) & 0x3FU);
+    }
+    return ((b0 & 0x07U) << 18U) | ((byte(1) & 0x3FU) << 12U) | ((byte(2) & 0x3FU) << 6U) |
+           (byte(3) & 0x3FU);
+}
+
+namespace {
+
+std::string decode_escaped(std::string_view body) {
 
     std::string out;
     out.reserve(body.size());
@@ -198,5 +233,7 @@ std::string decode_string_literal(std::string_view text) {
     }
     return out;
 }
+
+} // namespace
 
 } // namespace kirsch::lexer

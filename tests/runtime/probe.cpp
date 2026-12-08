@@ -74,6 +74,16 @@ int run(std::string_view scenario) {
         std::uint8_t x = opaque(std::uint8_t{255});
         static_cast<void>(rt::post_inc(x));
     }
+    if (scenario == "convert-narrowing") {
+        static_cast<void>(rt::convert<std::uint8_t>(opaque(300)));
+    }
+    if (scenario == "convert-nan") {
+        static_cast<void>(
+            rt::convert<std::int32_t>(opaque(std::numeric_limits<double>::quiet_NaN())));
+    }
+    if (scenario == "convert-char") {
+        static_cast<void>(rt::convert<char32_t>(opaque(0xD800)));
+    }
     std::fputs("unknown scenario\n", stderr);
     return 2;
 }

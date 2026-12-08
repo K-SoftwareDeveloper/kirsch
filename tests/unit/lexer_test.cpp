@@ -409,18 +409,38 @@ TEST_CASE("正しくないエスケープ", "[lexer][string]") {
     CHECK(l->kinds() == std::vector{TokenKind::Error, TokenKind::Identifier});
 }
 
-TEST_CASE("まだ対応していない文字列・文字リテラル", "[lexer][string]") {
+TEST_CASE("まだ対応していない文字列リテラル", "[lexer][string]") {
     expect_single_error(R"("x = {x}")", Code::UnsupportedLiteral);
     expect_single_error(R"("}")", Code::UnsupportedLiteral);
     expect_single_error(R"(r"C:\path")", Code::UnsupportedLiteral);
     expect_single_error("\"\"\"\nline1\nline2\n\"\"\"", Code::UnsupportedLiteral);
-    expect_single_error("'a'", Code::UnsupportedLiteral);
-    expect_single_error(R"('\'')", Code::UnsupportedLiteral);
 
     // 読み飛ばした後は普通に続ける
     const auto l = lex(R"(r"abc" + 'a' + """x""" + 1)");
     using enum TokenKind;
-    CHECK(l->kinds() == std::vector{Error, Plus, Error, Plus, Error, Plus, IntegerLiteral});
+    CHECK(l->kinds() == std::vector{Error, Plus, CharLiteral, Plus, Error, Plus, IntegerLiteral});
+}
+
+TEST_CASE("文字リテラル", "[lexer][char]") {
+    using enum TokenKind;
+    for (const std::string_view text :
+         {"'a'", R"('\'')", R"('\n')", "'あ'", R"('\u{1F600}')", "'{'"}) {
+        INFO(text);
+        const auto l = lex(std::string{text});
+        CHECK(l->codes().empty());
+        CHECK(l->kinds() == std::vector{CharLiteral});
+    }
+    CHECK(kirsch::lexer::decode_char_literal("'a'") == U'a');
+    CHECK(kirsch::lexer::decode_char_literal(R"('\'')") == U'\'');
+    CHECK(kirsch::lexer::decode_char_literal(R"('\n')") == U'\n');
+    CHECK(kirsch::lexer::decode_char_literal("'あ'") == U'あ');
+    CHECK(kirsch::lexer::decode_char_literal("'é'") == U'é');
+    CHECK(kirsch::lexer::decode_char_literal(R"('\u{1F600}')") == U'\U0001F600');
+
+    expect_single_error("''", Code::InvalidCharLiteral);
+    expect_single_error("'ab'", Code::InvalidCharLiteral);
+    expect_single_error("'a", Code::UnterminatedString);
+    expect_single_error(R"('\q')", Code::InvalidEscape);
 }
 
 // ---------------------------------------------------------------------------

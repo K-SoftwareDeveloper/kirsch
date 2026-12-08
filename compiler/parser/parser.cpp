@@ -884,6 +884,10 @@ private:
                 const std::string value = lexer::decode_string_literal(text(t));
                 return arena_.make<ast::StringLiteralExpr>(t.span, arena_.copy(value));
             }
+            case TokenKind::CharLiteral:
+                advance();
+                return arena_.make<ast::CharLiteralExpr>(t.span,
+                                                         lexer::decode_char_literal(text(t)));
             case TokenKind::KwTrue:
             case TokenKind::KwFalse:
                 advance();

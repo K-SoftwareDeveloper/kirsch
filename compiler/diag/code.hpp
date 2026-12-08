@@ -40,6 +40,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidNumericSuffix,     // E0105
     NumberTooLarge,           // E0106
     UnsupportedLiteral,       // E0107
+    InvalidCharLiteral,       // E0108
 
     // 構文解析
     ExpectedToken,       // E0200
@@ -66,6 +67,8 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidVoidType,         // E0314
     FunctionAsValue,         // E0315
     UnsupportedFeature,      // E0316
+    InvalidConversion,       // E0317
+    FloatOutOfRange,         // E0318
 };
 
 struct CodeInfo {

@@ -3,6 +3,7 @@
 #include "lexer/literal.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <format>
 #include <string_view>
@@ -163,6 +164,10 @@ public:
                 return;
             case ExprKind::StringLiteral:
                 string_literal(cast<StringLiteralExpr>(&e)->value());
+                return;
+            case ExprKind::CharLiteral:
+                out_ += std::format("(char U+{:04X})",
+                                    static_cast<std::uint32_t>(cast<CharLiteralExpr>(&e)->value()));
                 return;
             case ExprKind::Name:
                 out_ += cast<NameExpr>(&e)->name().name;

@@ -320,18 +320,56 @@ TEST_CASE("型の名前", "[sema][type]") {
     CHECK(codes_in_main("foo x = 1;") == Codes{Code::UnknownType});
     CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
     CHECK(codes("void f(Bar b) {}") == Codes{Code::UnknownType});
-    CHECK(codes_in_main("f64 x;") == Codes{Code::UnsupportedFeature});
+    analyze_ok(in_main("f32 a = 1.0; f64 b = 1.0; float c = a; double d = b; char e = 'x';"));
     CHECK(codes_in_main("string s;") == Codes{Code::UnsupportedFeature});
-    CHECK(codes_in_main("char c;") == Codes{Code::UnsupportedFeature});
     CHECK(codes_in_main("void x;") == Codes{Code::InvalidVoidType});
     CHECK(codes("void f(void x) {}") == Codes{Code::InvalidVoidType});
 }
 
-TEST_CASE("浮動小数はまだ使えない", "[sema][type]") {
-    CHECK(codes_in_main("println(1.5);") == Codes{Code::UnsupportedFeature});
-    CHECK(codes_in_main("println(2f64);") == Codes{Code::UnsupportedFeature});
-    // 型の決まらない式から、エラーを重ねて出さない
-    CHECK(codes_in_main("int x = 1.5 + 1;") == Codes{Code::UnsupportedFeature});
+TEST_CASE("浮動小数リテラルの型", "[sema][literal]") {
+    CHECK(analyze(in_main("f64 x = 1.5;"))->init_type(0, 0) == Type{TypeKind::F64});
+    CHECK(analyze(in_main("f32 x = 1.5;"))->init_type(0, 0) == Type{TypeKind::F32});
+    // 期待される型が浮動小数なら、整数リテラルもその型になる
+    CHECK(analyze(in_main("f32 x = 2;"))->init_type(0, 0) == Type{TypeKind::F32});
+    CHECK(analyze(in_main("f64 x = -2;"))->init_type(0, 0) == Type{TypeKind::F64});
+    CHECK(analyze(in_main("f32 x = 2f32;"))->init_type(0, 0) == Type{TypeKind::F32});
+    // 期待される型がなければ f64。整数と混ざっても f64
+    analyze_ok(in_main("f64 x = 1.5 + 1; f64 y = 2 * 0.5; f32 z = 1.0; f32 w = z * 2;"));
+    CHECK(codes_in_main("f32 x = 1e300;") == Codes{Code::FloatOutOfRange});
+    analyze_ok(in_main("f64 x = 1e300; f32 y = -3.4e38;"));
+    CHECK(codes_in_main("int x = 1.5;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("f64 a = 1.0; f32 b = a;") == Codes{Code::TypeMismatch});
+}
+
+TEST_CASE("浮動小数と char の演算", "[sema][operator]") {
+    analyze_ok(in_main("f64 a = 1.0; f64 b = -a + a * a / a - a; bool c = a < b && a != b;"
+                       "a += 1; a -= 1.5; a *= 2; a /= 3;"));
+    CHECK(codes_in_main("f64 a = 1.0; f64 b = a % 2.0;") ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    CHECK(codes_in_main("f64 a = 1.0; a %= 2.0;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("f64 a = 1.0; a++;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("f64 a = 1.0; f64 b = a << 1;") == Codes{Code::InvalidOperandType});
+    analyze_ok(in_main("char c = 'a'; bool b = c < 'z' && c == 'a';"));
+    CHECK(codes_in_main("char c = 'a'; char d = c + 'b';") ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    CHECK(codes_in_main("char c = 97;") == Codes{Code::TypeMismatch});
+}
+
+TEST_CASE("明示的な型変換", "[sema][conversion]") {
+    analyze_ok(in_main("i32 a = 1; i64 b = i64(a); u8 c = u8(a); f64 d = f64(a); i32 e = i32(d);"
+                       "f32 f = f32(d); char g = char(65); u32 h = u32(g); int i = int(2.5);"
+                       "i64 j = i64(a) + 1;"));
+    CHECK(analyze(in_main("i64 x = i64(1);"))->init_type(0, 0) == Type{TypeKind::I64});
+    // リテラルは変換先の型として範囲を検査する
+    CHECK(codes_in_main("u8 x = u8(300);") == Codes{Code::IntegerOutOfRange});
+    CHECK(codes_in_main("int x = int(true);") == Codes{Code::InvalidConversion});
+    CHECK(codes_in_main("bool x = bool(1);") == Codes{Code::InvalidConversion});
+    CHECK(codes_in_main("char x = char(1.5);") == Codes{Code::InvalidConversion});
+    CHECK(codes_in_main("f64 x = f64('a');") == Codes{Code::InvalidConversion});
+    CHECK(codes_in_main("i64 x = i64();") == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes_in_main("i64 x = i64(1, 2);") == Codes{Code::ArgumentCountMismatch});
+    // 同じ名前の変数があれば、そちらを指す
+    CHECK(codes_in_main("int i64 = 1; int x = i64(2);") == Codes{Code::NotCallable});
 }
 
 TEST_CASE("暗黙の型変換はしない", "[sema][type]") {
@@ -423,7 +461,7 @@ TEST_CASE("整数リテラルの範囲", "[sema][literal]") {
           Codes{Code::IntegerOutOfRange});
 
     auto a = analyze(in_main("u8 x = -1;"));
-    CHECK_THAT(a->rendered(), ContainsSubstring("符号付きの整数型にだけ使える"));
+    CHECK_THAT(a->rendered(), ContainsSubstring("符号付きの整数型と浮動小数型にだけ使える"));
 }
 
 // ---------------------------------------------------------------------------
@@ -508,10 +546,10 @@ TEST_CASE("関数呼び出し", "[sema][call]") {
     analyze_ok("int f() { return 1; } void main() { int x = (f)(); f(); }");
 }
 
-TEST_CASE("println に渡せるのは整数と文字列リテラル", "[sema][call]") {
+TEST_CASE("println に渡せるのは数値・bool・char・文字列リテラル", "[sema][call]") {
     analyze_ok(
         in_main(R"(println(1); println(1u8); println(-5i64); println("hi"); println(("a"));)"));
-    CHECK(codes_in_main("println(true);") == Codes{Code::InvalidOperandType});
+    analyze_ok(in_main("println(1.5); println(2f32); println(true); println('x');"));
     CHECK(codes_in_main("println();") == Codes{Code::ArgumentCountMismatch});
     CHECK(codes_in_main("println(1, 2);") == Codes{Code::ArgumentCountMismatch});
     CHECK(codes("void f() {} void main() { println(f()); }") == Codes{Code::InvalidOperandType});

@@ -4,6 +4,7 @@
 
 #define KIRSCH_OVERFLOW_CHECKS 0 // NOLINT(cppcoreguidelines-macro-usage)
 
+#include <kirsch/convert.hpp>
 #include <kirsch/int.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -46,4 +47,14 @@ TEST_CASE("runtime int (wrapping): increment wraps around", "[runtime]") {
     CHECK(x == 0);
     std::int8_t y = -128;
     CHECK(rt::pre_dec(y) == 127);
+}
+
+TEST_CASE("runtime convert (wrapping): out-of-range values wrap or saturate", "[runtime]") {
+    CHECK(rt::convert<std::uint8_t>(300) == 44);
+    CHECK(rt::convert<std::int8_t>(200) == -56);
+    CHECK(rt::convert<std::uint32_t>(-1) == 0xFFFFFFFFU);
+    CHECK(rt::convert<std::int32_t>(1e20) == kI32Max);
+    CHECK(rt::convert<std::int32_t>(-1e20) == kI32Min);
+    CHECK(rt::convert<std::uint8_t>(-1.0) == 0);
+    CHECK(rt::convert<std::int32_t>(std::numeric_limits<double>::quiet_NaN()) == 0);
 }

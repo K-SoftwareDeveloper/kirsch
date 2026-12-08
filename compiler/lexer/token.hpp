@@ -33,6 +33,9 @@ enum class TokenKind : std::uint8_t {
     FloatLiteral,
     // 文字列リテラル "..."。この種類のトークンはエスケープが正しいことを確認済み。
     StringLiteral,
+    // 文字リテラル 'a'。この種類のトークンは、中身がちょうど 1 つの Unicode スカラ値
+    // （エスケープを含む）であることを確認済み。
+    CharLiteral,
 
     // 予約語（docs/spec.md §3）。綴りのアルファベット順。
     KwAuto,      // auto

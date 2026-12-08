@@ -539,18 +539,37 @@ Token Lexer::lex_unsupported_string(std::uint32_t begin, std::string_view kind_n
 
 Token Lexer::lex_char_literal() {
     const std::uint32_t begin = pos_;
-    ++pos_;
-    while (!at_end() && peek() != '\'' && peek() != '\n') {
-        // `\'` の `'` で終わりにしない
-        pos_ +=
-            peek() == '\\' && peek(1) != '\n' ? 1 + char_length_at(pos_ + 1) : char_length_at(pos_);
+    ++pos_; // 開きの `'`
+    bool ok = true;
+    std::uint32_t count = 0;
+    while (true) {
+        const char c = peek();
+        if (at_end() || c == '\n' || (c == '\r' && peek(1) == '\n')) {
+            diagnostics_.report(
+                Diagnostic::error(Code::UnterminatedString, "文字リテラルが閉じていない")
+                    .primary(span(begin, pos_), "閉じる `'` がない"));
+            return make(TokenKind::Error, begin);
+        }
+        if (c == '\'') {
+            ++pos_;
+            break;
+        }
+        ++count;
+        if (c == '\\') {
+            ok = lex_escape() && ok;
+            continue;
+        }
+        pos_ += char_length_at(pos_);
     }
-    if (peek() == '\'') {
-        ++pos_;
+    if (ok && count != 1) {
+        diagnostics_.report(
+            Diagnostic::error(Code::InvalidCharLiteral,
+                              count == 0 ? "文字リテラルが空" : "文字リテラルに 2 文字以上ある")
+                .primary(span(begin, pos_))
+                .help("文字リテラルには 1 文字だけ書く。文字列なら `\"...\"` と書く"));
+        ok = false;
     }
-    diagnostics_.report(Diagnostic::error(Code::UnsupportedLiteral, "文字リテラルはまだ使えない")
-                            .primary(span(begin, pos_)));
-    return make(TokenKind::Error, begin);
+    return make(ok ? TokenKind::CharLiteral : TokenKind::Error, begin);
 }
 
 // ---------------------------------------------------------------------------

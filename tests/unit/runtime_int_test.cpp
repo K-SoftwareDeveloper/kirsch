@@ -3,6 +3,7 @@
 
 #define KIRSCH_OVERFLOW_CHECKS 1 // NOLINT(cppcoreguidelines-macro-usage)
 
+#include <kirsch/convert.hpp>
 #include <kirsch/int.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -81,4 +82,22 @@ TEST_CASE("runtime int: increment and decrement", "[runtime]") {
 
     std::uint8_t small = 254;
     CHECK(rt::pre_inc(small) == 255);
+}
+
+TEST_CASE("runtime convert: values that fit", "[runtime]") {
+    CHECK(rt::convert<std::int64_t>(std::int32_t{-5}) == -5);
+    CHECK(rt::convert<std::uint8_t>(255) == 255);
+    CHECK(rt::convert<std::int8_t>(-128) == -128);
+    CHECK(rt::convert<double>(3) == 3.0);
+    CHECK(rt::convert<std::int32_t>(-2.9) == -2);
+    CHECK(rt::convert<std::int32_t>(2.9F) == 2);
+    CHECK(rt::convert<std::uint8_t>(255.9) == 255);
+    CHECK(rt::convert<std::int64_t>(-9223372036854775808.0) ==
+          std::numeric_limits<std::int64_t>::min());
+    CHECK(rt::convert<float>(0.5) == 0.5F);
+    CHECK(rt::convert<float>(1e300) == std::numeric_limits<float>::infinity());
+    CHECK(rt::convert<double>(0.25F) == 0.25);
+    CHECK(rt::convert<std::uint32_t>(U'あ') == 0x3042U);
+    CHECK(rt::convert<char32_t>(0x41) == U'A');
+    CHECK(rt::convert<char32_t>(0x10FFFFU) == U'\U0010FFFF');
 }

@@ -59,4 +59,7 @@ struct FloatLiteralValue {
 // TokenKind::StringLiteral の綴り（前後の `"` を含む）から、エスケープを解いた中身（UTF-8）。
 [[nodiscard]] std::string decode_string_literal(std::string_view text);
 
+// TokenKind::CharLiteral の綴り（前後の `'` を含む）から、文字の Unicode スカラ値。
+[[nodiscard]] char32_t decode_char_literal(std::string_view text);
+
 } // namespace kirsch::lexer

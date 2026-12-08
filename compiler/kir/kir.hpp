@@ -88,6 +88,8 @@ private:
 
 enum class ExprKind : std::uint8_t {
     IntConst,
+    FloatConst,
+    CharConst,
     BoolConst,
     StringConst,
     LocalRef,
@@ -98,6 +100,7 @@ enum class ExprKind : std::uint8_t {
     CompoundAssign,
     Call,
     BuiltinCall,
+    Convert,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -196,6 +199,34 @@ public:
 
 private:
     bool value_;
+};
+
+// 浮動小数の定数。f32 の定数も、f32 で表せる値を double で持つ。
+class FloatConstExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::FloatConst;
+
+    FloatConstExpr(source::Span span, Type type, double value)
+        : Expr(kKind, type, span), value_(value) {}
+
+    [[nodiscard]] double value() const { return value_; }
+
+private:
+    double value_;
+};
+
+// 文字の定数（Unicode スカラ値）。
+class CharConstExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::CharConst;
+
+    CharConstExpr(source::Span span, char32_t value)
+        : Expr(kKind, TypeKind::Char, span), value_(value) {}
+
+    [[nodiscard]] char32_t value() const { return value_; }
+
+private:
+    char32_t value_;
 };
 
 // 文字列の定数（M1 では println に渡すことしかできない）。
@@ -372,6 +403,20 @@ public:
 private:
     Builtin builtin_;
     std::span<Expr*> args_;
+};
+
+// 明示的な型変換 `T(x)`（kirsch/convert.hpp の規則に従う）。式の型が変換先の型。
+class ConvertExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Convert;
+
+    ConvertExpr(source::Span span, Type target, Expr* operand)
+        : Expr(kKind, target, span), operand_(operand) {}
+
+    [[nodiscard]] Expr* operand() const { return operand_; }
+
+private:
+    Expr* operand_;
 };
 
 // ---------------------------------------------------------------------------
