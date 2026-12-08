@@ -321,7 +321,7 @@ TEST_CASE("型の名前", "[sema][type]") {
     CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
     CHECK(codes("void f(Bar b) {}") == Codes{Code::UnknownType});
     analyze_ok(in_main("f32 a = 1.0; f64 b = 1.0; float c = a; double d = b; char e = 'x';"));
-    CHECK(codes_in_main("List s;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("Map s;") == Codes{Code::UnsupportedFeature});
     CHECK(codes_in_main("void x;") == Codes{Code::InvalidVoidType});
     CHECK(codes("void f(void x) {}") == Codes{Code::InvalidVoidType});
 }
@@ -970,4 +970,44 @@ TEST_CASE("文字列補間", "[sema][string]") {
     CHECK(codes_in_main(R"(int n = 1; string s = "{n:>9999}";)") == Codes{Code::InvalidFormatSpec});
     CHECK(codes_in_main(R"(int n = 1; string s = "{n:zz}";)") == Codes{Code::InvalidFormatSpec});
     CHECK(codes_in_main(R"(string s = "{undefined_name}";)") == Codes{Code::UndefinedName});
+}
+
+// ---------------------------------------------------------------------------
+// List
+
+TEST_CASE("List の値", "[sema][list]") {
+    analyze_ok(R"(int f(List<int> xs) => xs[0]; void main() {
+        List<int> xs = [1, 2]; xs[0] = 3; xs[1] += 1; xs.push(4); int n = xs.pop() + xs.len;
+        List<List<i64>> g = [[1], []]; g[1].push(2); bool b = xs.contains(1);
+        List<string> w = "a b".split(" "); u8 i = 1; int y = xs[i]; f([]); })");
+    CHECK(codes_in_main("List<int> xs = [];") == Codes{});
+    CHECK(codes_in_main("List<int> xs = [true];") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("List<int> xs = [1, 2]; int y = xs[true];") ==
+          Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main(R"(string s = "a"; char c = s[0];)") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int a = 1; int b = a[0];") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("List<void> xs;") == Codes{Code::InvalidVoidType});
+    CHECK(codes_in_main("List<int, int> xs;") == Codes{Code::UnknownType});
+    CHECK(codes_in_main("Foo<int> xs;") == Codes{Code::UnknownType});
+}
+
+TEST_CASE("List の型を決められないときと書き換えのエラー", "[sema][list]") {
+    CHECK(codes_in_main("List<int> xs = [1]; xs = [];") == Codes{});
+    CHECK(codes("void main() { auto_xs(); } void auto_xs() { [].len; }") ==
+          Codes{Code::CannotInferType});
+    CHECK(codes("void f(List<int> xs) { xs[0] = 1; } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("void f(List<int> xs) { xs.push(1); } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("List<int> g() => [1]; void main() { g()[0] = 2; }") ==
+          Codes{Code::InvalidAssignmentTarget});
+    CHECK(
+        codes("void inc(ref int x) { x++; } void main() { List<int> xs = [1]; inc(ref xs[0]); }") ==
+        Codes{Code::InvalidRefArgument});
+    CHECK(codes_in_main("List<int> xs = [1]; xs.len = 2;") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("List<int> xs = [1]; int n = xs.push;") == Codes{Code::FunctionAsValue});
+    CHECK(codes_in_main("List<int> xs = [1]; xs.push(true);") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("List<int> xs = [1]; xs.push();") == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes("struct P { int x = 0; } void main() { List<P> ps = [P{}]; bool b = "
+                "ps.contains(P{}); }") == Codes{Code::InvalidOperandType});
 }

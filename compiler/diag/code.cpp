@@ -303,6 +303,11 @@ constexpr std::array kCodes{
         .id = "E0334",
         .summary = "文字列補間に使えない型の値",
     },
+    CodeInfo{
+        .code = Code::CannotInferType,
+        .id = "E0335",
+        .summary = "型を決められない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

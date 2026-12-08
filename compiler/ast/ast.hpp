@@ -85,6 +85,8 @@ template <typename T, typename Base>
 enum class TypeExprKind : std::uint8_t {
     // 名前だけの型（`int`, `i64`, `bool`, `void`）。組み込み型かどうかは意味解析で判断する。
     Named,
+    // 型引数のある型（`List<int>`）。
+    Generic,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -115,6 +117,23 @@ private:
     Identifier name_;
 };
 
+class GenericTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Generic;
+
+    // args は Arena に置いたものであること。
+    GenericTypeExpr(source::Span span, Identifier name, std::span<TypeExpr*> args)
+        : TypeExpr(kKind, span), name_(name), args_(args) {}
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    [[nodiscard]] std::span<TypeExpr* const> args() const { return args_; }
+
+private:
+    Identifier name_;
+    std::span<TypeExpr*> args_;
+};
+
 class ErrorTypeExpr final : public TypeExpr {
 public:
     static constexpr TypeExprKind kKind = TypeExprKind::Error;
@@ -143,6 +162,8 @@ enum class ExprKind : std::uint8_t {
     StructLiteral,
     Ref,
     InterpolatedString,
+    ListLiteral,
+    Index,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -476,6 +497,38 @@ public:
 private:
     std::span<std::string_view> texts_;
     std::span<Interpolation> holes_;
+};
+
+// リストリテラル `[1, 2, 3]`。
+class ListLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::ListLiteral;
+
+    // elements は Arena に置いたものであること。
+    ListLiteralExpr(source::Span span, std::span<Expr*> elements)
+        : Expr(kKind, span), elements_(elements) {}
+
+    [[nodiscard]] std::span<Expr* const> elements() const { return elements_; }
+
+private:
+    std::span<Expr*> elements_;
+};
+
+// 添字アクセス `xs[i]`。
+class IndexExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Index;
+
+    IndexExpr(source::Span span, Expr* object, Expr* index)
+        : Expr(kKind, span), object_(object), index_(index) {}
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    [[nodiscard]] Expr* index() const { return index_; }
+
+private:
+    Expr* object_;
+    Expr* index_;
 };
 
 // ref 引数に渡す値 `ref x`。構文上は呼び出しの引数にだけ現れる。

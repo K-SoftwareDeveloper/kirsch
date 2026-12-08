@@ -312,6 +312,22 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::ListLiteral: {
+                open("list", e);
+                for (const Expr* element : cast<ListLiteralExpr>(&e)->elements()) {
+                    operand(*element);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Index: {
+                const auto& index = *cast<IndexExpr>(&e);
+                open(index.is_write() ? "[]=" : "[]", e);
+                operand(*index.object());
+                operand(*index.index());
+                out_ += ')';
+                return;
+            }
             case ExprKind::Interpolate: {
                 const auto& str = *cast<InterpolateExpr>(&e);
                 open("interp", e);

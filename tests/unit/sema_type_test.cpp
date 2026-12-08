@@ -28,7 +28,7 @@ TEST_CASE("組み込み型の名前と別名", "[sema][type]") {
     CHECK_FALSE(builtin_type("Int").has_value());
     CHECK(builtin_type("string") == Type{TypeKind::String});
 
-    CHECK(is_unsupported_builtin_type_name("List"));
+    CHECK(is_unsupported_builtin_type_name("Map"));
     CHECK_FALSE(is_unsupported_builtin_type_name("f64"));
     CHECK_FALSE(is_unsupported_builtin_type_name("int"));
     CHECK_FALSE(is_unsupported_builtin_type_name("Foo"));

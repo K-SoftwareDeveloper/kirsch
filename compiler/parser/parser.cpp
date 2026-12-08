@@ -347,17 +347,49 @@ private:
 
     // `型 名前 (` の並び。M1 のトップレベルに書けるのは関数の宣言だけなので、
     // エラーから回復するときの目印にもする。
-    [[nodiscard]] bool looks_like_function_start() const {
-        return at(TokenKind::Identifier) && peek(1).is(TokenKind::Identifier) &&
-               peek(2).is(TokenKind::LParen);
+    // offset 番目のトークンから型（`int`、`List<List<int>>`）が書かれているように見えれば、
+    // そのトークンの数。
+    [[nodiscard]] std::optional<std::size_t> type_length_at(std::size_t offset) const {
+        if (!peek(offset).is(TokenKind::Identifier)) {
+            return std::nullopt;
+        }
+        if (!peek(offset + 1).is(TokenKind::Less)) {
+            return 1;
+        }
+        int depth = 0;
+        for (std::size_t i = offset + 1;; ++i) {
+            const TokenKind kind = peek(i).kind;
+            if (kind == TokenKind::Less) {
+                ++depth;
+            } else if (kind == TokenKind::Greater) {
+                --depth;
+            } else if (kind == TokenKind::GreaterGreater) {
+                depth -= 2;
+            } else if (kind != TokenKind::Identifier && kind != TokenKind::Comma) {
+                return std::nullopt;
+            }
+            if (depth < 0) {
+                return std::nullopt;
+            }
+            if (depth == 0) {
+                return i + 1 - offset;
+            }
+        }
     }
 
-    // `型 名前` の並び（変数の宣言の始まり）。M1 の型は名前 1 つだけなので 2 トークンで決まる。
+    // `型 名前 (` の並び（関数の宣言の始まり）。
+    [[nodiscard]] bool looks_like_function_start() const {
+        const std::optional<std::size_t> n = type_length_at(0);
+        return n && peek(*n).is(TokenKind::Identifier) && peek(*n + 1).is(TokenKind::LParen);
+    }
+
+    // `型 名前` の並び（変数の宣言の始まり）。`a < b > c` のような式も宣言とみなす。
     [[nodiscard]] bool looks_like_var_decl() const {
         if (at(TokenKind::KwConst)) {
             return true;
         }
-        return at(TokenKind::Identifier) && peek(1).is(TokenKind::Identifier);
+        const std::optional<std::size_t> n = type_length_at(0);
+        return n && peek(*n).is(TokenKind::Identifier);
     }
 
     // -----------------------------------------------------------------------
@@ -618,6 +650,23 @@ private:
                                               arena_.copy(params), body, modifiers);
     }
 
+    // 型引数を閉じる `>` を読む。`List<List<int>>` の `>>` は 2 回に分けて読む。
+    bool eat_closing_angle() {
+        if (eat(TokenKind::Greater)) {
+            return true;
+        }
+        if (at(TokenKind::GreaterGreater)) {
+            if (half_shift_consumed_) {
+                half_shift_consumed_ = false;
+                advance();
+            } else {
+                half_shift_consumed_ = true;
+            }
+            return true;
+        }
+        return false;
+    }
+
     // `=> 式;` の本体。`{ return 式; }`（戻り値の型が void なら `{ 式; }`）として表す。
     ast::BlockStmt* parse_expression_body(const ast::TypeExpr* return_type) {
         const std::uint32_t begin = advance().span.begin; // `=>`
@@ -809,7 +858,22 @@ private:
 
     ast::TypeExpr* parse_type() {
         if (at(TokenKind::Identifier)) {
-            return arena_.make<ast::NamedTypeExpr>(identifier(advance()));
+            const ast::Identifier name = identifier(advance());
+            if (!at(TokenKind::Less)) {
+                return arena_.make<ast::NamedTypeExpr>(name);
+            }
+            const Span open = advance().span; // `<`
+            std::vector<ast::TypeExpr*> args;
+            do {
+                args.push_back(parse_type());
+            } while (eat(TokenKind::Comma));
+            if (!eat_closing_angle() && can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`>`"))
+                           .primary(peek().span)
+                           .secondary(open, "この `<` を閉じる"));
+            }
+            return arena_.make<ast::GenericTypeExpr>(span_from(name.span.begin), name,
+                                                     arena_.copy(args));
         }
         if (at(TokenKind::Error)) {
             return arena_.make<ast::ErrorTypeExpr>(advance().span);
@@ -1046,6 +1110,15 @@ private:
                 lhs = parse_call(lhs);
                 continue;
             }
+            if (t.is(TokenKind::LBracket)) {
+                const Span open = advance().span;
+                const bool saved = std::exchange(allow_struct_literal_, true);
+                ast::Expr* index = parse_expr();
+                allow_struct_literal_ = saved;
+                expect_closing(TokenKind::RBracket, open);
+                lhs = arena_.make<ast::IndexExpr>(span_from(lhs->span().begin), lhs, index);
+                continue;
+            }
             if (t.is(TokenKind::Dot)) {
                 advance();
                 ast::Identifier member{.name = {}, .span = after_prev()};
@@ -1103,6 +1176,21 @@ private:
             }
             case TokenKind::StringHead:
                 return parse_interpolated_string();
+            case TokenKind::LBracket: {
+                const Span open = advance().span;
+                const bool saved = std::exchange(allow_struct_literal_, true);
+                std::vector<ast::Expr*> elements;
+                while (!at(TokenKind::RBracket) && !at(TokenKind::Eof)) {
+                    elements.push_back(parse_expr());
+                    if (!eat(TokenKind::Comma)) {
+                        break;
+                    }
+                }
+                allow_struct_literal_ = saved;
+                expect_closing(TokenKind::RBracket, open);
+                return arena_.make<ast::ListLiteralExpr>(span_from(open.begin),
+                                                         arena_.copy(elements));
+            }
             case TokenKind::StringLiteral: {
                 advance();
                 const std::string value = decode_simple_string(text(t));
@@ -1310,6 +1398,8 @@ private:
     // false の間は `名前 {` を struct のリテラルとして読まない（`(` のない `if x {` の `{` を
     // 本体として読むため）。
     bool allow_struct_literal_ = true;
+    // 今のトークン `>>` の前半の `>` を、型引数の閉じとして読んだ後なら true。
+    bool half_shift_consumed_ = false;
     // 最後に構文のエラーを報告したトークンの位置。
     std::size_t last_error_pos_ = std::numeric_limits<std::size_t>::max();
 };

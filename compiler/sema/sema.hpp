@@ -269,6 +269,20 @@ private:
 enum class BuiltinMember : std::uint8_t {
     // `s.len`: 文字列のバイト数（int）。読むだけ。
     StringLen,
+    // `s.split(sep)`: sep で区切った部分のリスト（List<string>）。
+    StringSplit,
+    // `s.contains(part)`: part を含むなら true。
+    StringContains,
+    // `xs.len`: 要素の数（int）。読むだけ。
+    ListLen,
+    // `xs.push(v)`: 最後に v を加える（書き換える）。
+    ListPush,
+    // `xs.pop()`: 最後の要素を取り除いて返す（書き換える）。空なら panic。
+    ListPop,
+    // `xs.clear()`: 空にする（書き換える）。
+    ListClear,
+    // `xs.contains(v)`: v と等しい要素があれば true。
+    ListContains,
 };
 
 enum class BuiltinFunction : std::uint8_t {
@@ -328,6 +342,9 @@ public:
     [[nodiscard]] const std::vector<const Field*>*
     literal_fields_of(const ast::StructLiteralExpr& expr) const;
 
+    // 要素の型が element のリストの型。同じ要素の型なら同じ Type（同じ TypeNode）を返す。
+    [[nodiscard]] Type list_type(Type element) const;
+
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
@@ -341,6 +358,10 @@ private:
 
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
+    // list_type() が作った TypeNode（要素の型の TypeNode → 種類 → リストの TypeNode）。
+    mutable std::vector<std::unique_ptr<TypeNode>> list_nodes_;
+    mutable std::unordered_map<const TypeNode*, std::unordered_map<std::uint8_t, const TypeNode*>>
+        list_types_;
     std::vector<std::unique_ptr<Function>> functions_;
     std::vector<std::unique_ptr<Variable>> variables_;
     std::unordered_map<std::string_view, const Function*> functions_by_name_;

@@ -44,9 +44,10 @@ enum class TypeKind : std::uint8_t {
     Char,
     // ソースに書かれた struct。TypeNode::struct_decl が指す。
     Struct,
-    // 文字列リテラルの型。M1 では変数や引数の型には書けず、println に渡すことしかできない
-    // （COW の string 型は M2 で入る）。
+    // 文字列（COW、UTF-8）。
     String,
+    // リスト `List<T>`（COW）。要素の型は TypeNode::element。
+    List,
 };
 
 class Type {
@@ -85,6 +86,13 @@ public:
 
     [[nodiscard]] constexpr bool is_struct() const { return kind_ == TypeKind::Struct; }
 
+    [[nodiscard]] constexpr bool is_string() const { return kind_ == TypeKind::String; }
+
+    [[nodiscard]] constexpr bool is_list() const { return kind_ == TypeKind::List; }
+
+    // リストの要素の型。リストでなければ TypeKind::Error。
+    [[nodiscard]] Type element() const;
+
     // struct の型なら、その struct。そうでなければ nullptr。
     [[nodiscard]] const Struct* as_struct() const;
 
@@ -110,7 +118,13 @@ struct TypeNode {
     std::string name;
     // TypeKind::Struct のとき、その struct。
     const Struct* struct_decl = nullptr;
+    // TypeKind::List のとき、要素の型。
+    Type element = TypeKind::Error;
 };
+
+inline Type Type::element() const {
+    return kind_ == TypeKind::List && node_ != nullptr ? node_->element : Type{TypeKind::Error};
+}
 
 inline const Struct* Type::as_struct() const {
     return kind_ == TypeKind::Struct && node_ != nullptr ? node_->struct_decl : nullptr;
