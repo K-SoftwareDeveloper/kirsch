@@ -581,6 +581,7 @@ private:
 // 関数の引数 `int a`。
 struct Param {
     TypeExpr* type = nullptr;
+    // 構文エラーで名前を読めなかったときは name.name が空（エラーは報告済み）。
     Identifier name;
     // 型から名前までの範囲。
     source::Span span;

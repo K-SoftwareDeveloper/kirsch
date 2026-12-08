@@ -33,6 +33,13 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidNumericSuffix,     // E0105
     NumberTooLarge,           // E0106
     UnsupportedLiteral,       // E0107
+
+    // 構文解析
+    ExpectedToken,       // E0200
+    ExpectedExpression,  // E0201
+    ExpectedType,        // E0202
+    ExpectedDeclaration, // E0203
+    UnsupportedSyntax,   // E0204
 };
 
 struct CodeInfo {

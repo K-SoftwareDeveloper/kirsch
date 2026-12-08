@@ -9,6 +9,7 @@ add_executable(kirsch_unit_tests
     ast_test.cpp
     diag_test.cpp
     lexer_test.cpp
+    parser_test.cpp
     snapshot_expectation_test.cpp
     source_manager_test.cpp
     version_test.cpp
@@ -19,6 +20,7 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     kirsch::ast
     kirsch::diag
     kirsch::lexer
+    kirsch::parser
     kirsch::snapshot
     kirsch::source
     kirsch::version

@@ -1,0 +1,612 @@
+#include "ast/arena.hpp"
+#include "ast/ast.hpp"
+#include "ast/dump.hpp"
+#include "diag/code.hpp"
+#include "diag/diagnostic.hpp"
+#include "diag/render.hpp"
+#include "parser/parser.hpp"
+#include "source/source_manager.hpp"
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_tostring.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include <cstdint>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using Catch::Matchers::ContainsSubstring;
+using kirsch::diag::Code;
+using kirsch::diag::DiagnosticEngine;
+using kirsch::source::SourceManager;
+using kirsch::source::Span;
+
+namespace ast = kirsch::ast;
+
+template <>
+struct Catch::StringMaker<Code> {
+    static std::string convert(Code code) { return std::string{kirsch::diag::code_id(code)}; }
+};
+
+namespace {
+
+// span の i 番目（範囲外ならテストを失敗させる）。std::span::at() は C++26 からなので代わりに使う。
+template <typename T>
+T& nth(std::span<T> items, std::size_t i) {
+    REQUIRE(i < items.size());
+    return items.subspan(i).front();
+}
+
+// text を構文解析した結果。Arena はムーブできないので unique_ptr で持ち回る。
+struct Parsed {
+    SourceManager sm;
+    ast::Arena arena;
+    DiagnosticEngine diags;
+    ast::File file;
+    std::string_view text;
+
+    [[nodiscard]] std::vector<Code> codes() const {
+        std::vector<Code> result;
+        result.reserve(diags.diagnostics().size());
+        for (const auto& d : diags.diagnostics()) {
+            result.push_back(d.code);
+        }
+        return result;
+    }
+
+    [[nodiscard]] std::string dump() const { return ast::dump(file); }
+
+    [[nodiscard]] std::string_view spelling(Span s) const { return text.substr(s.begin, s.size()); }
+
+    [[nodiscard]] std::string rendered(std::size_t i = 0) const {
+        return kirsch::diag::render(diags.diagnostics().at(i), sm);
+    }
+
+    // 最初の関数の本体の i 番目の文。
+    [[nodiscard]] const ast::Stmt& body_stmt(std::size_t i = 0) const {
+        const auto* fn = ast::cast<ast::FunctionDecl>(file.decls.front());
+        return *nth(fn->body()->stmts(), i);
+    }
+};
+
+std::unique_ptr<Parsed> parse(std::string text) {
+    auto p = std::make_unique<Parsed>();
+    const auto id = p->sm.add_file("test.ks", std::move(text));
+    REQUIRE(id.has_value());
+    const auto& file = p->sm.file(*id);
+    p->text = file.text();
+    p->file = kirsch::parser::parse_file(file, p->arena, p->diags);
+    return p;
+}
+
+// エラーなく読めることを確かめてから返す
+std::unique_ptr<Parsed> parse_ok(std::string text) {
+    auto p = parse(std::move(text));
+    INFO(p->text);
+    REQUIRE(p->codes().empty());
+    return p;
+}
+
+// 式 1 つを `void f() { 式; }` の中で読み、その dump。
+std::string expr(std::string_view text) {
+    auto p = parse_ok("void f() { " + std::string{text} + "; }");
+    return ast::dump(*ast::cast<ast::ExprStmt>(&p->body_stmt())->expr());
+}
+
+// 文 1 つを `void f() { 文 }` の中で読み、その dump。
+std::string stmt(std::string_view text) {
+    auto p = parse_ok("void f() { " + std::string{text} + " }");
+    return ast::dump(p->body_stmt());
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// 式
+// ---------------------------------------------------------------------------
+
+TEST_CASE("リテラルと名前", "[parser]") {
+    CHECK(expr("42") == "42");
+    CHECK(expr("0xFF") == "255");
+    CHECK(expr("10u8") == "10u8");
+    CHECK(expr("1.5") == "1.5");
+    CHECK(expr("2.0f32") == "2.0f32");
+    CHECK(expr(R"("a\n")") == R"("a\n")");
+    CHECK(expr("true") == "true");
+    CHECK(expr("false") == "false");
+    CHECK(expr("x") == "x");
+}
+
+TEST_CASE("二項演算子の優先順位は C++ と同じ", "[parser]") {
+    CHECK(expr("a + b * c") == "(+ a (* b c))");
+    CHECK(expr("a * b + c") == "(+ (* a b) c)");
+    CHECK(expr("a % b - c / d") == "(- (% a b) (/ c d))");
+    CHECK(expr("a << 1 + b") == "(<< a (+ 1 b))");
+    CHECK(expr("a < b << c") == "(< a (<< b c))");
+    CHECK(expr("a == b < c") == "(== a (< b c))");
+    CHECK(expr("a & b == c") == "(& a (== b c))");
+    CHECK(expr("a ^ b & c") == "(^ a (& b c))");
+    CHECK(expr("a | b ^ c") == "(| a (^ b c))");
+    CHECK(expr("a && b | c") == "(&& a (| b c))");
+    CHECK(expr("a || b && c") == "(|| a (&& b c))");
+    CHECK(expr("x = a || b") == "(= x (|| a b))");
+    CHECK(expr("a >= b != c <= d") == "(!= (>= a b) (<= c d))");
+    CHECK(expr("a > b >> c") == "(> a (>> b c))");
+}
+
+TEST_CASE("結合の向き", "[parser]") {
+    // 二項演算子は左結合
+    CHECK(expr("a - b - c") == "(- (- a b) c)");
+    CHECK(expr("a / b * c") == "(* (/ a b) c)");
+    CHECK(expr("a < b < c") == "(< (< a b) c)");
+    CHECK(expr("a || b || c") == "(|| (|| a b) c)");
+    // 代入は右結合
+    CHECK(expr("a = b = c") == "(= a (= b c))");
+    CHECK(expr("a += b -= c") == "(+= a (-= b c))");
+}
+
+TEST_CASE("複合代入", "[parser]") {
+    CHECK(expr("x += 1") == "(+= x 1)");
+    CHECK(expr("x -= 1") == "(-= x 1)");
+    CHECK(expr("x *= 1") == "(*= x 1)");
+    CHECK(expr("x /= 1") == "(/= x 1)");
+    CHECK(expr("x %= 1") == "(%= x 1)");
+    CHECK(expr("x <<= 1") == "(<<= x 1)");
+    CHECK(expr("x >>= 1") == "(>>= x 1)");
+    CHECK(expr("x &= 1") == "(&= x 1)");
+    CHECK(expr("x |= 1") == "(|= x 1)");
+    CHECK(expr("x ^= 1") == "(^= x 1)");
+}
+
+TEST_CASE("前置・後置の演算子", "[parser]") {
+    CHECK(expr("-x") == "(- x)");
+    CHECK(expr("-1") == "(- 1)");
+    CHECK(expr("!x") == "(! x)");
+    CHECK(expr("~x") == "(~ x)");
+    CHECK(expr("++x") == "(pre++ x)");
+    CHECK(expr("--x") == "(pre-- x)");
+    CHECK(expr("x++") == "(post++ x)");
+    CHECK(expr("x--") == "(post-- x)");
+    CHECK(expr("- -x") == "(- (- x))");
+    CHECK(expr("!!x") == "(! (! x))");
+
+    // 前置は二項演算子より強く、後置は前置より強い
+    CHECK(expr("-a * b") == "(* (- a) b)");
+    CHECK(expr("~a & b") == "(& (~ a) b)");
+    CHECK(expr("-x++") == "(- (post++ x))");
+    CHECK(expr("!f(x)") == "(! (call f x))");
+    CHECK(expr("a - -b") == "(- a (- b))");
+    CHECK(expr("x++ + 1") == "(+ (post++ x) 1)");
+}
+
+TEST_CASE("括弧と関数呼び出し", "[parser]") {
+    CHECK(expr("(a + b) * c") == "(* (paren (+ a b)) c)");
+    CHECK(expr("((x))") == "(paren (paren x))");
+    CHECK(expr("f()") == "(call f)");
+    CHECK(expr("f(1)") == "(call f 1)");
+    CHECK(expr("f(a, b + 1, g(c))") == "(call f a (+ b 1) (call g c))");
+    CHECK(expr("f(a)(b)") == "(call (call f a) b)");
+    CHECK(expr("println(\"hi\")") == "(call println \"hi\")");
+    CHECK(expr("f(x = 1)") == "(call f (= x 1))");
+}
+
+TEST_CASE("式の範囲", "[parser]") {
+    auto p = parse_ok("void f() { a + b * (c - 1); g(x)++; -y; }");
+    const auto* e0 = ast::cast<ast::ExprStmt>(&p->body_stmt(0));
+    CHECK(p->spelling(e0->span()) == "a + b * (c - 1);");
+    CHECK(p->spelling(e0->expr()->span()) == "a + b * (c - 1)");
+    const auto* bin = ast::cast<ast::BinaryExpr>(e0->expr());
+    CHECK(p->spelling(bin->rhs()->span()) == "b * (c - 1)");
+    CHECK(p->spelling(ast::cast<ast::BinaryExpr>(bin->rhs())->rhs()->span()) == "(c - 1)");
+
+    const auto* e1 = ast::cast<ast::ExprStmt>(&p->body_stmt(1));
+    CHECK(p->spelling(e1->expr()->span()) == "g(x)++");
+    CHECK(p->spelling(ast::cast<ast::UnaryExpr>(e1->expr())->operand()->span()) == "g(x)");
+
+    const auto* e2 = ast::cast<ast::ExprStmt>(&p->body_stmt(2));
+    CHECK(p->spelling(e2->expr()->span()) == "-y");
+}
+
+// ---------------------------------------------------------------------------
+// 文
+// ---------------------------------------------------------------------------
+
+TEST_CASE("変数の宣言", "[parser]") {
+    CHECK(stmt("int x;") == "(var int x)");
+    CHECK(stmt("i64 x = 1 + 2;") == "(var i64 x (+ 1 2))");
+    CHECK(stmt("bool b = !ok;") == "(var bool b (! ok))");
+
+    auto p = parse_ok("void f() { int x = 1; }");
+    CHECK(p->spelling(p->body_stmt().span()) == "int x = 1;");
+    const auto* v = ast::cast<ast::VarDeclStmt>(&p->body_stmt());
+    CHECK(p->spelling(v->name().span) == "x");
+    CHECK(p->spelling(v->type()->span()) == "int");
+}
+
+TEST_CASE("if / else", "[parser]") {
+    CHECK(stmt("if (x) { y; }") == "(if x\n"
+                                   "  (block\n"
+                                   "    (expr y))\n"
+                                   "  _)");
+    CHECK(stmt("if (a) b; else c;") == "(if a\n"
+                                       "  (expr b)\n"
+                                       "  (expr c))");
+    // else if は else の中の if になる
+    CHECK(stmt("if (a) {} else if (b) {} else {}") == "(if a\n"
+                                                      "  (block)\n"
+                                                      "  (if b\n"
+                                                      "    (block)\n"
+                                                      "    (block)))");
+    // ぶら下がり else は近い方の if に付く
+    CHECK(stmt("if (a) if (b) x; else y;") == "(if a\n"
+                                              "  (if b\n"
+                                              "    (expr x)\n"
+                                              "    (expr y))\n"
+                                              "  _)");
+}
+
+TEST_CASE("while", "[parser]") {
+    CHECK(stmt("while (i < 10) i++;") == "(while (< i 10)\n"
+                                         "  (expr (post++ i)))");
+}
+
+TEST_CASE("C スタイルの for", "[parser]") {
+    CHECK(stmt("for (int i = 0; i < 10; i++) { s += i; }") == "(for\n"
+                                                              "  (var int i 0)\n"
+                                                              "  (< i 10)\n"
+                                                              "  (post++ i)\n"
+                                                              "  (block\n"
+                                                              "    (expr (+= s i))))");
+    CHECK(stmt("for (;;) {}") == "(for\n"
+                                 "  _\n"
+                                 "  _\n"
+                                 "  _\n"
+                                 "  (block))");
+    CHECK(stmt("for (i = 0; ; ) x;") == "(for\n"
+                                        "  (expr (= i 0))\n"
+                                        "  _\n"
+                                        "  _\n"
+                                        "  (expr x))");
+}
+
+TEST_CASE("return / break / continue", "[parser]") {
+    CHECK(stmt("return;") == "(return)");
+    CHECK(stmt("return a + 1;") == "(return (+ a 1))");
+    CHECK(stmt("break;") == "(break)");
+    CHECK(stmt("continue;") == "(continue)");
+    CHECK(stmt("{ { } }") == "(block\n  (block))");
+}
+
+// ---------------------------------------------------------------------------
+// 宣言・ファイル全体
+// ---------------------------------------------------------------------------
+
+TEST_CASE("関数の宣言", "[parser]") {
+    auto p = parse_ok("int add(int a, int b) {\n"
+                      "    return a + b;\n"
+                      "}\n"
+                      "void main() {}\n");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn int add ((int a) (int b))\n"
+                       "    (block\n"
+                       "      (return (+ a b))))\n"
+                       "  (fn void main ()\n"
+                       "    (block)))");
+
+    const auto* add = ast::cast<ast::FunctionDecl>(nth(p->file.decls, 0));
+    CHECK(p->spelling(add->span()) == "int add(int a, int b) {\n    return a + b;\n}");
+    CHECK(p->spelling(nth(add->params(), 1).span) == "int b");
+    CHECK(p->spelling(add->name().span) == "add");
+}
+
+TEST_CASE("空のファイル", "[parser]") {
+    auto p = parse_ok("");
+    CHECK(p->file.decls.empty());
+    CHECK(p->dump() == "(file)");
+
+    auto q = parse_ok("// コメントだけ\n");
+    CHECK(q->file.decls.empty());
+}
+
+TEST_CASE("FizzBuzz とフィボナッチ数", "[parser]") {
+    auto p = parse_ok(R"(
+int fib(int n) {
+    if (n < 2) {
+        return n;
+    }
+    return fib(n - 1) + fib(n - 2);
+}
+
+void main() {
+    for (int i = 1; i <= 15; i++) {
+        if (i % 15 == 0) {
+            println("FizzBuzz");
+        } else if (i % 3 == 0) {
+            println("Fizz");
+        } else if (i % 5 == 0) {
+            println("Buzz");
+        } else {
+            println(i);
+        }
+    }
+    println(fib(10));
+}
+)");
+    CHECK(p->dump() == R"((file
+  (fn int fib ((int n))
+    (block
+      (if (< n 2)
+        (block
+          (return n))
+        _)
+      (return (+ (call fib (- n 1)) (call fib (- n 2))))))
+  (fn void main ()
+    (block
+      (for
+        (var int i 1)
+        (<= i 15)
+        (post++ i)
+        (block
+          (if (== (% i 15) 0)
+            (block
+              (expr (call println "FizzBuzz")))
+            (if (== (% i 3) 0)
+              (block
+                (expr (call println "Fizz")))
+              (if (== (% i 5) 0)
+                (block
+                  (expr (call println "Buzz")))
+                (block
+                  (expr (call println i))))))))
+      (expr (call println (call fib 10)))))))");
+}
+
+// ---------------------------------------------------------------------------
+// エラーと回復
+// ---------------------------------------------------------------------------
+
+TEST_CASE("`;` の書き忘れは直前のトークンの直後を指し、次の文から読み続ける", "[parser]") {
+    auto p = parse("void f() {\n"
+                   "    int x = 1\n"
+                   "    x = 2;\n"
+                   "}\n");
+    REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+    const auto& d = p->diags.diagnostics().front();
+    CHECK(d.message == "`;` が必要なところに識別子がある");
+    const auto* label = d.primary_label();
+    REQUIRE(label != nullptr);
+    CHECK(label->span.size() == 0);
+    CHECK(label->span.begin == p->text.find("1\n") + 1);
+
+    CHECK(p->dump() == "(file\n"
+                       "  (fn void f ()\n"
+                       "    (block\n"
+                       "      (var int x 1)\n"
+                       "      (expr (= x 2)))))");
+
+    CHECK_THAT(p->rendered(), ContainsSubstring("error[E0200]: `;` が必要なところに識別子がある"));
+    CHECK_THAT(p->rendered(), ContainsSubstring("ここに `;` が必要"));
+}
+
+TEST_CASE("同じ行で `;` がないときは `;` まで読み飛ばす", "[parser]") {
+    auto p = parse("void f() {\n"
+                   "    int x = 1 2 3;\n"
+                   "    y;\n"
+                   "}\n");
+    REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+    CHECK(p->dump() == "(file\n"
+                       "  (fn void f ()\n"
+                       "    (block\n"
+                       "      (var int x 1)\n"
+                       "      (expr y))))");
+}
+
+TEST_CASE("1 回の構文解析で複数のエラーを報告する", "[parser]") {
+    auto p = parse("void a() { x = ; }\n"
+                   "void b() { f(1 2); }\n"
+                   "void c() { return 1 }\n"
+                   "void d() { ok(); }\n");
+    CHECK(p->codes() ==
+          std::vector{Code::ExpectedExpression, Code::ExpectedToken, Code::ExpectedToken});
+    // エラーのない関数も含めて、4 つとも読めている
+    REQUIRE(p->file.decls.size() == 4);
+    CHECK(ast::dump(*nth(p->file.decls, 3)) == "(fn void d ()\n"
+                                               "  (block\n"
+                                               "    (expr (call ok))))");
+}
+
+TEST_CASE("式がないところは ErrorExpr になる", "[parser]") {
+    auto p = parse("void f() { x = ; y = 1 + ); z; }");
+    CHECK(p->codes() == std::vector{Code::ExpectedExpression, Code::ExpectedExpression});
+    CHECK(p->diags.diagnostics().at(0).message == "式が必要なところに `;` がある");
+    CHECK(p->diags.diagnostics().at(1).message == "式が必要なところに `)` がある");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn void f ()\n"
+                       "    (block\n"
+                       "      (expr (= x <error>))\n"
+                       "      (expr (= y (+ 1 <error>)))\n"
+                       "      (expr z))))");
+}
+
+TEST_CASE("閉じ括弧がないときは開き括弧も示す", "[parser]") {
+    auto p = parse("void f() { g(1, 2; h(); }");
+    REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+    const auto& d = p->diags.diagnostics().front();
+    CHECK(d.message == "`)` が必要なところに `;` がある");
+    REQUIRE(d.labels.size() == 2);
+    CHECK(d.labels.at(1).message == "この `(` に対応する `)` がない");
+    CHECK(p->spelling(d.labels.at(1).span) == "(");
+    // 後ろの文は読めている
+    CHECK(ast::dump(p->body_stmt(1)) == "(expr (call h))");
+}
+
+TEST_CASE("`(` の中のエラーは `)` まで読み飛ばし、本体は読む", "[parser]") {
+    auto p = parse("void f() { if (a b) { x; } while (c d e) y; }");
+    CHECK(p->codes() == std::vector{Code::ExpectedToken, Code::ExpectedToken});
+    CHECK(ast::dump(p->body_stmt(0)) == "(if a\n"
+                                        "  (block\n"
+                                        "    (expr x))\n"
+                                        "  _)");
+    CHECK(ast::dump(p->body_stmt(1)) == "(while c\n"
+                                        "  (expr y))");
+}
+
+TEST_CASE("if / while の条件の `(` の書き忘れは 1 回だけ報告する", "[parser]") {
+    auto p = parse("void f() { if x > 0 { y; } }");
+    REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+    CHECK_THAT(p->rendered(), ContainsSubstring("`if` の条件は `(` と `)` で囲む"));
+    CHECK(ast::dump(p->body_stmt()) == "(if (> x 0)\n"
+                                       "  (block\n"
+                                       "    (expr y))\n"
+                                       "  _)");
+}
+
+TEST_CASE("for の `(` の中のエラーは本体を読み飛ばさない", "[parser]") {
+    auto p = parse("void f() { for (int i = 0 i < 10; i++) { x; } y; }");
+    REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+    CHECK(ast::dump(p->body_stmt(0)) == "(for\n"
+                                        "  (var int i 0)\n"
+                                        "  _\n"
+                                        "  _\n"
+                                        "  (block\n"
+                                        "    (expr x)))");
+    CHECK(ast::dump(p->body_stmt(1)) == "(expr y)");
+}
+
+TEST_CASE("空の文 `;` はエラーにする", "[parser]") {
+    // C++ でよくある `if (x);` の書き間違いを防ぐ
+    auto p = parse("void f() { if (x); { y; } }");
+    REQUIRE(p->codes() == std::vector{Code::ExpectedExpression});
+    CHECK_THAT(p->rendered(), ContainsSubstring("何もしないなら `{}` と書く"));
+}
+
+TEST_CASE("トップレベルの宣言でないものは読み飛ばす", "[parser]") {
+    // エラーの後は次の関数宣言まで黙って読み飛ばす（`x = 1;` は報告しない）
+    auto p = parse("42;\n"
+                   "x = 1;\n"
+                   "void main() { ok(); }\n"
+                   "} }\n"
+                   "int g() { return 1; }\n");
+    CHECK(p->codes() == std::vector{Code::ExpectedDeclaration, Code::ExpectedDeclaration});
+    CHECK(p->diags.diagnostics().at(0).message == "関数の宣言が必要なところに整数リテラルがある");
+    REQUIRE(p->file.decls.size() == 2);
+    CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 0))->name().name == "main");
+    CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 1))->name().name == "g");
+}
+
+TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
+    SECTION("const / auto の変数") {
+        auto p = parse("void f() { const int x = 1; auto y = 2; z; }");
+        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax, Code::UnsupportedSyntax});
+        CHECK(p->diags.diagnostics().at(0).message == "`const` にはまだ対応していない");
+        // const の後ろの宣言は読めている（後の意味解析で x が未定義にならないように）
+        CHECK(ast::dump(p->body_stmt(0)) == "(expr <error>)");
+        CHECK(ast::dump(p->body_stmt(1)) == "(var int x 1)");
+    }
+    SECTION("struct の宣言") {
+        auto p = parse("struct Vec2 { int x; int y; };\n"
+                       "void main() {}\n");
+        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
+        REQUIRE(p->file.decls.size() == 1);
+        CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 0))->name().name == "main");
+    }
+    SECTION("`=>` の関数") {
+        auto p = parse("int sq(int x) => x * x;\n"
+                       "void main() {}\n");
+        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
+        REQUIRE(p->file.decls.size() == 2);
+    }
+    SECTION("ref 引数") {
+        auto p = parse("void f(ref int x) {}");
+        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
+    }
+    SECTION("式の中の予約語") {
+        auto p = parse("void f() { x = null; }");
+        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
+    }
+}
+
+TEST_CASE("`}` の書き忘れ", "[parser]") {
+    SECTION("ファイルの終わり") {
+        auto p = parse("void f() {\n    if (x) {\n        y;\n    }\n");
+        REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+        const auto& d = p->diags.diagnostics().front();
+        CHECK(d.message == "`}` が必要なところにファイルの終わりがある");
+        REQUIRE(d.labels.size() == 2);
+        CHECK(d.labels.at(1).span.begin == p->text.find('{'));
+    }
+    SECTION("次の関数の手前") {
+        auto p = parse("void f() {\n    x;\n\nvoid g() { y; }\n");
+        REQUIRE(p->codes() == std::vector{Code::ExpectedToken});
+        REQUIRE(p->file.decls.size() == 2);
+        CHECK(ast::dump(*nth(p->file.decls, 1)) == "(fn void g ()\n"
+                                                   "  (block\n"
+                                                   "    (expr y)))");
+    }
+}
+
+TEST_CASE("引数の書き間違い", "[parser]") {
+    auto p = parse("int f(a, int) { return 1; }");
+    CHECK(p->codes() == std::vector{Code::ExpectedToken, Code::ExpectedToken});
+    CHECK_THAT(p->rendered(), ContainsSubstring("引数は `int a` のように型と名前の順に書く"));
+    // 引数の数は変えずに残す（名前は空）
+    const auto* fn = ast::cast<ast::FunctionDecl>(p->file.decls.front());
+    REQUIRE(fn->params().size() == 2);
+    CHECK(nth(fn->params(), 0).name.name.empty());
+    CHECK(ast::dump(*fn->body()) == "(block\n  (return 1))");
+}
+
+TEST_CASE("関数の本体がない", "[parser]") {
+    auto p = parse("int f();\nvoid g() {}\n");
+    CHECK(p->codes() == std::vector{Code::ExpectedToken});
+    REQUIRE(p->file.decls.size() == 2);
+    CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 0))->body()->stmts().empty());
+}
+
+TEST_CASE("字句のエラーに続けて構文のエラーを出さない", "[parser]") {
+    auto p = parse("void f() {\n"
+                   "    int x = 0b102;\n"
+                   "    int y = 1 @ 2;\n"
+                   "    int z = \"abc;\n"
+                   "}\n");
+    for (const Code c : p->codes()) {
+        INFO(kirsch::diag::code_id(c));
+        CHECK(kirsch::diag::code_info(c).id.starts_with("E01"));
+    }
+    CHECK_FALSE(p->codes().empty());
+}
+
+TEST_CASE("どこで途切れても止まらずに終わる", "[parser]") {
+    // ソースを途中で切ったものすべてを読んでみる（無限ループや異常終了がないこと）
+    const std::string source = R"(
+int fib(int n) {
+    if (n < 2) { return n; } else { return fib(n - 1) + fib(n - 2); }
+}
+void main() {
+    for (int i = 0; i < 10; i++) { while (x) { break; } x += -i++ * (2 << 1); }
+    continue;
+}
+)";
+    for (std::size_t len = 0; len <= source.size(); ++len) {
+        auto p = parse(source.substr(0, len));
+        // dump で木をすべてたどる（あるべき子ノードが nullptr なら異常終了する）
+        CHECK_FALSE(ast::dump(p->file).empty());
+    }
+}
+
+TEST_CASE("1 文字を置き換えても止まらずに終わる", "[parser]") {
+    // 1 文字ずつ別の記号に置き換えたものも読んでみる
+    const std::string source =
+        "void f(int a) { if (a) { g(a, 1); } for (;;) { a = (a + 1) * 2; } }";
+    const char replacement = GENERATE(' ', ';', '(', ')', '{', '}', ',', '=');
+    for (std::size_t i = 0; i < source.size(); ++i) {
+        std::string s = source;
+        s.at(i) = replacement;
+        auto p = parse(s);
+        CHECK_FALSE(ast::dump(p->file).empty());
+    }
+}
