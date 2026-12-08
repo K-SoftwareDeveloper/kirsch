@@ -35,6 +35,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -48,6 +49,8 @@ using sema::Type;
 using sema::TypeKind;
 
 class Function;
+class Struct;
+class Field;
 
 // ---------------------------------------------------------------------------
 // ローカル変数
@@ -107,6 +110,11 @@ enum class ExprKind : std::uint8_t {
     Call,
     BuiltinCall,
     Convert,
+    Field,
+    StaticField,
+    This,
+    MethodCall,
+    StructLiteral,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -385,6 +393,27 @@ private:
     std::span<Expr*> args_;
 };
 
+// メソッドの呼び出し `obj.f(args)`。static メソッドなら object は nullptr（`Vec2.zero()`）。
+// 演算子オーバーロード（`a + b` → `a.operator+(b)`）もこれで表す。
+class MethodCallExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::MethodCall;
+
+    // args は Module の Arena に置いたものであること。
+    MethodCallExpr(source::Span span, Expr* object, const Function& method, std::span<Expr*> args);
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    [[nodiscard]] const Function& method() const { return *method_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+private:
+    Expr* object_;
+    const Function* method_;
+    std::span<Expr*> args_;
+};
+
 // 組み込み関数。
 enum class Builtin : std::uint8_t {
     // `println(x)`: 引数は 1 つで、整数か文字列。改行を付けて標準出力に書く。型は void。
@@ -423,6 +452,65 @@ public:
 
 private:
     Expr* operand_;
+};
+
+// フィールドの参照 `obj.x`。メソッドの中で名前だけで書いたフィールドは、object が ThisExpr。
+class FieldExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Field;
+
+    FieldExpr(source::Span span, Expr* object, const Field& field);
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    [[nodiscard]] const Field& field() const { return *field_; }
+
+private:
+    Expr* object_;
+    const Field* field_;
+};
+
+// static フィールドの参照 `Vec2.count`。
+class StaticFieldExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::StaticField;
+
+    StaticFieldExpr(source::Span span, const Field& field);
+
+    [[nodiscard]] const Field& field() const { return *field_; }
+
+private:
+    const Field* field_;
+};
+
+// `this`（メソッドを呼んだ値）。
+class ThisExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::This;
+
+    ThisExpr(source::Span span, Type type) : Expr(kKind, type, span) {}
+};
+
+// struct のリテラルの 1 つの値。
+struct FieldValue {
+    const Field* field = nullptr;
+    Expr* value = nullptr;
+};
+
+// struct のリテラル `Vec2{...}`。値は書かれた順（その順に評価する）。書かれていないフィールドは
+// デフォルト値になる。
+class StructLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::StructLiteral;
+
+    // values は Module の Arena に置いたものであること。
+    StructLiteralExpr(source::Span span, Type type, std::span<FieldValue> values)
+        : Expr(kKind, type, span), values_(values) {}
+
+    [[nodiscard]] std::span<const FieldValue> values() const { return values_; }
+
+private:
+    std::span<FieldValue> values_;
 };
 
 // ---------------------------------------------------------------------------
@@ -594,8 +682,28 @@ public:
     Function(std::string_view name, Type return_type, source::Span span)
         : name_(name), return_type_(return_type), span_(span) {}
 
-    // ソースに書かれた名前（同じ Module の中で重複しない）。
+    // ソースに書かれた名前（トップレベルの関数は同じ Module の中で、メソッドは同じ struct の
+    // 中で重複しない。演算子は `operator+` のような綴り）。
     [[nodiscard]] std::string_view name() const { return name_; }
+
+    // メソッドなら、それを持つ struct。
+    [[nodiscard]] const Struct* owner() const { return owner_; }
+
+    [[nodiscard]] bool is_static() const { return is_static_; }
+
+    [[nodiscard]] bool is_const() const { return is_const_; }
+
+    // 演算子オーバーロードなら、その演算子。
+    [[nodiscard]] std::optional<ast::OverloadableOp> op() const { return op_; }
+
+    // AST → KIR の変換で使う。
+    void set_method(const Struct& owner, bool is_static, bool is_const,
+                    std::optional<ast::OverloadableOp> op) {
+        owner_ = &owner;
+        is_static_ = is_static;
+        is_const_ = is_const;
+        op_ = op;
+    }
 
     [[nodiscard]] Type return_type() const { return return_type_; }
 
@@ -630,6 +738,85 @@ private:
     std::span<const Local*> locals_;
     std::size_t param_count_ = 0;
     BlockStmt* body_ = nullptr;
+    const Struct* owner_ = nullptr;
+    bool is_static_ = false;
+    bool is_const_ = false;
+    std::optional<ast::OverloadableOp> op_;
+};
+
+// struct のフィールド（static フィールドも含む）。
+class Field {
+public:
+    Field(std::string_view name, Type type, bool is_static, std::uint32_t index, source::Span span)
+        : name_(name), type_(type), is_static_(is_static), index_(index), span_(span) {}
+
+    [[nodiscard]] std::string_view name() const { return name_; }
+
+    [[nodiscard]] Type type() const { return type_; }
+
+    [[nodiscard]] bool is_static() const { return is_static_; }
+
+    // Struct::fields() か Struct::static_fields() の中での位置。
+    [[nodiscard]] std::uint32_t index() const { return index_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+    [[nodiscard]] const Struct& owner() const { return *owner_; }
+
+    // デフォルト値（static フィールドなら初期値）。なければ nullptr。
+    [[nodiscard]] Expr* default_value() const { return default_value_; }
+
+    // AST → KIR の変換で使う。
+    void set_owner(const Struct& owner) { owner_ = &owner; }
+
+    void set_default_value(Expr* value) { default_value_ = value; }
+
+private:
+    std::string_view name_;
+    Type type_;
+    bool is_static_;
+    std::uint32_t index_;
+    source::Span span_;
+    const Struct* owner_ = nullptr;
+    Expr* default_value_ = nullptr;
+};
+
+// ソースに書かれた struct。
+class Struct {
+public:
+    Struct(std::string_view name, Type type, source::Span span)
+        : name_(name), type_(type), span_(span) {}
+
+    [[nodiscard]] std::string_view name() const { return name_; }
+
+    [[nodiscard]] Type type() const { return type_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+    // インスタンスのフィールド（書かれた順）。
+    [[nodiscard]] std::span<Field* const> fields() const { return fields_; }
+
+    // static フィールド（書かれた順）。
+    [[nodiscard]] std::span<Field* const> static_fields() const { return static_fields_; }
+
+    // メソッド（書かれた順）。
+    [[nodiscard]] std::span<Function* const> methods() const { return methods_; }
+
+    // AST → KIR の変換で使う。どれも Module の Arena に置いたものであること。
+    void set_members(std::span<Field*> fields, std::span<Field*> static_fields,
+                     std::span<Function*> methods) {
+        fields_ = fields;
+        static_fields_ = static_fields;
+        methods_ = methods;
+    }
+
+private:
+    std::string_view name_;
+    Type type_;
+    source::Span span_;
+    std::span<Field*> fields_;
+    std::span<Field*> static_fields_;
+    std::span<Function*> methods_;
 };
 
 // 1 つのソースファイルを変換した結果。すべてのノードを持つ。
@@ -644,8 +831,11 @@ public:
     Module& operator=(const Module&) = delete;
     ~Module() = default;
 
-    // ソースに書かれた順。
+    // トップレベルの関数（ソースに書かれた順）。
     [[nodiscard]] std::span<Function* const> functions() const { return functions_; }
+
+    // struct（ソースに書かれた順）。
+    [[nodiscard]] std::span<Struct* const> structs() const { return structs_; }
 
     // 名前で関数を探す。なければ nullptr。
     [[nodiscard]] const Function* find_function(std::string_view name) const;
@@ -656,9 +846,12 @@ public:
     // AST → KIR の変換で使う。fn は arena() に作ったものであること。
     void add_function(Function* fn) { functions_.push_back(fn); }
 
+    void add_struct(Struct* st) { structs_.push_back(st); }
+
 private:
     std::unique_ptr<ast::Arena> arena_;
     std::vector<Function*> functions_;
+    std::vector<Struct*> structs_;
 };
 
 } // namespace kirsch::kir

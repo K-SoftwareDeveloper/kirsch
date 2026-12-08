@@ -1,11 +1,13 @@
 #include "codegen/cpp.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <format>
 #include <limits>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -33,7 +35,7 @@ constexpr std::string_view kRuntime = "::kirsch::rt::";
     std::abort();
 }
 
-std::string_view cpp_type(Type type) {
+std::string cpp_type(Type type) {
     switch (type.kind()) {
         case TypeKind::Void:
             return "void";
@@ -67,6 +69,8 @@ std::string_view cpp_type(Type type) {
             return "char32_t";
         case TypeKind::String:
             return "std::string_view";
+        case TypeKind::Struct:
+            return std::format("t_{}", type.name());
         case TypeKind::Error:
             break;
     }
@@ -129,10 +133,12 @@ bool may_panic(BinaryOp op, Type operand_type) {
 // 式を評価したときに起こりうること。2 つの式を C++ でどちらの順に評価しても結果が同じかを
 // 判断するのに使う。
 struct Effects {
-    bool reads = false;  // ローカル変数を読む
-    bool writes = false; // ローカル変数を書き換える
-    bool calls = false;  // 関数を呼ぶ（出力しうるし、panic しうる）
-    bool panics = false; // 演算が panic しうる
+    bool reads = false;  // 変数（フィールドを含む）を読む
+    bool writes = false; // 変数（フィールドを含む）を書き換える
+    bool calls =
+        false; // 関数を呼ぶ（出力しうるし、panic しうるし、static フィールドを書き換えうる）
+    bool panics = false;  // 演算が panic しうる
+    bool statics = false; // static フィールドを読み書きする
 };
 
 Effects operator|(Effects a, Effects b) {
@@ -141,6 +147,7 @@ Effects operator|(Effects a, Effects b) {
         .writes = a.writes || b.writes,
         .calls = a.calls || b.calls,
         .panics = a.panics || b.panics,
+        .statics = a.statics || b.statics,
     };
 }
 
@@ -196,6 +203,32 @@ Effects effects_of(const kir::Expr& expr) {
         case ExprKind::Convert:
             return effects_of(*kir::cast<kir::ConvertExpr>(&expr)->operand()) |
                    Effects{.panics = true};
+        case ExprKind::Field:
+            return effects_of(*kir::cast<kir::FieldExpr>(&expr)->object());
+        case ExprKind::StaticField:
+            return {.reads = true, .statics = true};
+        case ExprKind::This:
+            return {.reads = true};
+        case ExprKind::MethodCall: {
+            const auto* e = kir::cast<kir::MethodCallExpr>(&expr);
+            Effects result{.calls = true};
+            if (e->object() != nullptr) {
+                result = result | effects_of(*e->object());
+                // const でないメソッドは、呼んだ値を書き換える
+                result.writes = result.writes || !e->method().is_const();
+            }
+            for (const kir::Expr* arg : e->args()) {
+                result = result | effects_of(*arg);
+            }
+            return result;
+        }
+        case ExprKind::StructLiteral: {
+            Effects result;
+            for (const kir::FieldValue& v : kir::cast<kir::StructLiteralExpr>(&expr)->values()) {
+                result = result | effects_of(*v.value);
+            }
+            return result;
+        }
     }
     bug("知らない種類の式");
 }
@@ -217,6 +250,10 @@ bool order_matters(const Effects& a, const Effects& b) {
     if ((a.calls && b.panics) || (a.panics && b.calls)) {
         return true;
     }
+    // 関数は static フィールドを書き換えうる
+    if ((a.calls && b.statics) || (a.statics && b.calls)) {
+        return true;
+    }
     return (a.writes && (b.reads || b.writes)) || (b.writes && (a.reads || a.writes));
 }
 
@@ -225,7 +262,7 @@ bool order_matters(const Effects& a, const Effects& b) {
 // ---------------------------------------------------------------------------
 
 std::string int_literal(const kir::IntConstExpr& e) {
-    const std::string_view type = cpp_type(e.type());
+    const std::string type = cpp_type(e.type());
     if (e.type().is_signed_integer()) {
         const std::int64_t value = e.signed_value();
         if (value == std::numeric_limits<std::int64_t>::min()) {
@@ -288,8 +325,79 @@ std::string line_directive_path(std::string_view path) {
     return out;
 }
 
+// 演算子オーバーロードのメソッドの C++ での名前。
+std::string_view operator_name(ast::OverloadableOp op, bool unary) {
+    switch (op) {
+        case ast::OverloadableOp::Add:
+            return "op_add";
+        case ast::OverloadableOp::Sub:
+            return unary ? "op_neg" : "op_sub";
+        case ast::OverloadableOp::Mul:
+            return "op_mul";
+        case ast::OverloadableOp::Div:
+            return "op_div";
+        case ast::OverloadableOp::Rem:
+            return "op_rem";
+        case ast::OverloadableOp::Eq:
+            return "op_eq";
+        case ast::OverloadableOp::Ne:
+            return "op_ne";
+        case ast::OverloadableOp::Lt:
+            return "op_lt";
+        case ast::OverloadableOp::Le:
+            return "op_le";
+        case ast::OverloadableOp::Gt:
+            return "op_gt";
+        case ast::OverloadableOp::Ge:
+            return "op_ge";
+    }
+    bug("知らない演算子");
+}
+
 std::string function_name(const kir::Function& fn) {
+    if (const std::optional<ast::OverloadableOp> op = fn.op()) {
+        return std::string{operator_name(*op, fn.params().empty())};
+    }
     return std::format("f_{}", fn.name());
+}
+
+std::string field_name(const kir::Field& field) {
+    return std::format("m_{}", field.name());
+}
+
+// struct の定義を、フィールドに値として含む struct が先に来る順に並べる（C++ では、値として
+// 持つフィールドの型は定義済みでなければならない）。循環がないことは意味解析で確かめてある。
+std::vector<const kir::Struct*> sorted_structs(const kir::Module& module) {
+    std::vector<const kir::Struct*> result;
+    std::vector<const kir::Struct*> visiting;
+    const auto find = [&](Type type) -> const kir::Struct* {
+        for (const kir::Struct* st : module.structs()) {
+            if (st->type() == type) {
+                return st;
+            }
+        }
+        return nullptr;
+    };
+    const auto visit = [&](const auto& self, const kir::Struct* st) -> void {
+        if (std::ranges::find(result, st) != result.end()) {
+            return;
+        }
+        if (std::ranges::find(visiting, st) != visiting.end()) {
+            bug("struct が自分自身を値として含んでいる");
+        }
+        visiting.push_back(st);
+        for (const kir::Field* field : st->fields()) {
+            if (const kir::Struct* inner = find(field->type())) {
+                self(self, inner);
+            }
+        }
+        visiting.pop_back();
+        result.push_back(st);
+    };
+    for (const kir::Struct* st : module.structs()) {
+        visit(visit, st);
+    }
+    return result;
 }
 
 std::string local_name(const kir::Local& local) {
@@ -332,13 +440,39 @@ public:
         line(std::format("namespace {} {{", kNamespace));
         line("");
 
-        // 関数どうしは互いに呼び合えるので、先にすべて宣言する
+        // struct と関数は互いに参照し合えるので、先にすべて宣言する
+        for (const kir::Struct* st : module_.structs()) {
+            line(std::format("struct {};", cpp_type(st->type())));
+        }
+        if (!module_.structs().empty()) {
+            line("");
+        }
         for (const kir::Function* fn : module_.functions()) {
             line(signature(*fn, false) + ";");
+        }
+        for (const kir::Struct* st : sorted_structs(module_)) {
+            line("");
+            struct_definition(*st);
+        }
+        for (const kir::Struct* st : module_.structs()) {
+            for (const kir::Field* field : st->static_fields()) {
+                if (field->default_value() == nullptr) {
+                    bug("static フィールドに初期値がない");
+                }
+                line_directive(field->span());
+                line(std::format("{} {}::{} = {};", cpp_type(field->type()), cpp_type(st->type()),
+                                 field_name(*field), expr(*field->default_value())));
+            }
         }
         for (const kir::Function* fn : module_.functions()) {
             line("");
             function(*fn);
+        }
+        for (const kir::Struct* st : module_.structs()) {
+            for (const kir::Function* method : st->methods()) {
+                line("");
+                function(*method);
+            }
         }
 
         line("");
@@ -387,8 +521,36 @@ private:
     // 関数
     // -----------------------------------------------------------------------
 
+    // struct の定義。メソッドは宣言だけ書き、定義は後ろにまとめて書く。
+    void struct_definition(const kir::Struct& st) {
+        line_directive(st.span());
+        line(std::format("struct {} {{", cpp_type(st.type())));
+        ++indent_;
+        for (const kir::Field* field : st.fields()) {
+            if (field->default_value() != nullptr) {
+                line(std::format("{} {} = {};", cpp_type(field->type()), field_name(*field),
+                                 expr(*field->default_value())));
+            } else {
+                line(std::format("{} {};", cpp_type(field->type()), field_name(*field)));
+            }
+        }
+        for (const kir::Field* field : st.static_fields()) {
+            line(std::format("static {} {};", cpp_type(field->type()), field_name(*field)));
+        }
+        for (const kir::Function* method : st.methods()) {
+            line(std::format("{}{}{};", method->is_static() ? "static " : "",
+                             signature(*method, false), method->is_const() ? " const" : ""));
+        }
+        --indent_;
+        line("};");
+    }
+
     static std::string signature(const kir::Function& fn, bool definition) {
-        std::string s = std::format("{} {}(", cpp_type(fn.return_type()), function_name(fn));
+        std::string name = function_name(fn);
+        if (definition && fn.owner() != nullptr) {
+            name = std::format("{}::{}", cpp_type(fn.owner()->type()), name);
+        }
+        std::string s = std::format("{} {}(", cpp_type(fn.return_type()), name);
         bool first = true;
         for (const kir::Local* param : fn.params()) {
             if (!first) {
@@ -412,7 +574,7 @@ private:
             bug("関数の本体がない");
         }
         line_directive(fn.span());
-        line(signature(fn, true) + " {");
+        line(signature(fn, true) + (fn.is_const() ? " const {" : " {"));
         ++indent_;
         const auto stmts = fn.body()->stmts();
         for (const kir::Stmt* s : stmts) {
@@ -614,6 +776,21 @@ private:
                 return call(*kir::cast<kir::CallExpr>(&e));
             case ExprKind::BuiltinCall:
                 return builtin_call(*kir::cast<kir::BuiltinCallExpr>(&e));
+            case ExprKind::Field: {
+                const auto* f = kir::cast<kir::FieldExpr>(&e);
+                return std::format("{}.{}", object(*f->object()), field_name(f->field()));
+            }
+            case ExprKind::StaticField: {
+                const auto* f = kir::cast<kir::StaticFieldExpr>(&e);
+                return std::format("{}::{}", cpp_type(f->field().owner().type()),
+                                   field_name(f->field()));
+            }
+            case ExprKind::This:
+                return "(*this)";
+            case ExprKind::MethodCall:
+                return method_call(*kir::cast<kir::MethodCallExpr>(&e));
+            case ExprKind::StructLiteral:
+                return struct_literal(*kir::cast<kir::StructLiteralExpr>(&e));
             case ExprKind::Convert: {
                 const auto* convert = kir::cast<kir::ConvertExpr>(&e);
                 return std::format("{}convert<{}>({})", kRuntime, cpp_type(convert->type()),
@@ -729,6 +906,135 @@ private:
             ++i;
         }
         return s + std::format("return {}({}); }}()", callee, call_args);
+    }
+
+    // `.` の左に置く式。後置の式として読めないものは括弧で囲む。
+    std::string object(const kir::Expr& e) {
+        switch (e.kind()) {
+            case ExprKind::LocalRef:
+            case ExprKind::Field:
+            case ExprKind::StaticField:
+            case ExprKind::This:
+            case ExprKind::MethodCall:
+            case ExprKind::Call:
+            case ExprKind::StructLiteral:
+                return expr(e);
+            default:
+                return std::format("({})", expr(e));
+        }
+    }
+
+    std::string method_call(const kir::MethodCallExpr& e) {
+        const kir::Function& method = e.method();
+        const auto args = e.args();
+        std::vector<std::string> texts;
+        texts.reserve(args.size());
+        for (const kir::Expr* arg : args) {
+            texts.push_back(expr(*arg));
+        }
+        const auto join = [](const std::vector<std::string>& items) {
+            std::string joined;
+            for (const std::string& item : items) {
+                if (!joined.empty()) {
+                    joined += ", ";
+                }
+                joined += item;
+            }
+            return joined;
+        };
+
+        if (e.object() == nullptr) {
+            const std::string callee =
+                std::format("{}::{}", cpp_type(method.owner()->type()), function_name(method));
+            if (!args_need_sequencing(args)) {
+                return std::format("{}({})", callee, join(texts));
+            }
+            return sequenced_call(callee, texts);
+        }
+
+        bool sequence = args_need_sequencing(args);
+        const Effects object_effects = effects_of(*e.object());
+        for (const kir::Expr* arg : args) {
+            sequence = sequence || order_matters(object_effects, effects_of(*arg));
+        }
+        if (!sequence) {
+            return std::format("{}.{}({})", object(*e.object()), function_name(method),
+                               join(texts));
+        }
+        // 呼ぶ値、引数の順に評価する。呼ぶ値が変数なら、参照で受けて書き換えられるようにする
+        std::string s = std::format("[&] {{ auto&& self = {}; ", expr(*e.object()));
+        std::vector<std::string> names;
+        std::size_t i = 0;
+        for (const std::string& text : texts) {
+            s += std::format("const auto a{} = {}; ", i, text);
+            names.push_back(std::format("a{}", i));
+            ++i;
+        }
+        return s + std::format("return self.{}({}); }}()", function_name(method), join(names));
+    }
+
+    // 引数を左から順に一時変数に入れてから callee を呼ぶ。
+    static std::string sequenced_call(std::string_view callee,
+                                      const std::vector<std::string>& texts) {
+        std::string s = "[&] { ";
+        std::string call_args;
+        std::size_t i = 0;
+        for (const std::string& text : texts) {
+            s += std::format("const auto a{} = {}; ", i, text);
+            if (i > 0) {
+                call_args += ", ";
+            }
+            call_args += std::format("a{}", i);
+            ++i;
+        }
+        return s + std::format("return {}({}); }}()", callee, call_args);
+    }
+
+    // struct のリテラル。C++ の指示付き初期化子はフィールドの宣言順に書く必要がある。値を書かれた
+    // 順に評価する必要があり、それが宣言順と違えば、先に一時変数に入れる。
+    std::string struct_literal(const kir::StructLiteralExpr& e) {
+        const auto values = e.values();
+        std::vector<std::size_t> order(values.size());
+        for (std::size_t i = 0; i < order.size(); ++i) {
+            order.at(i) = i;
+        }
+        std::ranges::sort(order, [&](std::size_t a, std::size_t b) {
+            return values.subspan(a, 1).front().field->index() <
+                   values.subspan(b, 1).front().field->index();
+        });
+        const bool in_order = std::ranges::is_sorted(order);
+        std::vector<const kir::Expr*> exprs;
+        exprs.reserve(values.size());
+        for (const kir::FieldValue& v : values) {
+            exprs.push_back(v.value);
+        }
+        const bool sequence = !in_order && args_need_sequencing(exprs);
+
+        std::string s;
+        if (sequence) {
+            s = "[&] { ";
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                s += std::format("const auto a{} = {}; ", i,
+                                 expr(*values.subspan(i, 1).front().value));
+            }
+            s += "return ";
+        }
+        s += cpp_type(e.type()) + "{";
+        bool first = true;
+        for (const std::size_t i : order) {
+            if (!first) {
+                s += ", ";
+            }
+            first = false;
+            const kir::FieldValue& v = values.subspan(i, 1).front();
+            const std::string value = sequence ? std::format("a{}", i) : expr(*v.value);
+            s += std::format(".{} = {}", field_name(*v.field), value);
+        }
+        s += '}';
+        if (sequence) {
+            s += "; }()";
+        }
+        return s;
     }
 
     std::string builtin_call(const kir::BuiltinCallExpr& e) {

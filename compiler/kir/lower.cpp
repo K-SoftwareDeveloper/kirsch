@@ -79,18 +79,31 @@ public:
         : module_(module), analysis_(analysis) {}
 
     void run() {
-        // 関数どうしは互いに呼び合えるので、先にすべての Function を作る
+        // 関数どうしは互いに呼び合えるので、先にすべての Function と Struct を作る
+        for (const auto& st : analysis_.structs()) {
+            declare_struct(*st);
+        }
         for (const auto& fn : analysis_.functions()) {
             if (fn->is_duplicate()) {
                 bug("同じ名前の関数が 2 つある");
             }
-            const Type ret = checked(fn->return_type(), "関数の戻り値");
-            auto* kfn = arena().make<Function>(arena().copy(fn->name()), ret, fn->decl().span());
-            module_.add_function(kfn);
-            functions_.emplace(fn.get(), kfn);
+            module_.add_function(declare_function(*fn));
+        }
+        for (const auto& st : analysis_.structs()) {
+            for (const sema::Field* field : st->fields()) {
+                lower_default(*field);
+            }
+            for (const sema::Field* field : st->static_fields()) {
+                lower_default(*field);
+            }
         }
         for (const auto& fn : analysis_.functions()) {
             lower_function(*fn, *functions_.at(fn.get()));
+        }
+        for (const auto& st : analysis_.structs()) {
+            for (const auto& method : st->methods()) {
+                lower_function(*method, *functions_.at(method.get()));
+            }
         }
     }
 
@@ -102,6 +115,8 @@ private:
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 
     std::unordered_map<const sema::Function*, Function*> functions_;
+    std::unordered_map<const sema::Struct*, Struct*> structs_;
+    std::unordered_map<const sema::Field*, Field*> fields_;
     // 変換中の関数の Local（sema::Variable::index() の順）。
     std::vector<const Local*> locals_;
     const sema::Function* function_ = nullptr;
@@ -118,6 +133,69 @@ private:
             bug(std::string{what} + "の型が決まっていない");
         }
         return type;
+    }
+
+    // -----------------------------------------------------------------------
+    // 宣言
+    // -----------------------------------------------------------------------
+
+    Function* declare_function(const sema::Function& fn) {
+        const Type ret = checked(fn.return_type(), "関数の戻り値");
+        auto* kfn = arena().make<Function>(arena().copy(fn.name()), ret, fn.decl().span());
+        functions_.emplace(&fn, kfn);
+        return kfn;
+    }
+
+    void declare_struct(const sema::Struct& st) {
+        auto* kst = make<Struct>(arena().copy(st.name()), st.type(), st.decl().span());
+        structs_.emplace(&st, kst);
+        const auto make_fields = [&](const std::vector<const sema::Field*>& fields) {
+            std::vector<Field*> result;
+            result.reserve(fields.size());
+            for (const sema::Field* field : fields) {
+                auto* kf =
+                    make<Field>(arena().copy(field->name()), checked(field->type(), "フィールド"),
+                                field->is_static(), field->index(), field->decl().span);
+                kf->set_owner(*kst);
+                fields_.emplace(field, kf);
+                result.push_back(kf);
+            }
+            return arena().copy(result);
+        };
+        const std::span<Field*> fields = make_fields(st.fields());
+        const std::span<Field*> static_fields = make_fields(st.static_fields());
+        std::vector<Function*> methods;
+        for (const auto& method : st.methods()) {
+            Function* kfn = declare_function(*method);
+            kfn->set_method(*kst, method->is_static(), method->is_const(), method->op());
+            methods.push_back(kfn);
+        }
+        kst->set_members(fields, static_fields, arena().copy(methods));
+        module_.add_struct(kst);
+    }
+
+    void lower_default(const sema::Field& field) {
+        if (const ast::Expr* value = field.default_value()) {
+            function_ = nullptr;
+            locals_.clear();
+            field_of(field).set_default_value(lower_expr(*value));
+        }
+    }
+
+    Field& field_of(const sema::Field& field) const {
+        const auto it = fields_.find(&field);
+        if (it == fields_.end()) {
+            bug("フィールドが見つからない");
+        }
+        return *it->second;
+    }
+
+    const Function& function_of(const sema::Function& fn) const {
+        const auto it = functions_.find(&fn);
+        if (it == functions_.end()) {
+            bug("呼び出す関数が見つからない");
+        }
+        return *it->second;
     }
 
     // -----------------------------------------------------------------------
@@ -285,8 +363,17 @@ private:
                 const auto& b = *ast::cast<ast::BinaryExpr>(&expr);
                 Expr* lhs = lower_expr(*b.lhs());
                 Expr* rhs = lower_expr(*b.rhs());
+                if (const sema::Function* method = analysis_.operator_of(expr)) {
+                    return method_call(expr.span(), lhs, *method, {rhs});
+                }
                 return make<BinaryExpr>(expr.span(), type_of(expr), lower_op(b.op()), lhs, rhs);
             }
+            case ast::ExprKind::Member:
+                return lower_member(*ast::cast<ast::MemberExpr>(&expr));
+            case ast::ExprKind::This:
+                return make<ThisExpr>(expr.span(), type_of(expr));
+            case ast::ExprKind::StructLiteral:
+                return lower_struct_literal(*ast::cast<ast::StructLiteralExpr>(&expr));
             case ast::ExprKind::Assign:
                 return lower_assign(*ast::cast<ast::AssignExpr>(&expr));
             case ast::ExprKind::Call:
@@ -327,16 +414,85 @@ private:
     }
 
     Expr* lower_name(const ast::NameExpr& expr) {
+        const std::optional<sema::Symbol> symbol = analysis_.symbol_of(expr);
+        if (symbol) {
+            if (const auto* const* field = std::get_if<const sema::Field*>(&*symbol)) {
+                return field_access(expr.span(), nullptr, **field);
+            }
+        }
         return make<LocalRefExpr>(expr.span(), local_of(variable_of(expr)));
     }
 
-    // 代入先（今は変数だけ）。
-    Expr* lower_place(const ast::Expr& expr) {
-        const auto* name = ast::dyn_cast<ast::NameExpr>(strip_parens(&expr));
-        if (name == nullptr) {
-            bug("変数でないものに代入している");
+    // フィールドの参照。object が nullptr なら、メソッドの中で名前だけで書いたフィールド
+    // （static フィールドなら object は使わない）。
+    Expr* field_access(source::Span span, Expr* object, const sema::Field& field) {
+        const Field& kf = field_of(field);
+        if (field.is_static()) {
+            return make<StaticFieldExpr>(span, kf);
         }
-        return lower_name(*name);
+        if (object == nullptr) {
+            object = this_expr(span);
+        }
+        return make<FieldExpr>(span, object, kf);
+    }
+
+    Expr* this_expr(source::Span span) {
+        if (function_ == nullptr || !function_->has_this()) {
+            bug("`this` のないところで `this` を使っている");
+        }
+        return make<ThisExpr>(span, function_->owner()->type());
+    }
+
+    sema::Member member_of(const ast::MemberExpr& expr) const {
+        const std::optional<sema::Member> member = analysis_.member_of(expr);
+        if (!member) {
+            bug("メンバが解決されていない");
+        }
+        return *member;
+    }
+
+    Expr* lower_member(const ast::MemberExpr& expr) {
+        const sema::Member member = member_of(expr);
+        const auto* const* field = std::get_if<const sema::Field*>(&member);
+        if (field == nullptr) {
+            bug("メソッドを値として使っている");
+        }
+        Expr* object = (*field)->is_static() ? nullptr : lower_expr(*expr.object());
+        return field_access(expr.span(), object, **field);
+    }
+
+    Expr* lower_struct_literal(const ast::StructLiteralExpr& expr) {
+        const std::vector<const sema::Field*>* fields = analysis_.literal_fields_of(expr);
+        if (fields == nullptr || fields->size() != expr.inits().size()) {
+            bug("struct のリテラルのフィールドが解決されていない");
+        }
+        std::vector<FieldValue> values;
+        values.reserve(fields->size());
+        std::size_t i = 0;
+        for (const ast::FieldInit& init : expr.inits()) {
+            values.push_back(
+                {.field = &field_of(*fields->at(i)), .value = lower_expr(*init.value)});
+            ++i;
+        }
+        return make<StructLiteralExpr>(expr.span(), type_of(expr), arena().copy(values));
+    }
+
+    Expr* method_call(source::Span span, Expr* object, const sema::Function& method,
+                      const std::vector<Expr*>& args) {
+        return make<MethodCallExpr>(span, method.is_static() ? nullptr : object,
+                                    function_of(method), arena().copy(args));
+    }
+
+    // 代入先（変数かフィールド）。
+    Expr* lower_place(const ast::Expr& expr) {
+        const ast::Expr* inner = strip_parens(&expr);
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(inner)) {
+            return lower_name(*name);
+        }
+        if (const auto* member = ast::dyn_cast<ast::MemberExpr>(inner)) {
+            return lower_member(*member);
+        }
+        bug("変数でもフィールドでもないものに代入している");
     }
 
     Expr* lower_unary(const ast::UnaryExpr& expr) {
@@ -349,6 +505,9 @@ private:
                 }
                 if (const auto* lit = ast::dyn_cast<ast::FloatLiteralExpr>(stripped)) {
                     return float_const(expr.span(), type_of(expr), -lit->value());
+                }
+                if (const sema::Function* method = analysis_.operator_of(expr)) {
+                    return method_call(expr.span(), lower_expr(*expr.operand()), *method, {});
                 }
                 return make<UnaryExpr>(expr.span(), UnaryOp::Neg, lower_expr(*expr.operand()));
             }
@@ -377,6 +536,12 @@ private:
         }
         Expr* target = lower_place(*expr.target());
         Expr* value = lower_expr(*expr.value());
+        if (const sema::Function* method = analysis_.operator_of(expr)) {
+            // `v += w` → `v = v.operator+(w)`。代入先は関数を呼ばないので、2 回評価してよい
+            Expr* current = lower_place(*expr.target());
+            return make<AssignExpr>(expr.span(), target,
+                                    method_call(expr.span(), current, *method, {value}));
+        }
         return make<CompoundAssignExpr>(expr.span(), lower_op(ast::compound_binary_op(expr.op())),
                                         target, value);
     }
@@ -398,6 +563,16 @@ private:
             return make<ConvertExpr>(expr.span(), checked(*target, "型変換"),
                                      lower_expr(*expr.args().front()));
         }
+        if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
+            const sema::Member resolved = member_of(*member);
+            const auto* const* method = std::get_if<const sema::Function*>(&resolved);
+            if (method == nullptr) {
+                bug("フィールドを呼び出している");
+            }
+            Expr* object = (*method)->is_static() ? nullptr : lower_expr(*member->object());
+            return make<MethodCallExpr>(expr.span(), object, function_of(**method),
+                                        lower_args(expr));
+        }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
             bug("名前でないものを呼び出している");
@@ -418,6 +593,11 @@ private:
         const auto* const* fn = std::get_if<const sema::Function*>(&*symbol);
         if (fn == nullptr) {
             bug("変数を呼び出している");
+        }
+        if ((*fn)->is_method()) {
+            // メソッドの中で名前だけで呼んだメソッド
+            Expr* object = (*fn)->is_static() ? nullptr : this_expr(callee->span());
+            return make<MethodCallExpr>(expr.span(), object, function_of(**fn), lower_args(expr));
         }
         const auto it = functions_.find(*fn);
         if (it == functions_.end()) {

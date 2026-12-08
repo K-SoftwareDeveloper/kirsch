@@ -21,6 +21,10 @@ public:
     void module(const Module& m) {
         out_ += "(module";
         indented([&] {
+            for (const Struct* st : m.structs()) {
+                newline();
+                struct_decl(*st);
+            }
             for (const Function* fn : m.functions()) {
                 newline();
                 function(*fn);
@@ -29,8 +33,40 @@ public:
         out_ += ')';
     }
 
+    void struct_decl(const Struct& st) {
+        out_ += "(struct ";
+        out_ += st.name();
+        indented([&] {
+            const auto field = [&](const Field& f) {
+                newline();
+                out_ += f.is_static() ? "(static-field " : "(field ";
+                out_ += f.type().name();
+                out_ += ' ';
+                out_ += f.name();
+                if (f.default_value() != nullptr) {
+                    operand(*f.default_value());
+                }
+                out_ += ')';
+            };
+            for (const Field* f : st.fields()) {
+                field(*f);
+            }
+            for (const Field* f : st.static_fields()) {
+                field(*f);
+            }
+            for (const Function* m : st.methods()) {
+                newline();
+                function(*m);
+            }
+        });
+        out_ += ')';
+    }
+
     void function(const Function& fn) {
         out_ += "(fn ";
+        if (fn.is_static()) {
+            out_ += "static ";
+        }
         out_ += fn.return_type().name();
         out_ += ' ';
         out_ += fn.name();
@@ -48,6 +84,9 @@ public:
             out_ += ')';
         }
         out_ += ')';
+        if (fn.is_const()) {
+            out_ += " const";
+        }
         child_stmt(fn.body());
         out_ += ')';
     }
@@ -211,6 +250,58 @@ public:
                 open(builtin_name(c.builtin()), e);
                 for (const Expr* arg : c.args()) {
                     operand(*arg);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Field: {
+                const auto& f = *cast<FieldExpr>(&e);
+                open(".", e);
+                operand(*f.object());
+                out_ += ' ';
+                out_ += f.field().name();
+                out_ += ')';
+                return;
+            }
+            case ExprKind::StaticField: {
+                const auto& f = *cast<StaticFieldExpr>(&e);
+                open("static", e);
+                out_ += ' ';
+                out_ += f.field().owner().name();
+                out_ += '.';
+                out_ += f.field().name();
+                out_ += ')';
+                return;
+            }
+            case ExprKind::This:
+                out_ += "this";
+                return;
+            case ExprKind::MethodCall: {
+                const auto& c = *cast<MethodCallExpr>(&e);
+                open("method", e);
+                out_ += ' ';
+                if (c.method().owner() != nullptr) {
+                    out_ += c.method().owner()->name();
+                    out_ += '.';
+                }
+                out_ += c.method().name();
+                if (c.object() != nullptr) {
+                    operand(*c.object());
+                }
+                for (const Expr* arg : c.args()) {
+                    operand(*arg);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::StructLiteral: {
+                const auto& lit = *cast<StructLiteralExpr>(&e);
+                open("new", e);
+                for (const FieldValue& v : lit.values()) {
+                    out_ += ' ';
+                    out_ += v.field->name();
+                    out_ += ':';
+                    operand(*v.value);
                 }
                 out_ += ')';
                 return;
