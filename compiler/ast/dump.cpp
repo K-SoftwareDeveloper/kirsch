@@ -225,6 +225,29 @@ public:
             case ExprKind::This:
                 out_ += "this";
                 return;
+            case ExprKind::InterpolatedString: {
+                const auto& str = *cast<InterpolatedStringExpr>(&e);
+                out_ += "(interp ";
+                string_literal(str.texts().front());
+                std::size_t i = 1;
+                for (const Interpolation& hole : str.holes()) {
+                    out_ += ' ';
+                    if (hole.spec.empty()) {
+                        expr(*hole.value);
+                    } else {
+                        out_ += "(fmt ";
+                        expr(*hole.value);
+                        out_ += ' ';
+                        string_literal(hole.spec);
+                        out_ += ')';
+                    }
+                    out_ += ' ';
+                    string_literal(str.texts().subspan(i, 1).front());
+                    ++i;
+                }
+                out_ += ')';
+                return;
+            }
             case ExprKind::Ref:
                 out_ += "(ref ";
                 expr(*cast<RefExpr>(&e)->inner());

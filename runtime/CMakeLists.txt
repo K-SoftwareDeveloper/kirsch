@@ -6,6 +6,7 @@
 # ヘッダを追加したらここに書き足す
 set(KIRSCH_RT_HEADERS
     kirsch/convert.hpp
+    kirsch/format.hpp
     kirsch/int.hpp
     kirsch/io.hpp
     kirsch/panic.hpp

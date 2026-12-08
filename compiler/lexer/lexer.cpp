@@ -89,14 +89,29 @@ std::uint32_t Lexer::char_length_at(std::uint32_t offset) const {
 Token Lexer::next() {
     skip_whitespace_and_comments();
     if (at_end()) {
+        if (!interpolations_.empty()) {
+            const std::uint32_t begin = interpolations_.front().string_begin;
+            interpolations_.clear();
+            diagnostics_.report(
+                Diagnostic::error(Code::UnterminatedString, "文字列リテラルが閉じていない")
+                    .primary(span(begin, pos_), "補間の `{` が `}` で閉じていない"));
+        }
         return make(TokenKind::Eof, pos_);
     }
 
     const char c = peek();
+    if (!interpolations_.empty() && interpolations_.back().depth == 0) {
+        if (c == '}') {
+            const Interpolation top = interpolations_.back();
+            interpolations_.pop_back();
+            return lex_string_rest(pos_, top.string_begin, top.multiline, false, false);
+        }
+        if (c == ':') {
+            return lex_format_spec();
+        }
+    }
     if (c == 'r' && peek(1) == '"') {
-        const std::uint32_t begin = pos_;
-        pos_ += 1;
-        return lex_unsupported_string(begin, "raw 文字列", "\"");
+        return lex_string();
     }
     if (is_identifier_start(c)) {
         return lex_identifier_or_keyword();
@@ -111,7 +126,20 @@ Token Lexer::next() {
         return lex_char_literal();
     }
     if (is_punctuator_start(c)) {
-        return lex_punctuator();
+        const Token token = lex_punctuator();
+        if (!interpolations_.empty()) {
+            // 補間の中の括弧の対応を数える（`{a[i]}` の `]`、`{Vec2{}.x}` の `}`）
+            std::uint32_t& depth = interpolations_.back().depth;
+            if (token.is(TokenKind::LParen) || token.is(TokenKind::LBracket) ||
+                token.is(TokenKind::LBrace)) {
+                ++depth;
+            } else if ((token.is(TokenKind::RParen) || token.is(TokenKind::RBracket) ||
+                        token.is(TokenKind::RBrace)) &&
+                       depth > 0) {
+                --depth;
+            }
+        }
+        return token;
     }
     return lex_unexpected_characters();
 }
@@ -472,69 +500,92 @@ bool Lexer::lex_escape() {
 
 Token Lexer::lex_string() {
     const std::uint32_t begin = pos_;
-    if (peek(1) == '"' && peek(2) == '"') {
-        return lex_unsupported_string(begin, R"(複数行の文字列 `"""`)", R"(""")");
+    const bool raw = peek() == 'r';
+    if (raw) {
+        ++pos_;
     }
+    const bool multiline = peek() == '"' && peek(1) == '"' && peek(2) == '"';
+    pos_ += multiline ? 3 : 1; // 開きの引用符
+    return lex_string_rest(begin, begin, multiline, raw, true);
+}
 
-    ++pos_; // 開きの `"`
+Token Lexer::lex_string_rest(std::uint32_t token_begin, std::uint32_t string_begin, bool multiline,
+                             bool raw, bool first) {
+    if (!first) {
+        ++pos_; // 補間の閉じの `}`
+    }
     bool ok = true;
     while (true) {
         const char c = peek();
-        if (at_end() || c == '\n' || (c == '\r' && peek(1) == '\n')) {
+        const bool newline = c == '\n' || (c == '\r' && peek(1) == '\n');
+        if (at_end() || (newline && !multiline)) {
             diagnostics_.report(
                 Diagnostic::error(Code::UnterminatedString, "文字列リテラルが閉じていない")
-                    .primary(span(begin, pos_), "閉じる `\"` がない"));
-            return make(TokenKind::Error, begin);
+                    .primary(span(string_begin, pos_),
+                             multiline ? R"(閉じる `"""` がない)" : "閉じる `\"` がない"));
+            return make(TokenKind::Error, token_begin);
         }
         if (c == '"') {
+            if (!multiline) {
+                ++pos_;
+                break;
+            }
+            if (peek(1) == '"' && peek(2) == '"' && peek(3) != '"') {
+                pos_ += 3;
+                break;
+            }
+            // 閉じの `"""` の前の `"` は中身
             ++pos_;
-            break;
+            continue;
         }
-        if (c == '\\') {
+        if (c == '\\' && !raw) {
             ok = lex_escape() && ok;
             continue;
         }
-        if (c == '{' || c == '}') {
-            const std::uint32_t brace = pos_;
+        if (c == '{' && !raw) {
             ++pos_;
-            if (c == '{') {
-                // `{x}` 全体を 1 つのエラーにする
-                while (!at_end() && peek() != '}' && peek() != '"' && peek() != '\n') {
-                    ++pos_;
-                }
-                if (peek() == '}') {
-                    ++pos_;
-                }
-            }
-            diagnostics_.report(
-                Diagnostic::error(Code::UnsupportedLiteral, "文字列補間はまだ使えない")
-                    .primary(span(brace, pos_))
-                    .help("`{` `}` そのものを書くなら `\\{` `\\}` と書く"));
+            interpolations_.push_back({.string_begin = string_begin, .multiline = multiline});
+            return make(first ? TokenKind::StringHead : TokenKind::StringMiddle, token_begin);
+        }
+        if (c == '}' && !raw) {
+            diagnostics_.report(Diagnostic::error(Code::UnsupportedLiteral,
+                                                  "文字列の中の `}` は対応する `{` がない")
+                                    .primary(span(pos_, pos_ + 1))
+                                    .help("`}` そのものを書くなら `\\}` と書く"));
+            ++pos_;
             ok = false;
             continue;
         }
         pos_ += char_length_at(pos_);
     }
-    return make(ok ? TokenKind::StringLiteral : TokenKind::Error, begin);
+    if (!first) {
+        return make(TokenKind::StringTail, token_begin);
+    }
+    return make(ok ? TokenKind::StringLiteral : TokenKind::Error, token_begin);
 }
 
-Token Lexer::lex_unsupported_string(std::uint32_t begin, std::string_view kind_name,
-                                    std::string_view closing) {
-    // 開きの引用符の後から、閉じの引用符までを読み飛ばす
-    pos_ += static_cast<std::uint32_t>(closing.size());
-    const std::size_t close = text_.find(closing, pos_);
-    const bool multiline = closing.size() > 1;
-    const std::size_t newline = multiline ? std::string_view::npos : text_.find('\n', pos_);
-    if (close != std::string_view::npos && close < newline) {
-        pos_ = static_cast<std::uint32_t>(close + closing.size());
-    } else {
-        pos_ =
-            static_cast<std::uint32_t>(newline == std::string_view::npos ? text_.size() : newline);
+Token Lexer::lex_format_spec() {
+    const std::uint32_t begin = pos_;
+    ++pos_; // `:`
+    while (!at_end() && peek() != '}' && peek() != '"' && peek() != '\n' && peek() != '{') {
+        pos_ += char_length_at(pos_);
     }
-    diagnostics_.report(
-        Diagnostic::error(Code::UnsupportedLiteral, std::format("{}はまだ使えない", kind_name))
-            .primary(span(begin, pos_)));
-    return make(TokenKind::Error, begin);
+    if (peek() != '}') {
+        const Interpolation top = interpolations_.back();
+        interpolations_.pop_back();
+        // 閉じの引用符まで含めて 1 つのエラーにする（後ろで新しい文字列が始まったとみなさない）
+        if (!top.multiline && peek() == '"') {
+            ++pos_;
+        } else if (top.multiline && peek() == '"' && peek(1) == '"' && peek(2) == '"') {
+            pos_ += 3;
+        }
+        diagnostics_.report(
+            Diagnostic::error(Code::InvalidFormatSpec, "書式指定が `}` で閉じていない")
+                .primary(span(begin, pos_))
+                .secondary(span(top.string_begin, top.string_begin + 1), "この文字列の補間"));
+        return make(TokenKind::Error, begin);
+    }
+    return make(TokenKind::FormatSpec, begin);
 }
 
 Token Lexer::lex_char_literal() {

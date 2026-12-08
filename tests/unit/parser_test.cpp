@@ -682,3 +682,11 @@ TEST_CASE("ref 引数", "[parser][ref]") {
                        "    (block)))");
     CHECK(expr("f(ref a, ref b.c, d: ref e)") == "(call f (ref a) (ref (. b c)) d: (ref e))");
 }
+
+TEST_CASE("文字列補間の構文", "[parser][string]") {
+    CHECK(expr(R"("a{x}b{f(y):.2}c")") == R"((interp "a" x "b" (fmt (call f y) ".2") "c"))");
+    CHECK(expr(R"(r"C:\{x}")") == R"("C:\\{x}")");
+    CHECK(expr("\"\"\"\n    a\n      b\n    \"\"\"") == R"("a\n  b")");
+    auto p = parse(R"(void f() { g("{1 +}"); h(); })");
+    CHECK_FALSE(p->codes().empty());
+}

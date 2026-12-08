@@ -376,6 +376,20 @@ private:
                 return make<ThisExpr>(expr.span(), type_of(expr));
             case ast::ExprKind::StructLiteral:
                 return lower_struct_literal(*ast::cast<ast::StructLiteralExpr>(&expr));
+            case ast::ExprKind::InterpolatedString: {
+                const auto& str = *ast::cast<ast::InterpolatedStringExpr>(&expr);
+                std::vector<std::string_view> texts;
+                for (const std::string_view text : str.texts()) {
+                    texts.push_back(arena().copy(text));
+                }
+                std::vector<InterpolatedValue> values;
+                for (const ast::Interpolation& hole : str.holes()) {
+                    values.push_back(
+                        {.value = lower_expr(*hole.value), .spec = arena().copy(hole.spec)});
+                }
+                return make<InterpolateExpr>(expr.span(), type_of(expr), arena().copy(texts),
+                                             arena().copy(values));
+            }
             case ast::ExprKind::Ref:
                 // ref 引数に渡す変数・フィールド。C++ の参照引数がそのまま指す
                 return lower_place(*ast::cast<ast::RefExpr>(&expr)->inner());

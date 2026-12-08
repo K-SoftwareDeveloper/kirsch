@@ -159,6 +159,13 @@ std::string_view token_kind_description(TokenKind kind) {
             return "浮動小数リテラル";
         case TokenKind::StringLiteral:
             return "文字列リテラル";
+        case TokenKind::StringHead:
+            return "文字列リテラルの始まり";
+        case TokenKind::StringMiddle:
+        case TokenKind::StringTail:
+            return "文字列補間の `}`";
+        case TokenKind::FormatSpec:
+            return "書式指定";
         case TokenKind::CharLiteral:
             return "文字リテラル";
         default:

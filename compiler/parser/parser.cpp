@@ -1101,9 +1101,11 @@ private:
                 const lexer::FloatLiteralValue v = lexer::decode_float_literal(text(t));
                 return arena_.make<ast::FloatLiteralExpr>(t.span, v.value, v.suffix);
             }
+            case TokenKind::StringHead:
+                return parse_interpolated_string();
             case TokenKind::StringLiteral: {
                 advance();
-                const std::string value = lexer::decode_string_literal(text(t));
+                const std::string value = decode_simple_string(text(t));
                 return arena_.make<ast::StringLiteralExpr>(t.span, arena_.copy(value));
             }
             case TokenKind::CharLiteral:
@@ -1206,6 +1208,93 @@ private:
         }
         return arena_.make<ast::CallExpr>(span_from(callee->span().begin), callee,
                                           arena_.copy(args), arena_.copy(names));
+    }
+
+    // 補間のない文字列リテラル（raw 文字列、複数行の文字列を含む）の中身。
+    static std::string decode_simple_string(std::string_view spelling) {
+        const lexer::StringDelimiters d = lexer::string_delimiters(spelling);
+        const std::string_view body = lexer::string_body(spelling, d);
+        if (!d.multiline) {
+            return lexer::decode_string_body(body, d.raw);
+        }
+        const std::vector<std::string> stripped = lexer::strip_multiline_indent({body});
+        return lexer::decode_string_body(stripped.front(), d.raw);
+    }
+
+    // 補間のある文字列リテラル（StringHead から StringTail まで）。
+    ast::Expr* parse_interpolated_string() {
+        const Token& head = advance();
+        const lexer::StringDelimiters d = lexer::string_delimiters(text(head));
+        std::vector<std::string_view> bodies{lexer::string_body(text(head), d)};
+        std::vector<ast::Interpolation> holes;
+        while (true) {
+            const bool saved = std::exchange(allow_struct_literal_, true);
+            ast::Expr* value = parse_expr();
+            allow_struct_literal_ = saved;
+            ast::Interpolation hole{.value = value, .spec = {}, .spec_span = after_prev()};
+            if (at(TokenKind::FormatSpec)) {
+                const Token& spec = advance();
+                hole.spec = text(spec).substr(1);
+                hole.spec_span = spec.span;
+            }
+            holes.push_back(hole);
+            if (at(TokenKind::StringMiddle)) {
+                bodies.push_back(lexer::string_body(text(advance()), d));
+                continue;
+            }
+            if (at(TokenKind::StringTail)) {
+                bodies.push_back(lexer::string_body(text(advance()), d));
+                break;
+            }
+            if (!at(TokenKind::Error) && can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("補間を閉じる `}`"))
+                           .primary(peek().span));
+            }
+            // 補間の閉じの `}` まで読み飛ばす（内側の文字列リテラルの補間は数えて飛ばす）
+            if (!skip_to_interpolation_end(bodies, d)) {
+                bodies.emplace_back();
+                break;
+            }
+            if (bodies.size() == holes.size() + 1 && prev().is(TokenKind::StringTail)) {
+                break;
+            }
+        }
+        std::vector<std::string> texts;
+        if (d.multiline) {
+            for (const std::string& body : lexer::strip_multiline_indent(bodies)) {
+                texts.push_back(lexer::decode_string_body(body, d.raw));
+            }
+        } else {
+            for (const std::string_view body : bodies) {
+                texts.push_back(lexer::decode_string_body(body, d.raw));
+            }
+        }
+        std::vector<std::string_view> stored;
+        stored.reserve(texts.size());
+        for (const std::string& t : texts) {
+            stored.push_back(arena_.copy(t));
+        }
+        return arena_.make<ast::InterpolatedStringExpr>(span_from(head.span.begin),
+                                                        arena_.copy(stored), arena_.copy(holes));
+    }
+
+    // 構文エラーの後、補間の閉じ（StringMiddle / StringTail）まで読み飛ばし、その中身を bodies に
+    // 加える。閉じが見つからなければ false。
+    bool skip_to_interpolation_end(std::vector<std::string_view>& bodies,
+                                   lexer::StringDelimiters d) {
+        std::size_t nested = 0;
+        while (!at(TokenKind::Eof)) {
+            if (at(TokenKind::StringHead)) {
+                ++nested;
+            } else if (at(TokenKind::StringTail) && nested > 0) {
+                --nested;
+            } else if ((at(TokenKind::StringMiddle) || at(TokenKind::StringTail)) && nested == 0) {
+                bodies.push_back(lexer::string_body(text(advance()), d));
+                return true;
+            }
+            advance();
+        }
+        return false;
     }
 
     // Parser は parse_file() の間だけ使う短命なオブジェクトで、コピーも代入もしない

@@ -24,6 +24,37 @@
 
 namespace kirsch::rt {
 
+namespace detail {
+
+// cp（Unicode スカラ値）を UTF-8 にして out に書き、書いたバイト数を返す。out は 4 バイト以上。
+inline std::size_t encode_utf8(char32_t cp, char* out) noexcept {
+    const auto byte = [](char32_t v) { return static_cast<char>(static_cast<unsigned char>(v)); };
+    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    if (cp < 0x80) {
+        out[0] = byte(cp);
+        return 1;
+    }
+    if (cp < 0x800) {
+        out[0] = byte(0xC0U | (cp >> 6U));
+        out[1] = byte(0x80U | (cp & 0x3FU));
+        return 2;
+    }
+    if (cp < 0x10000) {
+        out[0] = byte(0xE0U | (cp >> 12U));
+        out[1] = byte(0x80U | ((cp >> 6U) & 0x3FU));
+        out[2] = byte(0x80U | (cp & 0x3FU));
+        return 3;
+    }
+    out[0] = byte(0xF0U | (cp >> 18U));
+    out[1] = byte(0x80U | ((cp >> 12U) & 0x3FU));
+    out[2] = byte(0x80U | ((cp >> 6U) & 0x3FU));
+    out[3] = byte(0x80U | (cp & 0x3FU));
+    return 4;
+    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+}
+
+} // namespace detail
+
 class String {
 public:
     // ヒープを使わずに持てる最大のバイト数。

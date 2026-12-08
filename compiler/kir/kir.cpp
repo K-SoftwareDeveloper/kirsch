@@ -21,6 +21,7 @@ static_assert(std::is_trivially_destructible_v<StaticFieldExpr>);
 static_assert(std::is_trivially_destructible_v<ThisExpr>);
 static_assert(std::is_trivially_destructible_v<MethodCallExpr>);
 static_assert(std::is_trivially_destructible_v<StructLiteralExpr>);
+static_assert(std::is_trivially_destructible_v<InterpolateExpr>);
 static_assert(std::is_trivially_destructible_v<Field>);
 static_assert(std::is_trivially_destructible_v<Struct>);
 static_assert(std::is_trivially_destructible_v<LocalRefExpr>);

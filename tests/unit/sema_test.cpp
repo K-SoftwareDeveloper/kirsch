@@ -954,3 +954,20 @@ TEST_CASE("string の値", "[sema][string]") {
     CHECK(codes_in_main(R"(bool b = "a" == 1;)") == Codes{Code::TypeMismatch});
     CHECK(codes_in_main(R"(string s = string(1);)") == Codes{Code::InvalidConversion});
 }
+
+// ---------------------------------------------------------------------------
+// 文字列補間
+
+TEST_CASE("文字列補間", "[sema][string]") {
+    analyze_ok(
+        R"(void main() { int n = 1; f64 pi = 3.14; string s = "{n} {pi:.2} {n:>4} {'a'} {true}"; })");
+    CHECK(codes("struct P { int x = 0; } void main() { P p = P{}; string s = \"{p}\"; }") ==
+          Codes{Code::InvalidInterpolation});
+    CHECK(codes_in_main(R"(int n = 1; string s = "{n:.2}";)") == Codes{Code::InvalidFormatSpec});
+    CHECK(codes_in_main(R"(f64 x = 1.0; string s = "{x:x}";)") == Codes{Code::InvalidFormatSpec});
+    CHECK(codes_in_main(R"(string t = "a"; string s = "{t:+}";)") ==
+          Codes{Code::InvalidFormatSpec});
+    CHECK(codes_in_main(R"(int n = 1; string s = "{n:>9999}";)") == Codes{Code::InvalidFormatSpec});
+    CHECK(codes_in_main(R"(int n = 1; string s = "{n:zz}";)") == Codes{Code::InvalidFormatSpec});
+    CHECK(codes_in_main(R"(string s = "{undefined_name}";)") == Codes{Code::UndefinedName});
+}

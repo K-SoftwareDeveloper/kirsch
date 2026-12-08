@@ -4,6 +4,7 @@
 #pragma once
 
 #include "kirsch/convert.hpp"
+#include "kirsch/format.hpp"
 #include "kirsch/int.hpp"
 #include "kirsch/string.hpp"
 
@@ -20,33 +21,6 @@ namespace detail {
 inline void write_line(std::string_view text) noexcept {
     std::fwrite(text.data(), 1, text.size(), stdout);
     std::fputc('\n', stdout);
-}
-
-// cp（Unicode スカラ値）を UTF-8 にして out に書き、書いたバイト数を返す。out は 4 バイト以上。
-inline std::size_t encode_utf8(char32_t cp, char* out) noexcept {
-    const auto byte = [](char32_t v) { return static_cast<char>(static_cast<unsigned char>(v)); };
-    if (cp < 0x80) {
-        out[0] = byte(cp); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-        return 1;
-    }
-    // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    if (cp < 0x800) {
-        out[0] = byte(0xC0U | (cp >> 6U));
-        out[1] = byte(0x80U | (cp & 0x3FU));
-        return 2;
-    }
-    if (cp < 0x10000) {
-        out[0] = byte(0xE0U | (cp >> 12U));
-        out[1] = byte(0x80U | ((cp >> 6U) & 0x3FU));
-        out[2] = byte(0x80U | (cp & 0x3FU));
-        return 3;
-    }
-    out[0] = byte(0xF0U | (cp >> 18U));
-    out[1] = byte(0x80U | ((cp >> 12U) & 0x3FU));
-    out[2] = byte(0x80U | ((cp >> 6U) & 0x3FU));
-    out[3] = byte(0x80U | (cp & 0x3FU));
-    return 4;
-    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 }
 
 } // namespace detail
@@ -74,17 +48,8 @@ void println(T value) noexcept {
 // なければ `.0` を付ける（1.0 は `1.0`）。無限大と NaN は `inf` `-inf` `nan`。
 template <Float T>
 void println(T value) noexcept {
-    std::array<char, 64> buffer{};
-    const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size() - 2, value);
-    std::string_view text{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())};
-    if (text.find_first_of(".eEn") == std::string_view::npos) {
-        // 末尾に 2 文字分の余裕を残してある
-        const auto end = static_cast<std::size_t>(result.ptr - buffer.data());
-        buffer.at(end) = '.';
-        buffer.at(end + 1) = '0';
-        text = std::string_view{buffer.data(), end + 2};
-    }
-    detail::write_line(text);
+    std::array<char, detail::kFloatBufferSize> buffer{};
+    detail::write_line(detail::float_text(value, buffer));
 }
 
 inline void println(bool value) noexcept {
