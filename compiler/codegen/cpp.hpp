@@ -1,0 +1,79 @@
+#pragma once
+
+// C++ 生成（docs/spec.md §2, §14、docs/tech-stack.md §2.3）。
+//
+// KIR の Module から、1 つの C++23 のソースファイル（の文字列）を作る。生成したコードは
+// ランタイム（runtime/include/kirsch/runtime.hpp）だけをインクルードし、例外なしで
+// （-fno-exceptions で）コンパイルできる。
+//
+// ## 生成するコードの形
+//
+//   // （ヘッダのコメント）
+//   #include <kirsch/runtime.hpp>
+//
+//   namespace ks {
+//   std::int32_t f_fib(std::int32_t v0_n);     // 先にすべての関数を宣言する（相互再帰のため）
+//
+//   #line 1 "fib.ks"
+//   std::int32_t f_fib([[maybe_unused]] const std::int32_t v0_n) {
+//   #line 2 "fib.ks"
+//       if (v0_n < std::int32_t{2}) {
+//       ...
+//   }
+//   } // namespace ks
+//
+//   int main() {                               // kirsch の main を呼ぶ（CppOptions::entry_point）
+//       ks::f_main();
+//       return 0;
+//   }
+//
+// ## 名前
+//
+// kirsch の名前は C++ のキーワード（`new`, `template` など）や標準ライブラリの名前とぶつかり
+// うるので、そのまま使わない。
+//
+//   関数         f_<名前>（名前空間 ks の中）
+//   引数・変数   v<通し番号>_<名前>
+//
+// 変数の通し番号は kir::Local::index()。同じ関数の中の同じ名前の変数を区別する。
+//
+// ## 式
+//
+//   - 整数の算術・シフト・ビット演算・++ / -- は、ランタイムの関数（kirsch/int.hpp）で行う。
+//     オーバーフローの検出と、型を保つ（i8 + i8 を int にしない）ため。比較と論理演算は
+//     C++ の演算子をそのまま使う。
+//   - kirsch では式を左から右に評価する。C++ では二項演算子の両辺や関数の引数を評価する順番が
+//     決まっていないので、順番で結果が変わりうるとき（両辺に関数呼び出しがある、片方が
+//     変数を書き換えてもう片方が読む、など）だけ、その場で呼ぶラムダの中で 1 つずつ一時変数に
+//     入れてから計算する。順番で変わるかの判断は cpp.cpp の Effects を参照。
+//   - 整数リテラルは型を明示する（`std::int8_t{-128}`）。
+//
+// ## #line
+//
+// 文と関数の前に `#line <行> "<.ks のパス>"` を出す。gdb / lldb で .ks の行が表示され、
+// ランタイムの panic のメッセージにも .ks の位置が出る（kirsch/panic.hpp）。
+
+#include "kir/kir.hpp"
+#include "source/source_manager.hpp"
+
+#include <string>
+
+namespace kirsch::codegen {
+
+struct CppOptions {
+    // 文と関数の前に `#line` を出すか。
+    bool line_directives = true;
+
+    // C++ の `int main()` を出して、kirsch の main を呼ぶか。true のときは、Module に
+    // `void main()` か `i32 main()`（引数なし）があること（そうでなければ kirsch のバグとして
+    // 異常終了する。入口の検査はドライバで行う）。i32 の戻り値は終了コードになる。
+    bool entry_point = true;
+};
+
+// module を C++ のソースにする。sources は module の span() が指すファイルを持っていること
+// （`#line` の行番号とパスに使う）。
+[[nodiscard]] std::string generate_cpp(const kir::Module& module,
+                                       const source::SourceManager& sources,
+                                       const CppOptions& options = {});
+
+} // namespace kirsch::codegen

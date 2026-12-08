@@ -23,6 +23,7 @@ target_compile_options(kirsch_rt_probe PRIVATE -fno-exceptions)
 add_executable(kirsch_unit_tests
     arena_test.cpp
     ast_test.cpp
+    codegen_test.cpp
     diag_test.cpp
     kir_test.cpp
     lexer_test.cpp
@@ -40,6 +41,7 @@ add_executable(kirsch_unit_tests
 target_link_libraries(kirsch_unit_tests PRIVATE
     Catch2::Catch2WithMain
     kirsch::ast
+    kirsch::codegen
     kirsch::diag
     kirsch::kir
     kirsch::lexer
@@ -57,6 +59,9 @@ target_link_libraries(kirsch_unit_tests PRIVATE
 target_compile_definitions(kirsch_unit_tests PRIVATE
     KIRSCH_EXPECTED_VERSION="${PROJECT_VERSION}"
     KIRSCH_RT_PROBE_PATH="$<TARGET_FILE:kirsch_rt_probe>"
+    # codegen_test.cpp が生成したコードをコンパイルするのに使う
+    KIRSCH_TEST_CXX="${CMAKE_CXX_COMPILER}"
+    KIRSCH_RT_INCLUDE_DIR="${PROJECT_SOURCE_DIR}/runtime/include"
 )
 add_dependencies(kirsch_unit_tests kirsch_rt_probe)
 

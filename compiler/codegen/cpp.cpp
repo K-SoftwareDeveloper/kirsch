@@ -1,0 +1,709 @@
+#include "codegen/cpp.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <limits>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace kirsch::codegen {
+
+namespace {
+
+using kir::BinaryOp;
+using kir::ExprKind;
+using kir::StmtKind;
+using kir::Type;
+using kir::TypeKind;
+using kir::UnaryOp;
+
+constexpr std::string_view kNamespace = "ks";
+constexpr std::string_view kRuntime = "::kirsch::rt::";
+
+// 前提（KIR が正しいこと、入口の検査が済んでいること）が崩れていた。kirsch のバグ。
+[[noreturn]] void bug(std::string_view message) {
+    const std::string text = "kirsch の内部エラー（C++ 生成）: " + std::string{message} + "\n";
+    std::fputs(text.c_str(), stderr);
+    std::abort();
+}
+
+std::string_view cpp_type(Type type) {
+    switch (type.kind()) {
+        case TypeKind::Void:
+            return "void";
+        case TypeKind::Bool:
+            return "bool";
+        case TypeKind::I8:
+            return "std::int8_t";
+        case TypeKind::I16:
+            return "std::int16_t";
+        case TypeKind::I32:
+            return "std::int32_t";
+        case TypeKind::I64:
+            return "std::int64_t";
+        case TypeKind::ISize:
+            return "std::ptrdiff_t";
+        case TypeKind::U8:
+            return "std::uint8_t";
+        case TypeKind::U16:
+            return "std::uint16_t";
+        case TypeKind::U32:
+            return "std::uint32_t";
+        case TypeKind::U64:
+            return "std::uint64_t";
+        case TypeKind::USize:
+            return "std::size_t";
+        case TypeKind::String:
+            return "std::string_view";
+        case TypeKind::Error:
+            break;
+    }
+    bug("型が決まっていない式がある");
+}
+
+// 整数の算術・シフト・ビット演算をするランタイムの関数の名前。
+std::string_view runtime_function(BinaryOp op) {
+    switch (op) {
+        case BinaryOp::Add:
+            return "add";
+        case BinaryOp::Sub:
+            return "sub";
+        case BinaryOp::Mul:
+            return "mul";
+        case BinaryOp::Div:
+            return "div";
+        case BinaryOp::Rem:
+            return "rem";
+        case BinaryOp::Shl:
+            return "shl";
+        case BinaryOp::Shr:
+            return "shr";
+        case BinaryOp::BitAnd:
+            return "bit_and";
+        case BinaryOp::BitOr:
+            return "bit_or";
+        case BinaryOp::BitXor:
+            return "bit_xor";
+        default:
+            break;
+    }
+    bug("比較・論理演算にはランタイムの関数がない");
+}
+
+// panic しうる演算（オーバーフロー、0 での割り算、シフト量の範囲外）なら true。
+bool may_panic(BinaryOp op) {
+    switch (op) {
+        case BinaryOp::Add:
+        case BinaryOp::Sub:
+        case BinaryOp::Mul:
+        case BinaryOp::Div:
+        case BinaryOp::Rem:
+        case BinaryOp::Shl:
+        case BinaryOp::Shr:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 評価の順番
+// ---------------------------------------------------------------------------
+
+// 式を評価したときに起こりうること。2 つの式を C++ でどちらの順に評価しても結果が同じかを
+// 判断するのに使う。
+struct Effects {
+    bool reads = false;  // ローカル変数を読む
+    bool writes = false; // ローカル変数を書き換える
+    bool calls = false;  // 関数を呼ぶ（出力しうるし、panic しうる）
+    bool panics = false; // 演算が panic しうる
+};
+
+Effects operator|(Effects a, Effects b) {
+    return {
+        .reads = a.reads || b.reads,
+        .writes = a.writes || b.writes,
+        .calls = a.calls || b.calls,
+        .panics = a.panics || b.panics,
+    };
+}
+
+Effects effects_of(const kir::Expr& expr) {
+    switch (expr.kind()) {
+        case ExprKind::IntConst:
+        case ExprKind::BoolConst:
+        case ExprKind::StringConst:
+            return {};
+        case ExprKind::LocalRef:
+            return {.reads = true};
+        case ExprKind::Unary: {
+            const auto* e = kir::cast<kir::UnaryExpr>(&expr);
+            Effects result = effects_of(*e->operand());
+            result.panics = result.panics || e->op() == UnaryOp::Neg;
+            return result;
+        }
+        case ExprKind::Binary: {
+            const auto* e = kir::cast<kir::BinaryExpr>(&expr);
+            Effects result = effects_of(*e->lhs()) | effects_of(*e->rhs());
+            result.panics = result.panics || may_panic(e->op());
+            return result;
+        }
+        case ExprKind::IncDec: {
+            const auto* e = kir::cast<kir::IncDecExpr>(&expr);
+            return effects_of(*e->target()) | Effects{.writes = true, .panics = true};
+        }
+        case ExprKind::Assign: {
+            const auto* e = kir::cast<kir::AssignExpr>(&expr);
+            return effects_of(*e->target()) | effects_of(*e->value()) | Effects{.writes = true};
+        }
+        case ExprKind::CompoundAssign: {
+            const auto* e = kir::cast<kir::CompoundAssignExpr>(&expr);
+            return effects_of(*e->target()) | effects_of(*e->value()) |
+                   Effects{.writes = true, .panics = may_panic(e->op())};
+        }
+        case ExprKind::Call: {
+            Effects result{.calls = true};
+            for (const kir::Expr* arg : kir::cast<kir::CallExpr>(&expr)->args()) {
+                result = result | effects_of(*arg);
+            }
+            return result;
+        }
+        case ExprKind::BuiltinCall: {
+            Effects result{.calls = true};
+            for (const kir::Expr* arg : kir::cast<kir::BuiltinCallExpr>(&expr)->args()) {
+                result = result | effects_of(*arg);
+            }
+            return result;
+        }
+    }
+    bug("知らない種類の式");
+}
+
+// a と b を評価する順番を入れ替えると、結果が変わりうるなら true。
+//
+//   - 両方が関数を呼ぶ: 出力の順番が変わりうる。
+//   - 片方が関数を呼び、もう片方が panic しうる: panic の前に出力されるかが変わる。
+//   - 片方が変数を書き換え、もう片方がその変数を読むか書き換える（変数までは区別しない）。
+//
+// 両方が panic しうるだけのとき（`a * b + c * d` など）は入れ替えてよいものとする。どちらに
+// しても panic で止まり、それまでの出力も同じで、違うのはどちらの panic のメッセージが
+// 出るかだけなので。M1 の関数は呼び出し元の変数を書き換えられない（ref 引数がない）ので、
+// 関数呼び出しと変数の書き換えも入れ替えてよい。
+bool order_matters(const Effects& a, const Effects& b) {
+    if (a.calls && b.calls) {
+        return true;
+    }
+    if ((a.calls && b.panics) || (a.panics && b.calls)) {
+        return true;
+    }
+    return (a.writes && (b.reads || b.writes)) || (b.writes && (a.reads || a.writes));
+}
+
+// ---------------------------------------------------------------------------
+// リテラル
+// ---------------------------------------------------------------------------
+
+std::string int_literal(const kir::IntConstExpr& e) {
+    const std::string_view type = cpp_type(e.type());
+    if (e.type().is_signed_integer()) {
+        const std::int64_t value = e.signed_value();
+        if (value == std::numeric_limits<std::int64_t>::min()) {
+            // -9223372036854775808 は「9223372036854775808 の符号反転」と解釈され、
+            // 9223372036854775808 が long long に収まらないので書けない
+            return std::format("{}{{-9223372036854775807LL - 1}}", type);
+        }
+        const bool fits_int = value >= std::numeric_limits<std::int32_t>::min() &&
+                              value <= std::numeric_limits<std::int32_t>::max();
+        return std::format("{}{{{}{}}}", type, value, fits_int ? "" : "LL");
+    }
+    const std::uint64_t value = e.unsigned_value();
+    const bool fits_int = value <= std::numeric_limits<std::int32_t>::max();
+    return std::format("{}{{{}{}}}", type, value, fits_int ? "" : "ULL");
+}
+
+// C++ の文字列リテラル（`"..."`）。印字できる ASCII 以外は 8 進のエスケープにする
+// （\x と違い、8 進は最大 3 桁で終わるので、次の文字と混ざらない）。
+std::string string_literal(std::string_view text) {
+    std::string out = "\"";
+    for (const char c : text) {
+        const auto byte = static_cast<unsigned char>(c);
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += c;
+        } else if (byte >= 0x20 && byte < 0x7F) {
+            out += c;
+        } else {
+            out += std::format("\\{:03o}", byte);
+        }
+    }
+    out += '"';
+    return out;
+}
+
+// `#line` に書くパス。" と \ だけをエスケープする（UTF-8 のパスはそのまま）。
+std::string line_directive_path(std::string_view path) {
+    std::string out = "\"";
+    for (const char c : path) {
+        if (c == '"' || c == '\\') {
+            out += '\\';
+        }
+        out += c;
+    }
+    out += '"';
+    return out;
+}
+
+std::string function_name(const kir::Function& fn) {
+    return std::format("f_{}", fn.name());
+}
+
+std::string local_name(const kir::Local& local) {
+    return std::format("v{}_{}", local.index(), local.name());
+}
+
+// 文として書くとき、値を捨てることを明示しないと C++ コンパイラが「値を使っていない」と
+// 警告する式なら true。
+bool needs_void_cast(const kir::Expr& expr) {
+    switch (expr.kind()) {
+        case ExprKind::Call:
+        case ExprKind::BuiltinCall:
+        case ExprKind::Assign:
+        case ExprKind::CompoundAssign:
+        case ExprKind::IncDec:
+            return false;
+        default:
+            return true;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 生成
+// ---------------------------------------------------------------------------
+
+class Generator {
+public:
+    Generator(const kir::Module& module, const source::SourceManager& sources,
+              const CppOptions& options)
+        : module_(module), sources_(sources), options_(options) {}
+
+    std::string run() {
+        line("// このファイルは kirsch が生成した。編集しないこと。");
+        line("#include <kirsch/runtime.hpp>");
+        line("");
+        line("#include <cstddef>");
+        line("#include <cstdint>");
+        line("#include <string_view>");
+        line("");
+        line(std::format("namespace {} {{", kNamespace));
+        line("");
+
+        // 関数どうしは互いに呼び合えるので、先にすべて宣言する
+        for (const kir::Function* fn : module_.functions()) {
+            line(signature(*fn, false) + ";");
+        }
+        for (const kir::Function* fn : module_.functions()) {
+            line("");
+            function(*fn);
+        }
+
+        line("");
+        line(std::format("}} // namespace {}", kNamespace));
+
+        if (options_.entry_point) {
+            entry_point();
+        }
+        return std::move(out_);
+    }
+
+private:
+    // Generator は generate_cpp() の間だけ使う短命なオブジェクトで、コピーも代入もしない
+    // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
+    const kir::Module& module_;
+    const source::SourceManager& sources_;
+    const CppOptions& options_;
+    // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
+
+    std::string out_;
+    int indent_ = 0;
+
+    // -----------------------------------------------------------------------
+    // 出力
+    // -----------------------------------------------------------------------
+
+    void line(std::string_view text) {
+        if (!text.empty()) {
+            out_.append(static_cast<std::size_t>(indent_) * 4, ' ');
+            out_ += text;
+        }
+        out_ += '\n';
+    }
+
+    void line_directive(source::Span span) {
+        if (!options_.line_directives) {
+            return;
+        }
+        const source::SourceFile& file = sources_.file(span.file);
+        const std::uint32_t line_number = file.line_column(span.begin).line;
+        // プリプロセッサの指示は行頭に書く（字下げすると生成コードが読みにくくなるので）
+        out_ += std::format("#line {} {}\n", line_number, line_directive_path(file.path()));
+    }
+
+    // -----------------------------------------------------------------------
+    // 関数
+    // -----------------------------------------------------------------------
+
+    static std::string signature(const kir::Function& fn, bool definition) {
+        std::string s = std::format("{} {}(", cpp_type(fn.return_type()), function_name(fn));
+        bool first = true;
+        for (const kir::Local* param : fn.params()) {
+            if (!first) {
+                s += ", ";
+            }
+            first = false;
+            if (definition) {
+                // 引数は読み取り専用（docs/spec.md §4.5）
+                s += std::format("[[maybe_unused]] const {} {}", cpp_type(param->type()),
+                                 local_name(*param));
+            } else {
+                s += std::format("{} {}", cpp_type(param->type()), local_name(*param));
+            }
+        }
+        s += ')';
+        return s;
+    }
+
+    void function(const kir::Function& fn) {
+        if (fn.body() == nullptr) {
+            bug("関数の本体がない");
+        }
+        line_directive(fn.span());
+        line(signature(fn, true) + " {");
+        ++indent_;
+        const auto stmts = fn.body()->stmts();
+        for (const kir::Stmt* s : stmts) {
+            stmt(*s);
+        }
+        // void でない関数は、意味解析で必ず return すると確かめてある。C++ コンパイラが
+        // そう判断できない場合（「戻り値を返さずに終わりうる」という警告）に備えて、最後の文が
+        // return でなければ到達しない印を置く
+        if (!fn.return_type().is_void() &&
+            (stmts.empty() || !kir::isa<kir::ReturnStmt>(*stmts.back()))) {
+            line(std::format("{}unreachable();", kRuntime));
+        }
+        --indent_;
+        line("}");
+    }
+
+    void entry_point() {
+        const kir::Function* main = module_.find_function("main");
+        if (main == nullptr || !main->params().empty()) {
+            bug("入口の main がない（ドライバで検査していない）");
+        }
+        line("");
+        line("int main() {");
+        ++indent_;
+        if (main->return_type().is_void()) {
+            line(std::format("{}::{}();", kNamespace, function_name(*main)));
+            line("return 0;");
+        } else if (main->return_type().kind() == TypeKind::I32) {
+            line(std::format("return {}::{}();", kNamespace, function_name(*main)));
+        } else {
+            bug("main の戻り値の型が void でも i32 でもない（ドライバで検査していない）");
+        }
+        --indent_;
+        line("}");
+    }
+
+    // -----------------------------------------------------------------------
+    // 文
+    // -----------------------------------------------------------------------
+
+    void stmt(const kir::Stmt& s) {
+        switch (s.kind()) {
+            case StmtKind::Block:
+                line_directive(s.span());
+                line("{");
+                block_contents(*kir::cast<kir::BlockStmt>(&s));
+                line("}");
+                return;
+            case StmtKind::Expr: {
+                line_directive(s.span());
+                line(expr_stmt(*kir::cast<kir::ExprStmt>(&s)->expr()) + ";");
+                return;
+            }
+            case StmtKind::Let: {
+                const auto* let = kir::cast<kir::LetStmt>(&s);
+                const kir::Local& local = let->local();
+                line_directive(s.span());
+                if (let->init() != nullptr) {
+                    line(std::format("[[maybe_unused]] {} {} = {};", cpp_type(local.type()),
+                                     local_name(local), expr(*let->init())));
+                } else {
+                    // 代入する前に読まないことは意味解析で確かめてある。C++ コンパイラの
+                    // 「未初期化かもしれない」という警告を避けるため、0 で初期化しておく
+                    line(std::format("[[maybe_unused]] {} {}{{}};", cpp_type(local.type()),
+                                     local_name(local)));
+                }
+                return;
+            }
+            case StmtKind::If:
+                line_directive(s.span());
+                if_stmt(*kir::cast<kir::IfStmt>(&s), "");
+                return;
+            case StmtKind::Loop:
+                line_directive(s.span());
+                loop_stmt(*kir::cast<kir::LoopStmt>(&s));
+                return;
+            case StmtKind::Return: {
+                const auto* ret = kir::cast<kir::ReturnStmt>(&s);
+                line_directive(s.span());
+                if (ret->value() != nullptr) {
+                    line(std::format("return {};", expr(*ret->value())));
+                } else {
+                    line("return;");
+                }
+                return;
+            }
+            case StmtKind::Break:
+                line_directive(s.span());
+                line("break;");
+                return;
+            case StmtKind::Continue:
+                line_directive(s.span());
+                line("continue;");
+                return;
+        }
+        bug("知らない種類の文");
+    }
+
+    void block_contents(const kir::BlockStmt& block) {
+        ++indent_;
+        for (const kir::Stmt* s : block.stmts()) {
+            stmt(*s);
+        }
+        --indent_;
+    }
+
+    // prefix は `else ` のときに使う（`} else if (...) {` を 1 行に書くため）。
+    void if_stmt(const kir::IfStmt& s, std::string_view prefix) {
+        line(std::format("{}if ({}) {{", prefix, condition(*s.cond())));
+        block_contents(*s.then_branch());
+        const kir::BlockStmt* else_branch = s.else_branch();
+        if (else_branch == nullptr) {
+            line("}");
+            return;
+        }
+        // `else if` は、IfStmt を 1 つだけ含むブロックになっている
+        const auto stmts = else_branch->stmts();
+        if (stmts.size() == 1 && kir::isa<kir::IfStmt>(*stmts.front())) {
+            if_stmt(*kir::cast<kir::IfStmt>(stmts.front()), "} else ");
+            return;
+        }
+        line("} else {");
+        block_contents(*else_branch);
+        line("}");
+    }
+
+    void loop_stmt(const kir::LoopStmt& s) {
+        // C++ の for と同じく、continue は step へ進む
+        const std::string cond = s.cond() != nullptr ? condition(*s.cond()) : "";
+        if (s.step() != nullptr) {
+            line(std::format("for (; {}; {}) {{", cond, expr_stmt(*s.step())));
+        } else if (s.cond() != nullptr) {
+            line(std::format("while ({}) {{", cond));
+        } else {
+            line("for (;;) {");
+        }
+        block_contents(*s.body());
+        line("}");
+    }
+
+    // 値を捨てる式（式文と、ループの step）。
+    std::string expr_stmt(const kir::Expr& e) {
+        std::string text = expr(e);
+        if (needs_void_cast(e)) {
+            return std::format("static_cast<void>({})", text);
+        }
+        return text;
+    }
+
+    // if / ループの条件。外側の括弧は付けない（`if (...)` の括弧と重なるので）。
+    std::string condition(const kir::Expr& e) {
+        if (const auto* b = kir::dyn_cast<kir::BinaryExpr>(&e)) {
+            return binary(*b, false);
+        }
+        return expr(e);
+    }
+
+    // -----------------------------------------------------------------------
+    // 式
+    // -----------------------------------------------------------------------
+
+    std::string expr(const kir::Expr& e) {
+        switch (e.kind()) {
+            case ExprKind::IntConst:
+                return int_literal(*kir::cast<kir::IntConstExpr>(&e));
+            case ExprKind::BoolConst:
+                return kir::cast<kir::BoolConstExpr>(&e)->value() ? "true" : "false";
+            case ExprKind::StringConst: {
+                const std::string_view value = kir::cast<kir::StringConstExpr>(&e)->value();
+                return std::format("std::string_view{{{}, {}}}", string_literal(value),
+                                   value.size());
+            }
+            case ExprKind::LocalRef:
+                return local_name(kir::cast<kir::LocalRefExpr>(&e)->local());
+            case ExprKind::Unary:
+                return unary(*kir::cast<kir::UnaryExpr>(&e));
+            case ExprKind::Binary:
+                return binary(*kir::cast<kir::BinaryExpr>(&e));
+            case ExprKind::IncDec: {
+                const auto* inc = kir::cast<kir::IncDecExpr>(&e);
+                return std::format("{}{}_{}({})", kRuntime, inc->is_prefix() ? "pre" : "post",
+                                   inc->is_increment() ? "inc" : "dec", expr(*inc->target()));
+            }
+            case ExprKind::Assign: {
+                const auto* assign = kir::cast<kir::AssignExpr>(&e);
+                // C++17 から、代入の右辺は左辺より先に評価すると決まっている
+                return std::format("({} = {})", expr(*assign->target()), expr(*assign->value()));
+            }
+            case ExprKind::CompoundAssign:
+                return compound_assign(*kir::cast<kir::CompoundAssignExpr>(&e));
+            case ExprKind::Call:
+                return call(*kir::cast<kir::CallExpr>(&e));
+            case ExprKind::BuiltinCall:
+                return builtin_call(*kir::cast<kir::BuiltinCallExpr>(&e));
+        }
+        bug("知らない種類の式");
+    }
+
+    std::string unary(const kir::UnaryExpr& e) {
+        const std::string operand = expr(*e.operand());
+        switch (e.op()) {
+            case UnaryOp::Not:
+                return std::format("(!{})", operand);
+            case UnaryOp::Neg:
+                return std::format("{}neg({})", kRuntime, operand);
+            case UnaryOp::BitNot:
+                return std::format("{}bit_not({})", kRuntime, operand);
+        }
+        bug("知らない単項演算子");
+    }
+
+    // 左辺・右辺の文字列から、演算 op の式を作る。比較と論理演算は、parenthesize なら括弧で囲む。
+    static std::string apply(BinaryOp op, std::string_view lhs, std::string_view rhs,
+                             bool parenthesize = true) {
+        if (kir::is_comparison(op) || kir::is_logical(op)) {
+            if (!parenthesize) {
+                return std::format("{} {} {}", lhs, kir::op_spelling(op), rhs);
+            }
+            return std::format("({} {} {})", lhs, kir::op_spelling(op), rhs);
+        }
+        return std::format("{}{}({}, {})", kRuntime, runtime_function(op), lhs, rhs);
+    }
+
+    // parenthesize が false なら、比較と論理演算の外側の括弧を付けない（if などの条件に使う。
+    // `if ((a == b))` と書くと Clang が警告するため）。
+    std::string binary(const kir::BinaryExpr& e, bool parenthesize = true) {
+        const std::string lhs = expr(*e.lhs());
+        const std::string rhs = expr(*e.rhs());
+        // && / || は C++ でも左辺を先に評価する
+        if (kir::is_logical(e.op()) || !order_matters(effects_of(*e.lhs()), effects_of(*e.rhs()))) {
+            return apply(e.op(), lhs, rhs, parenthesize);
+        }
+        // 左辺を先に一時変数に入れる
+        return std::format("[&] {{ const auto lhs = {}; return {}; }}()", lhs,
+                           apply(e.op(), "lhs", rhs));
+    }
+
+    std::string compound_assign(const kir::CompoundAssignExpr& e) {
+        const std::string target = expr(*e.target());
+        const std::string value = expr(*e.value());
+        if (!order_matters(effects_of(*e.target()), effects_of(*e.value()))) {
+            return std::format("({} = {})", target, apply(e.op(), target, value));
+        }
+        // `x = x op v` の右辺の x を、v より先に読む
+        return std::format("[&] {{ const auto lhs = {}; return {} = {}; }}()", target, target,
+                           apply(e.op(), "lhs", value));
+    }
+
+    // 引数を左から右に評価するために、一時変数に入れる必要があれば true。
+    static bool args_need_sequencing(std::span<const kir::Expr* const> args) {
+        std::vector<Effects> effects;
+        effects.reserve(args.size());
+        for (const kir::Expr* arg : args) {
+            effects.push_back(effects_of(*arg));
+        }
+        const std::span<const Effects> all{effects};
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            for (const Effects& later : all.subspan(i + 1)) {
+                if (order_matters(all.subspan(i).front(), later)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    std::string call(const kir::CallExpr& e) {
+        const std::string callee = std::format("{}::{}", kNamespace, function_name(e.callee()));
+        const auto args = e.args();
+        std::vector<std::string> texts;
+        texts.reserve(args.size());
+        for (const kir::Expr* arg : args) {
+            texts.push_back(expr(*arg));
+        }
+
+        if (!args_need_sequencing(args)) {
+            std::string joined;
+            for (const std::string& text : texts) {
+                if (!joined.empty()) {
+                    joined += ", ";
+                }
+                joined += text;
+            }
+            return std::format("{}({})", callee, joined);
+        }
+
+        // 引数を左から順に一時変数に入れてから呼ぶ
+        std::string s = "[&] { ";
+        std::string call_args;
+        std::size_t i = 0;
+        for (const std::string& text : texts) {
+            s += std::format("const auto a{} = {}; ", i, text);
+            if (i > 0) {
+                call_args += ", ";
+            }
+            call_args += std::format("a{}", i);
+            ++i;
+        }
+        return s + std::format("return {}({}); }}()", callee, call_args);
+    }
+
+    std::string builtin_call(const kir::BuiltinCallExpr& e) {
+        // 組み込み関数は今は println だけだが、増えたときに漏れなく扱うため switch で書く
+        switch (e.builtin()) { // NOLINT(readability-trivial-switch)
+            case kir::Builtin::Println: {
+                if (e.args().size() != 1) {
+                    bug("println の引数が 1 つではない");
+                }
+                return std::format("{}println({})", kRuntime, expr(*e.args().front()));
+            }
+        }
+        bug("知らない組み込み関数");
+    }
+};
+
+} // namespace
+
+std::string generate_cpp(const kir::Module& module, const source::SourceManager& sources,
+                         const CppOptions& options) {
+    return Generator{module, sources, options}.run();
+}
+
+} // namespace kirsch::codegen
