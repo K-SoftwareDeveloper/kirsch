@@ -145,6 +145,23 @@ target_link_libraries(kirsch_kir
         kirsch::warnings
 )
 
+# C++ 生成: KIR から C++23 のソースを作る。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_codegen STATIC
+    codegen/cpp.cpp
+)
+add_library(kirsch::codegen ALIAS kirsch_codegen)
+target_include_directories(kirsch_codegen PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_codegen
+    PUBLIC
+        kirsch::kir
+        kirsch::source
+    PRIVATE
+        kirsch::warnings
+)
+
 add_executable(kirsch
     driver/main.cpp
 )
