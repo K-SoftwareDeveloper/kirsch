@@ -599,17 +599,12 @@ private:
         ast::BlockStmt* body = nullptr;
         if (at(TokenKind::LBrace)) {
             body = parse_block();
+        } else if (at(TokenKind::FatArrow)) {
+            body = parse_expression_body(return_type);
         } else {
             if (can_report()) {
-                if (at(TokenKind::FatArrow)) {
-                    report(Diagnostic::error(Code::UnsupportedSyntax,
-                                             "`=>` による関数の短い書き方にはまだ対応していない")
-                               .primary(peek().span)
-                               .help("本体を `{ return 式; }` と書く"));
-                } else {
-                    report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
-                               .primary(peek().span, "ここに関数の本体 `{ ... }` が必要"));
-                }
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
+                           .primary(peek().span, "ここに関数の本体 `{ ... }` が必要"));
             }
             // 本体は空とみなし、次の宣言まで読み飛ばす
             body = arena_.make<ast::BlockStmt>(after_prev(), std::span<ast::Stmt*>{});
@@ -621,6 +616,24 @@ private:
         }
         return arena_.make<ast::FunctionDecl>(span_from(begin), return_type, name,
                                               arena_.copy(params), body, modifiers);
+    }
+
+    // `=> 式;` の本体。`{ return 式; }`（戻り値の型が void なら `{ 式; }`）として表す。
+    ast::BlockStmt* parse_expression_body(const ast::TypeExpr* return_type) {
+        const std::uint32_t begin = advance().span.begin; // `=>`
+        const std::uint32_t expr_begin = peek().span.begin;
+        ast::Expr* e = parse_expr();
+        expect_semicolon();
+        const auto* named = ast::dyn_cast<ast::NamedTypeExpr>(return_type);
+        const bool is_void = named != nullptr && named->name().name == "void";
+        ast::Stmt* stmt = nullptr;
+        if (is_void) {
+            stmt = arena_.make<ast::ExprStmt>(span_from(expr_begin), e);
+        } else {
+            stmt = arena_.make<ast::ReturnStmt>(span_from(expr_begin), e);
+        }
+        const std::vector<ast::Stmt*> stmts{stmt};
+        return arena_.make<ast::BlockStmt>(span_from(begin), arena_.copy(stmts));
     }
 
     // `struct 名前 { メンバ... }`。最後の `;` は省略できる。
@@ -767,7 +780,16 @@ private:
         }
         if (at(TokenKind::Identifier)) {
             const ast::Identifier name = identifier(advance());
-            return {.type = type, .name = name, .span = span_from(begin)};
+            ast::Expr* default_value = nullptr;
+            if (eat(TokenKind::Equal)) {
+                default_value = parse_expr();
+            }
+            return {
+                .type = type,
+                .name = name,
+                .default_value = default_value,
+                .span = span_from(begin),
+            };
         }
         if (can_report()) {
             report(Diagnostic::error(Code::ExpectedToken, expected_message("引数の名前"))
@@ -1154,15 +1176,28 @@ private:
         const Span open = advance().span;
         const bool saved = std::exchange(allow_struct_literal_, true);
         std::vector<ast::Expr*> args;
+        std::vector<ast::Identifier> names;
+        bool has_names = false;
         if (!at(TokenKind::RParen)) {
             do {
+                // `名前: 値` は名前付き引数
+                ast::Identifier name{.name = {}, .span = peek().span};
+                if (at(TokenKind::Identifier) && peek(1).is(TokenKind::Colon)) {
+                    name = identifier(advance());
+                    advance(); // `:`
+                    has_names = true;
+                }
+                names.push_back(name);
                 args.push_back(parse_expr());
             } while (eat(TokenKind::Comma));
         }
         allow_struct_literal_ = saved;
         expect_closing(TokenKind::RParen, open);
+        if (!has_names) {
+            names.clear();
+        }
         return arena_.make<ast::CallExpr>(span_from(callee->span().begin), callee,
-                                          arena_.copy(args));
+                                          arena_.copy(args), arena_.copy(names));
     }
 
     // Parser は parse_file() の間だけ使う短命なオブジェクトで、コピーも代入もしない

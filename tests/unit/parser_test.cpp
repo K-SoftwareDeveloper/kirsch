@@ -503,12 +503,6 @@ TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
         auto p = parse("void f() { auto y = 2; z; }");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
     }
-    SECTION("`=>` の関数") {
-        auto p = parse("int sq(int x) => x * x;\n"
-                       "void main() {}\n");
-        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
-        REQUIRE(p->file.decls.size() == 2);
-    }
     SECTION("ref 引数") {
         auto p = parse("void f(ref int x) {}");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
@@ -669,4 +663,18 @@ TEST_CASE("struct の宣言のエラーから回復する", "[parser][struct]") 
     CHECK(p->codes() == std::vector{Code::ExpectedToken});
     REQUIRE(p->file.decls.size() == 2);
     CHECK(ast::cast<ast::FunctionDecl>(nth(p->file.decls, 1))->name().name == "main");
+}
+
+TEST_CASE("`=>` の本体、デフォルト引数、名前付き引数", "[parser][function]") {
+    auto p = parse_ok("int sq(int x) => x * x;\n"
+                      "void f(int a, int b = 2) => g(a, c: b);\n");
+    REQUIRE(p->file.decls.size() == 2);
+    CHECK(p->dump() == "(file\n"
+                       "  (fn int sq ((int x))\n"
+                       "    (block\n"
+                       "      (return (* x x))))\n"
+                       "  (fn void f ((int a) (int b = 2))\n"
+                       "    (block\n"
+                       "      (expr (call g a c: b)))))");
+    CHECK(expr("f(a, b: c == d)") == "(call f a b: (== c d))");
 }

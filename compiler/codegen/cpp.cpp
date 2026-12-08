@@ -358,6 +358,10 @@ std::string function_name(const kir::Function& fn) {
     if (const std::optional<ast::OverloadableOp> op = fn.op()) {
         return std::string{operator_name(*op, fn.params().empty())};
     }
+    if (fn.overload_index() > 0) {
+        // `f_名前` と重ならないように、通し番号は `f` の直後に置く
+        return std::format("f{}_{}", fn.overload_index(), fn.name());
+    }
     return std::format("f_{}", fn.name());
 }
 
@@ -873,39 +877,57 @@ private:
         return false;
     }
 
-    std::string call(const kir::CallExpr& e) {
-        const std::string callee = std::format("{}::{}", kNamespace, function_name(e.callee()));
-        const auto args = e.args();
+    static std::string join(const std::vector<std::string>& items) {
+        std::string joined;
+        for (const std::string& item : items) {
+            if (!joined.empty()) {
+                joined += ", ";
+            }
+            joined += item;
+        }
+        return joined;
+    }
+
+    // 引数を評価する順（order が空なら左から）に一時変数 `a<引数の位置>` に入れる文と、
+    // 呼び出しに渡す引数の並び。
+    std::pair<std::string, std::string> sequenced_args(std::span<const kir::Expr* const> args,
+                                                       std::span<const std::uint32_t> order) {
+        std::vector<std::uint32_t> indices(order.begin(), order.end());
+        if (indices.empty()) {
+            for (std::uint32_t i = 0; i < args.size(); ++i) {
+                indices.push_back(i);
+            }
+        }
+        std::string prelude;
+        for (const std::uint32_t i : indices) {
+            prelude += std::format("const auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
+        }
+        std::vector<std::string> names;
+        names.reserve(args.size());
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            names.push_back(std::format("a{}", i));
+        }
+        return {prelude, join(names)};
+    }
+
+    std::string plain_args(std::span<const kir::Expr* const> args) {
         std::vector<std::string> texts;
         texts.reserve(args.size());
         for (const kir::Expr* arg : args) {
             texts.push_back(expr(*arg));
         }
+        return join(texts);
+    }
 
+    std::string call(const kir::CallExpr& e) {
+        const std::string callee = std::format("{}::{}", kNamespace, function_name(e.callee()));
+        const auto args = e.args();
         if (!args_need_sequencing(args)) {
-            std::string joined;
-            for (const std::string& text : texts) {
-                if (!joined.empty()) {
-                    joined += ", ";
-                }
-                joined += text;
-            }
-            return std::format("{}({})", callee, joined);
+            return std::format("{}({})", callee, plain_args(args));
         }
-
-        // 引数を左から順に一時変数に入れてから呼ぶ
-        std::string s = "[&] { ";
-        std::string call_args;
-        std::size_t i = 0;
-        for (const std::string& text : texts) {
-            s += std::format("const auto a{} = {}; ", i, text);
-            if (i > 0) {
-                call_args += ", ";
-            }
-            call_args += std::format("a{}", i);
-            ++i;
-        }
-        return s + std::format("return {}({}); }}()", callee, call_args);
+        // 引数を順に一時変数に入れてから呼ぶ
+        const auto [prelude, names] = sequenced_args(args, e.order());
+        return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
     }
 
     // `.` の左に置く式。後置の式として読めないものは括弧で囲む。
@@ -927,29 +949,15 @@ private:
     std::string method_call(const kir::MethodCallExpr& e) {
         const kir::Function& method = e.method();
         const auto args = e.args();
-        std::vector<std::string> texts;
-        texts.reserve(args.size());
-        for (const kir::Expr* arg : args) {
-            texts.push_back(expr(*arg));
-        }
-        const auto join = [](const std::vector<std::string>& items) {
-            std::string joined;
-            for (const std::string& item : items) {
-                if (!joined.empty()) {
-                    joined += ", ";
-                }
-                joined += item;
-            }
-            return joined;
-        };
 
         if (e.object() == nullptr) {
             const std::string callee =
                 std::format("{}::{}", cpp_type(method.owner()->type()), function_name(method));
             if (!args_need_sequencing(args)) {
-                return std::format("{}({})", callee, join(texts));
+                return std::format("{}({})", callee, plain_args(args));
             }
-            return sequenced_call(callee, texts);
+            const auto [prelude, names] = sequenced_args(args, e.order());
+            return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
         }
 
         bool sequence = args_need_sequencing(args);
@@ -959,35 +967,12 @@ private:
         }
         if (!sequence) {
             return std::format("{}.{}({})", object(*e.object()), function_name(method),
-                               join(texts));
+                               plain_args(args));
         }
         // 呼ぶ値、引数の順に評価する。呼ぶ値が変数なら、参照で受けて書き換えられるようにする
-        std::string s = std::format("[&] {{ auto&& self = {}; ", expr(*e.object()));
-        std::vector<std::string> names;
-        std::size_t i = 0;
-        for (const std::string& text : texts) {
-            s += std::format("const auto a{} = {}; ", i, text);
-            names.push_back(std::format("a{}", i));
-            ++i;
-        }
-        return s + std::format("return self.{}({}); }}()", function_name(method), join(names));
-    }
-
-    // 引数を左から順に一時変数に入れてから callee を呼ぶ。
-    static std::string sequenced_call(std::string_view callee,
-                                      const std::vector<std::string>& texts) {
-        std::string s = "[&] { ";
-        std::string call_args;
-        std::size_t i = 0;
-        for (const std::string& text : texts) {
-            s += std::format("const auto a{} = {}; ", i, text);
-            if (i > 0) {
-                call_args += ", ";
-            }
-            call_args += std::format("a{}", i);
-            ++i;
-        }
-        return s + std::format("return {}({}); }}()", callee, call_args);
+        const auto [prelude, names] = sequenced_args(args, e.order());
+        return std::format("[&] {{ auto&& self = {}; {}return self.{}({}); }}()", expr(*e.object()),
+                           prelude, function_name(method), names);
     }
 
     // struct のリテラル。C++ の指示付き初期化子はフィールドの宣言順に書く必要がある。値を書かれた

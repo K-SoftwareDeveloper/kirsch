@@ -268,6 +268,26 @@ constexpr std::array kCodes{
         .id = "E0328",
         .summary = "演算子オーバーロードの宣言が正しくない",
     },
+    CodeInfo{
+        .code = Code::InvalidDefaultParam,
+        .id = "E0329",
+        .summary = "デフォルト引数の書き方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidNamedArgument,
+        .id = "E0330",
+        .summary = "名前付き引数の使い方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::NoMatchingOverload,
+        .id = "E0331",
+        .summary = "引数に合うオーバーロードがない",
+    },
+    CodeInfo{
+        .code = Code::AmbiguousCall,
+        .id = "E0332",
+        .summary = "どのオーバーロードを呼ぶか決められない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

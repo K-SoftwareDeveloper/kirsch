@@ -73,6 +73,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -164,6 +165,10 @@ public:
     // 同じ名前の関数がすでにあったため、名前で呼べない関数なら true（本体の検査はしてある）。
     [[nodiscard]] bool is_duplicate() const { return is_duplicate_; }
 
+    // 同じ名前でオーバーロードした関数の中での通し番号（宣言した順に 0 から）。
+    // オーバーロードしていなければ 0。
+    [[nodiscard]] std::uint32_t overload_index() const { return overload_index_; }
+
 private:
     friend class Analyzer;
 
@@ -173,6 +178,7 @@ private:
     std::vector<const Variable*> params_;
     std::vector<const Variable*> variables_;
     bool is_duplicate_ = false;
+    std::uint32_t overload_index_ = 0;
 };
 
 // struct のフィールド（static フィールドも含む）。
@@ -312,9 +318,15 @@ public:
     [[nodiscard]] const std::vector<const Field*>*
     literal_fields_of(const ast::StructLiteralExpr& expr) const;
 
+    // 関数・メソッドの呼び出しで、引数ごとに渡した値（CallExpr::args() の位置）。
+    // std::nullopt ならデフォルト引数を使う。関数・メソッドの呼び出しでなければ空。
+    [[nodiscard]] std::span<const std::optional<std::uint32_t>>
+    call_args_of(const ast::CallExpr& expr) const;
+
 private:
     friend class Analyzer;
 
+    std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
     std::vector<std::unique_ptr<Function>> functions_;
     std::vector<std::unique_ptr<Variable>> variables_;
     std::unordered_map<std::string_view, const Function*> functions_by_name_;

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -238,10 +239,11 @@ public:
                 const auto& c = *cast<CallExpr>(&e);
                 open("call", e);
                 out_ += ' ';
-                out_ += c.callee().name();
+                function_ref(c.callee());
                 for (const Expr* arg : c.args()) {
                     operand(*arg);
                 }
+                order(c.order());
                 out_ += ')';
                 return;
             }
@@ -284,13 +286,14 @@ public:
                     out_ += c.method().owner()->name();
                     out_ += '.';
                 }
-                out_ += c.method().name();
+                function_ref(c.method());
                 if (c.object() != nullptr) {
                     operand(*c.object());
                 }
                 for (const Expr* arg : c.args()) {
                     operand(*arg);
                 }
+                order(c.order());
                 out_ += ')';
                 return;
             }
@@ -341,6 +344,26 @@ private:
         out_ += '(';
         out_ += op;
         typed_suffix(e);
+    }
+
+    // 呼ぶ関数の名前。オーバーロードした関数は `f#1` のように通し番号を付ける。
+    void function_ref(const Function& fn) {
+        out_ += fn.name();
+        if (fn.overload_index() > 0) {
+            out_ += std::format("#{}", fn.overload_index());
+        }
+    }
+
+    // 引数を評価する順（左から順でなければ）。
+    void order(std::span<const std::uint32_t> order) {
+        if (order.empty()) {
+            return;
+        }
+        out_ += " (order";
+        for (const std::uint32_t i : order) {
+            out_ += std::format(" {}", i);
+        }
+        out_ += ')';
     }
 
     // 空白を 1 つ置いて式を書く。
