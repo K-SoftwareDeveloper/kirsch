@@ -1011,3 +1011,25 @@ TEST_CASE("List の型を決められないときと書き換えのエラー", "
     CHECK(codes("struct P { int x = 0; } void main() { List<P> ps = [P{}]; bool b = "
                 "ps.contains(P{}); }") == Codes{Code::InvalidOperandType});
 }
+
+TEST_CASE("範囲 for と auto", "[sema][for-in]") {
+    CHECK(codes_in_main("int s = 0; for (int i in 0..3) { s += i; }") == Codes{});
+    CHECK(codes_in_main("i64 s = 0; for (i64 i in 0..3) { s += i; }") == Codes{});
+    CHECK(codes_in_main("u8 a = 1; for (auto i in a..10) { u8 b = i; }") == Codes{});
+    CHECK(codes_in_main("for (auto s in \"a b\".split(\" \")) { string t = s; }") == Codes{});
+    CHECK(codes_in_main("for (int i in 0..3) { i = 1; }") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("for (i64 i in 0..3) {}") == Codes{});
+    CHECK(codes_in_main("i32 a = 0; i64 b = 3; for (auto i in a..b) {}") ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("for (auto i in 0.0..1.0) {}") ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    CHECK(codes_in_main("for (auto x in 5) {}") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("List<int> xs = [1]; for (i64 x in xs) {}") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("for (int i in 0..3) {} int j = i;") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("for (auto i in 0..3) { break; continue; }") == Codes{});
+    CHECK(codes_in_main("auto x = 1; i32 y = x; auto f = 1.5; f64 g = f;") == Codes{});
+    CHECK(codes_in_main("auto x;") == Codes{Code::CannotInferType});
+    CHECK(codes_in_main("auto xs = [];") == Codes{Code::CannotInferType});
+    CHECK(codes("void g() {} void main() { auto x = g(); }") == Codes{Code::InvalidVoidType});
+    CHECK(codes("void f(auto x) {} void main() {}") == Codes{Code::CannotInferType});
+}

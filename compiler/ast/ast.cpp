@@ -26,6 +26,8 @@ static_assert(std::is_trivially_destructible_v<VarDeclStmt>);
 static_assert(std::is_trivially_destructible_v<IfStmt>);
 static_assert(std::is_trivially_destructible_v<WhileStmt>);
 static_assert(std::is_trivially_destructible_v<ForStmt>);
+static_assert(std::is_trivially_destructible_v<ForInStmt>);
+static_assert(std::is_trivially_destructible_v<AutoTypeExpr>);
 static_assert(std::is_trivially_destructible_v<ReturnStmt>);
 static_assert(std::is_trivially_destructible_v<BreakStmt>);
 static_assert(std::is_trivially_destructible_v<ContinueStmt>);

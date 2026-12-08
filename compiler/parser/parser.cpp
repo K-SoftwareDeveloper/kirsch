@@ -203,7 +203,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
-        case TokenKind::KwAuto:
         case TokenKind::KwClass:
         case TokenKind::KwDefer:
         case TokenKind::KwEnum:
@@ -385,7 +384,7 @@ private:
 
     // `型 名前` の並び（変数の宣言の始まり）。`a < b > c` のような式も宣言とみなす。
     [[nodiscard]] bool looks_like_var_decl() const {
-        if (at(TokenKind::KwConst)) {
+        if (at(TokenKind::KwConst) || at(TokenKind::KwAuto)) {
             return true;
         }
         const std::optional<std::size_t> n = type_length_at(0);
@@ -857,6 +856,9 @@ private:
     // -----------------------------------------------------------------------
 
     ast::TypeExpr* parse_type() {
+        if (at(TokenKind::KwAuto)) {
+            return arena_.make<ast::AutoTypeExpr>(advance().span);
+        }
         if (at(TokenKind::Identifier)) {
             const ast::Identifier name = identifier(advance());
             if (!at(TokenKind::Less)) {
@@ -1038,6 +1040,10 @@ private:
                        .help("`for` の後ろは `(初期化; 条件; 更新)` と書く"));
         }
 
+        if (looks_like_for_in()) {
+            return parse_for_in(kw, open, has_paren);
+        }
+
         // 途中でエラーになったら ok を false にし、残りは `)` まで読み飛ばす
         bool ok = true;
         ast::Stmt* init = nullptr;
@@ -1067,6 +1073,31 @@ private:
 
         ast::Stmt* body = parse_stmt();
         return arena_.make<ast::ForStmt>(span_from(kw.span.begin), init, cond, step, body);
+    }
+
+    // `型 名前 in` / `auto 名前 in` の並び（範囲 for の始まり）。
+    [[nodiscard]] bool looks_like_for_in() const {
+        std::optional<std::size_t> n =
+            at(TokenKind::KwAuto) ? std::optional<std::size_t>{1} : type_length_at(0);
+        return n && peek(*n).is(TokenKind::Identifier) && peek(*n + 1).is(TokenKind::KwIn);
+    }
+
+    // `for (型 名前 in 式) 文` / `for (型 名前 in 始まり..終わり) 文`（`for (` は読んだ後）。
+    ast::Stmt* parse_for_in(const Token& kw, Span open, bool has_paren) {
+        ast::TypeExpr* type = parse_type();
+        const ast::Identifier name = identifier(advance());
+        advance(); // `in`
+        ast::Expr* iterable = parse_expr();
+        ast::Expr* range_end = nullptr;
+        if (eat(TokenKind::DotDot)) {
+            range_end = parse_expr();
+        }
+        if (has_paren) {
+            expect_closing(TokenKind::RParen, open, /*stop_at_semicolon=*/false);
+        }
+        ast::Stmt* body = parse_stmt();
+        return arena_.make<ast::ForInStmt>(span_from(kw.span.begin), type, name, iterable,
+                                           range_end, body);
     }
 
     // `return;` / `return value;`
