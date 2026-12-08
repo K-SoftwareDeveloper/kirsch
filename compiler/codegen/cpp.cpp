@@ -441,6 +441,31 @@ std::string local_name(const kir::Local& local) {
     return std::format("v{}_{}", local.index(), local.name());
 }
 
+// stmt の中に defer があれば true。
+bool contains_defer(const kir::Stmt& stmt) {
+    switch (stmt.kind()) {
+        case StmtKind::Block:
+            return std::ranges::any_of(kir::cast<kir::BlockStmt>(&stmt)->stmts(),
+                                       [](const kir::Stmt* s) { return contains_defer(*s); });
+        case StmtKind::If: {
+            const auto* s = kir::cast<kir::IfStmt>(&stmt);
+            return contains_defer(*s->then_branch()) ||
+                   (s->else_branch() != nullptr && contains_defer(*s->else_branch()));
+        }
+        case StmtKind::Loop:
+            return contains_defer(*kir::cast<kir::LoopStmt>(&stmt)->body());
+        case StmtKind::Defer:
+            return true;
+        case StmtKind::Expr:
+        case StmtKind::Let:
+        case StmtKind::Return:
+        case StmtKind::Break:
+        case StmtKind::Continue:
+            return false;
+    }
+    return false;
+}
+
 // 文として書くとき、値を捨てることを明示しないと C++ コンパイラが「値を使っていない」と
 // 警告する式なら true。
 bool needs_void_cast(const kir::Expr& expr) {
@@ -531,6 +556,9 @@ private:
 
     std::string out_;
     int indent_ = 0;
+    // 今の関数の defer の数（C++ の変数名に使う）と、関数が defer を含むか。
+    int defer_count_ = 0;
+    bool has_defer_ = false;
 
     // -----------------------------------------------------------------------
     // 出力
@@ -617,6 +645,8 @@ private:
         line_directive(fn.span());
         line(signature(fn, true) + (fn.is_const() ? " const {" : " {"));
         ++indent_;
+        defer_count_ = 0;
+        has_defer_ = contains_defer(*fn.body());
         const auto stmts = fn.body()->stmts();
         for (const kir::Stmt* s : stmts) {
             stmt(*s);
@@ -696,7 +726,14 @@ private:
             case StmtKind::Return: {
                 const auto* ret = kir::cast<kir::ReturnStmt>(&s);
                 line_directive(s.span());
-                if (ret->value() != nullptr) {
+                if (ret->value() != nullptr && has_defer_ &&
+                    kir::isa<kir::LocalRefExpr>(*ret->value())) {
+                    // defer の本体は戻り値を作った後に実行する。ローカル変数をそのまま返すと
+                    // C++ コンパイラが戻り値とその変数を同じ場所に置き（NRVO）、defer での変更が
+                    // 戻り値に見えることがあるので、コピーを返す
+                    line(std::format("return static_cast<{}>({});", cpp_type(ret->value()->type()),
+                                     expr(*ret->value())));
+                } else if (ret->value() != nullptr) {
                     line(std::format("return {};", expr(*ret->value())));
                 } else {
                     line("return;");
@@ -710,6 +747,13 @@ private:
             case StmtKind::Continue:
                 line_directive(s.span());
                 line("continue;");
+                return;
+            case StmtKind::Defer:
+                // スコープを抜けるときにデストラクタが本体を実行する（後に作ったものから壊れる）
+                line_directive(s.span());
+                line(std::format("const {}Defer defer{}{{[&] {{", kRuntime, defer_count_++));
+                block_contents(*kir::cast<kir::DeferStmt>(&s)->body());
+                line("}};");
                 return;
         }
         bug("知らない種類の文");

@@ -638,6 +638,7 @@ enum class StmtKind : std::uint8_t {
     Return,
     Break,
     Continue,
+    Defer,
 };
 
 class Stmt {
@@ -763,6 +764,20 @@ public:
 
 private:
     Expr* value_;
+};
+
+// 囲むブロックを抜けるときに body を実行する（同じブロックの defer は、後に書いたものから
+// 実行する）。body から外へ抜ける return / break / continue はない。
+class DeferStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Defer;
+
+    DeferStmt(source::Span span, BlockStmt* body) : Stmt(kKind, span), body_(body) {}
+
+    [[nodiscard]] BlockStmt* body() const { return body_; }
+
+private:
+    BlockStmt* body_;
 };
 
 // 一番内側のループを抜ける。

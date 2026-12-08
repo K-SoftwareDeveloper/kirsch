@@ -297,6 +297,9 @@ private:
                 return make<BreakStmt>(stmt.span());
             case ast::StmtKind::Continue:
                 return make<ContinueStmt>(stmt.span());
+            case ast::StmtKind::Defer:
+                return make<DeferStmt>(stmt.span(),
+                                       lower_as_block(ast::cast<ast::DeferStmt>(&stmt)->body()));
         }
         std::abort();
     }

@@ -160,6 +160,11 @@ public:
             case StmtKind::Continue:
                 out_ += "(continue)";
                 return;
+            case StmtKind::Defer:
+                out_ += "(defer";
+                child_stmt(cast<DeferStmt>(&s)->body());
+                out_ += ')';
+                return;
         }
         std::abort();
     }

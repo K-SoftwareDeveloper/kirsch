@@ -1082,3 +1082,20 @@ TEST_CASE("T? の引数とオーバーロード", "[sema][optional]") {
           Codes{Code::TypeMismatch});
     CHECK(codes("int? f() => 1; int? g() => null; void main() {}") == Codes{});
 }
+
+TEST_CASE("defer", "[sema][defer]") {
+    CHECK(codes_in_main("int x = 0; defer x = 1; defer { x += 2; }") == Codes{});
+    CHECK(codes_in_main("defer { for (auto i in 0..3) { if (i == 1) { break; } continue; } }") ==
+          Codes{});
+    CHECK(codes_in_main("defer return;") == Codes{Code::InvalidDefer});
+    CHECK(codes_in_main("while (true) { defer break; }") == Codes{Code::InvalidDefer});
+    CHECK(codes_in_main("while (true) { defer { continue; } break; }") ==
+          Codes{Code::InvalidDefer});
+    CHECK(codes_in_main("defer int x = 1;") == Codes{Code::InvalidDefer});
+    CHECK(codes_in_main("defer if (true) {}") == Codes{Code::InvalidDefer});
+    CHECK(codes_in_main("int x; defer x = 1; int y = x;") == Codes{Code::UninitializedVariable});
+    CHECK(codes_in_main("defer { int z = 1; } int w = z;") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("const int c = 1; defer c = 2;") == Codes{Code::AssignToReadOnly});
+    // defer は return の代わりにならない
+    CHECK(codes("int f() { defer { } } void main() {}") == Codes{Code::MissingReturn});
+}

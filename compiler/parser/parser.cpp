@@ -211,7 +211,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
         case TokenKind::KwClass:
-        case TokenKind::KwDefer:
         case TokenKind::KwEnum:
         case TokenKind::KwEscaping:
         case TokenKind::KwExtern:
@@ -528,6 +527,7 @@ private:
                     case TokenKind::KwIf:
                     case TokenKind::KwWhile:
                     case TokenKind::KwFor:
+                    case TokenKind::KwDefer:
                     case TokenKind::KwReturn:
                     case TokenKind::KwBreak:
                     case TokenKind::KwContinue:
@@ -945,6 +945,11 @@ private:
                 return parse_for();
             case TokenKind::KwReturn:
                 return parse_return();
+            case TokenKind::KwDefer: {
+                const Token& kw = advance();
+                ast::Stmt* body = parse_stmt();
+                return arena_.make<ast::DeferStmt>(span_from(kw.span.begin), body);
+            }
             case TokenKind::KwBreak:
             case TokenKind::KwContinue:
                 return parse_jump();

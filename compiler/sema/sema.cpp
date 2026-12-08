@@ -373,6 +373,8 @@ private:
     Function* function_ = nullptr;
     FlowState flow_;
     std::vector<Loop> loops_;
+    // 検査している defer の本体の深さ（0 なら defer の外）。
+    int defer_depth_ = 0;
     // 未初期化のエラーを報告済みの変数（同じ変数について何度も報告しない）。
     std::vector<const Variable*> reported_uninitialized_;
     // オーバーロードした関数・メソッド。最初に宣言したもの → 同じ名前のすべて（宣言順）。
@@ -910,6 +912,9 @@ private:
             case ast::StmtKind::Continue:
                 check_jump(*stmt);
                 return;
+            case ast::StmtKind::Defer:
+                check_defer(*ast::cast<ast::DeferStmt>(stmt));
+                return;
         }
     }
 
@@ -1202,7 +1207,43 @@ private:
         scopes_.pop_back();
     }
 
+    // `defer body`。body はスコープを抜けるときに実行するので、ここでの代入は後の文から見て
+    // 済んだことにしない。body の中で使う変数は、defer を書いた時点で値が入っていること。
+    // body から外へ抜ける return / break / continue は書けない。
+    void check_defer(const ast::DeferStmt& stmt) {
+        const ast::Stmt* body = stmt.body();
+        // return / break / continue は、それぞれの検査で「defer の中では使えない」と報告する
+        const bool is_jump = body != nullptr &&
+                             (ast::isa<ast::ReturnStmt>(*body) || ast::isa<ast::BreakStmt>(*body) ||
+                              ast::isa<ast::ContinueStmt>(*body));
+        if (body != nullptr && !is_jump && !ast::isa<ast::ExprStmt>(*body) &&
+            !ast::isa<ast::BlockStmt>(*body)) {
+            report(Diagnostic::error(Code::InvalidDefer, "`defer` の後ろには式文かブロックを書く")
+                       .primary(body->span())
+                       .help("いくつかの文を実行するなら `defer { ... }` と書く"));
+            return;
+        }
+        const FlowState saved_flow = flow_;
+        std::vector<Loop> saved_loops = std::exchange(loops_, {});
+        ++defer_depth_;
+        scopes_.emplace_back();
+        check_stmt(body);
+        scopes_.pop_back();
+        --defer_depth_;
+        loops_ = std::move(saved_loops);
+        flow_ = saved_flow;
+    }
+
     void check_return(const ast::ReturnStmt& stmt) {
+        if (defer_depth_ > 0) {
+            report(Diagnostic::error(Code::InvalidDefer, "`defer` の中では `return` を使えない")
+                       .primary(stmt.span())
+                       .note("defer の本体は、スコープを抜ける途中で実行する"));
+            if (stmt.value() != nullptr) {
+                check_expr(stmt.value(), std::nullopt);
+            }
+            return;
+        }
         const Type ret = function_->return_type_;
         const ast::TypeExpr* ret_expr = function_->decl().return_type();
         if (stmt.value() == nullptr) {
@@ -1226,6 +1267,14 @@ private:
 
     void check_jump(const ast::Stmt& stmt) {
         const bool is_break = stmt.kind() == ast::StmtKind::Break;
+        if (loops_.empty() && defer_depth_ > 0) {
+            report(Diagnostic::error(Code::InvalidDefer,
+                                     std::format("`defer` の中から外のループへ `{}` できない",
+                                                 is_break ? "break" : "continue"))
+                       .primary(stmt.span())
+                       .note("defer の本体は、スコープを抜ける途中で実行する"));
+            return;
+        }
         if (loops_.empty()) {
             report(Diagnostic::error(Code::JumpOutsideLoop,
                                      std::format("`{}` はループの中でしか使えない",
