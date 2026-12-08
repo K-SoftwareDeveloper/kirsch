@@ -141,6 +141,7 @@ enum class ExprKind : std::uint8_t {
     Member,
     This,
     StructLiteral,
+    Ref,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -447,6 +448,19 @@ struct FieldInit {
     Expr* value = nullptr;
 };
 
+// ref 引数に渡す値 `ref x`。構文上は呼び出しの引数にだけ現れる。
+class RefExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Ref;
+
+    RefExpr(source::Span span, Expr* inner) : Expr(kKind, span), inner_(inner) {}
+
+    [[nodiscard]] Expr* inner() const { return inner_; }
+
+private:
+    Expr* inner_;
+};
+
 // struct のリテラル `Vec2{3.0, 4.0}` / `Vec2{y: 1.0}`。
 class StructLiteralExpr final : public Expr {
 public:
@@ -677,6 +691,8 @@ struct Param {
     Identifier name;
     // デフォルト引数 `int port = 80` の値。なければ nullptr。
     Expr* default_value = nullptr;
+    // `ref int x`（呼び出し元の変数を書き換える引数）なら true。
+    bool is_ref = false;
     // 型から名前まで（デフォルト引数があればその値まで）の範囲。
     source::Span span;
 };

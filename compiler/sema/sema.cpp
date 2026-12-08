@@ -497,6 +497,10 @@ private:
                 report(Diagnostic::error(Code::InvalidDefaultParam,
                                          "演算子オーバーロードの引数にデフォルト引数は付けられない")
                            .primary(param.default_value->span()));
+            } else if (param.is_ref) {
+                report(Diagnostic::error(Code::InvalidDefaultParam,
+                                         "ref 引数にデフォルト引数は付けられない")
+                           .primary(param.default_value->span()));
             }
             flow_ = FlowState{};
             const Type value = check_expr(param.default_value, type);
@@ -516,7 +520,9 @@ private:
                            .primary(param.type->span()));
                 type = TypeKind::Error;
             }
-            fn.params_.push_back(&new_variable(Variable::Kind::Param, param.name, type));
+            Variable& var = new_variable(Variable::Kind::Param, param.name, type);
+            var.is_ref_ = param.is_ref;
+            fn.params_.push_back(&var);
         }
         function_ = nullptr;
     }
@@ -606,6 +612,13 @@ private:
     // 演算子オーバーロードの形を検査する。
     void check_operator_decl(const Function& method, ast::OverloadableOp op) {
         const ast::FunctionDecl& decl = method.decl();
+        for (const ast::Param& param : decl.params()) {
+            if (param.is_ref) {
+                report(Diagnostic::error(Code::InvalidOperatorDecl,
+                                         "演算子オーバーロードの引数は ref にできない")
+                           .primary(param.span));
+            }
+        }
         const std::size_t arity = method.params().size();
         const auto bad = [&](std::string message, std::string label) {
             report(Diagnostic::error(Code::InvalidOperatorDecl, std::move(message))
@@ -1004,6 +1017,16 @@ private:
                 return check_this(*ast::cast<ast::ThisExpr>(expr));
             case ast::ExprKind::StructLiteral:
                 return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr));
+            case ast::ExprKind::Ref: {
+                // ref 引数でないところの `ref x`（ref 引数に渡すものは check_arg で調べる）
+                const auto* ref = ast::cast<ast::RefExpr>(expr);
+                report(Diagnostic::error(Code::InvalidRefArgument,
+                                         "`ref` を付けられるのは ref 引数に渡す値だけ")
+                           .primary(ref->span(), "この引数は ref 引数ではない")
+                           .help("`ref` を外す"));
+                check_expr(ref->inner(), std::nullopt);
+                return record(expr, TypeKind::Error);
+            }
             case ast::ExprKind::Error:
                 return record(expr, TypeKind::Error);
         }
@@ -1378,7 +1401,7 @@ private:
                         .declared = (*var)->name().span,
                     };
                 }
-                if ((*var)->is_param()) {
+                if ((*var)->is_param() && !(*var)->is_ref()) {
                     return ReadOnly{
                         .span = name->span(),
                         .what = std::format("引数 `{}`", (*var)->name().name),
@@ -1963,8 +1986,70 @@ private:
     // 引数を、期待される型なしで調べる（呼び出す関数がわからないとき）。
     void check_args_without_types(const ast::CallExpr& expr) {
         for (const ast::Expr* arg : expr.args()) {
-            check_expr(arg, std::nullopt);
+            check_arg_without_type(arg);
         }
+    }
+
+    // 引数を、期待される型なしで調べる。`ref x` なら x を調べる。
+    void check_arg_without_type(const ast::Expr* arg) {
+        if (const auto* ref = ast::dyn_cast<ast::RefExpr>(arg)) {
+            record(ref, check_expr(ref->inner(), std::nullopt));
+            return;
+        }
+        check_expr(arg, std::nullopt);
+    }
+
+    // `ref x` の x を調べる。書き換えられる変数かフィールドでなければ報告する。
+    // 型（調べられなければ TypeKind::Error）を返す。
+    Type check_ref_inner(const ast::RefExpr& ref) {
+        const ast::Expr* inner = strip_parens(ref.inner());
+        if (!ast::isa<ast::NameExpr>(*inner) && !ast::isa<ast::MemberExpr>(*inner)) {
+            const Type type = check_expr(ref.inner(), std::nullopt);
+            if (!type.is_error()) {
+                report(Diagnostic::error(Code::InvalidRefArgument,
+                                         "ref で渡せるのは変数とフィールドだけ")
+                           .primary(ref.inner()->span(), "変数でもフィールドでもない")
+                           .note("ref 引数は呼び出し元の変数を書き換える"));
+            }
+            return record(&ref, TypeKind::Error);
+        }
+        const std::optional<Place> place = check_place(ref.inner(), true);
+        return record(&ref, place ? place->type : Type{TypeKind::Error});
+    }
+
+    // 引数 1 つを、param に渡す値として調べる。
+    void check_arg(const ast::Expr* arg, const Variable& param, const ast::Param& decl) {
+        const auto* ref = ast::dyn_cast<ast::RefExpr>(arg);
+        if (param.is_ref() && ref == nullptr) {
+            check_expr(arg, std::nullopt);
+            report(Diagnostic::error(
+                       Code::InvalidRefArgument,
+                       std::format("ref 引数 `{}` には `ref` を付けて渡す", param.name().name))
+                       .primary(arg->span(), "`ref` がない")
+                       .secondary(decl.span, "ref 引数")
+                       .help("呼び出し元の変数が書き換わることがわかるように、`ref x` と書く"));
+            return;
+        }
+        if (ref != nullptr && !param.is_ref()) {
+            check_expr(arg, param.type()); // `ref` を付けられないことを報告する
+            return;
+        }
+        if (ref != nullptr) {
+            const Type type = check_ref_inner(*ref);
+            if (!type.is_error() && !param.type().is_error() && type != param.type()) {
+                report(
+                    Diagnostic::error(
+                        Code::TypeMismatch,
+                        std::format("ref 引数 `{}` の型は {} だが、{} の値を渡している",
+                                    param.name().name, quoted(param.type()), quoted(type)))
+                        .primary(ref->inner()->span(), std::format("この式の型は {}", quoted(type)))
+                        .secondary(decl.type->span(), "ここで型を決めている")
+                        .note("ref 引数には同じ型の変数しか渡せない"));
+            }
+            return;
+        }
+        const Type type = check_expr(arg, param.type());
+        require_type(arg, type, param.type(), decl.type->span());
     }
 
     Type check_call(const ast::CallExpr& expr) {
@@ -2241,12 +2326,9 @@ private:
         for (std::size_t i = 0; i < args.size(); ++i) {
             const ast::Expr* arg = expr.arg(i);
             if (const auto j = param_of.at(i)) {
-                const Type param_type = fn.params().at(*j)->type();
-                const Type type = check_expr(arg, param_type);
-                require_type(arg, type, param_type,
-                             fn.decl().params().subspan(*j, 1).front().type->span());
+                check_arg(arg, *fn.params().at(*j), fn.decl().params().subspan(*j, 1).front());
             } else {
-                check_expr(arg, std::nullopt);
+                check_arg_without_type(arg);
             }
         }
         if (binding) {
@@ -2358,7 +2440,10 @@ private:
         bool has_error = false;
         for (std::size_t i = 0; i < args.size(); ++i) {
             literals.at(i) = literal_arg(expr.arg(i));
-            if (!literals.at(i)) {
+            if (const auto* ref = ast::dyn_cast<ast::RefExpr>(expr.arg(i))) {
+                types.at(i) = check_ref_inner(*ref);
+                has_error = has_error || types.at(i).is_error();
+            } else if (!literals.at(i)) {
                 types.at(i) = check_expr(expr.arg(i), std::nullopt);
                 has_error = has_error || types.at(i).is_error();
             }
@@ -2386,8 +2471,11 @@ private:
                 if (!slot) {
                     continue;
                 }
-                const Type param = candidate->params().at(j)->type();
-                if (const auto& lit = literals.at(*slot)) {
+                const Variable& param_var = *candidate->params().at(j);
+                const Type param = param_var.type();
+                if (param_var.is_ref() != ast::isa<ast::RefExpr>(*expr.arg(*slot))) {
+                    ok = false;
+                } else if (const auto& lit = literals.at(*slot)) {
                     const std::optional<int> lit_cost = literal_cost(*lit, param);
                     ok = lit_cost.has_value();
                     cost += lit_cost.value_or(0);

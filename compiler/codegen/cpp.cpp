@@ -151,6 +151,10 @@ Effects operator|(Effects a, Effects b) {
     };
 }
 
+bool has_ref_param(const kir::Function& fn) {
+    return std::ranges::any_of(fn.params(), [](const kir::Local* p) { return p->is_ref(); });
+}
+
 Effects effects_of(const kir::Expr& expr) {
     switch (expr.kind()) {
         case ExprKind::IntConst:
@@ -187,7 +191,11 @@ Effects effects_of(const kir::Expr& expr) {
                    Effects{.writes = true, .panics = may_panic(e->op(), e->type())};
         }
         case ExprKind::Call: {
-            Effects result{.calls = true};
+            // ref 引数に渡した変数は書き換わりうる
+            Effects result{
+                .writes = has_ref_param(kir::cast<kir::CallExpr>(&expr)->callee()),
+                .calls = true,
+            };
             for (const kir::Expr* arg : kir::cast<kir::CallExpr>(&expr)->args()) {
                 result = result | effects_of(*arg);
             }
@@ -211,7 +219,7 @@ Effects effects_of(const kir::Expr& expr) {
             return {.reads = true};
         case ExprKind::MethodCall: {
             const auto* e = kir::cast<kir::MethodCallExpr>(&expr);
-            Effects result{.calls = true};
+            Effects result{.writes = has_ref_param(e->method()), .calls = true};
             if (e->object() != nullptr) {
                 result = result | effects_of(*e->object());
                 // const でないメソッドは、呼んだ値を書き換える
@@ -561,7 +569,11 @@ private:
                 s += ", ";
             }
             first = false;
-            if (definition) {
+            if (param->is_ref()) {
+                // ref 引数は呼び出し元の変数を指す参照
+                s += std::format("{}{}& {}", definition ? "[[maybe_unused]] " : "",
+                                 cpp_type(param->type()), local_name(*param));
+            } else if (definition) {
                 // 引数は読み取り専用（docs/spec.md §4.5）
                 s += std::format("[[maybe_unused]] const {} {}", cpp_type(param->type()),
                                  local_name(*param));
@@ -890,7 +902,8 @@ private:
 
     // 引数を評価する順（order が空なら左から）に一時変数 `a<引数の位置>` に入れる文と、
     // 呼び出しに渡す引数の並び。
-    std::pair<std::string, std::string> sequenced_args(std::span<const kir::Expr* const> args,
+    std::pair<std::string, std::string> sequenced_args(const kir::Function& callee,
+                                                       std::span<const kir::Expr* const> args,
                                                        std::span<const std::uint32_t> order) {
         std::vector<std::uint32_t> indices(order.begin(), order.end());
         if (indices.empty()) {
@@ -900,7 +913,10 @@ private:
         }
         std::string prelude;
         for (const std::uint32_t i : indices) {
-            prelude += std::format("const auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
+            // ref 引数は値をコピーせず、変数を参照で受ける
+            const bool is_ref = callee.params().subspan(i, 1).front()->is_ref();
+            prelude += std::format("{} a{} = {}; ", is_ref ? "auto&" : "const auto", i,
+                                   expr(*args.subspan(i, 1).front()));
         }
         std::vector<std::string> names;
         names.reserve(args.size());
@@ -926,7 +942,7 @@ private:
             return std::format("{}({})", callee, plain_args(args));
         }
         // 引数を順に一時変数に入れてから呼ぶ
-        const auto [prelude, names] = sequenced_args(args, e.order());
+        const auto [prelude, names] = sequenced_args(e.callee(), args, e.order());
         return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
     }
 
@@ -956,7 +972,7 @@ private:
             if (!args_need_sequencing(args)) {
                 return std::format("{}({})", callee, plain_args(args));
             }
-            const auto [prelude, names] = sequenced_args(args, e.order());
+            const auto [prelude, names] = sequenced_args(method, args, e.order());
             return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
         }
 
@@ -970,7 +986,7 @@ private:
                                plain_args(args));
         }
         // 呼ぶ値、引数の順に評価する。呼ぶ値が変数なら、参照で受けて書き換えられるようにする
-        const auto [prelude, names] = sequenced_args(args, e.order());
+        const auto [prelude, names] = sequenced_args(method, args, e.order());
         return std::format("[&] {{ auto&& self = {}; {}return self.{}({}); }}()", expr(*e.object()),
                            prelude, function_name(method), names);
     }

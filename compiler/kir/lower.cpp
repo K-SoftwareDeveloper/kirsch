@@ -211,9 +211,9 @@ private:
             if (var->name().name.empty()) {
                 bug("名前のない変数がある");
             }
-            locals_.push_back(make<Local>(arena().copy(var->name().name),
-                                          checked(var->type(), "変数"), var->is_param(),
-                                          var->index(), var->name().span, var->is_const()));
+            locals_.push_back(make<Local>(
+                arena().copy(var->name().name), checked(var->type(), "変数"), var->is_param(),
+                var->index(), var->name().span, var->is_const(), var->is_ref()));
         }
         kfn.set_locals(arena().copy(locals_), fn.params().size());
 
@@ -376,6 +376,9 @@ private:
                 return make<ThisExpr>(expr.span(), type_of(expr));
             case ast::ExprKind::StructLiteral:
                 return lower_struct_literal(*ast::cast<ast::StructLiteralExpr>(&expr));
+            case ast::ExprKind::Ref:
+                // ref 引数に渡す変数・フィールド。C++ の参照引数がそのまま指す
+                return lower_place(*ast::cast<ast::RefExpr>(&expr)->inner());
             case ast::ExprKind::Assign:
                 return lower_assign(*ast::cast<ast::AssignExpr>(&expr));
             case ast::ExprKind::Call:

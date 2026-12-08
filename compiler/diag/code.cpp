@@ -288,6 +288,11 @@ constexpr std::array kCodes{
         .id = "E0332",
         .summary = "どのオーバーロードを呼ぶか決められない",
     },
+    CodeInfo{
+        .code = Code::InvalidRefArgument,
+        .id = "E0333",
+        .summary = "ref 引数の渡し方が正しくない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

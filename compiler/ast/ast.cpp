@@ -34,6 +34,7 @@ static_assert(std::is_trivially_destructible_v<StructDecl>);
 static_assert(std::is_trivially_destructible_v<MemberExpr>);
 static_assert(std::is_trivially_destructible_v<ThisExpr>);
 static_assert(std::is_trivially_destructible_v<StructLiteralExpr>);
+static_assert(std::is_trivially_destructible_v<RefExpr>);
 static_assert(std::is_trivially_copyable_v<Param>);
 static_assert(std::is_trivially_destructible_v<Param>);
 

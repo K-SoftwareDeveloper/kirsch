@@ -908,3 +908,33 @@ TEST_CASE("関数のオーバーロード", "[sema][function]") {
     analyze_ok("struct C { int n = 0; void add(int by = 1) { n += by; } void add(f64 by) {} } "
                "void main() { C c = C{}; c.add(); c.add(by: 2); c.add(1.5); }");
 }
+
+// ---------------------------------------------------------------------------
+// ref 引数
+
+TEST_CASE("ref 引数", "[sema][ref]") {
+    const std::string inc = "void inc(ref int x) { x++; } ";
+    analyze_ok(inc + "void main() { int n = 1; inc(ref n); inc(ref (n)); }");
+    analyze_ok("struct P { int x = 0; void bump() { inc(ref x); } } " + inc + "void main() {}");
+    analyze_ok("void f(ref int x) { x = 1; } void main() {}");
+    CHECK(codes(inc + "void main() { int n = 1; inc(n); }") == Codes{Code::InvalidRefArgument});
+    CHECK(codes(inc + "void main() { inc(ref 1); }") == Codes{Code::InvalidRefArgument});
+    CHECK(codes("void g(int x) {} void main() { int n = 1; g(ref n); }") ==
+          Codes{Code::InvalidRefArgument});
+    CHECK(codes(inc + "void main() { const int n = 1; inc(ref n); }") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes(inc + "void f(int n) { inc(ref n); } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes(inc + "void main() { i64 n = 1; inc(ref n); }") == Codes{Code::TypeMismatch});
+    CHECK(codes(inc + "void main() { int n; inc(ref n); }") == Codes{Code::UninitializedVariable});
+    CHECK(codes("struct P { int x = 0; int get() const { inc(ref x); return x; } } " + inc +
+                "void main() {}") == Codes{Code::AssignToReadOnly});
+    CHECK(codes("void f(ref int x = 1) {} void main() {}") == Codes{Code::InvalidDefaultParam});
+    CHECK(codes("struct A { A operator+(ref A o) const => o; } void main() {}") ==
+          Codes{Code::InvalidOperatorDecl});
+}
+
+TEST_CASE("ref の有無でオーバーロードを選ぶ", "[sema][ref]") {
+    analyze_ok("int f(ref int x) => 1; int f(i64 x) => 2; "
+               "void main() { int n = 1; f(ref n); f(1i64); }");
+}
