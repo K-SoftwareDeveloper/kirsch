@@ -71,6 +71,8 @@ std::string cpp_type(Type type) {
             return "::kirsch::rt::String";
         case TypeKind::List:
             return std::format("::kirsch::rt::List<{}>", cpp_type(type.element()));
+        case TypeKind::Optional:
+            return std::format("std::optional<{}>", cpp_type(type.element()));
         case TypeKind::Struct:
             return std::format("t_{}", type.name());
         case TypeKind::Error:
@@ -1136,16 +1138,22 @@ private:
         const auto args = e.args();
         const std::size_t expected = [&] -> std::size_t {
             switch (e.builtin()) {
+                case kir::Builtin::OptionalNone:
+                    return 0;
                 case kir::Builtin::Println:
                 case kir::Builtin::StringLen:
                 case kir::Builtin::ListLen:
                 case kir::Builtin::ListPop:
                 case kir::Builtin::ListClear:
+                case kir::Builtin::OptionalWrap:
+                case kir::Builtin::OptionalHasValue:
+                case kir::Builtin::OptionalValue:
                     return 1;
                 case kir::Builtin::StringSplit:
                 case kir::Builtin::StringContains:
                 case kir::Builtin::ListPush:
                 case kir::Builtin::ListContains:
+                case kir::Builtin::OptionalCoalesce:
                     return 2;
             }
             return 0;
@@ -1194,6 +1202,20 @@ private:
                 return member_call("clear");
             case kir::Builtin::ListContains:
                 return member_call("contains");
+            case kir::Builtin::OptionalNone:
+                return std::format("{}{{}}", cpp_type(e.type()));
+            case kir::Builtin::OptionalWrap:
+                return std::format("{}{{{}}}", cpp_type(e.type()), expr(*args.front()));
+            case kir::Builtin::OptionalHasValue:
+                return member_call("has_value");
+            case kir::Builtin::OptionalValue:
+                return std::format("(*{})", object(*args.front()));
+            case kir::Builtin::OptionalCoalesce:
+                // 右辺は左辺に値がないときだけ評価する
+                return std::format(
+                    "[&]() -> {} {{ auto&& lhs = {}; if (lhs.has_value()) {{ return *lhs; }} "
+                    "return {}; }}()",
+                    cpp_type(e.type()), expr(*args.front()), expr(*args.back()));
         }
         bug("知らない組み込み関数");
     }

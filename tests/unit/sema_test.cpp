@@ -1033,3 +1033,52 @@ TEST_CASE("範囲 for と auto", "[sema][for-in]") {
     CHECK(codes("void g() {} void main() { auto x = g(); }") == Codes{Code::InvalidVoidType});
     CHECK(codes("void f(auto x) {} void main() {}") == Codes{Code::CannotInferType});
 }
+
+TEST_CASE("値型の T?", "[sema][optional]") {
+    CHECK(codes_in_main("int? a = null; int? b = 1; a = b; a = 2; a = null;") == Codes{});
+    CHECK(codes_in_main("i64? a = 1; f64? f = 1; string? s = \"x\";") == Codes{});
+    CHECK(codes_in_main("int? a = 1; bool b = a == null || null != a || a == 1 || 1 == a;") ==
+          Codes{});
+    CHECK(codes_in_main("i64? a = 1; bool b = a == 3;") == Codes{});
+    CHECK(codes_in_main("int? a = 1; int b = a ?? 0; int? c = a ?? null; int d = a ?? c ?? 1;") ==
+          Codes{});
+    CHECK(codes_in_main("int? a = 1; int b = a;") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("int? a = 1; string b = a ?? \"x\";") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("int a = 1; int b = a ?? 0;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int a = 1; bool b = a == null;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("bool b = null == null;") == Codes{Code::CannotInferType});
+    CHECK(codes_in_main("auto x = null;") == Codes{Code::CannotInferType});
+    CHECK(codes_in_main("int? a = 1; a++;").size() == 1);
+    CHECK(codes_in_main("int? a = 1; bool b = a > 0;") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("int? a = 1; if (a) {}") == Codes{Code::TypeMismatch});
+    CHECK(
+        codes(
+            "struct P { int x = 0; } void main() { P? a = P{}; P? b = null; bool c = a == b; }") ==
+        Codes{Code::InvalidOperandType});
+    CHECK(codes("void f() {} void main() { void? x; }") == Codes{Code::InvalidVoidType});
+}
+
+TEST_CASE("if (T x = opt)", "[sema][optional]") {
+    CHECK(codes_in_main("int? a = 1; if (int v = a) { int w = v; } else { int z = 0; }") ==
+          Codes{});
+    CHECK(codes_in_main("int? a = 1; if (auto v = a) { v = 3; }") == Codes{});
+    CHECK(codes_in_main("int? a = 1; if (int v = a) {} int w = v;") == Codes{Code::UndefinedName});
+    CHECK(codes_in_main("int? a = 1; if (int v = a) {} else { int w = v; }") ==
+          Codes{Code::UndefinedName});
+    CHECK(codes_in_main("int? a = 1; if (i64 v = a) {}") == Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("if (int v = 1) {}") == Codes{Code::InvalidOperandType});
+    CHECK(codes_in_main("if (int v = null) {}") == Codes{});
+}
+
+TEST_CASE("T? の引数とオーバーロード", "[sema][optional]") {
+    CHECK(codes("void f(int? x) {} void main() { f(1); f(null); int a = 1; f(a); }") == Codes{});
+    CHECK(codes("void f(int? x) {} void f(int x) {} void main() { f(1); int a = 1; f(a); }") ==
+          Codes{});
+    CHECK(codes("void f(int? x) {} void f(string? x) {} void main() { f(null); }") ==
+          Codes{Code::AmbiguousCall});
+    CHECK(codes("void f(int? x) {} void f(string? x) {} void main() { f(1); f(\"a\"); }") ==
+          Codes{});
+    CHECK(codes("void f(ref int? x) {} void main() { int a = 1; f(ref a); }") ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes("int? f() => 1; int? g() => null; void main() {}") == Codes{});
+}

@@ -15,3 +15,5 @@
 #include "kirsch/list.hpp"    // IWYU pragma: export
 #include "kirsch/panic.hpp"   // IWYU pragma: export
 #include "kirsch/string.hpp"  // IWYU pragma: export
+
+#include <optional> // IWYU pragma: export

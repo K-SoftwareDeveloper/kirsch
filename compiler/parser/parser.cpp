@@ -43,6 +43,7 @@ struct InfixOp {
 // 優先順位の段（parser.hpp の表の下から順に 1, 2, ...）。
 enum class Prec : std::uint8_t {
     Assign = 1,
+    Coalesce,
     LogicalOr,
     LogicalAnd,
     BitOr,
@@ -124,6 +125,12 @@ std::optional<InfixOp> infix_op(TokenKind kind) {
             return binary(BinaryOp::LogicalAnd, Prec::LogicalAnd);
         case TokenKind::PipePipe:
             return binary(BinaryOp::LogicalOr, Prec::LogicalOr);
+        case TokenKind::QuestionQuestion: {
+            // 右結合（`a ?? b ?? c` は `a ?? (b ?? c)`）
+            InfixOp op = binary(BinaryOp::Coalesce, Prec::Coalesce);
+            op.right = op.left;
+            return op;
+        }
         case TokenKind::Equal:
             return assign(AssignOp::Assign);
         case TokenKind::PlusEqual:
@@ -213,7 +220,6 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwInterface:
         case TokenKind::KwMatch:
         case TokenKind::KwModule:
-        case TokenKind::KwNull:
         case TokenKind::KwOverride:
         case TokenKind::KwPanic:
         case TokenKind::KwPrivate:
@@ -349,6 +355,15 @@ private:
     // offset 番目のトークンから型（`int`、`List<List<int>>`）が書かれているように見えれば、
     // そのトークンの数。
     [[nodiscard]] std::optional<std::size_t> type_length_at(std::size_t offset) const {
+        const std::optional<std::size_t> n = base_type_length_at(offset);
+        if (n && peek(offset + *n).is(TokenKind::Question)) {
+            return *n + 1;
+        }
+        return n;
+    }
+
+    // `?` を除いた型のトークンの数。
+    [[nodiscard]] std::optional<std::size_t> base_type_length_at(std::size_t offset) const {
         if (!peek(offset).is(TokenKind::Identifier)) {
             return std::nullopt;
         }
@@ -364,7 +379,8 @@ private:
                 --depth;
             } else if (kind == TokenKind::GreaterGreater) {
                 depth -= 2;
-            } else if (kind != TokenKind::Identifier && kind != TokenKind::Comma) {
+            } else if (kind != TokenKind::Identifier && kind != TokenKind::Comma &&
+                       kind != TokenKind::Question) {
                 return std::nullopt;
             }
             if (depth < 0) {
@@ -388,7 +404,12 @@ private:
             return true;
         }
         const std::optional<std::size_t> n = type_length_at(0);
-        return n && peek(*n).is(TokenKind::Identifier);
+        if (!n || !peek(*n).is(TokenKind::Identifier)) {
+            return false;
+        }
+        // `a ? b : c` のような式と区別するため、`T? x` の後ろは `=` か `;` に限る
+        return !peek(*n - 1).is(TokenKind::Question) || peek(*n + 1).is(TokenKind::Equal) ||
+               peek(*n + 1).is(TokenKind::Semicolon);
     }
 
     // -----------------------------------------------------------------------
@@ -860,22 +881,18 @@ private:
             return arena_.make<ast::AutoTypeExpr>(advance().span);
         }
         if (at(TokenKind::Identifier)) {
-            const ast::Identifier name = identifier(advance());
-            if (!at(TokenKind::Less)) {
-                return arena_.make<ast::NamedTypeExpr>(name);
+            const std::uint32_t begin = peek().span.begin;
+            ast::TypeExpr* type = parse_base_type();
+            if (at(TokenKind::Question)) {
+                advance();
+                return arena_.make<ast::OptionalTypeExpr>(span_from(begin), type);
             }
-            const Span open = advance().span; // `<`
-            std::vector<ast::TypeExpr*> args;
-            do {
-                args.push_back(parse_type());
-            } while (eat(TokenKind::Comma));
-            if (!eat_closing_angle() && can_report()) {
-                report(Diagnostic::error(Code::ExpectedToken, expected_message("`>`"))
-                           .primary(peek().span)
-                           .secondary(open, "この `<` を閉じる"));
+            if (at(TokenKind::QuestionQuestion) && can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, "`T??` のように `?` を重ねて書けない")
+                           .primary(peek().span));
+                advance();
             }
-            return arena_.make<ast::GenericTypeExpr>(span_from(name.span.begin), name,
-                                                     arena_.copy(args));
+            return type;
         }
         if (at(TokenKind::Error)) {
             return arena_.make<ast::ErrorTypeExpr>(advance().span);
@@ -889,6 +906,26 @@ private:
             }
         }
         return arena_.make<ast::ErrorTypeExpr>(after_prev());
+    }
+
+    // `int` / `List<int>`（`?` の付かない型。名前のトークンにいるときだけ呼ぶ）。
+    ast::TypeExpr* parse_base_type() {
+        const ast::Identifier name = identifier(advance());
+        if (!at(TokenKind::Less)) {
+            return arena_.make<ast::NamedTypeExpr>(name);
+        }
+        const Span open = advance().span; // `<`
+        std::vector<ast::TypeExpr*> args;
+        do {
+            args.push_back(parse_type());
+        } while (eat(TokenKind::Comma));
+        if (!eat_closing_angle() && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("`>`"))
+                       .primary(peek().span)
+                       .secondary(open, "この `<` を閉じる"));
+        }
+        return arena_.make<ast::GenericTypeExpr>(span_from(name.span.begin), name,
+                                                 arena_.copy(args));
     }
 
     // -----------------------------------------------------------------------
@@ -993,6 +1030,9 @@ private:
     // `if (cond) then [else else_branch]`
     ast::Stmt* parse_if() {
         const Token& kw = advance();
+        if (peek().is(TokenKind::LParen) && looks_like_if_binding()) {
+            return parse_if_binding(kw);
+        }
         ast::Expr* cond = parse_condition(kw);
         ast::Stmt* then_branch = parse_stmt();
         ast::Stmt* else_branch = nullptr;
@@ -1000,6 +1040,32 @@ private:
             else_branch = parse_stmt();
         }
         return arena_.make<ast::IfStmt>(span_from(kw.span.begin), cond, then_branch, else_branch);
+    }
+
+    // `(型 名前 =` の並び（`if (T x = opt)` の始まり。`(` の上で呼ぶ）。
+    [[nodiscard]] bool looks_like_if_binding() const {
+        const std::optional<std::size_t> n =
+            peek(1).is(TokenKind::KwAuto) ? std::optional<std::size_t>{1} : type_length_at(1);
+        return n && peek(1 + *n).is(TokenKind::Identifier) && peek(2 + *n).is(TokenKind::Equal);
+    }
+
+    // `if (型 名前 = 式) then [else else_branch]`（`if` は読んだ後）。
+    ast::Stmt* parse_if_binding(const Token& kw) {
+        const Span open = advance().span; // `(`
+        const std::uint32_t begin = peek().span.begin;
+        ast::TypeExpr* type = parse_type();
+        const ast::Identifier name = identifier(advance());
+        advance(); // `=`
+        ast::Expr* value = parse_expr();
+        auto* binding = arena_.make<ast::VarDeclStmt>(span_from(begin), false, type, name, nullptr);
+        expect_closing(TokenKind::RParen, open);
+        ast::Stmt* then_branch = parse_stmt();
+        ast::Stmt* else_branch = nullptr;
+        if (eat(TokenKind::KwElse)) {
+            else_branch = parse_stmt();
+        }
+        return arena_.make<ast::IfStmt>(span_from(kw.span.begin), value, then_branch, else_branch,
+                                        binding);
     }
 
     // `while (cond) body`
@@ -1231,6 +1297,9 @@ private:
                 advance();
                 return arena_.make<ast::CharLiteralExpr>(t.span,
                                                          lexer::decode_char_literal(text(t)));
+            case TokenKind::KwNull:
+                advance();
+                return arena_.make<ast::NullLiteralExpr>(t.span);
             case TokenKind::KwTrue:
             case TokenKind::KwFalse:
                 advance();

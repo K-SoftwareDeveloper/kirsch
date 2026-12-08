@@ -48,6 +48,8 @@ enum class TypeKind : std::uint8_t {
     String,
     // リスト `List<T>`（COW）。要素の型は TypeNode::element。
     List,
+    // 値がないこともある型 `T?`（`std::optional<T>`）。中の型は TypeNode::element。
+    Optional,
 };
 
 class Type {
@@ -90,7 +92,9 @@ public:
 
     [[nodiscard]] constexpr bool is_list() const { return kind_ == TypeKind::List; }
 
-    // リストの要素の型。リストでなければ TypeKind::Error。
+    [[nodiscard]] constexpr bool is_optional() const { return kind_ == TypeKind::Optional; }
+
+    // リストの要素の型、`T?` の T。どちらでもなければ TypeKind::Error。
     [[nodiscard]] Type element() const;
 
     // struct の型なら、その struct。そうでなければ nullptr。
@@ -118,12 +122,14 @@ struct TypeNode {
     std::string name;
     // TypeKind::Struct のとき、その struct。
     const Struct* struct_decl = nullptr;
-    // TypeKind::List のとき、要素の型。
+    // TypeKind::List のとき要素の型、TypeKind::Optional のとき中の型。
     Type element = TypeKind::Error;
 };
 
 inline Type Type::element() const {
-    return kind_ == TypeKind::List && node_ != nullptr ? node_->element : Type{TypeKind::Error};
+    return (kind_ == TypeKind::List || kind_ == TypeKind::Optional) && node_ != nullptr
+               ? node_->element
+               : Type{TypeKind::Error};
 }
 
 inline const Struct* Type::as_struct() const {

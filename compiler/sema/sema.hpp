@@ -357,6 +357,22 @@ public:
     // 要素の型が element のリストの型。同じ要素の型なら同じ Type（同じ TypeNode）を返す。
     [[nodiscard]] Type list_type(Type element) const;
 
+    // 中の型が inner の `T?` の型。
+    [[nodiscard]] Type optional_type(Type inner) const;
+
+    // `T?` の値が要る所に置いた T の式なら、その `T?` の型（T から `T?` へ暗黙に変換する）。
+    [[nodiscard]] std::optional<Type> optional_wrap_of(const ast::Expr& expr) const;
+
+    // `if (T x = opt)` で使う変数。
+    struct IfBinding {
+        // 取り出した値の変数（then の中だけで使える）。
+        const Variable* var = nullptr;
+        // opt を一度だけ評価して入れておく変数。
+        const Variable* holder = nullptr;
+    };
+
+    [[nodiscard]] const IfBinding* if_binding_of(const ast::IfStmt& stmt) const;
+
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
@@ -371,10 +387,15 @@ private:
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
-    // list_type() が作った TypeNode（要素の型の TypeNode → 種類 → リストの TypeNode）。
+    std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;
+    std::unordered_map<const ast::Expr*, Type> optional_wraps_;
+    // list_type() / optional_type() が作った TypeNode
+    // （中の型の TypeNode → 種類の組 → List / Optional の TypeNode）。
     mutable std::vector<std::unique_ptr<TypeNode>> list_nodes_;
-    mutable std::unordered_map<const TypeNode*, std::unordered_map<std::uint8_t, const TypeNode*>>
+    mutable std::unordered_map<const TypeNode*, std::unordered_map<std::uint16_t, const TypeNode*>>
         list_types_;
+
+    [[nodiscard]] Type compound_type(TypeKind kind, Type element) const;
     std::vector<std::unique_ptr<Function>> functions_;
     std::vector<std::unique_ptr<Variable>> variables_;
     std::unordered_map<std::string_view, const Function*> functions_by_name_;

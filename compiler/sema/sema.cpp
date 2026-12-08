@@ -245,17 +245,40 @@ const Analysis::ForInVariables* Analysis::for_in_of(const ast::ForInStmt& stmt) 
 }
 
 Type Analysis::list_type(Type element) const {
+    return compound_type(TypeKind::List, element);
+}
+
+Type Analysis::optional_type(Type inner) const {
+    return compound_type(TypeKind::Optional, inner);
+}
+
+Type Analysis::compound_type(TypeKind kind, Type element) const {
     auto& by_kind = list_types_[element.node()];
-    const auto key = static_cast<std::uint8_t>(element.kind());
+    const auto key = static_cast<std::uint16_t>((static_cast<unsigned>(kind) << 8U) |
+                                                static_cast<unsigned>(element.kind()));
     if (const auto it = by_kind.find(key); it != by_kind.end()) {
-        return {TypeKind::List, it->second};
+        return {kind, it->second};
     }
     auto node = std::make_unique<TypeNode>();
-    node->name = std::format("List<{}>", element.name());
+    node->name = kind == TypeKind::List ? std::format("List<{}>", element.name())
+                                        : std::format("{}?", element.name());
     node->element = element;
     const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
     by_kind.emplace(key, p);
-    return {TypeKind::List, p};
+    return {kind, p};
+}
+
+std::optional<Type> Analysis::optional_wrap_of(const ast::Expr& expr) const {
+    const auto it = optional_wraps_.find(&expr);
+    if (it == optional_wraps_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
+const Analysis::IfBinding* Analysis::if_binding_of(const ast::IfStmt& stmt) const {
+    const auto it = if_bindings_.find(&stmt);
+    return it == if_bindings_.end() ? nullptr : &it->second;
 }
 
 std::optional<BuiltinMember> Analysis::builtin_member_of(const ast::MemberExpr& expr) const {
@@ -391,6 +414,18 @@ private:
     Type resolve_type(const ast::TypeExpr* type) {
         if (const auto* generic = ast::dyn_cast<ast::GenericTypeExpr>(type)) {
             return resolve_generic_type(*generic);
+        }
+        if (const auto* optional = ast::dyn_cast<ast::OptionalTypeExpr>(type)) {
+            const Type inner = resolve_type(optional->inner());
+            if (inner.is_error()) {
+                return TypeKind::Error;
+            }
+            if (inner.is_void()) {
+                report(Diagnostic::error(Code::InvalidVoidType, "`void?` という型は書けない")
+                           .primary(optional->span()));
+                return TypeKind::Error;
+            }
+            return result_.optional_type(inner);
         }
         if (ast::isa<ast::AutoTypeExpr>(*type)) {
             report(Diagnostic::error(Code::CannotInferType,
@@ -947,18 +982,28 @@ private:
     void check_condition(const ast::Expr* cond) {
         const Type type = check_expr(cond, Type{TypeKind::Bool});
         if (!type.is_error() && !type.is_bool()) {
-            report(Diagnostic::error(Code::TypeMismatch, "条件は `bool` でなければならない")
-                       .primary(cond->span(), std::format("この式の型は {}", quoted(type)))
-                       .note("整数を条件にはできない（暗黙の型変換はしない）")
-                       .help("`x != 0` のように比較を書く"));
+            auto d = Diagnostic::error(Code::TypeMismatch, "条件は `bool` でなければならない")
+                         .primary(cond->span(), std::format("この式の型は {}", quoted(type)));
+            if (type.is_optional()) {
+                d.help("値があるかを調べるなら `x != null`、取り出すなら `if (T v = x)` と書く");
+            } else {
+                d.note("整数を条件にはできない（暗黙の型変換はしない）")
+                    .help("`x != 0` のように比較を書く");
+            }
+            report(std::move(d));
         }
     }
 
     void check_if(const ast::IfStmt& stmt) {
-        check_condition(stmt.cond());
+        if (stmt.binding() == nullptr) {
+            check_condition(stmt.cond());
+        }
         const FlowState after_cond = flow_;
 
         scopes_.emplace_back();
+        if (stmt.binding() != nullptr) {
+            check_if_binding(stmt, *stmt.binding());
+        }
         check_stmt(stmt.then_branch());
         scopes_.pop_back();
         const FlowState after_then = std::exchange(flow_, after_cond);
@@ -969,6 +1014,49 @@ private:
             scopes_.pop_back();
         }
         flow_ = FlowState::join(after_then, flow_);
+    }
+
+    // `if (T x = opt)`。opt（stmt.cond()）は `T?` の値で、値があれば T の値を取り出して x に
+    // 入れ、then を実行する。x は then の中だけで使える（then のスコープの中で呼ぶ）。
+    void check_if_binding(const ast::IfStmt& stmt, const ast::VarDeclStmt& binding) {
+        std::optional<Type> declared;
+        if (!ast::isa<ast::AutoTypeExpr>(*binding.type())) {
+            declared = resolve_type(binding.type());
+        }
+        const Type value =
+            check_expr(stmt.cond(), declared && !declared->is_error() && !declared->is_void()
+                                        ? std::optional<Type>{result_.optional_type(*declared)}
+                                        : std::nullopt);
+        Type inner = TypeKind::Error;
+        if (value.is_optional()) {
+            inner = value.element();
+        } else if (!value.is_error()) {
+            report(Diagnostic::error(Code::InvalidOperandType,
+                                     std::format("`if (T x = ...)` で取り出せるのは `T?` の値だが、"
+                                                 "{} の値",
+                                                 quoted(value)))
+                       .primary(stmt.cond()->span(), std::format("この式の型は {}", quoted(value)))
+                       .help("条件を書くなら `if (x == y)` のように `bool` の式にする"));
+        }
+        if (declared && !declared->is_error() && !inner.is_error() && *declared != inner) {
+            report(
+                Diagnostic::error(Code::TypeMismatch,
+                                  std::format("取り出す値の型は {} だが、変数の型は {}",
+                                              quoted(inner), quoted(*declared)))
+                    .primary(binding.type()->span())
+                    .secondary(stmt.cond()->span(), std::format("この式の型は {}", quoted(value)))
+                    .help("`auto` と書けば中の型になる"));
+        }
+        const Variable& holder =
+            new_variable(Variable::Kind::Local, {.name = "optional", .span = stmt.cond()->span()},
+                         value.is_optional() ? value : Type{TypeKind::Error});
+        Variable& var =
+            new_variable(Variable::Kind::Local, binding.name(), declared ? *declared : inner);
+        flow_.set_assigned(holder.index(), true);
+        flow_.set_assigned(var.index(), true);
+        declare(binding.name(), &var, "変数");
+        result_.if_bindings_.insert_or_assign(&stmt,
+                                              Analysis::IfBinding{.var = &var, .holder = &holder});
     }
 
     // ループの本体を検査する。終わった後の flow_ は、本体の終わりと continue の合流。
@@ -1161,11 +1249,20 @@ private:
         if (actual.is_error() || expected.is_error() || actual == expected) {
             return;
         }
+        if (expected.is_optional() && actual == expected.element()) {
+            // T の値は `T?` の値に暗黙に変換する
+            result_.optional_wraps_.insert_or_assign(expr, expected);
+            return;
+        }
         auto d = Diagnostic::error(Code::TypeMismatch, "型が一致しない")
                      .primary(expr->span(), std::format("{} が必要だが、この式の型は {}",
                                                         quoted(expected), quoted(actual)));
         if (declared) {
             d.secondary(*declared, std::format("ここで {} と決めている", quoted(expected)));
+        }
+        if (actual.is_optional() && actual.element() == expected) {
+            d.note(std::format("{} の値は `null` のことがある", quoted(actual)));
+            d.help("値がないときの値を `x ?? 0` のように書くか、`if (T v = x)` で取り出す");
         }
         if (actual.is_numeric() && expected.is_numeric()) {
             d.note("数値型どうしでも暗黙の型変換はしない");
@@ -1185,6 +1282,11 @@ private:
         if (expr == nullptr) {
             return TypeKind::Error;
         }
+        // `T?` の型は null の型を決めるために使う。それ以外の式には中の型 T を hint にする
+        const std::optional<Type> null_hint = hint && hint->is_optional() ? hint : std::nullopt;
+        if (null_hint) {
+            hint = null_hint->element();
+        }
         // リストの型はリストリテラルの要素の型を決めるために、数値型はリテラルの型を決めるために使う
         const std::optional<Type> list_hint = hint && hint->is_list() ? hint : std::nullopt;
         if (hint && !hint->is_numeric()) {
@@ -1200,6 +1302,15 @@ private:
                 return record(expr, TypeKind::Char);
             case ast::ExprKind::BoolLiteral:
                 return record(expr, TypeKind::Bool);
+            case ast::ExprKind::NullLiteral:
+                if (null_hint) {
+                    return record(expr, *null_hint);
+                }
+                report(Diagnostic::error(Code::CannotInferType, "`null` の型を決められない")
+                           .primary(expr->span())
+                           .note("`null` は `T?` の値が要る所にだけ書ける")
+                           .help("`int? x = null;` のように型の決まる所に書く"));
+                return record(expr, TypeKind::Error);
             case ast::ExprKind::StringLiteral:
                 return record(expr, TypeKind::String);
             case ast::ExprKind::Name:
@@ -2154,10 +2265,13 @@ private:
             // `1 + 2.5` は両辺とも f64 にする
             hint = Type{TypeKind::F64};
         }
+        // `T?` と比べるリテラルは T にする（`opt == 1`）
+        const auto value_type = [](Type t) { return t.is_optional() ? t.element() : t; };
         if (is_untyped_integer(lhs) && !is_untyped_integer(rhs)) {
             // リテラルだけの式は変数を読み書きしないので、先に右辺を調べても結果は変わらない
             const Type r = check_expr(rhs, hint);
-            const Type l = check_expr(lhs, r.is_numeric() ? std::optional<Type>{r} : hint);
+            const Type l = check_expr(
+                lhs, value_type(r).is_numeric() ? std::optional<Type>{value_type(r)} : hint);
             return {l, r};
         }
         const Type l = check_expr(lhs, hint);
@@ -2165,7 +2279,8 @@ private:
             // 演算子オーバーロードなら、右辺は引数の型に合わせる（`v * 2.0` の 2.0 など）
             return {l, check_expr(rhs, method->params().front()->type())};
         }
-        const Type r = check_expr(rhs, l.is_numeric() ? std::optional<Type>{l} : hint);
+        const Type r =
+            check_expr(rhs, value_type(l).is_numeric() ? std::optional<Type>{value_type(l)} : hint);
         return {l, r};
     }
 
@@ -2180,6 +2295,95 @@ private:
                    .secondary(expr.lhs()->span(), std::format("この式の型は {}", quoted(l)))
                    .note("暗黙の型変換はしないので、両辺を同じ型にする"));
         return false;
+    }
+
+    static bool is_null_literal(const ast::Expr* expr) {
+        return ast::isa<ast::NullLiteralExpr>(*strip_parens(expr));
+    }
+
+    // `a ?? b`。a は `T?` の値で、値があれば中の値、なければ b（このときだけ評価する）。
+    // b が T なら結果は T、b が `T?` なら結果は `T?`。
+    Type check_coalesce(const ast::BinaryExpr& expr, std::optional<Type> hint) {
+        const Type l = check_expr(
+            expr.lhs(), hint ? std::optional<Type>{result_.optional_type(*hint)} : std::nullopt);
+        // 右辺は評価されないことがあるので、右辺の中での代入は後に残さない
+        const FlowState after_lhs = flow_;
+        const Type r = check_expr(expr.rhs(), l.is_optional() ? std::optional<Type>{l} : hint);
+        flow_ = FlowState::join(after_lhs, flow_);
+        if (l.is_error() || r.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (!l.is_optional()) {
+            report(
+                Diagnostic::error(
+                    Code::InvalidOperandType,
+                    std::format("`??` の左辺は `T?` の値でなければならないが、{} の値", quoted(l)))
+                    .primary(expr.lhs()->span(), std::format("この式の型は {}", quoted(l))));
+            return record(&expr, TypeKind::Error);
+        }
+        if (r != l && r != l.element()) {
+            report(Diagnostic::error(Code::TypeMismatch,
+                                     std::format("`??` の右辺は {} か {} の値でなければならない",
+                                                 quoted(l.element()), quoted(l)))
+                       .primary(expr.rhs()->span(), std::format("この式の型は {}", quoted(r)))
+                       .secondary(expr.lhs()->span(), std::format("この式の型は {}", quoted(l))));
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, r);
+    }
+
+    // `x == null` / `x != null`。
+    Type check_null_comparison(const ast::BinaryExpr& expr) {
+        const bool null_on_left = is_null_literal(expr.lhs());
+        const ast::Expr* value = null_on_left ? expr.rhs() : expr.lhs();
+        const ast::Expr* null = null_on_left ? expr.lhs() : expr.rhs();
+        const Type type =
+            is_null_literal(value) ? Type{TypeKind::Error} : check_expr(value, std::nullopt);
+        if (type.is_optional()) {
+            check_expr(null, type);
+            return record(&expr, TypeKind::Bool);
+        }
+        if (is_null_literal(value)) {
+            check_expr(null, std::nullopt); // 型を決められないことを報告する
+        } else if (!type.is_error()) {
+            report(
+                Diagnostic::error(
+                    Code::InvalidOperandType,
+                    std::format("`null` と比べられるのは `T?` の値だけだが、{} の値", quoted(type)))
+                    .primary(value->span(), std::format("この式の型は {}", quoted(type)))
+                    .note(std::format("{} の値は `null` にならない", quoted(type))));
+        }
+        return record(&expr, TypeKind::Error);
+    }
+
+    // `T?` の値を比べる `==` / `!=`。両辺が `T?`、または片方が T（`T?` に変換する）。
+    // 大小の比較はできない。
+    Type check_optional_comparison(const ast::BinaryExpr& expr, Type l, Type r) {
+        const std::string_view spelling = ast::op_spelling(expr.op());
+        if (expr.op() != ast::BinaryOp::Eq && expr.op() != ast::BinaryOp::Ne) {
+            report_invalid_operand(l.is_optional() ? expr.lhs() : expr.rhs(), spelling,
+                                   l.is_optional() ? l : r);
+            return record(&expr, TypeKind::Error);
+        }
+        const Type optional = l.is_optional() ? l : r;
+        const Type inner = optional.element();
+        if (!(inner.is_numeric() || inner.is_char() || inner.is_bool() || inner.is_string())) {
+            report_invalid_operand(l.is_optional() ? expr.lhs() : expr.rhs(), spelling, optional);
+            return record(&expr, TypeKind::Error);
+        }
+        if (l == r) {
+            return record(&expr, TypeKind::Bool);
+        }
+        if (l == inner) {
+            result_.optional_wraps_.insert_or_assign(expr.lhs(), optional);
+            return record(&expr, TypeKind::Bool);
+        }
+        if (r == inner) {
+            result_.optional_wraps_.insert_or_assign(expr.rhs(), optional);
+            return record(&expr, TypeKind::Bool);
+        }
+        require_same(expr, l, r);
+        return record(&expr, TypeKind::Error);
     }
 
     Type check_binary(const ast::BinaryExpr& expr, std::optional<Type> hint) {
@@ -2220,15 +2424,24 @@ private:
                 }
                 return record(&expr, ok ? l : Type{TypeKind::Error});
             }
+            case ast::BinaryOp::Coalesce:
+                return check_coalesce(expr, hint);
             case ast::BinaryOp::Eq:
             case ast::BinaryOp::Ne:
             case ast::BinaryOp::Lt:
             case ast::BinaryOp::Le:
             case ast::BinaryOp::Gt:
             case ast::BinaryOp::Ge: {
+                const bool is_equality = op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
+                if (is_equality && (is_null_literal(expr.lhs()) || is_null_literal(expr.rhs()))) {
+                    return check_null_comparison(expr);
+                }
                 const auto [l, r] = check_operands(expr.lhs(), expr.rhs(), std::nullopt, op);
                 if (l.is_error() || r.is_error()) {
                     return record(&expr, TypeKind::Error);
+                }
+                if (l.is_optional() || r.is_optional()) {
+                    return check_optional_comparison(expr, l, r);
                 }
                 if (l.is_struct()) {
                     if (const Function* method = binary_operator(l, op)) {
@@ -2797,16 +3010,24 @@ private:
         }
     }
 
-    // 呼ぶ場所の型に合わせて型が決まるリテラル（サフィックスのない `1`, `-1`, `2.5`）。
+    // T の値を `T?` の引数に渡すときのコスト（リテラルの型の違いより大きくする）。
+    static constexpr int kOptionalWrapCost = 4;
+
+    // 呼ぶ場所の型に合わせて型が決まるリテラル（サフィックスのない `1`, `-1`, `2.5`, `null`）。
     struct LiteralArg {
         const ast::IntegerLiteralExpr* integer = nullptr;
         const ast::FloatLiteralExpr* floating = nullptr;
         bool negated = false;
+        bool is_null = false;
     };
 
     static std::optional<LiteralArg> literal_arg(const ast::Expr* expr) {
         LiteralArg lit;
         expr = strip_parens(expr);
+        if (ast::isa<ast::NullLiteralExpr>(*expr)) {
+            lit.is_null = true;
+            return lit;
+        }
         if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(expr);
             unary != nullptr && unary->op() == ast::UnaryOp::Neg) {
             lit.negated = true;
@@ -2827,6 +3048,14 @@ private:
 
     // リテラルを param 型の引数に渡すときのコスト（小さいほど優先）。渡せなければ std::nullopt。
     static std::optional<int> literal_cost(const LiteralArg& lit, Type param) {
+        if (lit.is_null) {
+            return param.is_optional() ? std::optional<int>{0} : std::nullopt;
+        }
+        if (param.is_optional()) {
+            // T のリテラルを `T?` の引数に渡すときは、変換する分だけコストを上げる
+            const std::optional<int> cost = literal_cost(lit, param.element());
+            return cost ? std::optional<int>{*cost + kOptionalWrapCost} : std::nullopt;
+        }
         if (lit.integer != nullptr) {
             if (param.is_integer() && integer_fits(lit.integer->value(), lit.negated, param)) {
                 return param.kind() == TypeKind::I32 ? 0 : 1;
@@ -2911,7 +3140,8 @@ private:
         }
         const auto check_literals_without_types = [&] {
             for (std::size_t i = 0; i < args.size(); ++i) {
-                if (literals.at(i)) {
+                // null は型を決められないことを重ねて報告しない
+                if (literals.at(i) && !literals.at(i)->is_null) {
                     check_expr(expr.arg(i), std::nullopt);
                 }
             }
@@ -2940,8 +3170,11 @@ private:
                     const std::optional<int> lit_cost = literal_cost(*lit, param);
                     ok = lit_cost.has_value();
                     cost += lit_cost.value_or(0);
-                } else {
-                    ok = types.at(*slot) == param;
+                } else if (types.at(*slot) != param) {
+                    // T の値を `T?` の引数に渡すなら変換する
+                    ok = param.is_optional() && !param_var.is_ref() &&
+                         types.at(*slot) == param.element();
+                    cost += kOptionalWrapCost;
                 }
             }
             if (!ok) {
@@ -2964,6 +3197,8 @@ private:
                 }
                 if (!literals.at(i)) {
                     s += types.at(i).name();
+                } else if (literals.at(i)->is_null) {
+                    s += "null";
                 } else if (literals.at(i)->integer != nullptr) {
                     s += "整数リテラル";
                 } else {
@@ -3002,9 +3237,16 @@ private:
         const auto& [chosen, binding] = viable.at(best.front());
         for (std::size_t j = 0; j < binding.size(); ++j) {
             const auto slot = binding.at(j);
-            if (slot && literals.at(*slot)) {
-                const Type param = chosen->params().at(j)->type();
-                check_expr(expr.arg(*slot), param);
+            if (!slot) {
+                continue;
+            }
+            const Type param = chosen->params().at(j)->type();
+            if (literals.at(*slot)) {
+                require_type(expr.arg(*slot), check_expr(expr.arg(*slot), param), param,
+                             std::nullopt);
+            } else if (!ast::isa<ast::RefExpr>(*expr.arg(*slot))) {
+                require_type(expr.arg(*slot), types.at(*slot), param,
+                             std::nullopt); // `T?` への変換
             }
         }
         result_.call_args_.insert_or_assign(&expr, binding);

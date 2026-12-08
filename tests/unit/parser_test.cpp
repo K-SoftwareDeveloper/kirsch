@@ -286,6 +286,26 @@ TEST_CASE("範囲 for と auto", "[parser]") {
     CHECK(stmt("auto y = 2;") == "(var auto y 2)");
 }
 
+TEST_CASE("T? と null と ??", "[parser]") {
+    CHECK(stmt("int? x = null;") == "(var int? x null)");
+    CHECK(stmt("List<int?>? xs;") == "(var List<int?>? xs)");
+    CHECK(stmt("x = a ?? b ?? c;") == "(expr (= x (?? a (?? b c))))");
+    CHECK(stmt("x = a || b ?? c;") == "(expr (= x (?? (|| a b) c)))");
+    CHECK(stmt("if (int v = opt) f(v); else g();") == "(if (let int v opt)\n"
+                                                      "  (expr (call f v))\n"
+                                                      "  (expr (call g)))");
+    CHECK(stmt("if (auto v = opt) {}") == "(if (let auto v opt)\n"
+                                          "  (block)\n"
+                                          "  _)");
+    CHECK(stmt("if (x == y) {}") == "(if (== x y)\n"
+                                    "  (block)\n"
+                                    "  _)");
+    CHECK(!parse("void f(List<int?"
+                 "?> x) {}")
+               ->codes()
+               .empty());
+}
+
 TEST_CASE("return / break / continue", "[parser]") {
     CHECK(stmt("return;") == "(return)");
     CHECK(stmt("return a + 1;") == "(return (+ a 1))");
@@ -513,7 +533,7 @@ TEST_CASE("トップレベルの宣言でないものは読み飛ばす", "[pars
 
 TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
     SECTION("式の中の予約語") {
-        auto p = parse("void f() { x = null; }");
+        auto p = parse("void f() { x = self; }");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
     }
 }
