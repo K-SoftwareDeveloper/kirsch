@@ -281,6 +281,8 @@ private:
             }
             case ast::StmtKind::For:
                 return lower_for(*ast::cast<ast::ForStmt>(&stmt));
+            case ast::StmtKind::ForIn:
+                return lower_for_in(*ast::cast<ast::ForInStmt>(&stmt));
             case ast::StmtKind::Return: {
                 const ast::Expr* value = ast::cast<ast::ReturnStmt>(&stmt)->value();
                 return make<ReturnStmt>(stmt.span(),
@@ -315,6 +317,53 @@ private:
         }
         const std::vector<Stmt*> stmts{init, loop};
         return make<BlockStmt>(stmt.span(), arena().copy(stmts));
+    }
+
+    // 範囲:   `for (T x in a..b) body`
+    //   → `{ let r = a; let end = b; loop(r < end, ++r) { let x = r; body } }`
+    // リスト: `for (T x in xs) body`
+    //   → `{ let list = xs; let i = 0; loop(i < len(list), ++i) { let x = list[i]; body } }`
+    Stmt* lower_for_in(const ast::ForInStmt& stmt) {
+        const sema::Analysis::ForInVariables* vars = analysis_.for_in_of(stmt);
+        if (vars == nullptr) {
+            bug("範囲 for に変数が対応していない");
+        }
+        const source::Span span = stmt.span();
+        const Local& var = local_of(*vars->var);
+        const Local& first = local_of(*vars->first);
+        const Local& second = local_of(*vars->second);
+        const auto ref = [&](const Local& local) { return make<LocalRefExpr>(span, local); };
+
+        std::vector<Stmt*> outer;
+        Expr* cond = nullptr;
+        Expr* step = nullptr;
+        Expr* current = nullptr;
+        if (stmt.range_end() != nullptr) {
+            outer.push_back(make<LetStmt>(span, first, lower_expr(*stmt.iterable())));
+            outer.push_back(make<LetStmt>(span, second, lower_expr(*stmt.range_end())));
+            cond =
+                make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::Lt, ref(first), ref(second));
+            step = make<IncDecExpr>(span, true, true, ref(first));
+            current = ref(first);
+        } else {
+            const Type index_type{TypeKind::I32};
+            outer.push_back(make<LetStmt>(span, first, lower_expr(*stmt.iterable())));
+            outer.push_back(make<LetStmt>(span, second, int_const(span, index_type, 0, false)));
+            const std::vector<Expr*> len_args{ref(first)};
+            Expr* len =
+                make<BuiltinCallExpr>(span, index_type, Builtin::ListLen, arena().copy(len_args));
+            cond = make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::Lt, ref(second), len);
+            step = make<IncDecExpr>(span, true, true, ref(second));
+            current = make<IndexExpr>(span, first.type().element(), ref(first), ref(second), false);
+        }
+
+        const BlockStmt* body = lower_as_block(stmt.body());
+        std::vector<Stmt*> inner{make<LetStmt>(span, var, current)};
+        inner.insert(inner.end(), body->stmts().begin(), body->stmts().end());
+        auto* loop =
+            make<LoopStmt>(span, cond, make<BlockStmt>(body->span(), arena().copy(inner)), step);
+        outer.push_back(loop);
+        return make<BlockStmt>(span, arena().copy(outer));
     }
 
     // -----------------------------------------------------------------------

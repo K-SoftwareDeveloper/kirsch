@@ -239,6 +239,11 @@ Analysis::call_args_of(const ast::CallExpr& expr) const {
     return it->second;
 }
 
+const Analysis::ForInVariables* Analysis::for_in_of(const ast::ForInStmt& stmt) const {
+    const auto it = for_ins_.find(&stmt);
+    return it == for_ins_.end() ? nullptr : &it->second;
+}
+
 Type Analysis::list_type(Type element) const {
     auto& by_kind = list_types_[element.node()];
     const auto key = static_cast<std::uint8_t>(element.kind());
@@ -386,6 +391,13 @@ private:
     Type resolve_type(const ast::TypeExpr* type) {
         if (const auto* generic = ast::dyn_cast<ast::GenericTypeExpr>(type)) {
             return resolve_generic_type(*generic);
+        }
+        if (ast::isa<ast::AutoTypeExpr>(*type)) {
+            report(Diagnostic::error(Code::CannotInferType,
+                                     "`auto` は変数の宣言と範囲 for の変数にだけ書ける")
+                       .primary(type->span())
+                       .help("型を書く"));
+            return TypeKind::Error;
         }
         const auto* named = ast::dyn_cast<ast::NamedTypeExpr>(type);
         if (named == nullptr) {
@@ -853,6 +865,9 @@ private:
             case ast::StmtKind::For:
                 check_for(*ast::cast<ast::ForStmt>(stmt));
                 return;
+            case ast::StmtKind::ForIn:
+                check_for_in(*ast::cast<ast::ForInStmt>(stmt));
+                return;
             case ast::StmtKind::Return:
                 check_return(*ast::cast<ast::ReturnStmt>(stmt));
                 return;
@@ -880,14 +895,35 @@ private:
     }
 
     void check_var_decl(const ast::VarDeclStmt& stmt) {
-        Type type = resolve_type(stmt.type());
-        if (type.is_void()) {
-            report(Diagnostic::error(Code::InvalidVoidType, "変数の型に `void` は使えない")
-                       .primary(stmt.type()->span()));
-            type = TypeKind::Error;
+        const bool is_auto = ast::isa<ast::AutoTypeExpr>(*stmt.type());
+        Type type = TypeKind::Error;
+        if (is_auto) {
+            // `auto x = 初期化式;`: 初期化式の型にする（変数を登録する前に検査する）
+            if (stmt.init() == nullptr) {
+                report(Diagnostic::error(
+                           Code::CannotInferType,
+                           std::format("`auto` の変数 `{}` に初期値がない", stmt.name().name))
+                           .primary(stmt.span(), "型を決めるための初期値が必要")
+                           .help("型を書くか、初期値を書く"));
+            } else {
+                type = check_expr(stmt.init(), std::nullopt);
+                if (type.is_void()) {
+                    report(Diagnostic::error(Code::InvalidVoidType,
+                                             "`void` の値で `auto` の変数を初期化できない")
+                               .primary(stmt.init()->span()));
+                    type = TypeKind::Error;
+                }
+            }
+        } else {
+            type = resolve_type(stmt.type());
+            if (type.is_void()) {
+                report(Diagnostic::error(Code::InvalidVoidType, "変数の型に `void` は使えない")
+                           .primary(stmt.type()->span()));
+                type = TypeKind::Error;
+            }
         }
         // 初期化式は、変数を登録する前に検査する（`int x = x;` の右辺は外側の x）
-        if (stmt.init() != nullptr) {
+        if (stmt.init() != nullptr && !is_auto) {
             const Type init = check_expr(stmt.init(), type);
             require_type(stmt.init(), init, type, stmt.type()->span());
         }
@@ -976,6 +1012,105 @@ private:
             check_expr(stmt.step(), std::nullopt);
         }
         finish_loop(after_cond, loop, stmt.cond() == nullptr || is_true_literal(stmt.cond()));
+        scopes_.pop_back();
+    }
+
+    // 範囲 for。ループ変数は読み取り専用。リストは最初にコピーし（共有するだけ）、コピーした
+    // 時点の要素を順に取り出す（本体でリストを書き換えても、取り出す要素は変わらない）。
+    void check_for_in(const ast::ForInStmt& stmt) {
+        scopes_.emplace_back();
+        std::optional<Type> declared;
+        if (!ast::isa<ast::AutoTypeExpr>(*stmt.type())) {
+            declared = resolve_type(stmt.type());
+            if (declared->is_void()) {
+                report(Diagnostic::error(Code::InvalidVoidType, "変数の型に `void` は使えない")
+                           .primary(stmt.type()->span()));
+                declared = TypeKind::Error;
+            }
+        }
+
+        Type element = TypeKind::Error;
+        Type first_type = TypeKind::Error;
+        Type second_type = TypeKind::Error;
+        if (stmt.range_end() != nullptr) {
+            const std::optional<Type> hint =
+                declared && declared->is_integer() ? declared : std::nullopt;
+            const auto [l, r] =
+                check_operands(stmt.iterable(), stmt.range_end(), hint, ast::BinaryOp::Lt);
+            bool ok = !l.is_error() && !r.is_error();
+            for (const auto& [e, t] :
+                 {std::pair{stmt.iterable(), l}, std::pair{stmt.range_end(), r}}) {
+                if (!t.is_error() && !t.is_integer()) {
+                    report(
+                        Diagnostic::error(
+                            Code::InvalidOperandType,
+                            std::format("範囲の端は整数でなければならないが、{} の値", quoted(t)))
+                            .primary(e->span()));
+                    ok = false;
+                }
+            }
+            if (ok && l != r) {
+                report(Diagnostic::error(Code::TypeMismatch,
+                                         std::format("範囲の始まりの型 {} と終わりの型 {} が違う",
+                                                     quoted(l), quoted(r)))
+                           .primary(stmt.iterable()->span(), std::format("{}", quoted(l)))
+                           .secondary(stmt.range_end()->span(), std::format("{}", quoted(r))));
+                ok = false;
+            }
+            if (ok) {
+                element = l;
+                first_type = l;
+                second_type = l;
+            }
+        } else {
+            const Type iterable = check_expr(
+                stmt.iterable(),
+                declared ? std::optional<Type>{result_.list_type(*declared)} : std::nullopt);
+            if (iterable.is_list()) {
+                element = iterable.element();
+                first_type = iterable;
+                second_type = TypeKind::I32;
+            } else if (!iterable.is_error()) {
+                report(Diagnostic::error(
+                           Code::InvalidOperandType,
+                           std::format("{} の値からは要素を順に取り出せない", quoted(iterable)))
+                           .primary(stmt.iterable()->span(),
+                                    std::format("この式の型は {}", quoted(iterable)))
+                           .note("`for (... in ...)` に使えるのは、リストと範囲 `始まり..終わり`"));
+            }
+        }
+        if (declared && !declared->is_error() && !element.is_error() && *declared != element) {
+            report(Diagnostic::error(Code::TypeMismatch,
+                                     std::format("ループ変数の型は {} だが、要素の型は {}",
+                                                 quoted(*declared), quoted(element)))
+                       .primary(stmt.type()->span())
+                       .help("`auto` と書けば要素の型になる"));
+        }
+        const Type var_type = declared ? *declared : element;
+
+        const ast::Identifier hidden{.name = "", .span = stmt.span()};
+        Variable& first = new_variable(
+            Variable::Kind::Local,
+            {.name = stmt.range_end() != nullptr ? "range" : "list", .span = hidden.span},
+            first_type);
+        Variable& second = new_variable(
+            Variable::Kind::Local,
+            {.name = stmt.range_end() != nullptr ? "range_end" : "index", .span = hidden.span},
+            second_type);
+        Variable& var = new_variable(Variable::Kind::Local, stmt.name(), var_type);
+        var.is_const_ = true;
+        for (const Variable* v : {&first, &second, &var}) {
+            flow_.set_assigned(v->index(), true);
+        }
+        if (!stmt.name().name.empty()) {
+            declare(stmt.name(), &var, "変数");
+        }
+        result_.for_ins_.insert_or_assign(
+            &stmt, Analysis::ForInVariables{.var = &var, .first = &first, .second = &second});
+
+        const FlowState after_cond = flow_;
+        const Loop loop = check_loop_body(stmt.body(), true);
+        finish_loop(after_cond, loop, false);
         scopes_.pop_back();
     }
 

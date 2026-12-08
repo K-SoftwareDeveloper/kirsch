@@ -87,6 +87,8 @@ enum class TypeExprKind : std::uint8_t {
     Named,
     // 型引数のある型（`List<int>`）。
     Generic,
+    // `auto`（初期化式の型にする。変数の宣言と範囲 for にだけ書ける）。
+    Auto,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -132,6 +134,13 @@ public:
 private:
     Identifier name_;
     std::span<TypeExpr*> args_;
+};
+
+class AutoTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Auto;
+
+    explicit AutoTypeExpr(source::Span span) : TypeExpr(kKind, span) {}
 };
 
 class ErrorTypeExpr final : public TypeExpr {
@@ -581,6 +590,7 @@ enum class StmtKind : std::uint8_t {
     If,
     While,
     For,
+    ForIn,
     Return,
     Break,
     Continue,
@@ -713,6 +723,38 @@ private:
     Stmt* init_;
     Expr* cond_;
     Expr* step_;
+    Stmt* body_;
+};
+
+// 範囲 for `for (auto x in xs) body` / `for (int i in 0..10) body`。
+class ForInStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::ForIn;
+
+    // range_end が nullptr でなければ範囲 `iterable..range_end`（iterable は範囲の始まり）。
+    ForInStmt(source::Span span, TypeExpr* type, Identifier name, Expr* iterable, Expr* range_end,
+              Stmt* body)
+        : Stmt(kKind, span), type_(type), name_(name), iterable_(iterable), range_end_(range_end),
+          body_(body) {}
+
+    // ループ変数の型（`auto` なら AutoTypeExpr）。
+    [[nodiscard]] TypeExpr* type() const { return type_; }
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    // 要素を順に取り出す値（リスト）か、範囲の始まり。
+    [[nodiscard]] Expr* iterable() const { return iterable_; }
+
+    // 範囲 `a..b` の終わり（b は含まない）。範囲でなければ nullptr。
+    [[nodiscard]] Expr* range_end() const { return range_end_; }
+
+    [[nodiscard]] Stmt* body() const { return body_; }
+
+private:
+    TypeExpr* type_;
+    Identifier name_;
+    Expr* iterable_;
+    Expr* range_end_;
     Stmt* body_;
 };
 

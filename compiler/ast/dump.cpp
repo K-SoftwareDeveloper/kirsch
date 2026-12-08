@@ -161,6 +161,26 @@ public:
                 out_ += ')';
                 return;
             }
+            case StmtKind::ForIn: {
+                const auto& f = *cast<ForInStmt>(&s);
+                out_ += "(for-in ";
+                type(*f.type());
+                out_ += ' ';
+                out_ += f.name().name;
+                out_ += ' ';
+                if (f.range_end() != nullptr) {
+                    out_ += "(.. ";
+                    expr(*f.iterable());
+                    out_ += ' ';
+                    expr(*f.range_end());
+                    out_ += ')';
+                } else {
+                    expr(*f.iterable());
+                }
+                child_stmt(f.body());
+                out_ += ')';
+                return;
+            }
             case StmtKind::Return: {
                 const auto& r = *cast<ReturnStmt>(&s);
                 out_ += "(return";
@@ -371,6 +391,9 @@ public:
                 out_ += '>';
                 return;
             }
+            case TypeExprKind::Auto:
+                out_ += "auto";
+                return;
             case TypeExprKind::Error:
                 out_ += "<error>";
                 return;

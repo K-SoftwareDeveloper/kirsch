@@ -342,6 +342,18 @@ public:
     [[nodiscard]] const std::vector<const Field*>*
     literal_fields_of(const ast::StructLiteralExpr& expr) const;
 
+    // 範囲 for で使う変数。
+    struct ForInVariables {
+        // ループ変数（読み取り専用）。
+        const Variable* var = nullptr;
+        // 範囲なら今の値（ループ変数の元）、リストなら取り出すリストのコピー。
+        const Variable* first = nullptr;
+        // 範囲なら終わりの値、リストなら次に取り出す要素の添字（i32）。
+        const Variable* second = nullptr;
+    };
+
+    [[nodiscard]] const ForInVariables* for_in_of(const ast::ForInStmt& stmt) const;
+
     // 要素の型が element のリストの型。同じ要素の型なら同じ Type（同じ TypeNode）を返す。
     [[nodiscard]] Type list_type(Type element) const;
 
@@ -358,6 +370,7 @@ private:
 
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
+    std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     // list_type() が作った TypeNode（要素の型の TypeNode → 種類 → リストの TypeNode）。
     mutable std::vector<std::unique_ptr<TypeNode>> list_nodes_;
     mutable std::unordered_map<const TypeNode*, std::unordered_map<std::uint8_t, const TypeNode*>>

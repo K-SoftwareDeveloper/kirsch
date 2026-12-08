@@ -273,6 +273,19 @@ TEST_CASE("C スタイルの for", "[parser]") {
                                         "  (expr x))");
 }
 
+TEST_CASE("範囲 for と auto", "[parser]") {
+    CHECK(stmt("for (int i in 0..n) x;") == "(for-in int i (.. 0 n)\n"
+                                            "  (expr x))");
+    CHECK(stmt("for (auto s in xs) {}") == "(for-in auto s xs\n"
+                                           "  (block))");
+    CHECK(stmt("for (List<int> v in vs) {}") == "(for-in List<int> v vs\n"
+                                                "  (block))");
+    CHECK(parse("void f() { for auto s in xs {} }")->codes().at(0) == Code::ExpectedToken);
+    CHECK(!parse("auto g() => 1;")->codes().empty());
+    CHECK(parse("void f() { int x = a..b; }")->codes().size() == 1);
+    CHECK(stmt("auto y = 2;") == "(var auto y 2)");
+}
+
 TEST_CASE("return / break / continue", "[parser]") {
     CHECK(stmt("return;") == "(return)");
     CHECK(stmt("return a + 1;") == "(return (+ a 1))");
@@ -499,10 +512,6 @@ TEST_CASE("トップレベルの宣言でないものは読み飛ばす", "[pars
 }
 
 TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
-    SECTION("auto の変数") {
-        auto p = parse("void f() { auto y = 2; z; }");
-        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
-    }
     SECTION("式の中の予約語") {
         auto p = parse("void f() { x = null; }");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
