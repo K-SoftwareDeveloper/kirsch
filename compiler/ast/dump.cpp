@@ -79,6 +79,9 @@ public:
             }
             first = false;
             out_ += '(';
+            if (p.is_ref) {
+                out_ += "ref ";
+            }
             type(*p.type);
             out_ += ' ';
             out_ += p.name.name;
@@ -221,6 +224,11 @@ public:
             }
             case ExprKind::This:
                 out_ += "this";
+                return;
+            case ExprKind::Ref:
+                out_ += "(ref ";
+                expr(*cast<RefExpr>(&e)->inner());
+                out_ += ')';
                 return;
             case ExprKind::StructLiteral: {
                 const auto& lit = *cast<StructLiteralExpr>(&e);

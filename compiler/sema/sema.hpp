@@ -103,6 +103,9 @@ public:
     // `const` を付けて宣言したローカル変数なら true（再代入できない）。
     [[nodiscard]] bool is_const() const { return is_const_; }
 
+    // `ref` を付けた引数なら true（呼び出し元の変数を指し、書き換えられる）。
+    [[nodiscard]] bool is_ref() const { return is_ref_; }
+
     // 宣言したところの名前。
     [[nodiscard]] const ast::Identifier& name() const { return name_; }
 
@@ -123,6 +126,7 @@ private:
     const Function* owner_;
     std::uint32_t index_;
     bool is_const_ = false;
+    bool is_ref_ = false;
 
     friend class Analyzer;
 };

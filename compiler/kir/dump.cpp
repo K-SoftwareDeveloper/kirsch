@@ -79,6 +79,9 @@ public:
             }
             first = false;
             out_ += '(';
+            if (p->is_ref()) {
+                out_ += "ref ";
+            }
             out_ += p->type().name();
             out_ += ' ';
             local(*p);

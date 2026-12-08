@@ -769,6 +769,7 @@ private:
     // 関数の引数 `型 名前`。名前を読めなければ name.name は空にする（エラーは報告済み）。
     ast::Param parse_param() {
         const std::uint32_t begin = peek().span.begin;
+        const bool is_ref = eat(TokenKind::KwRef);
         ast::TypeExpr* type = parse_type();
         if (ast::isa<ast::ErrorTypeExpr>(*type)) {
             skip_to_param_boundary();
@@ -788,6 +789,7 @@ private:
                 .type = type,
                 .name = name,
                 .default_value = default_value,
+                .is_ref = is_ref,
                 .span = span_from(begin),
             };
         }
@@ -1188,7 +1190,13 @@ private:
                     has_names = true;
                 }
                 names.push_back(name);
-                args.push_back(parse_expr());
+                if (at(TokenKind::KwRef)) {
+                    const std::uint32_t ref_begin = advance().span.begin;
+                    ast::Expr* inner = parse_expr();
+                    args.push_back(arena_.make<ast::RefExpr>(span_from(ref_begin), inner));
+                } else {
+                    args.push_back(parse_expr());
+                }
             } while (eat(TokenKind::Comma));
         }
         allow_struct_literal_ = saved;

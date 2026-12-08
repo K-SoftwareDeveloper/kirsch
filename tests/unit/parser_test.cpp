@@ -503,10 +503,6 @@ TEST_CASE("まだ対応していない構文は E0204", "[parser]") {
         auto p = parse("void f() { auto y = 2; z; }");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
     }
-    SECTION("ref 引数") {
-        auto p = parse("void f(ref int x) {}");
-        CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
-    }
     SECTION("式の中の予約語") {
         auto p = parse("void f() { x = null; }");
         CHECK(p->codes() == std::vector{Code::UnsupportedSyntax});
@@ -677,4 +673,12 @@ TEST_CASE("`=>` の本体、デフォルト引数、名前付き引数", "[parse
                        "    (block\n"
                        "      (expr (call g a c: b)))))");
     CHECK(expr("f(a, b: c == d)") == "(call f a b: (== c d))");
+}
+
+TEST_CASE("ref 引数", "[parser][ref]") {
+    auto p = parse_ok("void f(ref int x, int y) {}");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn void f ((ref int x) (int y))\n"
+                       "    (block)))");
+    CHECK(expr("f(ref a, ref b.c, d: ref e)") == "(call f (ref a) (ref (. b c)) d: (ref e))");
 }
