@@ -86,6 +86,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     AmbiguousCall,            // E0332
     InvalidRefArgument,       // E0333
     InvalidInterpolation,     // E0334
+    CannotInferType,          // E0335
 };
 
 struct CodeInfo {

@@ -390,6 +390,19 @@ private:
                 return make<InterpolateExpr>(expr.span(), type_of(expr), arena().copy(texts),
                                              arena().copy(values));
             }
+            case ast::ExprKind::ListLiteral: {
+                std::vector<Expr*> elements;
+                for (const ast::Expr* element :
+                     ast::cast<ast::ListLiteralExpr>(&expr)->elements()) {
+                    elements.push_back(lower_expr(*element));
+                }
+                return make<ListLiteralExpr>(expr.span(), type_of(expr), arena().copy(elements));
+            }
+            case ast::ExprKind::Index: {
+                const auto& index = *ast::cast<ast::IndexExpr>(&expr);
+                return make<IndexExpr>(expr.span(), type_of(expr), lower_expr(*index.object()),
+                                       lower_expr(*index.index()), false);
+            }
             case ast::ExprKind::Ref:
                 // ref 引数に渡す変数・フィールド。C++ の参照引数がそのまま指す
                 return lower_place(*ast::cast<ast::RefExpr>(&expr)->inner());
@@ -472,13 +485,8 @@ private:
 
     Expr* lower_member(const ast::MemberExpr& expr) {
         if (const std::optional<sema::BuiltinMember> builtin = analysis_.builtin_member_of(expr)) {
-            const std::vector<Expr*> args{lower_expr(*expr.object())};
-            switch (*builtin) { // NOLINT(readability-trivial-switch)
-                case sema::BuiltinMember::StringLen:
-                    return make<BuiltinCallExpr>(expr.span(), type_of(expr), Builtin::StringLen,
-                                                 arena().copy(args));
-            }
-            std::abort();
+            return make<BuiltinCallExpr>(expr.span(), type_of(expr), kir_builtin(*builtin),
+                                         builtin_args(expr, *builtin, {}));
         }
         const sema::Member member = member_of(expr);
         const auto* const* field = std::get_if<const sema::Field*>(&member);
@@ -487,6 +495,42 @@ private:
         }
         Expr* object = (*field)->is_static() ? nullptr : lower_expr(*expr.object());
         return field_access(expr.span(), object, **field);
+    }
+
+    static Builtin kir_builtin(sema::BuiltinMember member) {
+        switch (member) {
+            case sema::BuiltinMember::StringLen:
+                return Builtin::StringLen;
+            case sema::BuiltinMember::StringSplit:
+                return Builtin::StringSplit;
+            case sema::BuiltinMember::StringContains:
+                return Builtin::StringContains;
+            case sema::BuiltinMember::ListLen:
+                return Builtin::ListLen;
+            case sema::BuiltinMember::ListPush:
+                return Builtin::ListPush;
+            case sema::BuiltinMember::ListPop:
+                return Builtin::ListPop;
+            case sema::BuiltinMember::ListClear:
+                return Builtin::ListClear;
+            case sema::BuiltinMember::ListContains:
+                return Builtin::ListContains;
+        }
+        std::abort();
+    }
+
+    // 組み込みの型のメンバ（`s.len`、`xs.push(v)`）の KIR の引数。最初が左辺の値（書き換える
+    // メソッドなら代入先として使う式）、その後にメソッドの引数が続く。
+    std::span<Expr*> builtin_args(const ast::MemberExpr& member, sema::BuiltinMember builtin,
+                                  std::span<const ast::Expr* const> args) {
+        std::vector<Expr*> lowered{
+            builtin_mutates(kir_builtin(builtin)) ? lower_lvalue(*member.object())
+                                                  : lower_expr(*member.object()),
+        };
+        for (const ast::Expr* arg : args) {
+            lowered.push_back(lower_expr(*arg));
+        }
+        return arena().copy(lowered);
     }
 
     Expr* lower_struct_literal(const ast::StructLiteralExpr& expr) {
@@ -511,16 +555,34 @@ private:
                                     function_of(method), arena().copy(args));
     }
 
-    // 代入先（変数かフィールド）。
+    // 代入先（変数・フィールド・リストの要素）。
     Expr* lower_place(const ast::Expr& expr) {
         const ast::Expr* inner = strip_parens(&expr);
-        if (const auto* name = ast::dyn_cast<ast::NameExpr>(inner)) {
-            return lower_name(*name);
+        if (!ast::isa<ast::NameExpr>(*inner) && !ast::isa<ast::MemberExpr>(*inner) &&
+            !ast::isa<ast::IndexExpr>(*inner)) {
+            bug("変数でもフィールドでもリストの要素でもないものに代入している");
+        }
+        return lower_lvalue(expr);
+    }
+
+    // 書き換える対象として使う式。リストの要素は書き換えるための添字アクセスにする
+    // （`xs[0].x = 1`、`xss[0].push(1)` の `xs[0]` / `xss[0]`）。
+    Expr* lower_lvalue(const ast::Expr& expr) {
+        const ast::Expr* inner = strip_parens(&expr);
+        if (const auto* index = ast::dyn_cast<ast::IndexExpr>(inner)) {
+            return make<IndexExpr>(index->span(), type_of(*index), lower_lvalue(*index->object()),
+                                   lower_expr(*index->index()), true);
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(inner)) {
-            return lower_member(*member);
+            if (!analysis_.builtin_member_of(*member)) {
+                const sema::Member m = member_of(*member);
+                const auto* const* field = std::get_if<const sema::Field*>(&m);
+                if (field != nullptr && !(*field)->is_static()) {
+                    return field_access(member->span(), lower_lvalue(*member->object()), **field);
+                }
+            }
         }
-        bug("変数でもフィールドでもないものに代入している");
+        return lower_expr(expr);
     }
 
     Expr* lower_unary(const ast::UnaryExpr& expr) {
@@ -632,12 +694,23 @@ private:
                                      lower_expr(*expr.args().front()));
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
+            if (const std::optional<sema::BuiltinMember> builtin =
+                    analysis_.builtin_member_of(*member)) {
+                const auto args = expr.args();
+                return make<BuiltinCallExpr>(
+                    expr.span(), type_of(expr), kir_builtin(*builtin),
+                    builtin_args(*member, *builtin, std::span<const ast::Expr* const>{args}));
+            }
             const sema::Member resolved = member_of(*member);
             const auto* const* method = std::get_if<const sema::Function*>(&resolved);
             if (method == nullptr) {
                 bug("フィールドを呼び出している");
             }
-            Expr* object = (*method)->is_static() ? nullptr : lower_expr(*member->object());
+            Expr* object = nullptr;
+            if (!(*method)->is_static()) {
+                object = (*method)->is_const() ? lower_expr(*member->object())
+                                               : lower_lvalue(*member->object());
+            }
             const CallArgs args = lower_call_args(expr, **method);
             return make<MethodCallExpr>(expr.span(), object, function_of(**method), args.args,
                                         args.order);

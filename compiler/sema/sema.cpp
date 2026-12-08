@@ -3,8 +3,10 @@
 #include "diag/code.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <format>
 #include <memory>
 #include <optional>
@@ -237,6 +239,20 @@ Analysis::call_args_of(const ast::CallExpr& expr) const {
     return it->second;
 }
 
+Type Analysis::list_type(Type element) const {
+    auto& by_kind = list_types_[element.node()];
+    const auto key = static_cast<std::uint8_t>(element.kind());
+    if (const auto it = by_kind.find(key); it != by_kind.end()) {
+        return {TypeKind::List, it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = std::format("List<{}>", element.name());
+    node->element = element;
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    by_kind.emplace(key, p);
+    return {TypeKind::List, p};
+}
+
 std::optional<BuiltinMember> Analysis::builtin_member_of(const ast::MemberExpr& expr) const {
     const auto it = builtin_members_.find(&expr);
     if (it == builtin_members_.end()) {
@@ -368,6 +384,9 @@ private:
     // -----------------------------------------------------------------------
 
     Type resolve_type(const ast::TypeExpr* type) {
+        if (const auto* generic = ast::dyn_cast<ast::GenericTypeExpr>(type)) {
+            return resolve_generic_type(*generic);
+        }
         const auto* named = ast::dyn_cast<ast::NamedTypeExpr>(type);
         if (named == nullptr) {
             return TypeKind::Error; // 構文エラー（報告済み）
@@ -391,6 +410,45 @@ private:
         report(Diagnostic::error(Code::UnknownType, std::format("型 `{}` が見つからない", name))
                    .primary(named->span(), "この名前の型はない"));
         return TypeKind::Error;
+    }
+
+    // `List<T>`。
+    Type resolve_generic_type(const ast::GenericTypeExpr& type) {
+        const std::string_view name = type.name().name;
+        std::vector<Type> args;
+        for (const ast::TypeExpr* arg : type.args()) {
+            args.push_back(resolve_type(arg));
+        }
+        if (name != "List") {
+            if (is_unsupported_builtin_type_name(name)) {
+                report(Diagnostic::error(Code::UnsupportedFeature,
+                                         std::format("型 `{}` にはまだ対応していない", name))
+                           .primary(type.span()));
+            } else {
+                report(Diagnostic::error(Code::UnknownType,
+                                         std::format("型引数を取る型 `{}` はない", name))
+                           .primary(type.name().span)
+                           .note("今使えるのは `List<T>` だけ"));
+            }
+            return TypeKind::Error;
+        }
+        if (args.size() != 1) {
+            report(
+                Diagnostic::error(Code::UnknownType,
+                                  std::format("`List` の型引数は 1 つだが、{} 個ある", args.size()))
+                    .primary(type.span()));
+            return TypeKind::Error;
+        }
+        const Type element = args.front();
+        if (element.is_error()) {
+            return TypeKind::Error;
+        }
+        if (element.is_void()) {
+            report(Diagnostic::error(Code::InvalidVoidType, "リストの要素の型に `void` は使えない")
+                       .primary(type.args().front()->span()));
+            return TypeKind::Error;
+        }
+        return result_.list_type(element);
     }
 
     // -----------------------------------------------------------------------
@@ -992,6 +1050,8 @@ private:
         if (expr == nullptr) {
             return TypeKind::Error;
         }
+        // リストの型はリストリテラルの要素の型を決めるために、数値型はリテラルの型を決めるために使う
+        const std::optional<Type> list_hint = hint && hint->is_list() ? hint : std::nullopt;
         if (hint && !hint->is_numeric()) {
             hint.reset();
         }
@@ -1010,7 +1070,12 @@ private:
             case ast::ExprKind::Name:
                 return check_name(*ast::cast<ast::NameExpr>(expr));
             case ast::ExprKind::Paren:
-                return record(expr, check_expr(ast::cast<ast::ParenExpr>(expr)->inner(), hint));
+                return record(expr, check_expr(ast::cast<ast::ParenExpr>(expr)->inner(),
+                                               hint ? hint : list_hint));
+            case ast::ExprKind::ListLiteral:
+                return check_list_literal(*ast::cast<ast::ListLiteralExpr>(expr), list_hint);
+            case ast::ExprKind::Index:
+                return check_index(*ast::cast<ast::IndexExpr>(expr));
             case ast::ExprKind::Unary:
                 return check_unary(*ast::cast<ast::UnaryExpr>(expr), hint);
             case ast::ExprKind::Binary:
@@ -1161,24 +1226,140 @@ private:
         bool via_type = false;
         // 組み込みの型のメンバなら、そのメンバ（member は使わない）。
         std::optional<BuiltinMember> builtin;
+        // 組み込みの型のメンバのとき、左辺の型。
+        Type object = TypeKind::Error;
     };
+
+    // 組み込みの型のメンバの性質。
+    struct BuiltinMemberInfo {
+        BuiltinMember member;
+        TypeKind object;
+        std::string_view name;
+        // メソッドなら true（false なら値として読むメンバ）。
+        bool is_method;
+        // 自身を書き換えるメソッドなら true。
+        bool mutates;
+    };
+
+    static constexpr std::array kBuiltinMembers{
+        BuiltinMemberInfo{
+            .member = BuiltinMember::StringLen,
+            .object = TypeKind::String,
+            .name = "len",
+            .is_method = false,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::StringSplit,
+            .object = TypeKind::String,
+            .name = "split",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::StringContains,
+            .object = TypeKind::String,
+            .name = "contains",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListLen,
+            .object = TypeKind::List,
+            .name = "len",
+            .is_method = false,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListPush,
+            .object = TypeKind::List,
+            .name = "push",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListPop,
+            .object = TypeKind::List,
+            .name = "pop",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListClear,
+            .object = TypeKind::List,
+            .name = "clear",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListContains,
+            .object = TypeKind::List,
+            .name = "contains",
+            .is_method = true,
+            .mutates = false,
+        },
+    };
+
+    static const BuiltinMemberInfo& builtin_info(BuiltinMember member) {
+        for (const BuiltinMemberInfo& info : kBuiltinMembers) {
+            if (info.member == member) {
+                return info;
+            }
+        }
+        std::abort();
+    }
 
     // 組み込みの型 object のメンバ name。なければ std::nullopt。
     static std::optional<BuiltinMember> find_builtin_member(Type object, std::string_view name) {
-        if (object.kind() == TypeKind::String && name == "len") {
-            return BuiltinMember::StringLen;
+        for (const BuiltinMemberInfo& info : kBuiltinMembers) {
+            if (info.object == object.kind() && info.name == name) {
+                return info.member;
+            }
         }
         return std::nullopt;
     }
 
-    // 組み込みの型のメンバを読んだときの型。
-    static Type builtin_member_type(BuiltinMember member) {
-        // 組み込みのメンバが増えたときに書き漏れを警告させるため、switch で書く
-        switch (member) { // NOLINT(readability-trivial-switch)
+    // 組み込みのメソッドの引数の型。
+    static std::vector<Type> builtin_params(BuiltinMember member, Type object) {
+        switch (member) {
+            case BuiltinMember::StringSplit:
+            case BuiltinMember::StringContains:
+                return {TypeKind::String};
+            case BuiltinMember::ListPush:
+            case BuiltinMember::ListContains:
+                return {object.element()};
             case BuiltinMember::StringLen:
+            case BuiltinMember::ListLen:
+            case BuiltinMember::ListPop:
+            case BuiltinMember::ListClear:
+                return {};
+        }
+        return {};
+    }
+
+    // 組み込みのメンバを読んだとき・メソッドを呼んだときの型。
+    Type builtin_member_type(BuiltinMember member, Type object) const {
+        switch (member) {
+            case BuiltinMember::StringLen:
+            case BuiltinMember::ListLen:
                 return TypeKind::I32;
+            case BuiltinMember::StringSplit:
+                return result_.list_type(TypeKind::String);
+            case BuiltinMember::StringContains:
+            case BuiltinMember::ListContains:
+                return TypeKind::Bool;
+            case BuiltinMember::ListPush:
+            case BuiltinMember::ListClear:
+                return TypeKind::Void;
+            case BuiltinMember::ListPop:
+                return object.element();
         }
         return TypeKind::Error;
+    }
+
+    // == で比べられる型（List の contains に使う）。
+    static bool is_equatable(Type type) {
+        return type.is_numeric() || type.is_bool() || type.is_char() || type.is_string();
     }
 
     std::optional<ResolvedMember> resolve_member(const ast::MemberExpr& expr) {
@@ -1213,6 +1394,7 @@ private:
                         .member = *member,
                         .via_type = true,
                         .builtin = std::nullopt,
+                        .object = TypeKind::Error,
                     };
                 }
             }
@@ -1229,6 +1411,7 @@ private:
                 .member = {},
                 .via_type = false,
                 .builtin = builtin,
+                .object = object,
             };
         }
         if (st == nullptr) {
@@ -1257,6 +1440,7 @@ private:
             .member = *member,
             .via_type = false,
             .builtin = std::nullopt,
+            .object = TypeKind::Error,
         };
     }
 
@@ -1277,7 +1461,15 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (resolved->builtin) {
-            return record(&expr, builtin_member_type(*resolved->builtin));
+            if (builtin_info(*resolved->builtin).is_method) {
+                report(Diagnostic::error(
+                           Code::FunctionAsValue,
+                           std::format("メソッド `{}` は値として使えない", expr.member().name))
+                           .primary(expr.member().span, "メソッドを値として使っている")
+                           .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, builtin_member_type(*resolved->builtin, resolved->object));
         }
         if (const auto* const* field = std::get_if<const Field*>(&resolved->member)) {
             return record(&expr, (*field)->type());
@@ -1488,6 +1680,9 @@ private:
             }
             return read_only_root(member->object());
         }
+        if (const auto* index = ast::dyn_cast<ast::IndexExpr>(e)) {
+            return read_only_root(index->object());
+        }
         return std::nullopt;
     }
 
@@ -1527,6 +1722,8 @@ private:
             place = place_of_name(*name, reads);
         } else if (const auto* member = ast::dyn_cast<ast::MemberExpr>(inner)) {
             place = place_of_member(*member);
+        } else if (const auto* index = ast::dyn_cast<ast::IndexExpr>(inner)) {
+            place = place_of_index(*index);
         } else {
             const Type type = check_expr(target, std::nullopt);
             if (!type.is_error()) {
@@ -1616,6 +1813,22 @@ private:
         };
     }
 
+    std::optional<Place> place_of_index(const ast::IndexExpr& index) {
+        const Type type = check_index(index);
+        if (type.is_error()) {
+            return std::nullopt;
+        }
+        // 一時的な値（関数の戻り値など）の要素には代入できない
+        if (!is_place_expr(index.object())) {
+            report(
+                Diagnostic::error(Code::InvalidAssignmentTarget, "一時的な値の要素には代入できない")
+                    .primary(index.span())
+                    .help("値をいったん変数に入れてから書き換える"));
+            return std::nullopt;
+        }
+        return Place{.type = type, .var = nullptr, .declared = std::nullopt};
+    }
+
     // 変数・フィールド・this のように、名前の付いた場所を指す式なら true。
     bool is_place_expr(const ast::Expr* e) const {
         e = strip_parens(e);
@@ -1633,6 +1846,9 @@ private:
                 return true;
             }
             return is_place_expr(member->object());
+        }
+        if (const auto* index = ast::dyn_cast<ast::IndexExpr>(e)) {
+            return is_place_expr(index->object());
         }
         return false;
     }
@@ -2061,6 +2277,14 @@ private:
     // 型（調べられなければ TypeKind::Error）を返す。
     Type check_ref_inner(const ast::RefExpr& ref) {
         const ast::Expr* inner = strip_parens(ref.inner());
+        if (ast::isa<ast::IndexExpr>(*inner)) {
+            check_expr(ref.inner(), std::nullopt);
+            report(Diagnostic::error(Code::InvalidRefArgument, "リストの要素は ref で渡せない")
+                       .primary(ref.inner()->span())
+                       .note("呼び出した先でリストを書き換えると、要素を指す参照が無効になりうる")
+                       .help("要素を変数に入れて ref で渡し、後でリストに書き戻す"));
+            return record(&ref, TypeKind::Error);
+        }
         if (!ast::isa<ast::NameExpr>(*inner) && !ast::isa<ast::MemberExpr>(*inner)) {
             const Type type = check_expr(ref.inner(), std::nullopt);
             if (!type.is_error()) {
@@ -2204,6 +2428,9 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
+        if (resolved->builtin && builtin_info(*resolved->builtin).is_method) {
+            return check_builtin_call(expr, callee, *resolved->builtin, resolved->object);
+        }
         if (resolved->builtin) {
             report(Diagnostic::error(Code::NotCallable,
                                      std::format("`{}` は呼び出せない", callee.member().name))
@@ -2234,6 +2461,38 @@ private:
             }
         }
         return record(&expr, chosen->return_type());
+    }
+
+    // 組み込みのメソッドの呼び出し `xs.push(1)`。
+    Type check_builtin_call(const ast::CallExpr& expr, const ast::MemberExpr& callee,
+                            BuiltinMember member, Type object) {
+        const BuiltinMemberInfo& info = builtin_info(member);
+        const std::vector<Type> params = builtin_params(member, object);
+        if (!reject_named_args(expr, info.name) ||
+            !check_arg_count(expr, info.name, params.size(), std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        std::size_t i = 0;
+        for (const ast::Expr* arg : expr.args()) {
+            const Type type = check_expr(arg, params.at(i));
+            require_type(arg, type, params.at(i), std::nullopt);
+            ++i;
+        }
+        if (member == BuiltinMember::ListContains && !is_equatable(object.element())) {
+            report(Diagnostic::error(Code::InvalidOperandType,
+                                     std::format("{} の要素は `==` で比べられないので `contains` "
+                                                 "は使えない",
+                                                 quoted(object)))
+                       .primary(callee.member().span));
+            return record(&expr, TypeKind::Error);
+        }
+        if (info.mutates) {
+            if (const std::optional<ReadOnly> ro = read_only_root(callee.object())) {
+                report_read_only(*ro, callee.object()->span(), &callee.member());
+            }
+        }
+        return record(&expr, builtin_member_type(member, object));
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,
@@ -2648,6 +2907,70 @@ private:
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, target);
+    }
+
+    // リストリテラル。要素の型は、期待される型（`List<i64> xs = [1, 2]`）か、最初の要素の型。
+    Type check_list_literal(const ast::ListLiteralExpr& expr, std::optional<Type> hint) {
+        const auto elements = expr.elements();
+        std::optional<Type> element = hint ? std::optional<Type>{hint->element()} : std::nullopt;
+        if (elements.empty()) {
+            if (!element) {
+                report(
+                    Diagnostic::error(Code::CannotInferType, "空のリストの要素の型を決められない")
+                        .primary(expr.span())
+                        .help("`List<int> xs = [];` のように型を書く"));
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, *hint);
+        }
+        if (!element) {
+            const Type first = check_expr(elements.front(), std::nullopt);
+            if (first.is_error() || first.is_void()) {
+                for (const ast::Expr* e : elements.subspan(1)) {
+                    check_expr(e, std::nullopt);
+                }
+                return record(&expr, TypeKind::Error);
+            }
+            element = first;
+            for (const ast::Expr* e : elements.subspan(1)) {
+                const Type type = check_expr(e, element);
+                require_type(e, type, *element, elements.front()->span());
+            }
+        } else {
+            for (const ast::Expr* e : elements) {
+                const Type type = check_expr(e, element);
+                require_type(e, type, *element, std::nullopt);
+            }
+        }
+        return record(&expr, result_.list_type(*element));
+    }
+
+    // 添字アクセス `xs[i]`。添字はどの整数型でもよい。
+    Type check_index(const ast::IndexExpr& expr) {
+        const Type object = check_expr(expr.object(), std::nullopt);
+        const Type index = check_expr(expr.index(), std::nullopt);
+        if (object.is_error() || index.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (!object.is_list()) {
+            auto d =
+                Diagnostic::error(Code::InvalidOperandType,
+                                  std::format("{} の値は添字で読めない", quoted(object)))
+                    .primary(expr.object()->span(), std::format("この式の型は {}", quoted(object)));
+            if (object.is_string()) {
+                d.note("文字列の添字アクセスにはまだ対応していない");
+            }
+            report(std::move(d));
+            return record(&expr, TypeKind::Error);
+        }
+        if (!index.is_integer()) {
+            report(Diagnostic::error(
+                       Code::InvalidOperandType,
+                       std::format("添字は整数でなければならないが、{} の値", quoted(index)))
+                       .primary(expr.index()->span()));
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, object.element());
     }
 
     // 文字列補間。値は数値・bool・char・string のどれか。

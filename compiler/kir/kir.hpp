@@ -120,6 +120,8 @@ enum class ExprKind : std::uint8_t {
     MethodCall,
     StructLiteral,
     Interpolate,
+    ListLiteral,
+    Index,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -438,7 +440,24 @@ enum class Builtin : std::uint8_t {
     Println,
     // `s.len`: 引数は文字列 1 つ。バイト数を i32 で返す。
     StringLen,
+    // `s.split(sep)`: 引数は文字列と区切り。List<string> を返す。
+    StringSplit,
+    // `s.contains(part)`: bool を返す。
+    StringContains,
+    // `xs.len`: 引数はリスト 1 つ。要素の数を i32 で返す。
+    ListLen,
+    // `xs.push(v)`: リストを書き換える（最初の引数は代入先として使える式）。
+    ListPush,
+    // `xs.pop()`: リストを書き換え、最後の要素を返す。
+    ListPop,
+    // `xs.clear()`: リストを書き換える。
+    ListClear,
+    // `xs.contains(v)`: bool を返す。
+    ListContains,
 };
+
+// 最初の引数（リスト）を書き換える組み込み関数なら true。
+[[nodiscard]] bool builtin_mutates(Builtin builtin);
 
 [[nodiscard]] std::string_view builtin_name(Builtin builtin);
 
@@ -531,6 +550,42 @@ public:
 
 private:
     std::span<FieldValue> values_;
+};
+
+// リストリテラル `[1, 2, 3]`。要素は左から順に評価する。
+class ListLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::ListLiteral;
+
+    // elements は Module の Arena に置いたものであること。
+    ListLiteralExpr(source::Span span, Type type, std::span<Expr*> elements)
+        : Expr(kKind, type, span), elements_(elements) {}
+
+    [[nodiscard]] std::span<Expr* const> elements() const { return elements_; }
+
+private:
+    std::span<Expr*> elements_;
+};
+
+// 添字アクセス `xs[i]`。範囲外なら panic。is_write なら代入先・書き換えるメソッドの対象として
+// 使う（ほかと共有しているリストは、先に複製する）。
+class IndexExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Index;
+
+    IndexExpr(source::Span span, Type type, Expr* object, Expr* index, bool is_write)
+        : Expr(kKind, type, span), object_(object), index_(index), is_write_(is_write) {}
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    [[nodiscard]] Expr* index() const { return index_; }
+
+    [[nodiscard]] bool is_write() const { return is_write_; }
+
+private:
+    Expr* object_;
+    Expr* index_;
+    bool is_write_;
 };
 
 // 文字列補間の値 1 つ。

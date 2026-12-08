@@ -69,6 +69,8 @@ std::string cpp_type(Type type) {
             return "char32_t";
         case TypeKind::String:
             return "::kirsch::rt::String";
+        case TypeKind::List:
+            return std::format("::kirsch::rt::List<{}>", cpp_type(type.element()));
         case TypeKind::Struct:
             return std::format("t_{}", type.name());
         case TypeKind::Error:
@@ -202,11 +204,24 @@ Effects effects_of(const kir::Expr& expr) {
             return result;
         }
         case ExprKind::BuiltinCall: {
-            Effects result{.calls = true};
-            for (const kir::Expr* arg : kir::cast<kir::BuiltinCallExpr>(&expr)->args()) {
+            const auto* e = kir::cast<kir::BuiltinCallExpr>(&expr);
+            Effects result{.writes = kir::builtin_mutates(e->builtin()), .calls = true};
+            for (const kir::Expr* arg : e->args()) {
                 result = result | effects_of(*arg);
             }
             return result;
+        }
+        case ExprKind::ListLiteral: {
+            Effects result;
+            for (const kir::Expr* element : kir::cast<kir::ListLiteralExpr>(&expr)->elements()) {
+                result = result | effects_of(*element);
+            }
+            return result;
+        }
+        case ExprKind::Index: {
+            const auto* e = kir::cast<kir::IndexExpr>(&expr);
+            return effects_of(*e->object()) | effects_of(*e->index()) |
+                   Effects{.writes = e->is_write(), .panics = true};
         }
         case ExprKind::Convert:
             return effects_of(*kir::cast<kir::ConvertExpr>(&expr)->operand()) |
@@ -817,6 +832,21 @@ private:
                 return struct_literal(*kir::cast<kir::StructLiteralExpr>(&e));
             case ExprKind::Interpolate:
                 return interpolate(*kir::cast<kir::InterpolateExpr>(&e));
+            case ExprKind::ListLiteral:
+                return list_literal(*kir::cast<kir::ListLiteralExpr>(&e));
+            case ExprKind::Index: {
+                const auto& index = *kir::cast<kir::IndexExpr>(&e);
+                const std::string object_text = object(*index.object());
+                const std::string index_text = expr(*index.index());
+                const char* method = index.is_write() ? "at_mut" : "get";
+                if (!order_matters(effects_of(*index.object()), effects_of(*index.index()))) {
+                    return std::format("{}.{}({})", object_text, method, index_text);
+                }
+                // リスト、添字の順に評価する
+                return std::format("[&]() -> decltype(auto) {{ auto&& self = {}; const auto i = "
+                                   "{}; return self.{}(i); }}()",
+                                   object_text, index_text, method);
+            }
             case ExprKind::Convert: {
                 const auto* convert = kir::cast<kir::ConvertExpr>(&e);
                 return std::format("{}convert<{}>({})", kRuntime, cpp_type(convert->type()),
@@ -967,6 +997,9 @@ private:
             case ExprKind::MethodCall:
             case ExprKind::Call:
             case ExprKind::StructLiteral:
+            case ExprKind::ListLiteral:
+            case ExprKind::Index:
+            case ExprKind::BuiltinCall:
                 return expr(e);
             default:
                 return std::format("({})", expr(e));
@@ -1100,16 +1133,78 @@ private:
     }
 
     std::string builtin_call(const kir::BuiltinCallExpr& e) {
-        if (e.args().size() != 1) {
-            bug(std::format("{} の引数が 1 つではない", kir::builtin_name(e.builtin())));
+        const auto args = e.args();
+        const std::size_t expected = [&] -> std::size_t {
+            switch (e.builtin()) {
+                case kir::Builtin::Println:
+                case kir::Builtin::StringLen:
+                case kir::Builtin::ListLen:
+                case kir::Builtin::ListPop:
+                case kir::Builtin::ListClear:
+                    return 1;
+                case kir::Builtin::StringSplit:
+                case kir::Builtin::StringContains:
+                case kir::Builtin::ListPush:
+                case kir::Builtin::ListContains:
+                    return 2;
+            }
+            return 0;
+        }();
+        if (args.size() != expected) {
+            bug(std::format("{} の引数の数が違う", kir::builtin_name(e.builtin())));
         }
+        // 書き換えるメソッドは C++ のメンバ関数の呼び出しにする（呼ぶ値が引数より先に評価される）
+        const auto member_call = [&](std::string_view method) {
+            std::vector<std::string> rest;
+            for (const kir::Expr* arg : args.subspan(1)) {
+                rest.push_back(expr(*arg));
+            }
+            return std::format("{}.{}({})", object(*args.front()), method, join(rest));
+        };
+        // それ以外はランタイムの関数を呼ぶ。引数の評価の順番が結果に関わるなら一時変数に入れる
+        const auto free_call = [&](std::string_view function) {
+            const std::string callee = std::format("{}{}", kRuntime, function);
+            if (!args_need_sequencing(args)) {
+                return std::format("{}({})", callee, plain_args(args));
+            }
+            std::string prelude;
+            std::vector<std::string> names;
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                prelude +=
+                    std::format("const auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
+                names.push_back(std::format("a{}", i));
+            }
+            return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, join(names));
+        };
         switch (e.builtin()) {
             case kir::Builtin::Println:
-                return std::format("{}println({})", kRuntime, expr(*e.args().front()));
+                return free_call("println");
             case kir::Builtin::StringLen:
-                return std::format("{}len({})", kRuntime, expr(*e.args().front()));
+            case kir::Builtin::ListLen:
+                return free_call("len");
+            case kir::Builtin::StringSplit:
+                return free_call("split");
+            case kir::Builtin::StringContains:
+                return free_call("contains");
+            case kir::Builtin::ListPush:
+                return member_call("push");
+            case kir::Builtin::ListPop:
+                return member_call("pop");
+            case kir::Builtin::ListClear:
+                return member_call("clear");
+            case kir::Builtin::ListContains:
+                return member_call("contains");
         }
         bug("知らない組み込み関数");
+    }
+
+    // リストリテラル。波括弧の初期化子は左から順に評価される。
+    std::string list_literal(const kir::ListLiteralExpr& e) {
+        std::vector<std::string> elements;
+        for (const kir::Expr* element : e.elements()) {
+            elements.push_back(expr(*element));
+        }
+        return std::format("{}{{{}}}", cpp_type(e.type()), join(elements));
     }
 };
 

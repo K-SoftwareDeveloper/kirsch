@@ -690,3 +690,12 @@ TEST_CASE("文字列補間の構文", "[parser][string]") {
     auto p = parse(R"(void f() { g("{1 +}"); h(); })");
     CHECK_FALSE(p->codes().empty());
 }
+
+TEST_CASE("List の型・リテラル・添字", "[parser][list]") {
+    CHECK(stmt("List<List<int>> xs = [[1], []];") ==
+          "(var List<List<int>> xs (list (list 1) (list)))");
+    CHECK(stmt("Map<string, int> m;") == "(var Map<string, int> m)");
+    CHECK(expr("xs[i + 1][0] = f()[2]") == "(= ([] ([] xs (+ i 1)) 0) ([] (call f) 2))");
+    CHECK(expr("a < b") == "(< a b)");
+    CHECK(expr("[1, 2,]") == "(list 1 2)");
+}

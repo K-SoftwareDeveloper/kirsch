@@ -41,8 +41,7 @@ constexpr std::array kBuiltinTypes{
     NamedType{.name = "double", .kind = TypeKind::F64},
 };
 
-constexpr std::array<std::string_view, 3> kUnsupportedTypeNames{
-    "List",
+constexpr std::array<std::string_view, 2> kUnsupportedTypeNames{
     "Map",
     "Set",
 };
@@ -150,6 +149,8 @@ std::string_view Type::name() const {
             return "string";
         case TypeKind::Struct:
             return node_ != nullptr ? std::string_view{node_->name} : "<struct>";
+        case TypeKind::List:
+            return node_ != nullptr ? std::string_view{node_->name} : "<list>";
     }
     return "<unknown>";
 }

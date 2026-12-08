@@ -22,6 +22,8 @@ static_assert(std::is_trivially_destructible_v<ThisExpr>);
 static_assert(std::is_trivially_destructible_v<MethodCallExpr>);
 static_assert(std::is_trivially_destructible_v<StructLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<InterpolateExpr>);
+static_assert(std::is_trivially_destructible_v<ListLiteralExpr>);
+static_assert(std::is_trivially_destructible_v<IndexExpr>);
 static_assert(std::is_trivially_destructible_v<Field>);
 static_assert(std::is_trivially_destructible_v<Struct>);
 static_assert(std::is_trivially_destructible_v<LocalRefExpr>);
@@ -125,8 +127,27 @@ std::string_view builtin_name(Builtin builtin) {
             return "println";
         case Builtin::StringLen:
             return "string.len";
+        case Builtin::StringSplit:
+            return "string.split";
+        case Builtin::StringContains:
+            return "string.contains";
+        case Builtin::ListLen:
+            return "list.len";
+        case Builtin::ListPush:
+            return "list.push";
+        case Builtin::ListPop:
+            return "list.pop";
+        case Builtin::ListClear:
+            return "list.clear";
+        case Builtin::ListContains:
+            return "list.contains";
     }
     std::abort();
+}
+
+bool builtin_mutates(Builtin builtin) {
+    return builtin == Builtin::ListPush || builtin == Builtin::ListPop ||
+           builtin == Builtin::ListClear;
 }
 
 CallExpr::CallExpr(source::Span span, const Function& callee, std::span<Expr*> args,

@@ -104,6 +104,12 @@ TEST_CASE("runtime conversions panic when the value does not fit", "[runtime]") 
     check_panics("convert-char", "char に変換できない値（Unicode のスカラ値ではない）");
 }
 
+TEST_CASE("runtime list access panics when out of range", "[runtime]") {
+    check_panics("list-index", "リストの添字が範囲外");
+    check_panics("list-negative-index", "リストの添字が負の数");
+    check_panics("list-pop-empty", "空のリストから pop しようとした");
+}
+
 TEST_CASE("runtime division by zero panics", "[runtime]") {
     check_panics("div-zero", "0 で割った");
     check_panics("rem-zero", "0 で割った余りを求めた");

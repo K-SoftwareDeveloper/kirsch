@@ -9,6 +9,7 @@ set(KIRSCH_RT_HEADERS
     kirsch/format.hpp
     kirsch/int.hpp
     kirsch/io.hpp
+    kirsch/list.hpp
     kirsch/panic.hpp
     kirsch/runtime.hpp
     kirsch/string.hpp

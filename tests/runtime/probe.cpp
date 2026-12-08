@@ -84,6 +84,18 @@ int run(std::string_view scenario) {
     if (scenario == "convert-char") {
         static_cast<void>(rt::convert<char32_t>(opaque(0xD800)));
     }
+    if (scenario == "list-index") {
+        const rt::List<int> xs{1, 2, 3};
+        static_cast<void>(xs.get(opaque(3)));
+    }
+    if (scenario == "list-negative-index") {
+        rt::List<int> xs{1, 2, 3};
+        xs.at_mut(opaque(-1)) = 0;
+    }
+    if (scenario == "list-pop-empty") {
+        rt::List<int> xs;
+        static_cast<void>(xs.pop());
+    }
     std::fputs("unknown scenario\n", stderr);
     return 2;
 }

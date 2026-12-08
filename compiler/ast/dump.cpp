@@ -248,6 +248,24 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::ListLiteral: {
+                out_ += "(list";
+                for (const Expr* element : cast<ListLiteralExpr>(&e)->elements()) {
+                    out_ += ' ';
+                    expr(*element);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Index: {
+                const auto* index = cast<IndexExpr>(&e);
+                out_ += "([] ";
+                expr(*index->object());
+                out_ += ' ';
+                expr(*index->index());
+                out_ += ')';
+                return;
+            }
             case ExprKind::Ref:
                 out_ += "(ref ";
                 expr(*cast<RefExpr>(&e)->inner());
@@ -338,6 +356,21 @@ public:
             case TypeExprKind::Named:
                 out_ += cast<NamedTypeExpr>(&t)->name().name;
                 return;
+            case TypeExprKind::Generic: {
+                const auto* g = cast<GenericTypeExpr>(&t);
+                out_ += g->name().name;
+                out_ += '<';
+                bool first = true;
+                for (const TypeExpr* arg : g->args()) {
+                    if (!first) {
+                        out_ += ", ";
+                    }
+                    first = false;
+                    type(*arg);
+                }
+                out_ += '>';
+                return;
+            }
             case TypeExprKind::Error:
                 out_ += "<error>";
                 return;
