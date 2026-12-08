@@ -82,6 +82,10 @@ public:
             type(*p.type);
             out_ += ' ';
             out_ += p.name.name;
+            if (p.default_value != nullptr) {
+                out_ += " = ";
+                expr(*p.default_value);
+            }
             out_ += ')';
         }
         out_ += ')';
@@ -278,9 +282,15 @@ public:
                 const auto& c = *cast<CallExpr>(&e);
                 out_ += "(call ";
                 expr(*c.callee());
+                std::size_t i = 0;
                 for (const Expr* arg : c.args()) {
                     out_ += ' ';
+                    if (const Identifier* name = c.arg_name(i)) {
+                        out_ += name->name;
+                        out_ += ": ";
+                    }
                     expr(*arg);
+                    ++i;
                 }
                 out_ += ')';
                 return;

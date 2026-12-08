@@ -1,5 +1,6 @@
 #include "kir/lower.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -141,7 +142,8 @@ private:
 
     Function* declare_function(const sema::Function& fn) {
         const Type ret = checked(fn.return_type(), "関数の戻り値");
-        auto* kfn = arena().make<Function>(arena().copy(fn.name()), ret, fn.decl().span());
+        auto* kfn = arena().make<Function>(arena().copy(fn.name()), ret, fn.decl().span(),
+                                           fn.overload_index());
         functions_.emplace(&fn, kfn);
         return kfn;
     }
@@ -555,6 +557,46 @@ private:
         return arena().copy(args);
     }
 
+    // 関数・メソッドに渡す引数（引数の順。デフォルト引数を補う）と、評価する順。
+    struct CallArgs {
+        std::span<Expr*> args;
+        std::span<std::uint32_t> order;
+    };
+
+    CallArgs lower_call_args(const ast::CallExpr& expr, const sema::Function& fn) {
+        const auto binding = analysis_.call_args_of(expr);
+        const std::span<const ast::Param> params = fn.decl().params();
+        if (binding.size() != params.size()) {
+            bug("引数の割り当てが記録されていない");
+        }
+        std::vector<Expr*> args;
+        args.reserve(params.size());
+        // 書いた引数を書いた順に評価し、その後でデフォルト引数を引数の順に評価する
+        std::vector<std::uint32_t> order;
+        order.reserve(params.size());
+        for (std::uint32_t i = 0; i < expr.args().size(); ++i) {
+            const auto it = std::ranges::find(binding, std::optional<std::uint32_t>{i});
+            if (it == binding.end()) {
+                bug("割り当てられていない引数がある");
+            }
+            order.push_back(static_cast<std::uint32_t>(it - binding.begin()));
+        }
+        std::uint32_t j = 0;
+        for (const ast::Param& param : params) {
+            if (const auto slot = binding.subspan(j, 1).front()) {
+                args.push_back(lower_expr(*expr.arg(*slot)));
+            } else {
+                args.push_back(lower_expr(*param.default_value));
+                order.push_back(j);
+            }
+            ++j;
+        }
+        if (std::ranges::is_sorted(order)) {
+            return {.args = arena().copy(args), .order = {}};
+        }
+        return {.args = arena().copy(args), .order = arena().copy(order)};
+    }
+
     Expr* lower_call(const ast::CallExpr& expr) {
         if (const std::optional<Type> target = analysis_.conversion_of(expr)) {
             if (expr.args().size() != 1) {
@@ -570,8 +612,9 @@ private:
                 bug("フィールドを呼び出している");
             }
             Expr* object = (*method)->is_static() ? nullptr : lower_expr(*member->object());
-            return make<MethodCallExpr>(expr.span(), object, function_of(**method),
-                                        lower_args(expr));
+            const CallArgs args = lower_call_args(expr, **method);
+            return make<MethodCallExpr>(expr.span(), object, function_of(**method), args.args,
+                                        args.order);
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
@@ -597,16 +640,16 @@ private:
         if ((*fn)->is_method()) {
             // メソッドの中で名前だけで呼んだメソッド
             Expr* object = (*fn)->is_static() ? nullptr : this_expr(callee->span());
-            return make<MethodCallExpr>(expr.span(), object, function_of(**fn), lower_args(expr));
+            const CallArgs args = lower_call_args(expr, **fn);
+            return make<MethodCallExpr>(expr.span(), object, function_of(**fn), args.args,
+                                        args.order);
         }
         const auto it = functions_.find(*fn);
         if (it == functions_.end()) {
             bug("呼び出す関数が見つからない");
         }
-        if (expr.args().size() != (*fn)->params().size()) {
-            bug("引数の数が合わない");
-        }
-        return make<CallExpr>(expr.span(), *it->second, lower_args(expr));
+        const CallArgs args = lower_call_args(expr, **fn);
+        return make<CallExpr>(expr.span(), *it->second, args.args, args.order);
     }
 };
 

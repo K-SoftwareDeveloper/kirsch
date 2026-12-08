@@ -385,17 +385,33 @@ class CallExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Call;
 
-    // args は Arena に置いたものであること。
-    CallExpr(source::Span span, Expr* callee, std::span<Expr*> args)
-        : Expr(kKind, span), callee_(callee), args_(args) {}
+    // args と names は Arena に置いたものであること。names は名前付き引数 `tls: true` の名前で、
+    // 空でなければ args と同じ長さ（名前のない引数は name が空）。名前付き引数がなければ空。
+    CallExpr(source::Span span, Expr* callee, std::span<Expr*> args,
+             std::span<Identifier> names = {})
+        : Expr(kKind, span), callee_(callee), args_(args), names_(names) {}
 
     [[nodiscard]] Expr* callee() const { return callee_; }
 
     [[nodiscard]] std::span<Expr* const> args() const { return args_; }
 
+    [[nodiscard]] Expr* arg(std::size_t i) const { return args_.subspan(i, 1).front(); }
+
+    // i 番目の引数の名前。名前のない引数なら nullptr。
+    [[nodiscard]] const Identifier* arg_name(std::size_t i) const {
+        if (i >= names_.size()) {
+            return nullptr;
+        }
+        const Identifier& name = names_.subspan(i, 1).front();
+        return name.name.empty() ? nullptr : &name;
+    }
+
+    [[nodiscard]] bool has_named_args() const { return !names_.empty(); }
+
 private:
     Expr* callee_;
     std::span<Expr*> args_;
+    std::span<Identifier> names_;
 };
 
 // メンバの参照 `a.b`（フィールド、メソッド、`Vec2.zero` のような static メンバ）。
@@ -659,7 +675,9 @@ struct Param {
     TypeExpr* type = nullptr;
     // 構文エラーで名前を読めなかったときは name.name が空（エラーは報告済み）。
     Identifier name;
-    // 型から名前までの範囲。
+    // デフォルト引数 `int port = 80` の値。なければ nullptr。
+    Expr* default_value = nullptr;
+    // 型から名前まで（デフォルト引数があればその値まで）の範囲。
     source::Span span;
 };
 

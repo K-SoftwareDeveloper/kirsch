@@ -381,16 +381,23 @@ class CallExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Call;
 
-    // args は Module の Arena に置いたものであること。
-    CallExpr(source::Span span, const Function& callee, std::span<Expr*> args);
+    // args と order は Module の Arena に置いたものであること。args は引数の順に並べる。
+    // order は引数を評価する順（args の位置）で、空なら左から順に評価する。
+    CallExpr(source::Span span, const Function& callee, std::span<Expr*> args,
+             std::span<std::uint32_t> order = {});
 
     [[nodiscard]] const Function& callee() const { return *callee_; }
 
     [[nodiscard]] std::span<Expr* const> args() const { return args_; }
 
+    // 引数を評価する順（args の位置）。空なら左から順に評価する。名前付き引数を引数の順と
+    // 違う順に書いたときに使う。
+    [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
+
 private:
     const Function* callee_;
     std::span<Expr*> args_;
+    std::span<std::uint32_t> order_;
 };
 
 // メソッドの呼び出し `obj.f(args)`。static メソッドなら object は nullptr（`Vec2.zero()`）。
@@ -399,8 +406,9 @@ class MethodCallExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::MethodCall;
 
-    // args は Module の Arena に置いたものであること。
-    MethodCallExpr(source::Span span, Expr* object, const Function& method, std::span<Expr*> args);
+    // args と order は Module の Arena に置いたものであること（CallExpr と同じ）。
+    MethodCallExpr(source::Span span, Expr* object, const Function& method, std::span<Expr*> args,
+                   std::span<std::uint32_t> order = {});
 
     [[nodiscard]] Expr* object() const { return object_; }
 
@@ -408,10 +416,14 @@ public:
 
     [[nodiscard]] std::span<Expr* const> args() const { return args_; }
 
+    // 引数を評価する順（CallExpr::order() と同じ）。呼ぶ値は引数より先に評価する。
+    [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
+
 private:
     Expr* object_;
     const Function* method_;
     std::span<Expr*> args_;
+    std::span<std::uint32_t> order_;
 };
 
 // 組み込み関数。
@@ -679,12 +691,18 @@ public:
 // その後で set_body() などで中身を入れる。
 class Function {
 public:
-    Function(std::string_view name, Type return_type, source::Span span)
-        : name_(name), return_type_(return_type), span_(span) {}
+    Function(std::string_view name, Type return_type, source::Span span,
+             std::uint32_t overload_index = 0)
+        : name_(name), return_type_(return_type), span_(span), overload_index_(overload_index) {}
 
-    // ソースに書かれた名前（トップレベルの関数は同じ Module の中で、メソッドは同じ struct の
-    // 中で重複しない。演算子は `operator+` のような綴り）。
+    // ソースに書かれた名前（演算子は `operator+` のような綴り）。オーバーロードした関数は
+    // 同じ名前になる。
     [[nodiscard]] std::string_view name() const { return name_; }
+
+    // 同じ名前でオーバーロードした関数の中での通し番号（宣言した順に 0 から）。
+    // 名前と通し番号の組は、トップレベルの関数は同じ Module の中で、メソッドは同じ struct の
+    // 中で重複しない。
+    [[nodiscard]] std::uint32_t overload_index() const { return overload_index_; }
 
     // メソッドなら、それを持つ struct。
     [[nodiscard]] const Struct* owner() const { return owner_; }
@@ -735,6 +753,7 @@ private:
     std::string_view name_;
     Type return_type_;
     source::Span span_;
+    std::uint32_t overload_index_;
     std::span<const Local*> locals_;
     std::size_t param_count_ = 0;
     BlockStmt* body_ = nullptr;

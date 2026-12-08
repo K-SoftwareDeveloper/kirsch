@@ -863,3 +863,48 @@ TEST_CASE("struct の値の使い方のエラー", "[sema][struct]") {
     CHECK(codes(with_vec2("Vec2 v = Vec2{}; println(v);")) == Codes{Code::InvalidOperandType});
     CHECK(codes(with_vec2("Vec2 v; f64 a = v.x;")) == Codes{Code::UninitializedVariable});
 }
+
+// ---------------------------------------------------------------------------
+// 関数: `=>`、デフォルト引数、名前付き引数、オーバーロード
+
+TEST_CASE("`=>` の本体は return 文として調べる", "[sema][function]") {
+    analyze_ok("int sq(int x) => x * x; void show(int x) => println(x); void main() {}");
+    CHECK(codes("int f() => true; void main() {}") == Codes{Code::TypeMismatch});
+}
+
+TEST_CASE("デフォルト引数と名前付き引数", "[sema][function]") {
+    const std::string g = "int g(int a, int b = 2, bool c = false) => a + b; ";
+    analyze_ok(g + "void main() { g(1); g(1, 3); g(1, c: true); g(c: true, a: 1); }");
+    CHECK(codes(g + "void main() { g(1, b: 2, 3); }") == Codes{Code::InvalidNamedArgument});
+    CHECK(codes(g + "void main() { g(1, d: 2); }") == Codes{Code::InvalidNamedArgument});
+    CHECK(codes(g + "void main() { g(1, a: 2); }") == Codes{Code::InvalidNamedArgument});
+    CHECK(codes(g + "void main() { g(b: 2); }") == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes(g + "void main() { g(1, 2, true, 4); }") == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes(g + "void main() { g(1, c: 2); }") == Codes{Code::TypeMismatch});
+    CHECK(codes("void main() { println(x: 1); }") == Codes{Code::InvalidNamedArgument});
+    CHECK(codes("void main() { i64 a = i64(x: 1); }") == Codes{Code::InvalidNamedArgument});
+}
+
+TEST_CASE("デフォルト引数の宣言のエラー", "[sema][function]") {
+    CHECK(codes("int f(int a = 1, int b) => a; void main() {}") ==
+          Codes{Code::InvalidDefaultParam});
+    CHECK(codes("int f(int a = true) => a; void main() {}") == Codes{Code::TypeMismatch});
+    CHECK(codes("int f(int a, int b = a) => a; void main() {}") == Codes{Code::UndefinedName});
+    CHECK(codes("struct A { A operator+(A o = A{}) const => o; } void main() {}") ==
+          Codes{Code::InvalidDefaultParam});
+}
+
+TEST_CASE("関数のオーバーロード", "[sema][function]") {
+    const std::string d =
+        "int d(int x) => 1; int d(i64 x) => 2; int d(f64 x) => 3; int d(int a, int b) => 4; ";
+    analyze_ok(d + "void main() { d(1); d(10000000000); d(2.5); d(1, 2); i64 v = 1; d(v); }");
+    CHECK(codes(d + "void main() { d(true); }") == Codes{Code::NoMatchingOverload});
+    CHECK(codes(d + "void main() { d(1, 2, 3); }") == Codes{Code::NoMatchingOverload});
+    CHECK(codes("int n(i64 x) => 1; int n(u8 x) => 2; void main() { n(1); }") ==
+          Codes{Code::AmbiguousCall});
+    CHECK(codes("int n(int x) => 1; int n(int y) => 2; void main() {}") ==
+          Codes{Code::DuplicateDefinition});
+    CHECK(codes("void main() {} void main(int x) {}") == Codes{Code::DuplicateDefinition});
+    analyze_ok("struct C { int n = 0; void add(int by = 1) { n += by; } void add(f64 by) {} } "
+               "void main() { C c = C{}; c.add(); c.add(by: 2); c.add(1.5); }");
+}

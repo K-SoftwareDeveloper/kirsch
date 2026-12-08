@@ -79,6 +79,10 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     RecursiveStruct,          // E0326
     StaticMemberMismatch,     // E0327
     InvalidOperatorDecl,      // E0328
+    InvalidDefaultParam,      // E0329
+    InvalidNamedArgument,     // E0330
+    NoMatchingOverload,       // E0331
+    AmbiguousCall,            // E0332
 };
 
 struct CodeInfo {

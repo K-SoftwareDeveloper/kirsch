@@ -228,6 +228,15 @@ Analysis::literal_fields_of(const ast::StructLiteralExpr& expr) const {
     return it == literal_fields_.end() ? nullptr : &it->second;
 }
 
+std::span<const std::optional<std::uint32_t>>
+Analysis::call_args_of(const ast::CallExpr& expr) const {
+    const auto it = call_args_.find(&expr);
+    if (it == call_args_.end()) {
+        return {};
+    }
+    return it->second;
+}
+
 std::optional<Type> Analysis::conversion_of(const ast::CallExpr& expr) const {
     const auto it = conversions_.find(&expr);
     if (it == conversions_.end()) {
@@ -269,6 +278,14 @@ public:
             check_field_defaults(*st);
         }
         for (const auto& fn : result_.functions_) {
+            check_param_defaults(*fn);
+        }
+        for (const auto& st : result_.structs_) {
+            for (const auto& method : st->methods_) {
+                check_param_defaults(*method);
+            }
+        }
+        for (const auto& fn : result_.functions_) {
             check_function(*fn);
         }
         for (const auto& st : result_.structs_) {
@@ -306,6 +323,8 @@ private:
     std::vector<Loop> loops_;
     // 未初期化のエラーを報告済みの変数（同じ変数について何度も報告しない）。
     std::vector<const Variable*> reported_uninitialized_;
+    // オーバーロードした関数・メソッド。最初に宣言したもの → 同じ名前のすべて（宣言順）。
+    std::unordered_map<const Function*, std::vector<const Function*>> overloads_;
 
     void report(Diagnostic diagnostic) { diagnostics_.report(std::move(diagnostic)); }
 
@@ -390,12 +409,98 @@ private:
         }
         resolve_signature(fn);
 
-        if (!decl.name().name.empty()) {
-            if (declare(decl.name(), &fn, "関数")) {
-                result_.functions_by_name_.emplace(decl.name().name, &fn);
-            } else {
-                fn.is_duplicate_ = true;
+        if (decl.name().name.empty()) {
+            return;
+        }
+        if (const auto found = scopes_.back().find(decl.name().name);
+            found != scopes_.back().end()) {
+            if (const auto* const* primary = std::get_if<const Function*>(&found->second.symbol)) {
+                if (decl.name().name == "main") {
+                    report(Diagnostic::error(Code::DuplicateDefinition,
+                                             "`main` はオーバーロードできない")
+                               .primary(decl.name().span, "同じ名前をもう一度宣言している")
+                               .secondary((*primary)->decl().name().span, "最初の宣言はここ"));
+                    fn.is_duplicate_ = true;
+                    return;
+                }
+                if (!add_overload(**primary, fn, "関数")) {
+                    fn.is_duplicate_ = true;
+                }
+                return;
             }
+        }
+        if (declare(decl.name(), &fn, "関数")) {
+            result_.functions_by_name_.emplace(decl.name().name, &fn);
+        } else {
+            fn.is_duplicate_ = true;
+        }
+    }
+
+    // primary（最初に宣言した関数）と同じ名前の fn をオーバーロードとして加える。
+    // 引数の型がすべて同じ関数がすでにあれば報告して false。
+    bool add_overload(const Function& primary, Function& fn, std::string_view what) {
+        auto& set = overloads_[&primary];
+        if (set.empty()) {
+            set.push_back(&primary);
+        }
+        for (const Function* other : set) {
+            if (std::ranges::equal(
+                    other->params(), fn.params(),
+                    [](const Variable* a, const Variable* b) { return a->type() == b->type(); })) {
+                report(Diagnostic::error(
+                           Code::DuplicateDefinition,
+                           std::format("引数の型が同じ{} `{}` がすでにある", what, fn.name()))
+                           .primary(fn.decl().name().span, "同じ引数の型でもう一度宣言している")
+                           .secondary(other->decl().name().span, "最初の宣言はここ")
+                           .note("オーバーロードするには、引数の数か型を変える"));
+                return false;
+            }
+        }
+        fn.overload_index_ = static_cast<std::uint32_t>(set.size());
+        set.push_back(&fn);
+        return true;
+    }
+
+    // 同じ名前でオーバーロードした関数のすべて（オーバーロードしていなければ fn だけ）。
+    std::vector<const Function*> overloads_of(const Function& fn) const {
+        if (const auto it = overloads_.find(&fn); it != overloads_.end()) {
+            return it->second;
+        }
+        return {&fn};
+    }
+
+    // デフォルト引数の値を検査する。デフォルト引数のある引数より後ろの引数には、すべて
+    // デフォルト引数が必要。値はトップレベルのスコープで調べる（ほかの引数は使えない）。
+    void check_param_defaults(const Function& fn) {
+        const std::span<const ast::Param> params = fn.decl().params();
+        const ast::Param* first_default = nullptr;
+        std::size_t i = 0;
+        for (const ast::Param& param : params) {
+            const Type type = fn.params().at(i)->type();
+            ++i;
+            if (param.default_value == nullptr) {
+                if (first_default != nullptr && !param.name.name.empty()) {
+                    report(
+                        Diagnostic::error(Code::InvalidDefaultParam,
+                                          std::format("デフォルト引数のある引数より後ろの引数 `{}` "
+                                                      "にデフォルト引数がない",
+                                                      param.name.name))
+                            .primary(param.span, "デフォルト引数が必要")
+                            .secondary(first_default->span, "ここからデフォルト引数がある"));
+                }
+                continue;
+            }
+            if (first_default == nullptr) {
+                first_default = &param;
+            }
+            if (fn.op()) {
+                report(Diagnostic::error(Code::InvalidDefaultParam,
+                                         "演算子オーバーロードの引数にデフォルト引数は付けられない")
+                           .primary(param.default_value->span()));
+            }
+            flow_ = FlowState{};
+            const Type value = check_expr(param.default_value, type);
+            require_type(param.default_value, value, type, param.type->span());
         }
     }
 
@@ -483,9 +588,18 @@ private:
             resolve_signature(method);
             if (const auto op = method.op()) {
                 check_operator_decl(method, *op);
-            } else {
-                add_member(st, decl->name(), &method);
+                continue;
             }
+            if (const auto found = st.members_.find(decl->name().name);
+                found != st.members_.end()) {
+                if (const auto* const* primary = std::get_if<const Function*>(&found->second)) {
+                    if (!add_overload(**primary, method, "メソッド")) {
+                        method.is_duplicate_ = true;
+                    }
+                    continue;
+                }
+            }
+            add_member(st, decl->name(), &method);
         }
     }
 
@@ -1906,13 +2020,16 @@ private:
         if (std::holds_alternative<BuiltinFunction>(entry->symbol)) {
             return check_println(expr);
         }
-        const Function& fn = *std::get<const Function*>(entry->symbol);
-        // メソッドの中で書いた `length()`（`this.length()` の意味）
-        if (fn.is_method() && !fn.is_static() && !check_implicit_this_call(callee->name(), fn)) {
-            check_args_without_types(expr);
+        const Function* fn = resolve_call(expr, *std::get<const Function*>(entry->symbol));
+        if (fn == nullptr) {
             return record(&expr, TypeKind::Error);
         }
-        return check_function_call(expr, fn);
+        result_.symbols_.insert_or_assign(callee, fn);
+        // メソッドの中で書いた `length()`（`this.length()` の意味）
+        if (fn->is_method() && !fn->is_static() && !check_implicit_this_call(callee->name(), *fn)) {
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, fn->return_type());
     }
 
     // メソッドの中で名前だけで呼んだメソッド（`this.f()` の意味）を呼べるか。
@@ -1953,13 +2070,18 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
-        if (!resolved->via_type && !(*method)->is_const()) {
+        const Function* chosen = resolve_call(expr, **method);
+        if (chosen == nullptr) {
+            return record(&expr, TypeKind::Error);
+        }
+        result_.members_.insert_or_assign(&callee, chosen);
+        if (!resolved->via_type && !chosen->is_const()) {
             // 自身を書き換えるメソッドは、書き換えられる値に対してだけ呼べる
             if (const std::optional<ReadOnly> ro = read_only_root(callee.object())) {
                 report_read_only(*ro, callee.object()->span(), &callee.member());
             }
         }
-        return check_function_call(expr, **method);
+        return record(&expr, chosen->return_type());
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,
@@ -1981,22 +2103,363 @@ private:
         return false;
     }
 
-    Type check_function_call(const ast::CallExpr& expr, const Function& fn) {
-        const std::vector<const Variable*>& params = fn.params();
-        const std::span<const ast::Param> decl_params = fn.decl().params();
-        check_arg_count(expr, fn.name(), params.size(), fn.decl().name().span);
-        std::size_t i = 0;
-        for (const ast::Expr* arg : expr.args()) {
-            if (i >= params.size()) {
-                check_expr(arg, std::nullopt);
-            } else {
-                const Type param_type = params.at(i)->type();
-                const Type type = check_expr(arg, param_type);
-                require_type(arg, type, param_type, decl_params.subspan(i, 1).front().type->span());
+    // 引数ごとに渡した値（CallExpr::args() の位置。std::nullopt ならデフォルト引数）。
+    using Binding = std::vector<std::optional<std::uint32_t>>;
+
+    // 名前付き引数は名前のない引数より後ろに書く。守られていなければ報告して false。
+    bool check_named_arg_order(const ast::CallExpr& expr) {
+        const ast::Identifier* first_named = nullptr;
+        for (std::size_t i = 0; i < expr.args().size(); ++i) {
+            const ast::Identifier* name = expr.arg_name(i);
+            if (name != nullptr) {
+                if (first_named == nullptr) {
+                    first_named = name;
+                }
+            } else if (first_named != nullptr) {
+                report(Diagnostic::error(Code::InvalidNamedArgument,
+                                         "名前付き引数より後ろに、名前のない引数は書けない")
+                           .primary(expr.arg(i)->span(), "名前のない引数")
+                           .secondary(first_named->span, "ここから名前付き引数"));
+                return false;
             }
-            ++i;
         }
-        return record(&expr, fn.return_type());
+        return true;
+    }
+
+    // 名前付き引数を使えない呼び出し（組み込み関数、型変換）なら報告して false。
+    bool reject_named_args(const ast::CallExpr& expr, std::string_view name) {
+        for (std::size_t i = 0; i < expr.args().size(); ++i) {
+            if (const ast::Identifier* arg_name = expr.arg_name(i)) {
+                report(Diagnostic::error(Code::InvalidNamedArgument,
+                                         std::format("`{}` には名前付き引数を使えない", name))
+                           .primary(arg_name->span));
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // 引数を fn の引数に割り当てる。割り当てられなければ（report なら報告して）std::nullopt。
+    std::optional<Binding> bind_args(const ast::CallExpr& expr, const Function& fn,
+                                     bool report_errors) {
+        const std::span<const ast::Param> params = fn.decl().params();
+        const auto args = expr.args();
+        const bool has_defaults = std::ranges::any_of(
+            params, [](const ast::Param& p) { return p.default_value != nullptr; });
+        if (!has_defaults && !expr.has_named_args()) {
+            if (args.size() != params.size()) {
+                if (report_errors) {
+                    check_arg_count(expr, fn.name(), params.size(), fn.decl().name().span);
+                }
+                return std::nullopt;
+            }
+            Binding binding;
+            for (std::uint32_t i = 0; i < args.size(); ++i) {
+                binding.emplace_back(i);
+            }
+            return binding;
+        }
+
+        Binding binding(params.size());
+        bool ok = true;
+        for (std::uint32_t i = 0; i < args.size(); ++i) {
+            const ast::Identifier* name = expr.arg_name(i);
+            if (name == nullptr) {
+                if (i >= params.size()) {
+                    if (report_errors) {
+                        report(Diagnostic::error(Code::ArgumentCountMismatch,
+                                                 std::format("`{}` の引数は最大 {} 個だが、{} "
+                                                             "個渡している",
+                                                             fn.name(), params.size(), args.size()))
+                                   .primary(expr.span(), "引数が多すぎる")
+                                   .secondary(fn.decl().name().span, "関数はここで宣言している"));
+                    }
+                    return std::nullopt;
+                }
+                binding.at(i) = i;
+                continue;
+            }
+            const auto param = std::ranges::find_if(
+                params, [&](const ast::Param& p) { return p.name.name == name->name; });
+            if (param == params.end()) {
+                if (report_errors) {
+                    report(Diagnostic::error(Code::InvalidNamedArgument,
+                                             std::format("`{}` に `{}` という名前の引数はない",
+                                                         fn.name(), name->name))
+                               .primary(name->span, "この名前の引数はない")
+                               .secondary(fn.decl().name().span, "関数はここで宣言している"));
+                }
+                ok = false;
+                continue;
+            }
+            auto& slot = binding.at(static_cast<std::size_t>(param - params.begin()));
+            if (slot) {
+                if (report_errors) {
+                    report(Diagnostic::error(Code::InvalidNamedArgument,
+                                             std::format("引数 `{}` を 2 回渡している", name->name))
+                               .primary(name->span, "2 回目")
+                               .secondary(expr.arg(*slot)->span(), "1 回目"));
+                }
+                ok = false;
+                continue;
+            }
+            slot = i;
+        }
+        if (!ok) {
+            return std::nullopt;
+        }
+        std::size_t j = 0;
+        for (const ast::Param& param : params) {
+            if (!binding.at(j) && param.default_value == nullptr) {
+                if (report_errors) {
+                    report(Diagnostic::error(Code::ArgumentCountMismatch,
+                                             std::format("`{}` の引数 `{}` を渡していない",
+                                                         fn.name(), param.name.name))
+                               .primary(expr.span(), "引数が足りない")
+                               .secondary(param.span, "デフォルト引数のない引数"));
+                }
+                return std::nullopt;
+            }
+            ++j;
+        }
+        return binding;
+    }
+
+    // 割り当てた引数を、引数の型を期待される型として調べる（書かれた順に）。
+    // binding がなければ（割り当てに失敗した）期待される型なしで調べる。
+    void check_bound_args(const ast::CallExpr& expr, const Function& fn,
+                          const std::optional<Binding>& binding) {
+        const auto args = expr.args();
+        std::vector<std::optional<std::size_t>> param_of(args.size());
+        if (binding) {
+            for (std::size_t j = 0; j < binding->size(); ++j) {
+                if (const auto slot = binding->at(j)) {
+                    param_of.at(*slot) = j;
+                }
+            }
+        }
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            const ast::Expr* arg = expr.arg(i);
+            if (const auto j = param_of.at(i)) {
+                const Type param_type = fn.params().at(*j)->type();
+                const Type type = check_expr(arg, param_type);
+                require_type(arg, type, param_type,
+                             fn.decl().params().subspan(*j, 1).front().type->span());
+            } else {
+                check_expr(arg, std::nullopt);
+            }
+        }
+        if (binding) {
+            result_.call_args_.insert_or_assign(&expr, *binding);
+        }
+    }
+
+    // 呼ぶ場所の型に合わせて型が決まるリテラル（サフィックスのない `1`, `-1`, `2.5`）。
+    struct LiteralArg {
+        const ast::IntegerLiteralExpr* integer = nullptr;
+        const ast::FloatLiteralExpr* floating = nullptr;
+        bool negated = false;
+    };
+
+    static std::optional<LiteralArg> literal_arg(const ast::Expr* expr) {
+        LiteralArg lit;
+        expr = strip_parens(expr);
+        if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(expr);
+            unary != nullptr && unary->op() == ast::UnaryOp::Neg) {
+            lit.negated = true;
+            expr = strip_parens(unary->operand());
+        }
+        if (const auto* i = ast::dyn_cast<ast::IntegerLiteralExpr>(expr);
+            i != nullptr && i->suffix() == lexer::NumericSuffix::None) {
+            lit.integer = i;
+            return lit;
+        }
+        if (const auto* f = ast::dyn_cast<ast::FloatLiteralExpr>(expr);
+            f != nullptr && f->suffix() == lexer::NumericSuffix::None) {
+            lit.floating = f;
+            return lit;
+        }
+        return std::nullopt;
+    }
+
+    // リテラルを param 型の引数に渡すときのコスト（小さいほど優先）。渡せなければ std::nullopt。
+    static std::optional<int> literal_cost(const LiteralArg& lit, Type param) {
+        if (lit.integer != nullptr) {
+            if (param.is_integer() && integer_fits(lit.integer->value(), lit.negated, param)) {
+                return param.kind() == TypeKind::I32 ? 0 : 1;
+            }
+            if (param.is_float()) {
+                return 2;
+            }
+            return std::nullopt;
+        }
+        if (param.is_float() && float_fits(lit.floating->value(), param)) {
+            return param.kind() == TypeKind::F64 ? 0 : 1;
+        }
+        return std::nullopt;
+    }
+
+    static std::string signature(const Function& fn) {
+        std::string s = std::format("{}(", fn.name());
+        bool first = true;
+        for (const Variable* param : fn.params()) {
+            if (!first) {
+                s += ", ";
+            }
+            first = false;
+            s += param->type().name();
+        }
+        return s + ')';
+    }
+
+    // 呼び出す関数を primary と同じ名前のオーバーロードから選び、引数を調べる。
+    // 選べなければ（報告して）nullptr。オーバーロードしていなければ、引数が合わなくても
+    // primary を返す（戻り値の型で検査を続けるため）。
+    const Function* resolve_call(const ast::CallExpr& expr, const Function& primary) {
+        if (!check_named_arg_order(expr)) {
+            check_args_without_types(expr);
+            return nullptr;
+        }
+        const std::vector<const Function*> candidates = overloads_of(primary);
+        if (candidates.size() == 1) {
+            check_bound_args(expr, primary, bind_args(expr, primary, true));
+            return &primary;
+        }
+
+        std::vector<std::pair<const Function*, Binding>> viable;
+        for (const Function* candidate : candidates) {
+            if (auto binding = bind_args(expr, *candidate, false)) {
+                viable.emplace_back(candidate, std::move(*binding));
+            }
+        }
+        if (viable.empty()) {
+            auto d =
+                Diagnostic::error(Code::NoMatchingOverload,
+                                  std::format("引数の数や名前が合う `{}` がない", primary.name()))
+                    .primary(expr.span(),
+                             std::format("引数を {} 個渡している", expr.args().size()));
+            for (const Function* candidate : candidates) {
+                d.secondary(candidate->decl().name().span,
+                            std::format("候補: {}", signature(*candidate)));
+            }
+            report(std::move(d));
+            check_args_without_types(expr);
+            return nullptr;
+        }
+        if (viable.size() == 1) {
+            check_bound_args(expr, *viable.front().first, viable.front().second);
+            return viable.front().first;
+        }
+
+        // 引数の型で選ぶ。リテラルは、どの型の引数に渡せるかで選ぶ
+        const auto args = expr.args();
+        std::vector<std::optional<LiteralArg>> literals(args.size());
+        std::vector<Type> types(args.size(), TypeKind::Error);
+        bool has_error = false;
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            literals.at(i) = literal_arg(expr.arg(i));
+            if (!literals.at(i)) {
+                types.at(i) = check_expr(expr.arg(i), std::nullopt);
+                has_error = has_error || types.at(i).is_error();
+            }
+        }
+        const auto check_literals_without_types = [&] {
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                if (literals.at(i)) {
+                    check_expr(expr.arg(i), std::nullopt);
+                }
+            }
+        };
+        if (has_error) {
+            check_literals_without_types();
+            return nullptr;
+        }
+
+        std::optional<int> best_cost;
+        std::vector<std::size_t> best;
+        for (std::size_t c = 0; c < viable.size(); ++c) {
+            const auto& [candidate, binding] = viable.at(c);
+            int cost = 0;
+            bool ok = true;
+            for (std::size_t j = 0; j < binding.size() && ok; ++j) {
+                const auto slot = binding.at(j);
+                if (!slot) {
+                    continue;
+                }
+                const Type param = candidate->params().at(j)->type();
+                if (const auto& lit = literals.at(*slot)) {
+                    const std::optional<int> lit_cost = literal_cost(*lit, param);
+                    ok = lit_cost.has_value();
+                    cost += lit_cost.value_or(0);
+                } else {
+                    ok = types.at(*slot) == param;
+                }
+            }
+            if (!ok) {
+                continue;
+            }
+            if (!best_cost || cost < *best_cost) {
+                best_cost = cost;
+                best.clear();
+            }
+            if (cost == *best_cost) {
+                best.push_back(c);
+            }
+        }
+
+        const auto arg_types = [&] {
+            std::string s;
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                if (i > 0) {
+                    s += ", ";
+                }
+                if (!literals.at(i)) {
+                    s += types.at(i).name();
+                } else if (literals.at(i)->integer != nullptr) {
+                    s += "整数リテラル";
+                } else {
+                    s += "浮動小数リテラル";
+                }
+            }
+            return s;
+        };
+        if (best.size() != 1) {
+            auto d =
+                best.empty()
+                    ? Diagnostic::error(Code::NoMatchingOverload,
+                                        std::format("引数の型が合う `{}` がない", primary.name()))
+                    : Diagnostic::error(
+                          Code::AmbiguousCall,
+                          std::format("どの `{}` を呼ぶか決められない", primary.name()));
+            d.primary(expr.span(), std::format("引数の型は ({})", arg_types()));
+            if (best.empty()) {
+                for (const auto& [candidate, binding] : viable) {
+                    d.secondary(candidate->decl().name().span,
+                                std::format("候補: {}", signature(*candidate)));
+                }
+            } else {
+                for (const std::size_t c : best) {
+                    const Function& candidate = *viable.at(c).first;
+                    d.secondary(candidate.decl().name().span,
+                                std::format("候補: {}", signature(candidate)));
+                }
+                d.help("`i64(1)` のように型変換を書くと、呼ぶ関数を決められる");
+            }
+            report(std::move(d));
+            check_literals_without_types();
+            return nullptr;
+        }
+
+        const auto& [chosen, binding] = viable.at(best.front());
+        for (std::size_t j = 0; j < binding.size(); ++j) {
+            const auto slot = binding.at(j);
+            if (slot && literals.at(*slot)) {
+                const Type param = chosen->params().at(j)->type();
+                check_expr(expr.arg(*slot), param);
+            }
+        }
+        result_.call_args_.insert_or_assign(&expr, binding);
+        return chosen;
     }
 
     // 型変換 `T(x)`。数値型どうし、char と整数型の間で変換できる。
@@ -2004,7 +2467,7 @@ private:
         result_.conversions_.insert_or_assign(&expr, target);
         const std::string_view name =
             ast::cast<ast::NameExpr>(strip_parens(expr.callee()))->name().name;
-        if (!check_arg_count(expr, name, 1, std::nullopt)) {
+        if (!reject_named_args(expr, name) || !check_arg_count(expr, name, 1, std::nullopt)) {
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -2033,7 +2496,8 @@ private:
     }
 
     Type check_println(const ast::CallExpr& expr) {
-        const bool count_ok = check_arg_count(expr, "println", 1, std::nullopt);
+        const bool count_ok =
+            reject_named_args(expr, "println") && check_arg_count(expr, "println", 1, std::nullopt);
         for (const ast::Expr* arg : expr.args()) {
             const Type type = check_expr(arg, std::nullopt);
             if (count_ok && !type.is_error() && !type.is_numeric() && !type.is_bool() &&
