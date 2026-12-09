@@ -192,6 +192,22 @@ std::string_view builtin_name(Builtin builtin) {
             return "weak.lock";
         case Builtin::Box:
             return "box";
+        case Builtin::ResultIsOk:
+            return "result.is_ok";
+        case Builtin::ResultIsErr:
+            return "result.is_err";
+        case Builtin::ResultUnwrap:
+            return "result.unwrap";
+        case Builtin::ResultUnwrapErr:
+            return "result.unwrap_err";
+        case Builtin::ResultExpect:
+            return "result.expect";
+        case Builtin::ResultUnwrapOr:
+            return "result.unwrap_or";
+        case Builtin::OptionalUnwrap:
+            return "optional.unwrap";
+        case Builtin::OptionalExpect:
+            return "optional.expect";
     }
     std::abort();
 }

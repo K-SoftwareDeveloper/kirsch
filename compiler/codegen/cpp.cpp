@@ -1837,7 +1837,15 @@ private:
                 case kir::Builtin::SetLen:
                 case kir::Builtin::SetClear:
                 case kir::Builtin::SetItems:
+                case kir::Builtin::ResultIsOk:
+                case kir::Builtin::ResultIsErr:
+                case kir::Builtin::ResultUnwrap:
+                case kir::Builtin::ResultUnwrapErr:
+                case kir::Builtin::OptionalUnwrap:
                     return 1;
+                case kir::Builtin::ResultExpect:
+                case kir::Builtin::ResultUnwrapOr:
+                case kir::Builtin::OptionalExpect:
                 case kir::Builtin::MapGet:
                 case kir::Builtin::MapContains:
                 case kir::Builtin::MapRemove:
@@ -1954,6 +1962,20 @@ private:
                     "[&]() -> {} {{ auto&& lhs = {}; if (lhs.has_value()) {{ return *lhs; }} "
                     "return {}; }}()",
                     cpp_type(e.type()), expr(*args.front()), expr(*args.back()));
+            case kir::Builtin::ResultIsOk:
+                return free_call("is_ok");
+            case kir::Builtin::ResultIsErr:
+                return free_call("is_err");
+            case kir::Builtin::ResultUnwrap:
+            case kir::Builtin::OptionalUnwrap:
+                return free_call("unwrap");
+            case kir::Builtin::ResultUnwrapErr:
+                return free_call("unwrap_err");
+            case kir::Builtin::ResultExpect:
+            case kir::Builtin::OptionalExpect:
+                return free_call("expect");
+            case kir::Builtin::ResultUnwrapOr:
+                return free_call("unwrap_or");
         }
         bug("知らない組み込み関数");
     }

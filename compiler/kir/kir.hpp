@@ -532,6 +532,22 @@ enum class Builtin : std::uint8_t {
     // struct の値（引数 1 つ）をヒープの箱にコピーして、それが実装した
     // interface（式の型）の値にする。
     Box,
+    // `r.is_ok()`: Ok なら true。
+    ResultIsOk,
+    // `r.is_err()`: Err なら true。
+    ResultIsErr,
+    // `r.unwrap()`: Ok の値。Err なら panic。
+    ResultUnwrap,
+    // `r.unwrap_err()`: Err の値。Ok なら panic。
+    ResultUnwrapErr,
+    // `r.expect(msg)`: Ok の値。Err なら msg を表示して panic。
+    ResultExpect,
+    // `r.unwrap_or(v)`: Ok の値。Err なら v。
+    ResultUnwrapOr,
+    // `o.unwrap()`: 中の値。null なら panic。
+    OptionalUnwrap,
+    // `o.expect(msg)`: 中の値。null なら msg を表示して panic。
+    OptionalExpect,
 };
 
 // 最初の引数（リスト）を書き換える組み込み関数なら true。

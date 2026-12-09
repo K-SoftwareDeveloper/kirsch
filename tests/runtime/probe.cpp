@@ -55,6 +55,30 @@ int run(std::string_view scenario) {
     if (scenario == "neg-overflow") {
         static_cast<void>(rt::neg(opaque(std::numeric_limits<std::int64_t>::min())));
     }
+    if (scenario == "result-unwrap-err") {
+        const std::expected<int, int> r{std::unexpect, 1};
+        static_cast<void>(rt::unwrap(r));
+    }
+    if (scenario == "result-unwrap-err-void") {
+        const std::expected<void, int> r{std::unexpect, 1};
+        rt::unwrap(r);
+    }
+    if (scenario == "result-unwrap-err-on-ok") {
+        const std::expected<int, int> r{1};
+        static_cast<void>(rt::unwrap_err(r));
+    }
+    if (scenario == "result-expect") {
+        const std::expected<int, int> r{std::unexpect, 1};
+        static_cast<void>(rt::expect(r, rt::String::literal("設定が読めない")));
+    }
+    if (scenario == "optional-unwrap") {
+        const std::optional<int> o;
+        static_cast<void>(rt::unwrap(o));
+    }
+    if (scenario == "optional-expect") {
+        const std::optional<int> o;
+        static_cast<void>(rt::expect(o, rt::String::literal("値がない")));
+    }
     if (scenario == "div-zero") {
         static_cast<void>(rt::div(opaque(1), 0));
     }

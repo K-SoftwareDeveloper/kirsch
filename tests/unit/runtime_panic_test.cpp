@@ -124,3 +124,12 @@ TEST_CASE("runtime overflow panic keeps earlier output", "[runtime]") {
     const ProbeResult r = run_probe("add-overflow");
     CHECK(r.out == "before\n");
 }
+
+TEST_CASE("runtime unwrap panics on Err and null", "[runtime]") {
+    check_panics("result-unwrap-err", "Err の値に unwrap() を呼んだ");
+    check_panics("result-unwrap-err-void", "Err の値に unwrap() を呼んだ");
+    check_panics("result-unwrap-err-on-ok", "Ok の値に unwrap_err() を呼んだ");
+    check_panics("result-expect", "設定が読めない");
+    check_panics("optional-unwrap", "null の値に unwrap() を呼んだ");
+    check_panics("optional-expect", "値がない");
+}
