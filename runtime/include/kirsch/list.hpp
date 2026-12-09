@@ -17,8 +17,10 @@
 #include <initializer_list>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <source_location>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -31,6 +33,9 @@ public:
 
     List(std::initializer_list<T> items)
         : data_(items.size() == 0 ? nullptr : std::make_shared<std::vector<T>>(items)) {}
+
+    explicit List(std::vector<T> items)
+        : data_(items.empty() ? nullptr : std::make_shared<std::vector<T>>(std::move(items))) {}
 
     [[nodiscard]] std::size_t size() const noexcept { return data_ ? data_->size() : 0; }
 
@@ -121,6 +126,115 @@ template <typename T>
         panic("長さが int に収まらない", loc);
     }
     return static_cast<std::int32_t>(list.size());
+}
+
+// --- 関数を受け取るメソッド（`xs.map(f)` など）------------------------------------------
+// f はラムダ（C++ のラムダ）か std::function。どれも xs を書き換えず、新しい値を返す。
+// 結果の要素の型 U は、テンプレート引数で明示する（コード生成が決めた型）。
+
+// `xs.map(f)`: 各要素に f を適用した新しいリスト。
+template <typename U, typename T, typename F>
+[[nodiscard]] List<U> list_map(const List<T>& xs, F&& f) {
+    std::vector<U> out;
+    out.reserve(xs.size());
+    for (const T& x : xs) {
+        out.push_back(f(x));
+    }
+    return List<U>{std::move(out)};
+}
+
+// `xs.filter(f)`: f が true を返す要素だけの新しいリスト。
+template <typename T, typename F>
+[[nodiscard]] List<T> list_filter(const List<T>& xs, F&& f) {
+    std::vector<T> out;
+    for (const T& x : xs) {
+        if (f(x)) {
+            out.push_back(x);
+        }
+    }
+    return List<T>{std::move(out)};
+}
+
+// `xs.reduce(init, f)`: init から始めて、acc = f(acc, x) を先頭の要素から順に適用した値。
+template <typename U, typename T, typename F>
+[[nodiscard]] U list_reduce(const List<T>& xs, U init, F&& f) {
+    U acc = std::move(init);
+    for (const T& x : xs) {
+        acc = f(std::move(acc), x);
+    }
+    return acc;
+}
+
+// `xs.sort()`: 小さい順（`<`）に並べた新しいリスト。等しい要素の順は変えない。
+template <typename T>
+[[nodiscard]] List<T> list_sort(const List<T>& xs) {
+    std::vector<T> out(xs.begin(), xs.end());
+    std::ranges::stable_sort(out, [](const T& a, const T& b) { return lt(a, b); });
+    return List<T>{std::move(out)};
+}
+
+// `xs.sort(less)`: less(a, b) が true なら a を b より前に並べた新しいリスト（安定）。
+template <typename T, typename F>
+[[nodiscard]] List<T> list_sort_by(const List<T>& xs, F&& less) {
+    std::vector<T> out(xs.begin(), xs.end());
+    std::ranges::stable_sort(out, [&](const T& a, const T& b) { return less(a, b); });
+    return List<T>{std::move(out)};
+}
+
+// `xs.find(f)`: f が true を返す最初の要素。なければ値なし。
+template <typename T, typename F>
+[[nodiscard]] std::optional<T> list_find(const List<T>& xs, F&& f) {
+    for (const T& x : xs) {
+        if (f(x)) {
+            return x;
+        }
+    }
+    return std::nullopt;
+}
+
+// `xs.any(f)`: f が true を返す要素があれば true（空なら false）。
+template <typename T, typename F>
+[[nodiscard]] bool list_any(const List<T>& xs, F&& f) {
+    return std::ranges::any_of(xs, [&](const T& x) { return static_cast<bool>(f(x)); });
+}
+
+// `xs.all(f)`: すべての要素で f が true を返せば true（空なら true）。
+template <typename T, typename F>
+[[nodiscard]] bool list_all(const List<T>& xs, F&& f) {
+    return std::ranges::all_of(xs, [&](const T& x) { return static_cast<bool>(f(x)); });
+}
+
+// `xs.for_each(f)`: 要素ごとに f を呼ぶ。
+template <typename T, typename F>
+void list_for_each(const List<T>& xs, F&& f) {
+    for (const T& x : xs) {
+        f(x);
+    }
+}
+
+// `xs.zip(ys)`: 同じ位置の要素の組のリスト。長さは短い方に合わせる。
+template <typename T, typename U>
+[[nodiscard]] List<std::tuple<T, U>> list_zip(const List<T>& xs, const List<U>& ys) {
+    const std::size_t n = std::min(xs.size(), ys.size());
+    std::vector<std::tuple<T, U>> out;
+    out.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        out.emplace_back(xs.get(i), ys.get(i));
+    }
+    return List<std::tuple<T, U>>{std::move(out)};
+}
+
+// `xs.enumerate()`: 添字（0 から）と要素の組のリスト。長さが int に収まらなければ panic。
+template <typename T>
+[[nodiscard]] List<std::tuple<std::int32_t, T>>
+list_enumerate(const List<T>& xs, std::source_location loc = std::source_location::current()) {
+    const std::int32_t n = len(xs, loc);
+    std::vector<std::tuple<std::int32_t, T>> out;
+    out.reserve(xs.size());
+    for (std::int32_t i = 0; i < n; ++i) {
+        out.emplace_back(i, xs.get(i));
+    }
+    return List<std::tuple<std::int32_t, T>>{std::move(out)};
 }
 
 // s を sep で区切った部分のリスト（`s.split(sep)`）。sep が空なら panic。

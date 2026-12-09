@@ -361,6 +361,9 @@ private:
         if (peek(offset).is(TokenKind::KwFn)) {
             return function_type_length_at(offset);
         }
+        if (peek(offset).is(TokenKind::LParen)) {
+            return tuple_type_length_at(offset);
+        }
         if (!peek(offset).is(TokenKind::Identifier)) {
             return std::nullopt;
         }
@@ -370,9 +373,10 @@ private:
         int depth = 0;
         for (std::size_t i = offset + 1;; ++i) {
             const TokenKind kind = peek(i).kind;
-            if (kind == TokenKind::KwFn) {
-                // 型引数の中の関数型（`List<fn(int) -> int>`）
-                const std::optional<std::size_t> n = function_type_length_at(i);
+            if (kind == TokenKind::KwFn || kind == TokenKind::LParen) {
+                // 型引数の中の関数型（`List<fn(int) -> int>`）・タプル型（`List<(int, int)>`）
+                const std::optional<std::size_t> n =
+                    kind == TokenKind::KwFn ? function_type_length_at(i) : tuple_type_length_at(i);
                 if (!n) {
                     return std::nullopt;
                 }
@@ -396,6 +400,35 @@ private:
                 return i + 1 - offset;
             }
         }
+    }
+
+    // offset 番目のトークンからタプル型（`(int, string)`。要素は 2 個以上）が書かれているように
+    // 見えれば、そのトークンの数。
+    [[nodiscard]] std::optional<std::size_t> tuple_type_length_at(std::size_t offset) const {
+        if (!peek(offset).is(TokenKind::LParen)) {
+            return std::nullopt;
+        }
+        std::size_t i = offset + 1;
+        std::size_t count = 0;
+        while (true) {
+            const std::optional<std::size_t> n = type_length_at(i);
+            if (!n) {
+                return std::nullopt;
+            }
+            i += *n;
+            ++count;
+            if (peek(i).is(TokenKind::RParen)) {
+                break;
+            }
+            if (!peek(i).is(TokenKind::Comma)) {
+                return std::nullopt;
+            }
+            ++i;
+        }
+        if (count < 2) {
+            return std::nullopt;
+        }
+        return i + 1 - offset;
     }
 
     // offset 番目のトークンから関数型（`fn(int, string) -> bool`）が書かれているように見えれば、
@@ -1296,9 +1329,9 @@ private:
         if (at(TokenKind::KwFn)) {
             return parse_function_type();
         }
-        if (at(TokenKind::Identifier)) {
+        if (at(TokenKind::Identifier) || at(TokenKind::LParen)) {
             const std::uint32_t begin = peek().span.begin;
-            ast::TypeExpr* type = parse_base_type();
+            ast::TypeExpr* type = at(TokenKind::LParen) ? parse_tuple_type() : parse_base_type();
             if (at(TokenKind::Question)) {
                 advance();
                 return arena_.make<ast::OptionalTypeExpr>(span_from(begin), type);
@@ -1348,6 +1381,26 @@ private:
         }
         return arena_.make<ast::FunctionTypeExpr>(span_from(begin), arena_.copy(params),
                                                   return_type);
+    }
+
+    // タプル型 `(int, string)`。今のトークンは `(`。要素は 2 個以上。
+    ast::TypeExpr* parse_tuple_type() {
+        const Span open = advance().span; // `(`
+        std::vector<ast::TypeExpr*> elements;
+        do {
+            if (at(TokenKind::RParen)) {
+                break;
+            }
+            elements.push_back(parse_type());
+        } while (eat(TokenKind::Comma));
+        expect_closing(TokenKind::RParen, open, false);
+        const Span whole = span_from(open.begin);
+        if (elements.size() < 2) {
+            report(Diagnostic::error(Code::ExpectedType, "タプル型の要素は 2 個以上書く")
+                       .primary(whole));
+            return arena_.make<ast::ErrorTypeExpr>(whole);
+        }
+        return arena_.make<ast::TupleTypeExpr>(whole, arena_.copy(elements));
     }
 
     // `int` / `List<int>`（`?` の付かない型。名前のトークンにいるときだけ呼ぶ）。
@@ -1694,6 +1747,10 @@ private:
                 ast::Identifier member{.name = {}, .span = after_prev()};
                 if (at(TokenKind::Identifier)) {
                     member = identifier(advance());
+                } else if (!is_optional &&
+                           (at(TokenKind::IntegerLiteral) || at(TokenKind::FloatLiteral))) {
+                    lhs = parse_tuple_member(lhs);
+                    continue;
                 } else if (can_report()) {
                     report(Diagnostic::error(Code::ExpectedToken, expected_message("メンバの名前"))
                                .primary(peek().span));
@@ -1729,6 +1786,42 @@ private:
             }
         }
         return lhs;
+    }
+
+    // タプルの要素 `t.0`（`.` は読んだ後で、今のトークンは数値リテラル）。`t.0.1` の `0.1` は
+    // 字句解析で 1 つの浮動小数リテラルになるので、`.` で分けて 2 段のメンバにする。
+    ast::Expr* parse_tuple_member(ast::Expr* object) {
+        const Token& t = advance();
+        const std::string_view spelling = text(t);
+        std::uint32_t offset = 0;
+        while (true) {
+            const std::size_t dot = spelling.find('.', offset);
+            const std::string_view part = spelling.substr(
+                offset, dot == std::string_view::npos ? std::string_view::npos : dot - offset);
+            const Span part_span =
+                span(t.span.begin + offset,
+                     t.span.begin + offset + static_cast<std::uint32_t>(part.size()));
+            if (part.empty() ||
+                !std::ranges::all_of(part, [](char c) { return c >= '0' && c <= '9'; }) ||
+                (part.size() > 1 && part.front() == '0')) {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedToken,
+                                             "タプルの要素は `.0` `.1` のように番号で書く")
+                               .primary(part_span));
+                }
+                object =
+                    arena_.make<ast::MemberExpr>(span(object->span().begin, part_span.end), object,
+                                                 ast::Identifier{.name = {}, .span = part_span});
+            } else {
+                object =
+                    arena_.make<ast::MemberExpr>(span(object->span().begin, part_span.end), object,
+                                                 ast::Identifier{.name = part, .span = part_span});
+            }
+            if (dot == std::string_view::npos) {
+                return object;
+            }
+            offset = static_cast<std::uint32_t>(dot) + 1;
+        }
     }
 
     ast::Expr* parse_prefix() {
@@ -1826,6 +1919,17 @@ private:
                 advance();
                 const bool saved = std::exchange(allow_struct_literal_, true);
                 ast::Expr* inner = parse_expr();
+                if (at(TokenKind::Comma)) {
+                    // `(a, b)` はタプルのリテラル
+                    std::vector<ast::Expr*> elements{inner};
+                    while (eat(TokenKind::Comma) && !at(TokenKind::RParen)) {
+                        elements.push_back(parse_expr());
+                    }
+                    allow_struct_literal_ = saved;
+                    expect_closing(TokenKind::RParen, t.span);
+                    return arena_.make<ast::TupleLiteralExpr>(span_from(t.span.begin),
+                                                              arena_.copy(elements));
+                }
                 allow_struct_literal_ = saved;
                 expect_closing(TokenKind::RParen, t.span);
                 return arena_.make<ast::ParenExpr>(span_from(t.span.begin), inner);

@@ -966,3 +966,23 @@ TEST_CASE("ラムダの ref キャプチャと escaping な引数", "[parser][la
                        "  (fn void on ((escaping fn(string) h))\n"
                        "    (block)))");
 }
+
+TEST_CASE("タプル", "[parser][tuple]") {
+    CHECK(expr("(1, \"a\")") == "(tuple 1 \"a\")");
+    CHECK(expr("(a, (b, c))") == "(tuple a (tuple b c))");
+    // 要素が 1 つなら括弧
+    CHECK(expr("(a)") == "(paren a)");
+    CHECK(expr("t.0") == "(. t 0)");
+    // `0.1` は 1 つの浮動小数リテラルとして読まれるので、2 段のメンバに分ける
+    CHECK(expr("t.0.1") == "(. (. t 0) 1)");
+    CHECK(stmt("(int, string) t = (1, \"a\");") == "(var (int, string) t (tuple 1 \"a\"))");
+    CHECK(stmt("List<(int, List<(i64, bool)>)> xs;") == "(var List<(int, List<(i64, bool)>)> xs)");
+    CHECK(stmt("(int, int)? p = null;") == "(var (int, int)? p null)");
+    auto p = parse_ok("(int, int) f((string, int) x) => (1, 2);");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn (int, int) f (((string, int) x))\n"
+                       "    (block\n"
+                       "      (return (tuple 1 2)))))");
+    CHECK(!parse("void f() { auto x = t.01; }")->codes().empty());
+    CHECK(!parse("void f() { auto x = t.1u8; }")->codes().empty());
+}

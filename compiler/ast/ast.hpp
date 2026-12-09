@@ -95,6 +95,8 @@ enum class TypeExprKind : std::uint8_t {
     Optional,
     // 関数型 `fn(int, string) -> bool`。
     Function,
+    // タプル型 `(int, string)`（要素は 2 個以上）。
+    Tuple,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -181,6 +183,21 @@ private:
     TypeExpr* return_type_;
 };
 
+// タプル型 `(int, string)`。
+class TupleTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Tuple;
+
+    // elements は Arena に置いたものであること（2 個以上）。
+    TupleTypeExpr(source::Span span, std::span<TypeExpr*> elements)
+        : TypeExpr(kKind, span), elements_(elements) {}
+
+    [[nodiscard]] std::span<TypeExpr* const> elements() const { return elements_; }
+
+private:
+    std::span<TypeExpr*> elements_;
+};
+
 class ErrorTypeExpr final : public TypeExpr {
 public:
     static constexpr TypeExprKind kKind = TypeExprKind::Error;
@@ -213,6 +230,7 @@ enum class ExprKind : std::uint8_t {
     InterpolatedString,
     ListLiteral,
     MapLiteral,
+    TupleLiteral,
     Index,
     Match,
     Try,
@@ -518,6 +536,7 @@ public:
     [[nodiscard]] Expr* object() const { return object_; }
 
     // 構文エラーで名前を読めなかったときは member().name が空（エラーは報告済み）。
+    // タプルの要素 `t.0` では、member().name が数字の並び（"0"）。
     [[nodiscard]] const Identifier& member() const { return member_; }
 
     // `a?.b`（a が null なら全体が null になる）なら true。
@@ -588,6 +607,21 @@ public:
 
     // elements は Arena に置いたものであること。
     ListLiteralExpr(source::Span span, std::span<Expr*> elements)
+        : Expr(kKind, span), elements_(elements) {}
+
+    [[nodiscard]] std::span<Expr* const> elements() const { return elements_; }
+
+private:
+    std::span<Expr*> elements_;
+};
+
+// タプルのリテラル `(1, "a")`（要素は 2 個以上）。
+class TupleLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::TupleLiteral;
+
+    // elements は Arena に置いたものであること。
+    TupleLiteralExpr(source::Span span, std::span<Expr*> elements)
         : Expr(kKind, span), elements_(elements) {}
 
     [[nodiscard]] std::span<Expr* const> elements() const { return elements_; }

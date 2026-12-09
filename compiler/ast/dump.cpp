@@ -385,6 +385,15 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::TupleLiteral: {
+                out_ += "(tuple";
+                for (const Expr* element : cast<TupleLiteralExpr>(&e)->elements()) {
+                    out_ += ' ';
+                    expr(*element);
+                }
+                out_ += ')';
+                return;
+            }
             case ExprKind::MapLiteral: {
                 out_ += "(map";
                 for (const MapEntry& entry : cast<MapLiteralExpr>(&e)->entries()) {
@@ -678,6 +687,19 @@ public:
                     out_ += " -> ";
                     type(*f->return_type());
                 }
+                return;
+            }
+            case TypeExprKind::Tuple: {
+                out_ += '(';
+                bool first = true;
+                for (const TypeExpr* element : cast<TupleTypeExpr>(&t)->elements()) {
+                    if (!first) {
+                        out_ += ", ";
+                    }
+                    first = false;
+                    type(*element);
+                }
+                out_ += ')';
                 return;
             }
             case TypeExprKind::Error:

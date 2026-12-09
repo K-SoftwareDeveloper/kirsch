@@ -149,6 +149,14 @@ std::string cpp_type(Type type) {
             }
             return std::format("std::function<{}({})>", cpp_type(type.return_type()), params);
         }
+        case TypeKind::Tuple: {
+            std::string elements;
+            for (const Type element : type.elements()) {
+                elements += elements.empty() ? "" : ", ";
+                elements += cpp_type(element);
+            }
+            return std::format("std::tuple<{}>", elements);
+        }
         case TypeKind::Error:
             break;
     }
@@ -334,6 +342,8 @@ Effects effects_of(const kir::Expr& expr) {
             return effects_of(*kir::cast<kir::CaseTestExpr>(&expr)->value());
         case ExprKind::CaseField:
             return effects_of(*kir::cast<kir::CaseFieldExpr>(&expr)->value());
+        case ExprKind::TupleField:
+            return effects_of(*kir::cast<kir::TupleFieldExpr>(&expr)->object());
         case ExprKind::Seq:
             bug("SeqExpr が展開されていない");
         case ExprKind::Lambda:
@@ -583,6 +593,11 @@ void value_parts(const kir::Module& module, Type type, std::vector<Type>& out) {
             value_parts(module, type.element(), out);
             value_parts(module, type.key(), out);
             return;
+        case TypeKind::Tuple:
+            for (const Type element : type.elements()) {
+                value_parts(module, element, out);
+            }
+            return;
         default:
             return;
     }
@@ -693,8 +708,10 @@ bool needs_void_cast(const kir::Expr& expr) {
         return true;
     }
     switch (expr.kind()) {
-        case ExprKind::Call:
         case ExprKind::BuiltinCall:
+            // ランタイムの関数の多くは [[nodiscard]]（`s.split(",");` など）
+            return !expr.type().is_void();
+        case ExprKind::Call:
         case ExprKind::Assign:
         case ExprKind::CompoundAssign:
         case ExprKind::IncDec:
@@ -1619,6 +1636,10 @@ private:
                 return case_test(*kir::cast<kir::CaseTestExpr>(&e));
             case ExprKind::CaseField:
                 return case_field(*kir::cast<kir::CaseFieldExpr>(&e));
+            case ExprKind::TupleField: {
+                const auto* f = kir::cast<kir::TupleFieldExpr>(&e);
+                return std::format("std::get<{}>({})", f->index(), expr(*f->object()));
+            }
             case ExprKind::Seq:
                 bug("SeqExpr が展開されていない");
         }
@@ -1867,6 +1888,7 @@ private:
             case ExprKind::BuiltinCall:
             case ExprKind::EnumCase:
             case ExprKind::CaseField:
+            case ExprKind::TupleField:
                 return expr(e);
             default:
                 return std::format("({})", expr(e));
@@ -2077,7 +2099,20 @@ private:
                 case kir::Builtin::ResultUnwrap:
                 case kir::Builtin::ResultUnwrapErr:
                 case kir::Builtin::OptionalUnwrap:
+                case kir::Builtin::ListSort:
+                case kir::Builtin::ListEnumerate:
                     return 1;
+                case kir::Builtin::ListMap:
+                case kir::Builtin::ListFilter:
+                case kir::Builtin::ListSortBy:
+                case kir::Builtin::ListFind:
+                case kir::Builtin::ListAny:
+                case kir::Builtin::ListAll:
+                case kir::Builtin::ListZip:
+                case kir::Builtin::ListForEach:
+                    return 2;
+                case kir::Builtin::ListReduce:
+                    return 3;
                 case kir::Builtin::ResultExpect:
                 case kir::Builtin::ResultUnwrapOr:
                 case kir::Builtin::OptionalExpect:
@@ -2178,6 +2213,28 @@ private:
                 return member_call("clear");
             case kir::Builtin::ListContains:
                 return member_call("contains");
+            case kir::Builtin::ListMap:
+                return free_call(std::format("list_map<{}>", cpp_type(e.type().element())));
+            case kir::Builtin::ListFilter:
+                return free_call("list_filter");
+            case kir::Builtin::ListReduce:
+                return free_call(std::format("list_reduce<{}>", cpp_type(e.type())));
+            case kir::Builtin::ListSort:
+                return free_call("list_sort");
+            case kir::Builtin::ListSortBy:
+                return free_call("list_sort_by");
+            case kir::Builtin::ListFind:
+                return free_call("list_find");
+            case kir::Builtin::ListAny:
+                return free_call("list_any");
+            case kir::Builtin::ListAll:
+                return free_call("list_all");
+            case kir::Builtin::ListZip:
+                return free_call("list_zip");
+            case kir::Builtin::ListEnumerate:
+                return free_call("list_enumerate");
+            case kir::Builtin::ListForEach:
+                return free_call("list_for_each");
             case kir::Builtin::OptionalNone:
                 return std::format("{}{{}}", cpp_type(e.type()));
             case kir::Builtin::OptionalWrap:

@@ -710,8 +710,20 @@ private:
         }
 
         const BlockStmt* body = lower_as_block(stmt.body());
-        std::vector<Stmt*> inner{make<LetStmt>(span, var, current)};
-        if (vars->value_var != nullptr) {
+        std::vector<Stmt*> inner;
+        if (vars->tuple_pair) {
+            // `auto (i, x)`: 要素のタプルの .0 と .1
+            const Local& value = local_of(*vars->value_var);
+            inner.push_back(
+                make<LetStmt>(span, var, make<TupleFieldExpr>(span, var.type(), current, 0U)));
+            Expr* again =
+                make<IndexExpr>(span, first.type().element(), ref(first), ref(second), false);
+            inner.push_back(
+                make<LetStmt>(span, value, make<TupleFieldExpr>(span, value.type(), again, 1U)));
+        } else {
+            inner.push_back(make<LetStmt>(span, var, current));
+        }
+        if (vars->value_var != nullptr && !vars->tuple_pair) {
             const Local& values = local_of(*vars->values);
             inner.push_back(make<LetStmt>(
                 span, local_of(*vars->value_var),
@@ -842,6 +854,14 @@ private:
                 std::vector<Expr*> elements;
                 for (const ast::Expr* element :
                      ast::cast<ast::ListLiteralExpr>(&expr)->elements()) {
+                    elements.push_back(lower_expr(*element));
+                }
+                return make<ListLiteralExpr>(expr.span(), type_of(expr), arena().copy(elements));
+            }
+            case ast::ExprKind::TupleLiteral: {
+                std::vector<Expr*> elements;
+                for (const ast::Expr* element :
+                     ast::cast<ast::TupleLiteralExpr>(&expr)->elements()) {
                     elements.push_back(lower_expr(*element));
                 }
                 return make<ListLiteralExpr>(expr.span(), type_of(expr), arena().copy(elements));
@@ -1000,6 +1020,10 @@ private:
     }
 
     Expr* lower_member(const ast::MemberExpr& expr) {
+        if (const std::optional<std::uint32_t> index = analysis_.tuple_field_of(expr)) {
+            return make<TupleFieldExpr>(expr.span(), type_of(expr), lower_expr(*expr.object()),
+                                        *index);
+        }
         if (const sema::EnumCase* c = analysis_.enum_case_of(expr)) {
             return make<EnumCaseExpr>(expr.span(), type_of(expr), c->index(), std::span<Expr*>{});
         }
@@ -1046,6 +1070,26 @@ private:
                 return Builtin::ListClear;
             case sema::BuiltinMember::ListContains:
                 return Builtin::ListContains;
+            case sema::BuiltinMember::ListMap:
+                return Builtin::ListMap;
+            case sema::BuiltinMember::ListFilter:
+                return Builtin::ListFilter;
+            case sema::BuiltinMember::ListReduce:
+                return Builtin::ListReduce;
+            case sema::BuiltinMember::ListSort:
+                return Builtin::ListSort;
+            case sema::BuiltinMember::ListFind:
+                return Builtin::ListFind;
+            case sema::BuiltinMember::ListAny:
+                return Builtin::ListAny;
+            case sema::BuiltinMember::ListAll:
+                return Builtin::ListAll;
+            case sema::BuiltinMember::ListZip:
+                return Builtin::ListZip;
+            case sema::BuiltinMember::ListEnumerate:
+                return Builtin::ListEnumerate;
+            case sema::BuiltinMember::ListForEach:
+                return Builtin::ListForEach;
             case sema::BuiltinMember::MapLen:
                 return Builtin::MapLen;
             case sema::BuiltinMember::MapGet:
@@ -1375,7 +1419,10 @@ private:
                 Expr* object = chain ? chain_value(*member, *chain) : nullptr;
                 return finish_chain(
                     expr.span(), type_of(expr), chain,
-                    make<BuiltinCallExpr>(expr.span(), inner_type, kir_builtin(*builtin),
+                    make<BuiltinCallExpr>(expr.span(), inner_type,
+                                          *builtin == sema::BuiltinMember::ListSort && !args.empty()
+                                              ? Builtin::ListSortBy
+                                              : kir_builtin(*builtin),
                                           builtin_args(*member, *builtin,
                                                        std::span<const ast::Expr* const>{args},
                                                        object)));

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
@@ -15,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <unordered_map>
 #include <utility>
 #include <variant>
@@ -580,6 +582,30 @@ Type Analysis::function_type(std::span<const Type> params, Type ret) const {
     return {TypeKind::Function, p};
 }
 
+Type Analysis::tuple_type(std::span<const Type> elements) const {
+    std::vector<std::pair<TypeKind, const TypeNode*>> id;
+    id.reserve(elements.size());
+    for (const Type element : elements) {
+        id.emplace_back(element.kind(), element.node());
+    }
+    if (const auto it = tuple_types_.find(id); it != tuple_types_.end()) {
+        return {TypeKind::Tuple, it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = "(";
+    bool first = true;
+    for (const Type element : elements) {
+        node->name += first ? "" : ", ";
+        node->name += element.name();
+        first = false;
+    }
+    node->name += ')';
+    node->args.assign(elements.begin(), elements.end());
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    tuple_types_.emplace(std::move(id), p);
+    return {TypeKind::Tuple, p};
+}
+
 const Analysis::Lambda* Analysis::lambda_of(const ast::LambdaExpr& expr) const {
     const auto it = lambdas_.find(&expr);
     return it == lambdas_.end() ? nullptr : &it->second;
@@ -684,6 +710,16 @@ Type Analysis::substitute(Type type, std::span<const Type> params,
                 return TypeKind::Error;
             }
             return function_type(new_params, ret);
+        }
+        case TypeKind::Tuple: {
+            std::vector<Type> new_elements;
+            for (const Type element : type.elements()) {
+                new_elements.push_back(sub(element));
+                if (new_elements.back().is_error()) {
+                    return TypeKind::Error;
+                }
+            }
+            return tuple_type(new_elements);
         }
         default:
             return type;
@@ -951,6 +987,9 @@ private:
         if (const auto* fn = ast::dyn_cast<ast::FunctionTypeExpr>(type)) {
             return resolve_function_type(*fn);
         }
+        if (const auto* tuple = ast::dyn_cast<ast::TupleTypeExpr>(type)) {
+            return resolve_tuple_type(*tuple);
+        }
         if (ast::isa<ast::AutoTypeExpr>(*type)) {
             report(Diagnostic::error(Code::CannotInferType,
                                      "`auto` は変数の宣言と範囲 for の変数にだけ書ける")
@@ -1026,6 +1065,23 @@ private:
             return TypeKind::Error;
         }
         return result_.function_type(params, ret);
+    }
+
+    // タプル型 `(int, string)`。
+    Type resolve_tuple_type(const ast::TupleTypeExpr& type) {
+        std::vector<Type> elements;
+        bool ok = true;
+        for (const ast::TypeExpr* element : type.elements()) {
+            const Type t = resolve_type(element);
+            if (t.is_void()) {
+                report(Diagnostic::error(Code::InvalidVoidType, "タプルの要素を `void` にできない")
+                           .primary(element->span()));
+                ok = false;
+            }
+            ok = ok && !t.is_error();
+            elements.push_back(t);
+        }
+        return ok ? result_.tuple_type(elements) : Type{TypeKind::Error};
     }
 
     // 辞書のキー・集合の要素にできる型（整数・char・bool・string）。
@@ -1304,6 +1360,9 @@ private:
                 return has_unbound(type.return_type(), s) ||
                        std::ranges::any_of(type.params(),
                                            [&](Type param) { return has_unbound(param, s); });
+            case TypeKind::Tuple:
+                return std::ranges::any_of(type.elements(),
+                                           [&](Type element) { return has_unbound(element, s); });
             default:
                 return false;
         }
@@ -1356,9 +1415,50 @@ private:
                     unify(pattern.return_type(), actual.return_type(), s);
                 }
                 return;
+            case TypeKind::Tuple:
+                if (pattern.elements().size() == actual.elements().size()) {
+                    for (std::size_t i = 0; i < pattern.elements().size(); ++i) {
+                        unify(nth(pattern.elements(), i), nth(actual.elements(), i), s);
+                    }
+                }
+                return;
             default:
                 return;
         }
+    }
+
+    // タプルの要素の名前（`t.0` の "0"）なら true。
+    static bool is_tuple_member_name(std::string_view name) {
+        return !name.empty() && name.front() >= '0' && name.front() <= '9';
+    }
+
+    // タプルの要素 `t.0`。
+    Type check_tuple_field(const ast::MemberExpr& expr) {
+        const Type object = check_expr(expr.object(), std::nullopt);
+        if (object.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (!object.is_tuple()) {
+            report(Diagnostic::error(Code::NoSuchMember,
+                                     std::format("{} の値には番号で読む要素がない", quoted(object)))
+                       .primary(expr.member().span)
+                       .note("`.0` `.1` のように番号で読めるのはタプルの要素だけ"));
+            return record(&expr, TypeKind::Error);
+        }
+        std::uint32_t index = 0;
+        const std::string_view name = expr.member().name;
+        const auto [end, ec] = std::from_chars(name.data(), name.data() + name.size(), index);
+        if (ec != std::errc{} || end != name.data() + name.size() ||
+            index >= object.elements().size()) {
+            report(Diagnostic::error(Code::NoSuchMember,
+                                     std::format("{} には要素 `.{}` がない", quoted(object), name))
+                       .primary(expr.member().span)
+                       .note(std::format("要素は `.0` から `.{}` まで",
+                                         object.elements().size() - 1)));
+            return record(&expr, TypeKind::Error);
+        }
+        result_.tuple_fields_.insert_or_assign(&expr, index);
+        return record(&expr, nth(object.elements(), index));
     }
 
     // ジェネリックな struct / class の値 object のメンバの型を求めるための置き換え
@@ -1782,6 +1882,11 @@ private:
             case TypeKind::Result:
                 value_parts(type.element(), out);
                 value_parts(type.key(), out);
+                return;
+            case TypeKind::Tuple:
+                for (const Type element : type.elements()) {
+                    value_parts(element, out);
+                }
                 return;
             default:
                 return;
@@ -2743,6 +2848,23 @@ private:
 
     // 値を捨てる式（式文など）の値が Result なら警告する（Err を見落とさないように）。
     void warn_unused_result(const ast::Expr* expr, Type type) {
+        if (const auto* call = ast::dyn_cast<ast::CallExpr>(strip_parens(expr))) {
+            const auto* callee = ast::dyn_cast<ast::MemberExpr>(strip_parens(call->callee()));
+            const std::optional<BuiltinMember> builtin =
+                callee != nullptr ? result_.builtin_member_of(*callee) : std::nullopt;
+            if (builtin && is_list_function_member(*builtin) && !type.is_error() &&
+                !type.is_void()) {
+                auto d =
+                    Diagnostic::warning(Code::UnusedValue, std::format("`{}` の結果を使っていない",
+                                                                       callee->member().name))
+                        .primary(expr->span(), "元のリストは変わらない");
+                if (*builtin == BuiltinMember::ListSort) {
+                    d.help("並べ替えたリストを使うなら `xs = xs.sort();` と書く");
+                }
+                report(std::move(d));
+                return;
+            }
+        }
         if (!type.is_result() || ast::isa<ast::AssignExpr>(*strip_parens(expr))) {
             return;
         }
@@ -2964,6 +3086,7 @@ private:
         // 辞書の値の型（分割代入のときだけ使う）
         Type value_type = TypeKind::Error;
         bool pair_ok = !stmt.value_name().has_value();
+        bool tuple_pair = false;
         if (stmt.range_end() != nullptr) {
             const std::optional<Type> hint =
                 declared && declared->is_integer() ? declared : std::nullopt;
@@ -2998,7 +3121,16 @@ private:
             const Type iterable = check_expr(
                 stmt.iterable(),
                 declared ? std::optional<Type>{result_.list_type(*declared)} : std::nullopt);
-            if (iterable.is_list()) {
+            if (iterable.is_list() && stmt.value_name() && iterable.element().is_tuple() &&
+                iterable.element().elements().size() == 2) {
+                // `for (auto (i, x) in xs.enumerate())`
+                element = nth(iterable.element().elements(), 0);
+                value_type = nth(iterable.element().elements(), 1);
+                first_type = iterable;
+                second_type = TypeKind::I32;
+                pair_ok = true;
+                tuple_pair = true;
+            } else if (iterable.is_list()) {
                 element = iterable.element();
                 first_type = iterable;
                 second_type = TypeKind::I32;
@@ -3033,7 +3165,8 @@ private:
         }
         if (!pair_ok) {
             report(Diagnostic::error(Code::InvalidOperandType,
-                                     "`auto (k, v)` で取り出せるのは辞書だけ")
+                                     "`auto (a, b)` で取り出せるのは、辞書と、要素が 2 個のタプル"
+                                     "のリストだけ")
                        .primary(stmt.value_name()->span));
         }
         if (declared && !declared->is_error() && !element.is_error() && *declared != element) {
@@ -3063,7 +3196,14 @@ private:
             declare(stmt.name(), &var, "変数");
         }
         Analysis::ForInVariables vars{.var = &var, .first = &first, .second = &second};
-        if (stmt.value_name() && value_type.kind() != TypeKind::Error) {
+        if (tuple_pair) {
+            Variable& value = new_variable(Variable::Kind::Local, *stmt.value_name(), value_type);
+            value.is_const_ = true;
+            flow_.set_assigned(value.index(), true);
+            declare(*stmt.value_name(), &value, "変数");
+            vars.value_var = &value;
+            vars.tuple_pair = true;
+        } else if (stmt.value_name() && value_type.kind() != TypeKind::Error) {
             const Variable& map =
                 new_variable(Variable::Kind::Local, {.name = "map", .span = hidden.span},
                              result_.map_type(element, value_type));
@@ -3335,7 +3475,8 @@ private:
         // リストの型はリストリテラルの要素の型を決めるために、数値型はリテラルの型を決めるために使う
         // 型を決められなかった（エラーを報告済みの）宣言の型も渡して、エラーを重ねないようにする
         const std::optional<Type> list_hint =
-            hint && (hint->is_list() || hint->is_map() || hint->is_set() || hint->is_error())
+            hint && (hint->is_list() || hint->is_map() || hint->is_set() || hint->is_tuple() ||
+                     hint->is_error())
                 ? hint
                 : std::nullopt;
         if (hint && !hint->is_numeric()) {
@@ -3371,6 +3512,8 @@ private:
                 return check_list_literal(*ast::cast<ast::ListLiteralExpr>(expr), list_hint);
             case ast::ExprKind::MapLiteral:
                 return check_map_literal(*ast::cast<ast::MapLiteralExpr>(expr), list_hint);
+            case ast::ExprKind::TupleLiteral:
+                return check_tuple_literal(*ast::cast<ast::TupleLiteralExpr>(expr), list_hint);
             case ast::ExprKind::Index:
                 return check_index(*ast::cast<ast::IndexExpr>(expr));
             case ast::ExprKind::Match:
@@ -3714,6 +3857,76 @@ private:
             .mutates = false,
         },
         BuiltinMemberInfo{
+            .member = BuiltinMember::ListMap,
+            .object = TypeKind::List,
+            .name = "map",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListFilter,
+            .object = TypeKind::List,
+            .name = "filter",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListReduce,
+            .object = TypeKind::List,
+            .name = "reduce",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListSort,
+            .object = TypeKind::List,
+            .name = "sort",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListFind,
+            .object = TypeKind::List,
+            .name = "find",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListAny,
+            .object = TypeKind::List,
+            .name = "any",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListAll,
+            .object = TypeKind::List,
+            .name = "all",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListZip,
+            .object = TypeKind::List,
+            .name = "zip",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListEnumerate,
+            .object = TypeKind::List,
+            .name = "enumerate",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListForEach,
+            .object = TypeKind::List,
+            .name = "for_each",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
             .member = BuiltinMember::MapLen,
             .object = TypeKind::Map,
             .name = "len",
@@ -3924,6 +4137,17 @@ private:
                 return {TypeKind::String};
             case BuiltinMember::ResultUnwrapOr:
                 return {object.element()};
+            case BuiltinMember::ListMap:
+            case BuiltinMember::ListFilter:
+            case BuiltinMember::ListReduce:
+            case BuiltinMember::ListSort:
+            case BuiltinMember::ListFind:
+            case BuiltinMember::ListAny:
+            case BuiltinMember::ListAll:
+            case BuiltinMember::ListZip:
+            case BuiltinMember::ListEnumerate:
+            case BuiltinMember::ListForEach:
+                return {}; // check_list_function_call で検査する
         }
         return {};
     }
@@ -3973,6 +4197,17 @@ private:
                 return object.element();
             case BuiltinMember::ResultUnwrapErr:
                 return object.key();
+            case BuiltinMember::ListMap:
+            case BuiltinMember::ListFilter:
+            case BuiltinMember::ListReduce:
+            case BuiltinMember::ListSort:
+            case BuiltinMember::ListFind:
+            case BuiltinMember::ListAny:
+            case BuiltinMember::ListAll:
+            case BuiltinMember::ListZip:
+            case BuiltinMember::ListEnumerate:
+            case BuiltinMember::ListForEach:
+                return TypeKind::Error; // 引数で決まる（check_list_function_call）
         }
         return TypeKind::Error;
     }
@@ -4904,6 +5139,9 @@ private:
 
     // 値として使うメンバの参照（フィールドを読む）。is_target なら代入先として使う（読まない）。
     Type check_member(const ast::MemberExpr& expr, bool is_target = false) {
+        if (is_tuple_member_name(expr.member().name)) {
+            return check_tuple_field(expr);
+        }
         if (const Enum* en = enum_of_type_name(expr)) {
             const EnumCase* c = resolve_enum_case(expr, *en);
             if (c == nullptr) {
@@ -5610,6 +5848,12 @@ private:
         }
         const Type type = check_member(member, true);
         if (type.is_error()) {
+            return std::nullopt;
+        }
+        if (result_.tuple_field_of(member)) {
+            report(Diagnostic::error(Code::AssignToReadOnly, "タプルの要素は書き換えられない")
+                       .primary(member.span())
+                       .help("新しいタプルを作って変数ごと入れ替える"));
             return std::nullopt;
         }
         if (result_.builtin_member_of(member)) {
@@ -6588,6 +6832,10 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
+        if (resolved->builtin && is_list_function_member(*resolved->builtin)) {
+            return check_list_function_call(expr, callee, *resolved->builtin, resolved->object,
+                                            hint);
+        }
         if (resolved->builtin && builtin_info(*resolved->builtin).is_method) {
             return check_builtin_call(expr, callee, *resolved->builtin, resolved->object);
         }
@@ -6683,6 +6931,192 @@ private:
             }
         }
         return record(&expr, chain_result(callee, builtin_member_type(member, object)));
+    }
+
+    // 関数を受け取る・新しい値を返すリストのメソッド（`xs.map(f)`・`xs.zip(ys)` など）なら true。
+    // for_each（void）以外は、結果を捨てると警告する（W0003）。
+    static bool is_list_function_member(BuiltinMember member) {
+        switch (member) {
+            case BuiltinMember::ListMap:
+            case BuiltinMember::ListFilter:
+            case BuiltinMember::ListReduce:
+            case BuiltinMember::ListSort:
+            case BuiltinMember::ListFind:
+            case BuiltinMember::ListAny:
+            case BuiltinMember::ListAll:
+            case BuiltinMember::ListZip:
+            case BuiltinMember::ListEnumerate:
+            case BuiltinMember::ListForEach:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    // 関数を受け取るメソッドに渡す関数 arg。escaping でない引数として扱う（`[ref x]` で
+    // キャプチャしたラムダも渡せる）。hint は期待する関数型（TypeKind::Error の部分は決まって
+    // いない）。arg の型が関数型でなければ報告して TypeKind::Error を返す。
+    Type check_function_arg(const ast::Expr* arg, Type hint, std::string_view method,
+                            std::string_view shape) {
+        const ast::Expr* saved = std::exchange(scoped_ok_, strip_parens(arg));
+        const Type type = check_expr(arg, hint);
+        scoped_ok_ = saved;
+        if (type.is_error()) {
+            return TypeKind::Error;
+        }
+        if (!type.is_function() || type.params().size() != hint.params().size()) {
+            report(Diagnostic::error(Code::TypeMismatch,
+                                     std::format("`{}` には関数 `{}` を渡すが、この式の型は {}",
+                                                 method, shape, quoted(type)))
+                       .primary(arg->span()));
+            return TypeKind::Error;
+        }
+        return type;
+    }
+
+    // 関数を受け取る・新しい値を返すリストのメソッドの呼び出し（`xs.map((x) => x * 2)`）。
+    // 結果の型は引数で決まる（map の要素の型は渡した関数の戻り値の型、reduce の型は初期値の型）。
+    Type check_list_function_call(const ast::CallExpr& expr, const ast::MemberExpr& callee,
+                                  BuiltinMember member, Type object, std::optional<Type> hint) {
+        const BuiltinMemberInfo& info = builtin_info(member);
+        const Type element = object.element();
+        const auto args = expr.args();
+        std::size_t expected = 1;
+        if (member == BuiltinMember::ListReduce) {
+            expected = 2;
+        } else if (member == BuiltinMember::ListEnumerate ||
+                   (member == BuiltinMember::ListSort && args.empty())) {
+            expected = 0;
+        }
+        if (!reject_named_args(expr, info.name) ||
+            !check_arg_count(expr, info.name, expected, std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const auto finish = [&](Type type) {
+            if (type.is_error()) {
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, chain_result(callee, type));
+        };
+        const std::string t = std::string{element.name()};
+        switch (member) {
+            case BuiltinMember::ListMap: {
+                const Type fn = check_function_arg(
+                    args.front(), result_.function_type(std::array{element}, TypeKind::Error),
+                    info.name, std::format("fn({}) -> U", t));
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                require_type(args.front(), fn,
+                             result_.function_type(std::array{element}, fn.return_type()),
+                             std::nullopt);
+                if (fn.return_type().is_void()) {
+                    report(Diagnostic::error(Code::TypeMismatch,
+                                             "`map` に渡す関数は値を返さなければならない")
+                               .primary(args.front()->span())
+                               .help("要素ごとに処理するだけなら `for (auto x in xs)` と書く"));
+                    return finish(TypeKind::Error);
+                }
+                return finish(result_.list_type(fn.return_type()));
+            }
+            case BuiltinMember::ListFilter:
+            case BuiltinMember::ListFind:
+            case BuiltinMember::ListAny:
+            case BuiltinMember::ListAll: {
+                const Type want = result_.function_type(std::array{element}, TypeKind::Bool);
+                const Type fn = check_function_arg(args.front(), want, info.name,
+                                                   std::format("fn({}) -> bool", t));
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                require_type(args.front(), fn, want, std::nullopt);
+                if (member == BuiltinMember::ListFilter) {
+                    return finish(object);
+                }
+                if (member == BuiltinMember::ListFind) {
+                    return finish(result_.optional_type(element));
+                }
+                return finish(TypeKind::Bool);
+            }
+            case BuiltinMember::ListReduce: {
+                const ast::Expr* init = args.front();
+                const Type acc = check_expr(init, hint);
+                if (acc.is_error()) {
+                    check_expr(args.back(), std::nullopt);
+                    return finish(TypeKind::Error);
+                }
+                if (acc.is_void()) {
+                    report(Diagnostic::error(Code::TypeMismatch, "初期値に `void` の値は置けない")
+                               .primary(init->span()));
+                    return finish(TypeKind::Error);
+                }
+                const Type want = result_.function_type(std::array{acc, element}, acc);
+                const Type fn =
+                    check_function_arg(args.back(), want, info.name,
+                                       std::format("fn({}, {}) -> {}", acc.name(), t, acc.name()));
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                require_type(args.back(), fn, want, std::nullopt);
+                return finish(acc);
+            }
+            case BuiltinMember::ListSort: {
+                if (args.empty()) {
+                    if (!is_comparable(element)) {
+                        report(Diagnostic::error(
+                                   Code::InvalidOperandType,
+                                   std::format("{} の要素は `<` で比べられないので、引数なしの "
+                                               "`sort()` は使えない",
+                                               quoted(object)))
+                                   .primary(callee.member().span)
+                                   .help("比べ方を `xs.sort((a, b) => a.x < b.x)` のように渡す"));
+                        return finish(TypeKind::Error);
+                    }
+                    return finish(object);
+                }
+                const Type want =
+                    result_.function_type(std::array{element, element}, TypeKind::Bool);
+                const Type fn = check_function_arg(args.front(), want, info.name,
+                                                   std::format("fn({}, {}) -> bool", t, t));
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                require_type(args.front(), fn, want, std::nullopt);
+                return finish(object);
+            }
+            case BuiltinMember::ListZip: {
+                const Type other = check_expr(args.front(), std::nullopt);
+                if (other.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                if (!other.is_list()) {
+                    report(
+                        Diagnostic::error(
+                            Code::TypeMismatch,
+                            std::format("`zip` にはリストを渡すが、この式の型は {}", quoted(other)))
+                            .primary(args.front()->span()));
+                    return finish(TypeKind::Error);
+                }
+                return finish(
+                    result_.list_type(result_.tuple_type(std::array{element, other.element()})));
+            }
+            case BuiltinMember::ListForEach: {
+                const Type want = result_.function_type(std::array{element}, TypeKind::Void);
+                const Type fn =
+                    check_function_arg(args.front(), want, info.name, std::format("fn({})", t));
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                require_type(args.front(), fn, want, std::nullopt);
+                return finish(TypeKind::Void);
+            }
+            case BuiltinMember::ListEnumerate:
+                return finish(result_.list_type(
+                    result_.tuple_type(std::array{Type{TypeKind::I32}, element})));
+            default:
+                return finish(TypeKind::Error);
+        }
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,
@@ -7167,6 +7601,38 @@ private:
 
     // リストリテラル。要素の型は、期待される型（`List<i64> xs = [1, 2]`）か、最初の要素の型。
     // `[]` / `[1, 2]`。hint が辞書なら空の辞書（`[]` だけ）、集合なら集合のリテラルにする。
+    // タプルのリテラル `(1, "a")`。hint がタプル型なら、要素ごとにその型にする。
+    Type check_tuple_literal(const ast::TupleLiteralExpr& expr, std::optional<Type> hint) {
+        const auto elements = expr.elements();
+        const bool use_hint =
+            hint && hint->is_tuple() && hint->elements().size() == elements.size();
+        std::vector<Type> types;
+        bool ok = true;
+        for (std::size_t i = 0; i < elements.size(); ++i) {
+            const ast::Expr* e = nth(elements, i);
+            if (use_hint) {
+                const Type expected = nth(hint->elements(), i);
+                const Type type = check_expr(e, expected);
+                require_type(e, type, expected, std::nullopt);
+                types.push_back(expected);
+                continue;
+            }
+            const Type type = check_expr(e, std::nullopt);
+            if (type.is_void()) {
+                report(
+                    Diagnostic::error(Code::InvalidVoidType, "タプルの要素に `void` の値は置けない")
+                        .primary(e->span()));
+                ok = false;
+            }
+            ok = ok && !type.is_error();
+            types.push_back(type);
+        }
+        if (use_hint) {
+            return record(&expr, *hint);
+        }
+        return record(&expr, ok ? result_.tuple_type(types) : Type{TypeKind::Error});
+    }
+
     Type check_list_literal(const ast::ListLiteralExpr& expr, std::optional<Type> hint) {
         const auto elements = expr.elements();
         if (hint && hint->is_error()) {
