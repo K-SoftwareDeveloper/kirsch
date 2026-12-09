@@ -164,6 +164,8 @@ std::string_view Type::name() const {
             return node_ != nullptr ? std::string_view{node_->name} : "<result>";
         case TypeKind::Param:
             return node_ != nullptr ? std::string_view{node_->name} : "<param>";
+        case TypeKind::Function:
+            return node_ != nullptr ? std::string_view{node_->name} : "<fn>";
     }
     return "<unknown>";
 }

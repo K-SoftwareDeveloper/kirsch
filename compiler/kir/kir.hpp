@@ -56,6 +56,7 @@ class Function;
 class Struct;
 class Field;
 class Stmt;
+class BlockStmt;
 class Flattener;
 
 // ---------------------------------------------------------------------------
@@ -135,6 +136,9 @@ enum class ExprKind : std::uint8_t {
     CaseTest,
     CaseField,
     Seq,
+    Lambda,
+    Invoke,
+    FunctionRef,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -879,6 +883,79 @@ public:
 private:
     std::span<Stmt*> stmts_;
     Expr* result_;
+};
+
+// ラムダのキャプチャ 1 つ。
+struct Capture {
+    const Local* local = nullptr;
+    // 変数そのものを共有する（`[ref x]`）なら true。そうでなければ値をコピーする。
+    bool by_ref = false;
+};
+
+// ラムダ。型は関数型。params はラムダを書いた関数の Local（本体の中でだけ使う）。
+// 本体の中では、params・本体で宣言した Local・captures の Local・（captures_this なら）自身を
+// 使える。本体の return はラムダから返る。
+class LambdaExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Lambda;
+
+    // params と captures は Module の Arena に置いたものであること。
+    LambdaExpr(source::Span span, Type type, std::span<const Local*> params,
+               std::span<Capture> captures, bool captures_this, BlockStmt* body)
+        : Expr(kKind, type, span), params_(params), captures_(captures),
+          captures_this_(captures_this), body_(body) {}
+
+    [[nodiscard]] std::span<const Local* const> params() const { return params_; }
+
+    [[nodiscard]] std::span<const Capture> captures() const { return captures_; }
+
+    [[nodiscard]] bool captures_this() const { return captures_this_; }
+
+    [[nodiscard]] BlockStmt* body() const { return body_; }
+
+private:
+    // flatten() が本体を置き換える。
+    friend class Flattener;
+
+    std::span<const Local*> params_;
+    std::span<Capture> captures_;
+    bool captures_this_;
+    BlockStmt* body_;
+};
+
+// 関数型の値を呼ぶ `f(1)`。callee を先に評価し、引数は左から順に評価する。
+class InvokeExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Invoke;
+
+    // args は Module の Arena に置いたものであること。
+    InvokeExpr(source::Span span, Expr* callee, std::span<Expr*> args)
+        : Expr(kKind, callee->type().return_type(), span), callee_(callee), args_(args) {}
+
+    [[nodiscard]] Expr* callee() const { return callee_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
+    Expr* callee_;
+    std::span<Expr*> args_;
+};
+
+// トップレベルの関数を値として使う式（`list.map(square)` の `square`）。型は関数型。
+class FunctionRefExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::FunctionRef;
+
+    FunctionRefExpr(source::Span span, Type type, const Function& function)
+        : Expr(kKind, type, span), function_(&function) {}
+
+    [[nodiscard]] const Function& function() const { return *function_; }
+
+private:
+    const Function* function_;
 };
 
 // 文字列補間の値 1 つ。

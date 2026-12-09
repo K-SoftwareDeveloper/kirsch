@@ -394,6 +394,11 @@ constexpr std::array kCodes{
         .summary = "型引数の値が制約を満たさない",
     },
     CodeInfo{
+        .code = Code::InvalidLambda,
+        .id = "E0353",
+        .summary = "ラムダ・関数型の値の使い方が正しくない",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

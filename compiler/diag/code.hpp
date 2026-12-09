@@ -104,6 +104,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidTry,               // E0350
     InvalidGeneric,           // E0351
     UnsatisfiedConstraint,    // E0352
+    InvalidLambda,            // E0353
 
     // 警告
     UnreachablePattern, // W0001

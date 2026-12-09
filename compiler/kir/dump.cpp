@@ -459,6 +459,48 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::Lambda: {
+                const auto& l = *cast<LambdaExpr>(&e);
+                open("lambda", e);
+                out_ += " (";
+                bool first = true;
+                for (const Local* p : l.params()) {
+                    out_ += first ? "" : " ";
+                    first = false;
+                    local(*p);
+                }
+                out_ += ") [";
+                first = true;
+                for (const Capture& c : l.captures()) {
+                    out_ += first ? "" : " ";
+                    first = false;
+                    out_ += c.by_ref ? "ref " : "";
+                    local(*c.local);
+                }
+                if (l.captures_this()) {
+                    out_ += first ? "this" : " this";
+                }
+                out_ += ']';
+                child_stmt(l.body());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Invoke: {
+                const auto& c = *cast<InvokeExpr>(&e);
+                open("invoke", e);
+                operand(*c.callee());
+                for (const Expr* arg : c.args()) {
+                    operand(*arg);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::FunctionRef:
+                open("fnref", e);
+                out_ += ' ';
+                function_ref(cast<FunctionRefExpr>(&e)->function());
+                out_ += ')';
+                return;
             case ExprKind::Seq: {
                 const auto& s = *cast<SeqExpr>(&e);
                 open("seq", e);

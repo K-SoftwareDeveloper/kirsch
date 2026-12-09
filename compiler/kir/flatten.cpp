@@ -90,14 +90,85 @@ private:
     }
 
     void flatten_function(Function& fn) {
-        const BlockStmt* body = fn.body();
-        if (body == nullptr || !stmt_has_seq(*body)) {
+        BlockStmt* body = fn.body();
+        if (body == nullptr) {
             return;
         }
         locals_.assign(fn.locals().begin(), fn.locals().end());
-        const std::size_t param_count = fn.params().size();
-        fn.set_body(block(*body));
-        fn.set_locals(module_.arena().copy(locals_), param_count);
+        const std::size_t local_count = locals_.size();
+        // ラムダの本体は、それぞれ独立に展開する（外の文に出さない）
+        flatten_lambdas(*body);
+        if (stmt_has_seq(*body)) {
+            fn.set_body(block(*body));
+        }
+        if (locals_.size() != local_count) {
+            fn.set_locals(module_.arena().copy(locals_), fn.params().size());
+        }
+    }
+
+    // s の中のラムダ（の中のラムダも）の本体を展開する。
+    void flatten_lambdas(Stmt& s) {
+        switch (s.kind()) {
+            case StmtKind::Block:
+                for (Stmt* child : cast<BlockStmt>(&s)->stmts()) {
+                    flatten_lambdas(*child);
+                }
+                return;
+            case StmtKind::Expr:
+                flatten_lambdas(cast<ExprStmt>(&s)->expr());
+                return;
+            case StmtKind::Let:
+                flatten_lambdas(cast<LetStmt>(&s)->init());
+                return;
+            case StmtKind::If: {
+                const auto* i = cast<IfStmt>(&s);
+                flatten_lambdas(i->cond());
+                flatten_lambdas(*i->then_branch());
+                if (i->else_branch() != nullptr) {
+                    flatten_lambdas(*i->else_branch());
+                }
+                return;
+            }
+            case StmtKind::Loop: {
+                const auto* l = cast<LoopStmt>(&s);
+                flatten_lambdas(l->cond());
+                flatten_lambdas(l->step());
+                flatten_lambdas(*l->body());
+                return;
+            }
+            case StmtKind::Return:
+                flatten_lambdas(cast<ReturnStmt>(&s)->value());
+                return;
+            case StmtKind::Defer:
+                flatten_lambdas(*cast<DeferStmt>(&s)->body());
+                return;
+            case StmtKind::Break:
+            case StmtKind::Continue:
+                return;
+        }
+    }
+
+    void flatten_lambdas(Expr* e) {
+        if (e == nullptr) {
+            return;
+        }
+        if (auto* lambda = dyn_cast<LambdaExpr>(e)) {
+            flatten_lambdas(*lambda->body_);
+            if (stmt_has_seq(*lambda->body_)) {
+                lambda->body_ = block(*lambda->body_);
+            }
+            return;
+        }
+        if (const auto* seq = dyn_cast<SeqExpr>(e)) {
+            for (Stmt* s : seq->stmts()) {
+                flatten_lambdas(*s);
+            }
+            flatten_lambdas(seq->result());
+            return;
+        }
+        for (const Slot& slot : slots(*e)) {
+            flatten_lambdas(*slot.expr);
+        }
     }
 
     const Local& new_local(source::Span span, Type type) {
@@ -206,7 +277,17 @@ private:
             case ExprKind::This:
             case ExprKind::ChainValue:
             case ExprKind::Seq:
+            case ExprKind::Lambda: // 本体は flatten_lambdas() で別に展開する
+            case ExprKind::FunctionRef:
                 break;
+            case ExprKind::Invoke: {
+                auto* c = cast<InvokeExpr>(&e);
+                out.push_back({.expr = &c->callee_, .role = Role::Value});
+                for (Expr*& arg : c->args_) {
+                    out.push_back({.expr = &arg, .role = Role::Value});
+                }
+                break;
+            }
             case ExprKind::Unary:
                 out.push_back({.expr = &cast<UnaryExpr>(&e)->operand_, .role = Role::Value});
                 break;

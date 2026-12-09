@@ -93,6 +93,8 @@ enum class TypeExprKind : std::uint8_t {
     Auto,
     // `T?`（値がないこともある型）。
     Optional,
+    // 関数型 `fn(int, string) -> bool`。
+    Function,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -160,6 +162,25 @@ private:
     TypeExpr* inner_;
 };
 
+// 関数型 `fn(int, string) -> bool`。`-> 型` を省略すると戻り値は void。引数がなければ
+// `fn()` か `fn(void)` と書く（どちらも params は空）。
+class FunctionTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Function;
+
+    // params は Arena に置いたものであること。return_type は省略したとき nullptr。
+    FunctionTypeExpr(source::Span span, std::span<TypeExpr*> params, TypeExpr* return_type)
+        : TypeExpr(kKind, span), params_(params), return_type_(return_type) {}
+
+    [[nodiscard]] std::span<TypeExpr* const> params() const { return params_; }
+
+    [[nodiscard]] TypeExpr* return_type() const { return return_type_; }
+
+private:
+    std::span<TypeExpr*> params_;
+    TypeExpr* return_type_;
+};
+
 class ErrorTypeExpr final : public TypeExpr {
 public:
     static constexpr TypeExprKind kKind = TypeExprKind::Error;
@@ -195,6 +216,7 @@ enum class ExprKind : std::uint8_t {
     Index,
     Match,
     Try,
+    Lambda,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -637,6 +659,47 @@ public:
 
 private:
     Expr* operand_;
+};
+
+// ラムダの引数 `int x` / `x`（型を省略すると、置かれた場所の関数型から決める）。
+struct LambdaParam {
+    // 省略したときは nullptr。
+    TypeExpr* type = nullptr;
+    Identifier name;
+    source::Span span;
+};
+
+// ラムダの `[ref x, ref y]` で書いたキャプチャ。
+struct LambdaCapture {
+    Identifier name;
+    source::Span span;
+};
+
+// ラムダ `(int x) => x * 2` / `(x) => x * 2` / `(string msg) { ... }`。
+// 式の本体（`=> 式`）なら body_expr、ブロックの本体なら body_block を持つ（もう一方は nullptr）。
+class LambdaExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Lambda;
+
+    // params と captures は Arena に置いたものであること。
+    LambdaExpr(source::Span span, std::span<LambdaCapture> captures, std::span<LambdaParam> params,
+               Expr* body_expr, BlockStmt* body_block)
+        : Expr(kKind, span), captures_(captures), params_(params), body_expr_(body_expr),
+          body_block_(body_block) {}
+
+    [[nodiscard]] std::span<const LambdaCapture> captures() const { return captures_; }
+
+    [[nodiscard]] std::span<const LambdaParam> params() const { return params_; }
+
+    [[nodiscard]] Expr* body_expr() const { return body_expr_; }
+
+    [[nodiscard]] BlockStmt* body_block() const { return body_block_; }
+
+private:
+    std::span<LambdaCapture> captures_;
+    std::span<LambdaParam> params_;
+    Expr* body_expr_;
+    BlockStmt* body_block_;
 };
 
 // struct のリテラル `Vec2{3.0, 4.0}` / `Vec2{y: 1.0}`。

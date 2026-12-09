@@ -116,6 +116,11 @@
 //     検査する。interface の制約のメソッドは、その interface のメンバとして解決する（コード
 //     生成で単相化した型のメソッドを静的に呼ぶ）。型引数の値が制約を満たすかは、値が決まった
 //     ところで調べる（E0352）。
+//   - 関数型 `fn(A) -> R` は TypeKind::Function（Analysis::function_type）。ラムダは置かれた場所の
+//     型（hint）が関数型なら、型を省略した引数と戻り値の型をそこから決める。ジェネリックな関数
+//     の引数では、値の決まっていない型引数の部分を TypeKind::Error にした型を hint にし、ラムダの
+//     型から残りの型引数を決める。ラムダの引数・本体の変数は、ラムダを書いた関数の Variable。
+//     ラムダの中で使った外側の変数は、そのラムダのキャプチャ（Analysis::lambda_of）。
 //
 // `string` などのまだ使えない型は E0316 にする。
 
@@ -134,6 +139,7 @@
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <variant>
 #include <vector>
 
@@ -680,6 +686,9 @@ public:
     // 成功の値の型が ok（void でもよい）、エラーの値の型が err の `Result<T, E>` の型。
     [[nodiscard]] Type result_type(Type ok, Type err) const;
 
+    // 引数の型が params、戻り値の型が ret の関数型 `fn(int) -> bool`。
+    [[nodiscard]] Type function_type(std::span<const Type> params, Type ret) const;
+
     // ジェネリックな struct / class st に型引数 args を与えた型（`Stack<int>`）。args が
     // st の型引数そのものなら st.type()。
     [[nodiscard]] Type instance_type(const Struct& st, std::span<const Type> args) const;
@@ -746,6 +755,31 @@ public:
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
+    // ラムダの引数・キャプチャ。
+    struct Lambda {
+        // 引数（ラムダを書いた関数の Variable。書かれた順）。
+        std::vector<const Variable*> params;
+
+        // 外側の変数で、ラムダの中で使うもの（現れた順）。by_ref なら `[ref x]` で書いたもの
+        // （変数そのものを共有する）。そうでなければ値をコピーする（値型は読み取り専用、参照型
+        // は同じオブジェクトを指す）。
+        struct Capture {
+            const Variable* var = nullptr;
+            bool by_ref = false;
+        };
+
+        std::vector<Capture> captures;
+        // メソッドの中で、自身（this）を使うなら true。
+        bool captures_this = false;
+    };
+
+    [[nodiscard]] const Lambda* lambda_of(const ast::LambdaExpr& expr) const;
+
+    // 関数型の値を呼ぶ呼び出し（`f(1)` の f が変数・フィールドなど）なら true。
+    [[nodiscard]] bool is_value_call(const ast::CallExpr& expr) const {
+        return value_calls_.contains(&expr);
+    }
+
     // 関数・メソッドの呼び出しで、引数ごとに渡した値（CallExpr::args() の位置）。
     // std::nullopt ならデフォルト引数を使う。関数・メソッドの呼び出しでなければ空。
     [[nodiscard]] std::span<const std::optional<std::uint32_t>>
@@ -759,6 +793,11 @@ private:
 
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
     std::unordered_map<const ast::CallExpr*, std::vector<Type>> call_type_args_;
+    std::unordered_map<const ast::LambdaExpr*, Lambda> lambdas_;
+    std::unordered_set<const ast::CallExpr*> value_calls_;
+    // function_type() が作った TypeNode（戻り値の型・引数の型 → TypeNode）。
+    mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
+        function_types_;
     // instance_type() が作った TypeNode（struct と型引数 → TypeNode）。
     mutable std::map<std::pair<const Struct*, std::vector<std::pair<TypeKind, const TypeNode*>>>,
                      const TypeNode*>

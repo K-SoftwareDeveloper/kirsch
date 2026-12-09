@@ -906,3 +906,48 @@ TEST_CASE("型引数を書いた呼び出し・struct のリテラル", "[parser
     // 変数の宣言
     CHECK(stmt("Pair<int, Stack<T>> p;") == "(var Pair<int, Stack<T>> p)");
 }
+
+TEST_CASE("ラムダ", "[parser][lambda]") {
+    // 書き方 3 種類（`=> { ... }` も書ける）
+    CHECK(expr("(int x) => x * 2") == "(lambda ((int x)) (* x 2))");
+    CHECK(expr("(x, y) => x + y") == "(lambda ((x) (y)) (+ x y))");
+    CHECK(expr("() => 1") == "(lambda () 1)");
+    CHECK(stmt("auto h = (string msg) { log(msg); };") == "(var auto h (lambda ((string msg))\n"
+                                                          "  (block\n"
+                                                          "    (expr (call log msg)))))");
+    CHECK(expr("(x) => { return x; }") == "(lambda ((x))\n"
+                                          "  (block\n"
+                                          "    (return x)))");
+    CHECK(expr("(List<int> xs, int? n) => n") == "(lambda ((List<int> xs) (int? n)) n)");
+    // 引数に渡す・ラムダを返すラムダ
+    CHECK(expr("xs.map((x) => x * 2)") == "(call (. xs map) (lambda ((x)) (* x 2)))");
+    CHECK(expr("(int x) => (int y) => x + y") == "(lambda ((int x)) (lambda ((int y)) (+ x y)))");
+    // ラムダでない括弧
+    CHECK(expr("(a) + b") == "(+ (paren a) b)");
+    CHECK(stmt("if (x) { f(); }") == "(if x\n"
+                                     "  (block\n"
+                                     "    (expr (call f)))\n"
+                                     "  _)");
+    // 括弧のない条件の中の `(y) {` はラムダにしない
+    CHECK(!parse("void f() { if x == (y) { g(); } }")->codes().empty());
+    // 引数の名前がない
+    CHECK(!parse("void f() { auto g = (List<int>) => 1; }")->codes().empty());
+}
+
+TEST_CASE("関数型", "[parser][lambda]") {
+    auto p = parse_ok("int apply(fn(int) -> int f, int x) => f(x); "
+                      "fn(int, string) -> List<int> g() => h; "
+                      "void k(fn() a, fn(void) b, List<fn(int) -> bool> c) {}");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn int apply ((fn(int) -> int f) (int x))\n"
+                       "    (block\n"
+                       "      (return (call f x))))\n"
+                       "  (fn fn(int, string) -> List<int> g ()\n"
+                       "    (block\n"
+                       "      (return h)))\n"
+                       "  (fn void k ((fn() a) (fn() b) (List<fn(int) -> bool> c))\n"
+                       "    (block)))");
+    CHECK(stmt("fn(int) -> int f = g;") == "(var fn(int) -> int f g)");
+    CHECK(stmt("fn(fn(int) -> int) -> fn() h;") == "(var fn(fn(int) -> int) -> fn() h)");
+    CHECK(!parse("fn int f() => 1;")->codes().empty());
+}

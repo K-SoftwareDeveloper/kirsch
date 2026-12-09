@@ -141,6 +141,14 @@ std::string cpp_type(Type type) {
             return std::format("::kirsch::rt::Rc<{}>", record_name(type));
         case TypeKind::Param:
             return std::format("P_{}", type.name());
+        case TypeKind::Function: {
+            std::string params;
+            for (const Type param : type.params()) {
+                params += params.empty() ? "" : ", ";
+                params += cpp_type(param);
+            }
+            return std::format("std::function<{}({})>", cpp_type(type.return_type()), params);
+        }
         case TypeKind::Error:
             break;
     }
@@ -328,6 +336,19 @@ Effects effects_of(const kir::Expr& expr) {
             return effects_of(*kir::cast<kir::CaseFieldExpr>(&expr)->value());
         case ExprKind::Seq:
             bug("SeqExpr が展開されていない");
+        case ExprKind::Lambda:
+            return {.reads = true}; // キャプチャする変数の値を読む
+        case ExprKind::FunctionRef:
+            return {};
+        case ExprKind::Invoke: {
+            // 呼んだ関数は何でもしうる（ref キャプチャした変数も書き換えうる）
+            const auto* e = kir::cast<kir::InvokeExpr>(&expr);
+            Effects result = effects_of(*e->callee()) | Effects{.writes = true, .calls = true};
+            for (const kir::Expr* arg : e->args()) {
+                result = result | effects_of(*arg);
+            }
+            return result;
+        }
         case ExprKind::Field:
             return effects_of(*kir::cast<kir::FieldExpr>(&expr)->object());
         case ExprKind::StaticField:
@@ -807,6 +828,8 @@ private:
     // 今の関数の defer の数（C++ の変数名に使う）と、関数が defer を含むか。
     int defer_count_ = 0;
     bool has_defer_ = false;
+    // 書き出している関数。
+    const kir::Function* current_function_ = nullptr;
 
     // -----------------------------------------------------------------------
     // 出力
@@ -1317,6 +1340,7 @@ private:
         ++indent_;
         defer_count_ = 0;
         has_defer_ = contains_defer(*fn.body());
+        current_function_ = &fn;
         const auto stmts = fn.body()->stmts();
         for (const kir::Stmt* s : stmts) {
             stmt(*s);
@@ -1497,6 +1521,13 @@ private:
 
     std::string expr(const kir::Expr& e) {
         switch (e.kind()) {
+            case ExprKind::Lambda:
+                return lambda(*kir::cast<kir::LambdaExpr>(&e));
+            case ExprKind::Invoke:
+                return invoke(*kir::cast<kir::InvokeExpr>(&e));
+            case ExprKind::FunctionRef:
+                return std::format("{}({}::{})", cpp_type(e.type()), kNamespace,
+                                   function_name(kir::cast<kir::FunctionRefExpr>(&e)->function()));
             case ExprKind::IntConst:
                 return int_literal(*kir::cast<kir::IntConstExpr>(&e));
             case ExprKind::FloatConst:
@@ -1728,6 +1759,72 @@ private:
         // 引数を順に一時変数に入れてから呼ぶ
         const auto [prelude, names] = sequenced_args(e.callee(), args, e.order());
         return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
+    }
+
+    // ラムダ。キャプチャは明示的に書く（値型はコピーなので、ラムダの中では読み取り専用）。
+    // 本体は複数行になる（式の中に文を書く）。
+    std::string lambda(const kir::LambdaExpr& e) {
+        std::vector<std::string> captures;
+        if (e.captures_this()) {
+            // struct は値をコピーし、class は自身を指す
+            const kir::Function* owner = current_function_;
+            const bool is_class =
+                owner != nullptr && owner->owner() != nullptr && owner->owner()->type().is_class();
+            captures.emplace_back(is_class ? "this" : "*this");
+        }
+        for (const kir::Capture& c : e.captures()) {
+            captures.push_back(std::format("{}{}", c.by_ref ? "&" : "", local_name(*c.local)));
+        }
+        std::vector<std::string> params;
+        params.reserve(e.params().size());
+        for (const kir::Local* p : e.params()) {
+            params.push_back(
+                std::format("[[maybe_unused]] {} {}", cpp_type(p->type()), local_name(*p)));
+        }
+        const Type ret = e.type().return_type();
+        const std::string head =
+            std::format("[{}]({}) -> {} {{\n", join(captures), join(params), cpp_type(ret));
+
+        // 本体を別の文字列に書き出す
+        std::string saved_out = std::exchange(out_, {});
+        const bool saved_has_defer = std::exchange(has_defer_, contains_defer(*e.body()));
+        ++indent_;
+        const auto stmts = e.body()->stmts();
+        for (const kir::Stmt* s : stmts) {
+            stmt(*s);
+        }
+        if (!ret.is_void() && (stmts.empty() || !kir::isa<kir::ReturnStmt>(*stmts.back()))) {
+            line(std::format("{}unreachable();", kRuntime));
+        }
+        --indent_;
+        has_defer_ = saved_has_defer;
+        const std::string body = std::exchange(out_, std::move(saved_out));
+        return head + body + std::string(static_cast<std::size_t>(indent_) * 4, ' ') + "}";
+    }
+
+    // 関数型の値を呼ぶ `f(x)`。
+    std::string invoke(const kir::InvokeExpr& e) {
+        const auto args = e.args();
+        const std::string callee =
+            kir::isa<kir::LocalRefExpr>(*e.callee()) || kir::isa<kir::FieldExpr>(*e.callee())
+                ? expr(*e.callee())
+                : std::format("({})", expr(*e.callee()));
+        bool sequence = args_need_sequencing(args);
+        const Effects callee_effects = effects_of(*e.callee());
+        for (const kir::Expr* arg : args) {
+            sequence = sequence || order_matters(callee_effects, effects_of(*arg));
+        }
+        if (!sequence) {
+            return std::format("{}({})", callee, plain_args(args));
+        }
+        // 呼ぶ値、引数の順に一時変数に入れてから呼ぶ
+        std::string prelude = std::format("const auto c = {}; ", callee);
+        std::vector<std::string> names;
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            prelude += std::format("const auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
+            names.push_back(std::format("a{}", i));
+        }
+        return std::format("[&] {{ {}return c({}); }}()", prelude, join(names));
     }
 
     // メンバを参照するときの、メンバの名前の前に置く部分（`obj.` / `obj->` / `this->`）。
