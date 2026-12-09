@@ -1022,6 +1022,12 @@ private:
             line(std::format("struct {} : {} {{", name, join(bases)));
         }
         ++indent_;
+        if (st.is_class()) {
+            // デバッグビルドのリークの報告に出す名前（kirsch/rc.hpp）
+            const std::string_view type_name = st.type().name();
+            line(std::format("static constexpr std::string_view kirsch_type_name = \"{}\";",
+                             type_name.substr(0, type_name.find('<'))));
+        }
         for (const kir::Field* field : st.fields()) {
             if (st.is_class()) {
                 // デフォルト値はコンストラクタの初期化子で入れる（ほかの class の定義が要ることが

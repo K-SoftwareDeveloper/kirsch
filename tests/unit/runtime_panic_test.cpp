@@ -34,6 +34,7 @@ ProbeResult run_probe(const std::string& scenario) {
     options.env.behavior = reproc::env::extend;
     options.env.extra = reproc::env{std::vector<std::pair<std::string, std::string>>{
         {"KIRSCH_PANIC", ""},
+        {"KIRSCH_LEAK_CHECK", ""},
     }};
 
     const std::vector<std::string> args{KIRSCH_RT_PROBE_PATH, scenario};
@@ -121,6 +122,25 @@ TEST_CASE("runtime standard library panics on invalid arguments", "[runtime]") {
     check_panics("str-repeat-negative", "repeat の回数が負");
     check_panics("math-abs-overflow", "整数の符号反転でオーバーフローした");
 }
+
+#ifndef NDEBUG
+TEST_CASE("runtime reports cyclic reference leaks at exit in debug builds", "[runtime]") {
+    const ProbeResult leak = run_probe("leak");
+    INFO(leak.err);
+    CHECK(leak.exit_code == 0);
+    CHECK(contains(leak.err, "解放されていないオブジェクトが 2 個ある"));
+    CHECK(contains(leak.err, "  LeakNode: 2 個\n"));
+
+    const ProbeResult none = run_probe("no-leak");
+    CHECK(none.exit_code == 0);
+    CHECK(none.err.empty());
+
+    // panic で終わるときは報告しない
+    const ProbeResult panicked = run_probe("leak-panic");
+    CHECK(panicked.exit_code == 101);
+    CHECK_FALSE(contains(panicked.err, "解放されていない"));
+}
+#endif
 
 TEST_CASE("runtime division by zero panics", "[runtime]") {
     check_panics("div-zero", "0 で割った");
