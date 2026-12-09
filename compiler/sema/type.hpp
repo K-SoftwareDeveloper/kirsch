@@ -183,6 +183,9 @@ private:
 struct TypeNode {
     // 表示用の名前。
     std::string name;
+    // TypeKind::Struct / Class / Enum のとき、C++ の名前の前に付ける、宣言したモジュールを表す
+    // 文字列（入口のモジュールなら空。Analysis::module_prefix()）。
+    std::string cpp_prefix;
     // TypeKind::Struct / Class のとき、その struct / class。
     const Struct* struct_decl = nullptr;
     // TypeKind::Enum のとき、その enum。

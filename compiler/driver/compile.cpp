@@ -8,9 +8,14 @@
 #include "parser/parser.hpp"
 #include "sema/type.hpp"
 
+#include <deque>
+#include <filesystem>
 #include <format>
 #include <optional>
+#include <set>
 #include <string>
+#include <system_error>
+#include <vector>
 
 namespace kirsch::driver {
 
@@ -45,18 +50,79 @@ void check_entry_point(const sema::Analysis& analysis, const source::SourceFile&
 
 std::optional<std::string> compile_to_cpp(const std::string& path, source::SourceManager& sources,
                                           diag::DiagnosticEngine& diagnostics) {
-    const auto id = sources.load_file(path);
-    if (!id) {
-        diagnostics.report(diag::load_error_diagnostic(id.error()));
+    const std::filesystem::path file{path};
+    return compile_program(file, file.parent_path(), sources, diagnostics);
+}
+
+std::optional<std::string> compile_program(const std::filesystem::path& root_file,
+                                           const std::filesystem::path& src_dir,
+                                           source::SourceManager& sources,
+                                           diag::DiagnosticEngine& diagnostics) {
+    ast::Arena arena;
+    // ast::File は ModuleInput から指すので、場所の変わらない deque に置く
+    std::deque<ast::File> files;
+    std::vector<sema::ModuleInput> modules;
+    std::set<std::string> seen;
+
+    const auto load = [&](const std::filesystem::path& path) -> const ast::File* {
+        const auto id = sources.load_file(path.string());
+        if (!id) {
+            diagnostics.report(diag::load_error_diagnostic(id.error()));
+            return nullptr;
+        }
+        // 構文エラーがあっても意味解析は続ける（構文エラーの跡は意味解析が黙って扱う）。
+        // 一度に多くのエラーを報告するため
+        return &files.emplace_back(parser::parse_file(sources.file(*id), arena, diagnostics));
+    };
+
+    const ast::File* root = load(root_file);
+    if (root == nullptr) {
         return std::nullopt;
     }
-    const source::SourceFile& file = sources.file(*id);
+    const source::SourceFile& file = sources.file(root->file);
+    modules.push_back({.file = root, .path = {}});
+    std::error_code ec;
+    const std::filesystem::path root_canonical = std::filesystem::weakly_canonical(root_file, ec);
+    // import をたどって、届くモジュールを読む（modules に足しながら先頭から順に見る）
+    for (std::size_t i = 0; i < modules.size(); ++i) {
+        for (const ast::ImportDecl& import : modules.at(i).file->imports) {
+            if (import.path.empty()) {
+                continue;
+            }
+            std::vector<std::string> path;
+            std::filesystem::path module_file = src_dir;
+            for (const ast::Identifier& part : import.path) {
+                path.emplace_back(part.name);
+                module_file /= std::string{part.name};
+            }
+            module_file += ".ks";
+            std::string key;
+            for (const std::string& part : path) {
+                key += key.empty() ? "" : ".";
+                key += part;
+            }
+            if (!seen.insert(key).second) {
+                continue;
+            }
+            if (!std::filesystem::is_regular_file(module_file, ec)) {
+                continue; // 意味解析が E0013 を報告する
+            }
+            if (std::filesystem::weakly_canonical(module_file, ec) == root_canonical) {
+                diagnostics.report(
+                    diag::Diagnostic::error(
+                        diag::Code::ImportCycle,
+                        std::format("入口のモジュール `{}` は import できない", key))
+                        .primary(import.path_span)
+                        .note("入口のモジュールは、ほかのすべてのモジュールを import する側"));
+                continue;
+            }
+            if (const ast::File* loaded = load(module_file)) {
+                modules.push_back({.file = loaded, .path = std::move(path)});
+            }
+        }
+    }
 
-    ast::Arena arena;
-    const ast::File parsed = parser::parse_file(file, arena, diagnostics);
-    // 構文エラーがあっても意味解析は続ける（構文エラーの跡は意味解析が黙って扱う）。
-    // 一度に多くのエラーを報告するため
-    const sema::Analysis analysis = sema::analyze(parsed, diagnostics);
+    const sema::Analysis analysis = sema::analyze(modules, diagnostics);
     if (diagnostics.has_errors()) {
         return std::nullopt;
     }

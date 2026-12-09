@@ -11,16 +11,28 @@
 #include "sema/sema.hpp"
 #include "source/source_manager.hpp"
 
+#include <filesystem>
 #include <optional>
 #include <string>
 
 namespace kirsch::driver {
 
-// path の .ks ファイルを C++ のソースにする。エラーがあれば diagnostics に報告して nullopt を
-// 返す（警告だけなら C++ を返す）。ファイルは sources に登録する（診断の表示に使う）。
+// path の .ks ファイルを入口のモジュールとするプログラムを C++ のソースにする。import した
+// モジュールは、path のあるディレクトリから探す（compile_program）。
 [[nodiscard]] std::optional<std::string> compile_to_cpp(const std::string& path,
                                                         source::SourceManager& sources,
                                                         diag::DiagnosticEngine& diagnostics);
+
+// root_file を入口のモジュールとするプログラムを C++ のソースにする。エラーがあれば
+// diagnostics に報告して nullopt を返す（警告だけなら C++ を返す）。ファイルは sources に
+// 登録する（診断の表示に使う）。
+//
+// `import a.b;` のモジュールは src_dir/a/b.ks から読む。入口のモジュールから import を
+// たどって届くモジュールだけを読む（ファイルがなければ意味解析が E0013 を報告する）。
+[[nodiscard]] std::optional<std::string> compile_program(const std::filesystem::path& root_file,
+                                                         const std::filesystem::path& src_dir,
+                                                         source::SourceManager& sources,
+                                                         diag::DiagnosticEngine& diagnostics);
 
 // 実行ファイルの入口になる main 関数があり、形が正しいか検査する（E0003 / E0004）。
 // 入口になれるのは `void main()` と `int main()`（i32。戻り値が終了コードになる）だけ。

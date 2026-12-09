@@ -1877,3 +1877,75 @@ TEST_CASE("unique struct の所有権の移動", "[sema][unique]") {
     CHECK(codes(h + in_main("H a = H{1}; while (true) { auto f = () => a.fd; }")) ==
           Codes{Code::MovedValue});
 }
+
+namespace {
+
+// 複数のモジュール（パスと中身。先頭が入口のモジュール）を意味解析したときのコード。
+Codes module_codes(const std::vector<std::pair<std::string, std::string>>& modules) {
+    kirsch::source::SourceManager sources;
+    kirsch::ast::Arena arena;
+    DiagnosticEngine diagnostics;
+    std::vector<kirsch::ast::File> files;
+    files.reserve(modules.size());
+    std::vector<kirsch::sema::ModuleInput> inputs;
+    for (const auto& [path, text] : modules) {
+        const auto id = sources.add_file(path + ".ks", text);
+        REQUIRE(id.has_value());
+        files.push_back(kirsch::parser::parse_file(sources.file(*id), arena, diagnostics));
+        std::vector<std::string> parts;
+        std::string_view rest = path;
+        while (!rest.empty()) {
+            const std::size_t dot = rest.find('.');
+            parts.emplace_back(rest.substr(0, dot));
+            rest = dot == std::string_view::npos ? std::string_view{} : rest.substr(dot + 1);
+        }
+        inputs.push_back({.file = &files.back(), .path = std::move(parts)});
+    }
+    const auto analysis = kirsch::sema::analyze(inputs, diagnostics);
+    Codes result;
+    for (const auto& d : diagnostics.diagnostics()) {
+        result.push_back(d.code);
+    }
+    return result;
+}
+
+} // namespace
+
+TEST_CASE("モジュール", "[sema][module]") {
+    const std::pair<std::string, std::string> vec{
+        "geometry.vec", "public struct Vec2 { int x; int y; } public int dot(Vec2 a, Vec2 b) => "
+                        "a.x * b.x + a.y * b.y; int secret() => 1; public enum Dir { Up }"};
+    // 修飾した名前と、{ } で取り込んだ名前
+    CHECK(module_codes({{"", "import geometry.vec; void main() { vec.Vec2 a = vec.Vec2{1, 2}; "
+                             "int d = vec.dot(a, a); vec.Dir x = vec.Dir.Up; }"},
+                        vec}) == Codes{});
+    CHECK(module_codes({{"", "import geometry.vec { Vec2, dot }; void main() { Vec2 a = Vec2{1, "
+                             "2}; int d = dot(a, a); }"},
+                        vec}) == Codes{});
+    // ほかのモジュールの同じ名前とは重ならない
+    CHECK(module_codes({{"", "import geometry.vec; int dot(int a) => a; struct Vec2 { int z; } "
+                             "void main() { int d = dot(1) + vec.dot(vec.Vec2{1, 2}, vec.Vec2{3, "
+                             "4}); Vec2 v = Vec2{1}; }"},
+                        vec}) == Codes{});
+    // public でない名前・ない名前・ないモジュール
+    CHECK(module_codes({{"", "import geometry.vec; void main() { int s = vec.secret(); }"}, vec}) ==
+          Codes{Code::NotPublic});
+    CHECK(module_codes({{"", "import geometry.vec { secret }; void main() {}"}, vec}) ==
+          Codes{Code::NotPublic});
+    CHECK(module_codes({{"", "import geometry.vec { nope }; void main() {}"}, vec}) ==
+          Codes{Code::UndefinedName});
+    CHECK(module_codes({{"", "import geometry.nope; void main() {}"}, vec}) ==
+          Codes{Code::ModuleNotFound});
+    // import しなければ使えない
+    CHECK(module_codes({{"", "void main() { Vec2 a = Vec2{1, 2}; }"}, vec}) ==
+          Codes{Code::UnknownType, Code::UnknownType});
+    // import したモジュールの名前は、ほかの名前に使えない
+    CHECK(module_codes({{"", "import geometry.vec; void main() { int vec = 1; }"}, vec}) ==
+          Codes{Code::DuplicateDefinition});
+    // { } で取り込んだ名前と、自分の宣言がぶつかる
+    CHECK(module_codes({{"", "import geometry.vec { dot }; int dot() => 1; void main() {}"},
+                        vec}) == Codes{Code::DuplicateDefinition});
+    // 入口の main は入口のモジュールのものだけ
+    const auto main_analysis = module_codes({{"", "void main() {}"}, {"a", "void main() {}"}});
+    CHECK(main_analysis == Codes{});
+}

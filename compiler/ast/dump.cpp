@@ -23,8 +23,32 @@ public:
     void file(const File& f) {
         out_ += "(file";
         indented([&] {
+            for (const ImportDecl& import : f.imports) {
+                newline();
+                out_ += "(import ";
+                bool first = true;
+                for (const Identifier& part : import.path) {
+                    out_ += first ? "" : ".";
+                    out_ += part.name;
+                    first = false;
+                }
+                if (import.has_names) {
+                    out_ += " {";
+                    first = true;
+                    for (const Identifier& name : import.names) {
+                        out_ += first ? "" : " ";
+                        out_ += name.name;
+                        first = false;
+                    }
+                    out_ += '}';
+                }
+                out_ += ')';
+            }
             for (const Decl* d : f.decls) {
                 newline();
+                if (d->is_public()) {
+                    out_ += "public ";
+                }
                 decl(*d);
             }
         });

@@ -459,6 +459,11 @@ constexpr std::array kCodes{
         .summary = "コピーできない値（`unique struct` など）をコピーしている",
     },
     CodeInfo{
+        .code = Code::NotPublic,
+        .id = "E0358",
+        .summary = "ほかのモジュールの、`public` を付けていない宣言を使っている",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

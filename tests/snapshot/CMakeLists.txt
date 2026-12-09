@@ -77,6 +77,22 @@ kirsch_add_snapshot_tests(snapshot ${PROJECT_SOURCE_DIR}/tests/cases kirsch
         "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
+# 複数のモジュールに分かれたプロジェクト（tests/projects/<名前>/kirsch.toml）。
+# src/main.ks（とほかの .ks）の期待値と、そのディレクトリで `kirsch run` した結果を比べる。
+file(GLOB project_manifests CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/projects/*/kirsch.toml)
+foreach(manifest IN LISTS project_manifests)
+    get_filename_component(project_dir ${manifest} DIRECTORY)
+    get_filename_component(name ${project_dir} NAME)
+    add_test(NAME project/${name}
+        COMMAND kirsch_snapshot_runner $<TARGET_FILE:kirsch> ${project_dir}
+    )
+    set_tests_properties(project/${name} PROPERTIES
+        LABELS snapshot
+        TIMEOUT 120
+        ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+    )
+endforeach()
+
 # 仕組み自体のテスト（偽のコンパイラを使う）
 add_executable(kirsch_fake_compiler
     selftest/fake_kirsch.cpp

@@ -1147,12 +1147,19 @@ public:
 
     [[nodiscard]] source::Span span() const { return span_; }
 
+    // トップレベルの宣言に `public` を付けていれば true（ほかのモジュールから使える）。
+    [[nodiscard]] bool is_public() const { return is_public_; }
+
+    // 構文解析が `public` を読んだときに呼ぶ。
+    void set_public() { is_public_ = true; }
+
 protected:
     Decl(DeclKind kind, source::Span span) : kind_(kind), span_(span) {}
 
 private:
     DeclKind kind_;
     source::Span span_;
+    bool is_public_ = false;
 };
 
 // 型引数の宣言 `T` / `T: Comparable`（ジェネリックな関数・struct・class の `<...>` の中）。
@@ -1388,9 +1395,30 @@ private:
 // ファイル
 // ---------------------------------------------------------------------------
 
+// `import geometry.vec;` / `import geometry.vec { Vec2, dot };`（docs/spec.md §10）。
+//
+// `{ ... }` のない import では、パスの最後の名前（`vec`）でモジュールの公開された名前を
+// `vec.Vec2` のように使える。構文解析は、ファイルの残りの `vec . Vec2` を 1 つの名前
+// `vec.Vec2`（Identifier）にまとめる。`{ ... }` のある import は、書いた名前をそのまま使える
+// ようにする。
+struct ImportDecl {
+    // モジュールのパス（`geometry`, `vec`）。Arena に置いたもの。
+    std::span<Identifier> path;
+    // `{ Vec2, dot }` の名前。Arena に置いたもの。
+    std::span<Identifier> names;
+    // `{ ... }` を書いたなら true（空の `{}` でも true）。
+    bool has_names = false;
+    // `import` から `;` まで。
+    source::Span span;
+    // パスを書いた所（`geometry.vec`）。
+    source::Span path_span;
+};
+
 // 1 つのソースファイルを構文解析した結果。
 struct File {
     source::FileId file{};
+    // ファイルの先頭の import（書かれた順）。Arena に置いたもの。
+    std::span<ImportDecl> imports;
     // トップレベルの宣言（書かれた順）。Arena に置いたもの。
     std::span<Decl*> decls;
 };
