@@ -39,12 +39,13 @@ public:
     }
 
     void struct_decl(const StructDecl& st) {
-        out_ += "(struct ";
+        out_ += st.is_class() ? "(class " : "(struct ";
         out_ += st.name().name;
         indented([&] {
             for (const FieldDecl& f : st.fields()) {
                 newline();
                 out_ += f.is_static ? "(static-field " : "(field ";
+                access(f.access);
                 type(*f.type);
                 out_ += ' ';
                 out_ += f.name.name;
@@ -62,9 +63,36 @@ public:
         out_ += ')';
     }
 
+    void access(Access a) {
+        switch (a) {
+            case Access::Default:
+                return;
+            case Access::Public:
+                out_ += "public ";
+                return;
+            case Access::Private:
+                out_ += "private ";
+                return;
+            case Access::Protected:
+                out_ += "protected ";
+                return;
+        }
+    }
+
     void function(const FunctionDecl& fn_ref) {
         const FunctionDecl* fn = &fn_ref;
-        out_ += "(fn ";
+        switch (fn->function_kind()) {
+            case FunctionKind::Normal:
+                out_ += "(fn ";
+                break;
+            case FunctionKind::Constructor:
+                out_ += "(constructor ";
+                break;
+            case FunctionKind::Destructor:
+                out_ += "(destructor ";
+                break;
+        }
+        access(fn->access());
         if (fn->is_static()) {
             out_ += "static ";
         }

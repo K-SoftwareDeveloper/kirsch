@@ -119,6 +119,7 @@ enum class ExprKind : std::uint8_t {
     This,
     MethodCall,
     StructLiteral,
+    New,
     Interpolate,
     ListLiteral,
     Index,
@@ -562,6 +563,34 @@ private:
     std::span<FieldValue> values_;
 };
 
+// class のオブジェクトを作る `Node(1)`。constructor が nullptr なら暗黙のコンストラクタで、
+// values のフィールドに値を書かれた順に入れる（書かれていないフィールドはデフォルト値）。
+// そうでなければ args をコンストラクタに渡す（CallExpr と同じ）。
+class NewExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::New;
+
+    // args・order・values は Module の Arena に置いたものであること。
+    NewExpr(source::Span span, Type type, const Function* constructor, std::span<Expr*> args,
+            std::span<std::uint32_t> order, std::span<FieldValue> values)
+        : Expr(kKind, type, span), constructor_(constructor), args_(args), order_(order),
+          values_(values) {}
+
+    [[nodiscard]] const Function* constructor() const { return constructor_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+    [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
+
+    [[nodiscard]] std::span<const FieldValue> values() const { return values_; }
+
+private:
+    const Function* constructor_;
+    std::span<Expr*> args_;
+    std::span<std::uint32_t> order_;
+    std::span<FieldValue> values_;
+};
+
 // リストリテラル `[1, 2, 3]`。要素は左から順に評価する。
 class ListLiteralExpr final : public Expr {
 public:
@@ -826,6 +855,16 @@ public:
 
     [[nodiscard]] bool is_const() const { return is_const_; }
 
+    // コンストラクタ・デストラクタか、普通の関数・メソッドか。
+    [[nodiscard]] ast::FunctionKind kind() const { return kind_; }
+
+    [[nodiscard]] bool is_constructor() const { return kind_ == ast::FunctionKind::Constructor; }
+
+    [[nodiscard]] bool is_destructor() const { return kind_ == ast::FunctionKind::Destructor; }
+
+    // AST → KIR の変換で使う。
+    void set_kind(ast::FunctionKind kind) { kind_ = kind; }
+
     // 演算子オーバーロードなら、その演算子。
     [[nodiscard]] std::optional<ast::OverloadableOp> op() const { return op_; }
 
@@ -875,6 +914,7 @@ private:
     const Struct* owner_ = nullptr;
     bool is_static_ = false;
     bool is_const_ = false;
+    ast::FunctionKind kind_ = ast::FunctionKind::Normal;
     std::optional<ast::OverloadableOp> op_;
 };
 
@@ -915,7 +955,7 @@ private:
     Expr* default_value_ = nullptr;
 };
 
-// ソースに書かれた struct。
+// ソースに書かれた struct。class（type() が TypeKind::Class）もこれで表す。
 class Struct {
 public:
     Struct(std::string_view name, Type type, source::Span span)
@@ -925,6 +965,8 @@ public:
 
     [[nodiscard]] Type type() const { return type_; }
 
+    [[nodiscard]] bool is_class() const { return type_.is_class(); }
+
     [[nodiscard]] source::Span span() const { return span_; }
 
     // インスタンスのフィールド（書かれた順）。
@@ -933,7 +975,7 @@ public:
     // static フィールド（書かれた順）。
     [[nodiscard]] std::span<Field* const> static_fields() const { return static_fields_; }
 
-    // メソッド（書かれた順）。
+    // メソッド（コンストラクタ・デストラクタも含む。書かれた順）。
     [[nodiscard]] std::span<Function* const> methods() const { return methods_; }
 
     // AST → KIR の変換で使う。どれも Module の Arena に置いたものであること。

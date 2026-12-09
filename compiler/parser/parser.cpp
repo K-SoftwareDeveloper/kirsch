@@ -210,7 +210,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
-        case TokenKind::KwClass:
         case TokenKind::KwEnum:
         case TokenKind::KwEscaping:
         case TokenKind::KwExtern:
@@ -221,9 +220,6 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwModule:
         case TokenKind::KwOverride:
         case TokenKind::KwPanic:
-        case TokenKind::KwPrivate:
-        case TokenKind::KwProtected:
-        case TokenKind::KwPublic:
         case TokenKind::KwRef:
         case TokenKind::KwSelf:
         case TokenKind::KwShared:
@@ -274,7 +270,7 @@ public:
     ast::File parse_file() {
         std::vector<ast::Decl*> decls;
         while (!at(TokenKind::Eof)) {
-            if (at(TokenKind::KwStruct)) {
+            if (at(TokenKind::KwStruct) || at(TokenKind::KwClass)) {
                 decls.push_back(parse_struct());
                 continue;
             }
@@ -288,7 +284,8 @@ public:
                 } else {
                     report(Diagnostic::error(Code::ExpectedDeclaration, expected_message("宣言"))
                                .primary(peek().span)
-                               .note("ファイルのトップレベルに書けるのは関数と struct の宣言だけ"));
+                               .note("ファイルのトップレベルに書けるのは関数・struct・class "
+                                     "の宣言だけ"));
                 }
             }
             advance();
@@ -583,11 +580,13 @@ private:
         }
     }
 
-    // 次の宣言らしいところ（`{ ... }` の外にある `型 名前 (` か `struct`）まで読み飛ばす。
+    // 次の宣言らしいところ（`{ ... }` の外にある `型 名前 (` か `struct` /
+    // `class`）まで読み飛ばす。
     void skip_to_decl_boundary() {
         std::size_t depth = 0;
         while (!at(TokenKind::Eof)) {
-            if (depth == 0 && (looks_like_function_start() || at(TokenKind::KwStruct))) {
+            if (depth == 0 && (looks_like_function_start() || at(TokenKind::KwStruct) ||
+                               at(TokenKind::KwClass))) {
                 return;
             }
             if (at(TokenKind::LBrace)) {
@@ -705,14 +704,18 @@ private:
         return arena_.make<ast::BlockStmt>(span_from(begin), arena_.copy(stmts));
     }
 
-    // `struct 名前 { メンバ... }`。最後の `;` は省略できる。
+    // `struct 名前 { メンバ... }` / `class 名前 { メンバ... }`。最後の `;` は省略できる。
     ast::Decl* parse_struct() {
-        const std::uint32_t begin = advance().span.begin; // `struct`
+        const ast::RecordKind kind =
+            at(TokenKind::KwClass) ? ast::RecordKind::Class : ast::RecordKind::Struct;
+        const std::string_view keyword = kind == ast::RecordKind::Class ? "class" : "struct";
+        const std::uint32_t begin = advance().span.begin; // `struct` / `class`
         ast::Identifier name{.name = {}, .span = after_prev()};
         if (at(TokenKind::Identifier)) {
             name = identifier(advance());
         } else if (can_report()) {
-            report(Diagnostic::error(Code::ExpectedToken, expected_message("struct の名前"))
+            report(Diagnostic::error(Code::ExpectedToken,
+                                     expected_message(std::format("{} の名前", keyword)))
                        .primary(peek().span));
         }
 
@@ -722,14 +725,16 @@ private:
         if (!eat(TokenKind::LBrace)) {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
-                           .primary(peek().span, "ここに struct の本体 `{ ... }` が必要"));
+                           .primary(peek().span,
+                                    std::format("ここに {} の本体 `{{ ... }}` が必要", keyword)));
             }
             skip_to_decl_boundary();
             return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
-                                                arena_.copy(methods));
+                                                arena_.copy(methods), kind);
         }
 
         in_struct_ = true;
+        record_name_ = name.name;
         while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
             const std::size_t start = pos_;
             parse_member(fields, methods);
@@ -738,19 +743,81 @@ private:
             }
         }
         in_struct_ = false;
+        record_name_ = {};
         expect_closing(TokenKind::RBrace, open);
         eat(TokenKind::Semicolon);
         return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
-                                            arena_.copy(methods));
+                                            arena_.copy(methods), kind);
     }
 
-    // struct のメンバを 1 つ読む。
-    //   フィールド    `[static] 型 名前 [= 式];`
-    //   メソッド      `[static] 型 名前(引数...) [const] { ... }`
-    //   演算子        `型 operator+(引数...) [const] { ... }`
+    // メンバの先頭のアクセス修飾子。なければ Default。
+    ast::Access parse_access() {
+        if (eat(TokenKind::KwPublic)) {
+            return ast::Access::Public;
+        }
+        if (eat(TokenKind::KwPrivate)) {
+            return ast::Access::Private;
+        }
+        if (eat(TokenKind::KwProtected)) {
+            return ast::Access::Protected;
+        }
+        return ast::Access::Default;
+    }
+
+    // コンストラクタ・デストラクタの戻り値の型として置く `void`。
+    ast::TypeExpr* void_type_at(Span at) {
+        return arena_.make<ast::NamedTypeExpr>(ast::Identifier{.name = "void", .span = at});
+    }
+
+    // struct / class のメンバを 1 つ読む。どれも先頭にアクセス修飾子を書ける。
+    //   フィールド      `[static] 型 名前 [= 式];`
+    //   メソッド        `[static] 型 名前(引数...) [const] { ... }`
+    //   演算子          `型 operator+(引数...) [const] { ... }`
+    //   コンストラクタ  `名前(引数...) { ... }`（名前は struct / class の名前）
+    //   デストラクタ    `~名前() { ... }`
+    // struct にコンストラクタ・デストラクタを書いたときのエラーは意味解析で報告する。
     void parse_member(std::vector<ast::FieldDecl>& fields,
                       std::vector<ast::FunctionDecl*>& methods) {
         const std::uint32_t begin = peek().span.begin;
+        const ast::Access access = parse_access();
+        if (at(TokenKind::Tilde) && peek(1).is(TokenKind::Identifier) &&
+            peek(2).is(TokenKind::LParen)) {
+            const Token& tilde = advance();
+            const Token& id = advance();
+            const ast::Identifier name{
+                .name = text(id),
+                .span = span(tilde.span.begin, id.span.end),
+            };
+            if (name.name != record_name_ && can_report()) {
+                report(
+                    Diagnostic::error(
+                        Code::ExpectedToken,
+                        std::format("デストラクタの名前は `~{}` でなければならない", record_name_))
+                        .primary(name.span));
+            }
+            methods.push_back(parse_function_rest(begin, void_type_at(name.span), name,
+                                                  {
+                                                      .kind = ast::FunctionKind::Destructor,
+                                                      .access = access,
+                                                      .is_static = false,
+                                                      .is_const = false,
+                                                      .op = std::nullopt,
+                                                  }));
+            return;
+        }
+        if (at(TokenKind::Identifier) && !record_name_.empty() && text(peek()) == record_name_ &&
+            peek(1).is(TokenKind::LParen)) {
+            const ast::Identifier name = identifier(advance());
+            methods.push_back(parse_function_rest(begin, void_type_at(name.span), name,
+                                                  {
+                                                      .kind = ast::FunctionKind::Constructor,
+                                                      .access = access,
+                                                      .is_static = false,
+                                                      .is_const = false,
+                                                      .op = std::nullopt,
+                                                  }));
+            return;
+        }
         const bool is_static = eat(TokenKind::KwStatic);
         ast::TypeExpr* type = parse_type();
         if (ast::isa<ast::ErrorTypeExpr>(*type)) {
@@ -769,6 +836,7 @@ private:
                 };
                 methods.push_back(parse_function_rest(begin, type, name,
                                                       {
+                                                          .access = access,
                                                           .is_static = is_static,
                                                           .is_const = false,
                                                           .op = op,
@@ -787,9 +855,13 @@ private:
         }
         const ast::Identifier name = identifier(advance());
         if (at(TokenKind::LParen)) {
-            methods.push_back(parse_function_rest(
-                begin, type, name,
-                {.is_static = is_static, .is_const = false, .op = std::nullopt}));
+            methods.push_back(parse_function_rest(begin, type, name,
+                                                  {
+                                                      .access = access,
+                                                      .is_static = is_static,
+                                                      .is_const = false,
+                                                      .op = std::nullopt,
+                                                  }));
             return;
         }
         ast::Expr* default_value = nullptr;
@@ -800,6 +872,7 @@ private:
             skip_to_member_boundary();
         }
         fields.push_back({
+            .access = access,
             .is_static = is_static,
             .type = type,
             .name = name,
@@ -1500,6 +1573,8 @@ private:
     std::size_t pos_ = 0;
     // struct の本体を読んでいる間 true（エラーから回復するときの読み飛ばし方を変える）。
     bool in_struct_ = false;
+    // 読んでいる struct / class の名前（コンストラクタを見分けるのに使う）。
+    std::string_view record_name_;
     // false の間は `名前 {` を struct のリテラルとして読まない（`(` のない `if x {` の `{` を
     // 本体として読むため）。
     bool allow_struct_literal_ = true;

@@ -1099,3 +1099,102 @@ TEST_CASE("defer", "[sema][defer]") {
     // defer は return の代わりにならない
     CHECK(codes("int f() { defer { } } void main() {}") == Codes{Code::MissingReturn});
 }
+
+TEST_CASE("class の生成と参照の共有", "[sema][class]") {
+    auto a = analyze_ok("class Node { public int v; public Node? next; }\n"
+                        "void main() { Node a = Node(1); Node b = Node(v: 2, next: a); b.v = 3; "
+                        "const Node c = a; c.v = 4; }");
+    CHECK(a->init_type(1, 0).kind() == TypeKind::Class);
+    CHECK(a->init_type(1, 0).name() == "Node");
+    const auto* call =
+        ast::cast<ast::CallExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(1, 0))->init());
+    const sema::Analysis::Construction* c = a->analysis.construction_of(*call);
+    REQUIRE(c != nullptr);
+    CHECK(c->constructor == nullptr);
+    CHECK(c->fields.size() == 1);
+
+    // 値の要るフィールドは暗黙のコンストラクタに必ず渡す（`T?` のフィールドは null になる）
+    CHECK(codes("class N { public int v; } void main() { N n = N(); }") ==
+          Codes{Code::InvalidStructLiteral});
+    CHECK(codes("class N { public int v = 0; } void main() { N n = N{}; }") ==
+          Codes{Code::InvalidStructLiteral});
+    CHECK(codes("struct S { int x; } void main() { S s = S(1); }") == Codes{Code::NotCallable});
+    CHECK(codes("class N {} void main() { N n = N; }") == Codes{Code::TypeAsValue});
+    // const の class の変数は差し替えられないが、中身は書き換えられる
+    CHECK(codes("class N { public int v = 0; public void inc() { v += 1; } }\n"
+                "void main() { const N n = N(); n.inc(); n.v = 2; n = N(); }") ==
+          Codes{Code::AssignToReadOnly});
+    // 引数の class のオブジェクトも中身は書き換えられる
+    CHECK(codes("class N { public int v = 0; } void f(N n) { n.v = 1; } void main() {}") ==
+          Codes{});
+    CHECK(codes("class N { public int v = 0; } N make() => N(); void main() { make().v = 1; }") ==
+          Codes{});
+}
+
+TEST_CASE("コンストラクタとデストラクタ", "[sema][class]") {
+    CHECK(codes("class N { int v; public N(int v) { this.v = v; } public N() { v = 0; } }\n"
+                "void main() { N a = N(1); N b = N(); }") == Codes{});
+    CHECK(codes("class N { public N(int v) {} } void main() { N a = N(); }") ==
+          Codes{Code::ArgumentCountMismatch});
+    CHECK(codes("class N { N() {} } void main() { N a = N(); }") ==
+          Codes{Code::InaccessibleMember});
+    CHECK(codes("class N { public N() {} public N() {} } void main() {}") ==
+          Codes{Code::DuplicateDefinition});
+    CHECK(codes("class N { ~N() {} ~N() {} } void main() {}") == Codes{Code::DuplicateDefinition});
+    CHECK(codes("class N { ~N(int x) {} } void main() {}") == Codes{Code::InvalidConstructor});
+    CHECK(codes("class N { public N() const {} } void main() {}") == Codes{Code::InvalidModifier});
+    CHECK(codes("struct S { S() {} } void main() {}") == Codes{Code::InvalidConstructor});
+    CHECK(codes("struct S { ~S() {} } void main() {}") == Codes{Code::InvalidConstructor});
+    CHECK(codes("class N { public N() { return 1; } } void main() {}") ==
+          Codes{Code::InvalidReturn});
+}
+
+TEST_CASE("コンストラクタでのフィールドの初期化", "[sema][class]") {
+    CHECK(codes("class A {} class B { A a; int n = 0; A? o; public B() { a = A(); } }\n"
+                "void main() {}") == Codes{});
+    CHECK(codes("class A {} class B { A a; public B() {} } void main() {}") ==
+          Codes{Code::UninitializedField});
+    CHECK(codes("class A {} class B { A a; public B(bool c) { if (c) { a = A(); } } }\n"
+                "void main() {}") == Codes{Code::UninitializedField});
+    CHECK(codes("class A {} class B { A a; public B(bool c) { if (c) { return; } a = A(); } }\n"
+                "void main() {}") == Codes{Code::UninitializedField});
+    CHECK(codes("class B { int n; public B() { int m = n; n = 1; } } void main() {}") ==
+          Codes{Code::UninitializedField});
+    CHECK(codes("class B { int n; public B() { int m = this.n; this.n = 1; } } void main() {}") ==
+          Codes{Code::UninitializedField});
+    CHECK(codes("class B { int n; public B() { this.n = 1; int m = n; } } void main() {}") ==
+          Codes{});
+}
+
+TEST_CASE("アクセス修飾子", "[sema][class]") {
+    CHECK(codes("class N { int v = 0; } void main() { N n = N(); int x = n.v; }") ==
+          Codes{Code::InaccessibleMember});
+    CHECK(codes("class N { protected void f() {} } void main() { N n = N(); n.f(); }") ==
+          Codes{Code::InaccessibleMember});
+    CHECK(codes("class N { private static int k = 0; } void main() { int x = N.k; }") ==
+          Codes{Code::InaccessibleMember});
+    // class の中からは使える（ほかのオブジェクトのものでも）
+    CHECK(codes("class N { int v = 0; public int same(N o) const => o.v + v; } void main() {}") ==
+          Codes{});
+    // struct のメンバは、何も書かなければ public
+    CHECK(codes("struct S { int x = 0; private int y = 0; } void main() { S s = S{}; "
+                "int a = s.x; int b = s.y; }") == Codes{Code::InaccessibleMember});
+    CHECK(codes("struct S { int x = 0; private int y = 0; } void main() { S s = S{y: 1}; }") ==
+          Codes{Code::InaccessibleMember});
+}
+
+TEST_CASE("class のメソッドと this", "[sema][class]") {
+    CHECK(codes("class N { int v = 0; public N me() => this; public void set(int x) { this.v = "
+                "x; } } void main() {}") == Codes{});
+    CHECK(codes("class N { int v = 0; public void set() const { v = 1; } } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("class N { int v = 0; public void set() const { this.v = 1; } } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("class N { public void m() {} public void c() const { m(); } } void main() {}") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("class N { public void m() {} public void c() const { this.m(); } }\n"
+                "void main() {}") == Codes{Code::AssignToReadOnly});
+    // const メソッドの中でも、ほかのオブジェクトの中身は書き換えられる
+    CHECK(codes("class N { public int v = 0; public N? o; public void c() const { if (N x = o) "
+                "{ x.v = 1; } } } void main() {}") == Codes{});
+}

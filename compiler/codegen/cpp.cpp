@@ -35,6 +35,11 @@ constexpr std::string_view kRuntime = "::kirsch::rt::";
     std::abort();
 }
 
+// struct / class の C++ の型の名前（class なら Rc で包む前の名前）。
+std::string record_name(Type type) {
+    return std::format("t_{}", type.name());
+}
+
 std::string cpp_type(Type type) {
     switch (type.kind()) {
         case TypeKind::Void:
@@ -74,7 +79,9 @@ std::string cpp_type(Type type) {
         case TypeKind::Optional:
             return std::format("std::optional<{}>", cpp_type(type.element()));
         case TypeKind::Struct:
-            return std::format("t_{}", type.name());
+            return record_name(type);
+        case TypeKind::Class:
+            return std::format("::kirsch::rt::Rc<{}>", record_name(type));
         case TypeKind::Error:
             break;
     }
@@ -254,6 +261,21 @@ Effects effects_of(const kir::Expr& expr) {
             }
             return result;
         }
+        case ExprKind::New: {
+            // コンストラクタは何でもしうる（関数の呼び出しと同じ）
+            const auto* e = kir::cast<kir::NewExpr>(&expr);
+            Effects result{.calls = true};
+            if (e->constructor() != nullptr) {
+                result.writes = has_ref_param(*e->constructor());
+            }
+            for (const kir::Expr* arg : e->args()) {
+                result = result | effects_of(*arg);
+            }
+            for (const kir::FieldValue& v : e->values()) {
+                result = result | effects_of(*v.value);
+            }
+            return result;
+        }
         case ExprKind::Interpolate: {
             Effects result;
             for (const kir::InterpolatedValue& v :
@@ -407,7 +429,11 @@ std::string field_name(const kir::Field& field) {
 std::vector<const kir::Struct*> sorted_structs(const kir::Module& module) {
     std::vector<const kir::Struct*> result;
     std::vector<const kir::Struct*> visiting;
+    // 値として持つ struct だけを先に定義する（class は Rc で持つので、定義の順は問わない）
     const auto find = [&](Type type) -> const kir::Struct* {
+        if (!type.is_struct()) {
+            return nullptr;
+        }
         for (const kir::Struct* st : module.structs()) {
             if (st->type() == type) {
                 return st;
@@ -504,7 +530,7 @@ public:
 
         // struct と関数は互いに参照し合えるので、先にすべて宣言する
         for (const kir::Struct* st : module_.structs()) {
-            line(std::format("struct {};", cpp_type(st->type())));
+            line(std::format("struct {};", record_name(st->type())));
         }
         if (!module_.structs().empty()) {
             line("");
@@ -522,8 +548,9 @@ public:
                     bug("static フィールドに初期値がない");
                 }
                 line_directive(field->span());
-                line(std::format("{} {}::{} = {};", cpp_type(field->type()), cpp_type(st->type()),
-                                 field_name(*field), expr(*field->default_value())));
+                line(std::format("{} {}::{} = {};", cpp_type(field->type()),
+                                 record_name(st->type()), field_name(*field),
+                                 expr(*field->default_value())));
             }
         }
         for (const kir::Function* fn : module_.functions()) {
@@ -534,6 +561,16 @@ public:
             for (const kir::Function* method : st->methods()) {
                 line("");
                 function(*method);
+            }
+            if (st->is_class() && !has_constructor(*st)) {
+                // 暗黙のコンストラクタ（フィールドの値は NewExpr で後から入れる）
+                line("");
+                line(std::format("{0}::{0}(){1} {{}}", record_name(st->type()),
+                                 field_initializers(*st)));
+            }
+            if (st->is_class() && !has_destructor(*st)) {
+                line("");
+                line(std::format("{0}::~{0}() = default;", record_name(st->type())));
             }
         }
 
@@ -587,12 +624,24 @@ private:
     // -----------------------------------------------------------------------
 
     // struct の定義。メソッドは宣言だけ書き、定義は後ろにまとめて書く。
+    //
+    // class は参照カウントを持つ Object を継承する。デストラクタは、ほかの class がすべて定義
+    // された後ろで定義する（フィールドの Rc<T> を壊すには T の定義が要るので）。
     void struct_definition(const kir::Struct& st) {
         line_directive(st.span());
-        line(std::format("struct {} {{", cpp_type(st.type())));
+        if (st.is_class()) {
+            line(std::format("struct {} : virtual {}Object {{", record_name(st.type()), kRuntime));
+        } else {
+            line(std::format("struct {} {{", record_name(st.type())));
+        }
         ++indent_;
         for (const kir::Field* field : st.fields()) {
-            if (field->default_value() != nullptr) {
+            if (st.is_class()) {
+                // デフォルト値はコンストラクタの初期化子で入れる（ほかの class の定義が要ることが
+                // あるので）。デフォルト値のないフィールドには、コンストラクタで必ず代入することを
+                // 意味解析で確かめてある
+                line(std::format("{} {}{{}};", cpp_type(field->type()), field_name(*field)));
+            } else if (field->default_value() != nullptr) {
                 line(std::format("{} {} = {};", cpp_type(field->type()), field_name(*field),
                                  expr(*field->default_value())));
             } else {
@@ -606,16 +655,29 @@ private:
             line(std::format("{}{}{};", method->is_static() ? "static " : "",
                              signature(*method, false), method->is_const() ? " const" : ""));
         }
+        if (st.is_class() && !has_constructor(st)) {
+            line(std::format("{}();", record_name(st.type())));
+        }
+        if (st.is_class() && !has_destructor(st)) {
+            line(std::format("~{}() override;", record_name(st.type())));
+        }
         --indent_;
         line("};");
     }
 
     static std::string signature(const kir::Function& fn, bool definition) {
-        std::string name = function_name(fn);
-        if (definition && fn.owner() != nullptr) {
-            name = std::format("{}::{}", cpp_type(fn.owner()->type()), name);
+        std::string s;
+        if (fn.is_constructor() || fn.is_destructor()) {
+            const std::string cls = record_name(fn.owner()->type());
+            const std::string name = std::format("{}{}", fn.is_destructor() ? "~" : "", cls);
+            s = definition ? std::format("{}::{}(", cls, name) : std::format("{}(", name);
+        } else {
+            std::string name = function_name(fn);
+            if (definition && fn.owner() != nullptr) {
+                name = std::format("{}::{}", record_name(fn.owner()->type()), name);
+            }
+            s = std::format("{} {}(", cpp_type(fn.return_type()), name);
         }
-        std::string s = std::format("{} {}(", cpp_type(fn.return_type()), name);
         bool first = true;
         for (const kir::Local* param : fn.params()) {
             if (!first) {
@@ -635,6 +697,33 @@ private:
             }
         }
         s += ')';
+        if (fn.is_destructor() && !definition) {
+            s += " override";
+        }
+        return s;
+    }
+
+    static bool has_constructor(const kir::Struct& st) {
+        return std::ranges::any_of(st.methods(),
+                                   [](const kir::Function* m) { return m->is_constructor(); });
+    }
+
+    static bool has_destructor(const kir::Struct& st) {
+        return std::ranges::any_of(st.methods(),
+                                   [](const kir::Function* m) { return m->is_destructor(); });
+    }
+
+    // class のコンストラクタの初期化子（` : m_a(...), m_b(...)`）。デフォルト値のあるフィールドを
+    // 宣言順に初期化する。なければ空文字列。
+    std::string field_initializers(const kir::Struct& st) {
+        std::string s;
+        for (const kir::Field* field : st.fields()) {
+            if (field->default_value() == nullptr) {
+                continue;
+            }
+            s += s.empty() ? " : " : ", ";
+            s += std::format("{}({})", field_name(*field), expr(*field->default_value()));
+        }
         return s;
     }
 
@@ -643,7 +732,11 @@ private:
             bug("関数の本体がない");
         }
         line_directive(fn.span());
-        line(signature(fn, true) + (fn.is_const() ? " const {" : " {"));
+        if (fn.is_constructor()) {
+            line(signature(fn, true) + field_initializers(*fn.owner()) + " {");
+        } else {
+            line(signature(fn, true) + (fn.is_const() ? " const {" : " {"));
+        }
         ++indent_;
         defer_count_ = 0;
         has_defer_ = contains_defer(*fn.body());
@@ -863,15 +956,22 @@ private:
                 return builtin_call(*kir::cast<kir::BuiltinCallExpr>(&e));
             case ExprKind::Field: {
                 const auto* f = kir::cast<kir::FieldExpr>(&e);
-                return std::format("{}.{}", object(*f->object()), field_name(f->field()));
+                return std::format("{}{}", member_prefix(*f->object()), field_name(f->field()));
             }
             case ExprKind::StaticField: {
                 const auto* f = kir::cast<kir::StaticFieldExpr>(&e);
-                return std::format("{}::{}", cpp_type(f->field().owner().type()),
+                return std::format("{}::{}", record_name(f->field().owner().type()),
                                    field_name(f->field()));
             }
             case ExprKind::This:
+                if (e.type().is_class()) {
+                    // this を値として使う（参照カウントを増やした Rc にする）
+                    const std::string cls = record_name(e.type());
+                    return std::format("::kirsch::rt::Rc<{0}>{{const_cast<{0}*>(this)}}", cls);
+                }
                 return "(*this)";
+            case ExprKind::New:
+                return new_expr(*kir::cast<kir::NewExpr>(&e));
             case ExprKind::MethodCall:
                 return method_call(*kir::cast<kir::MethodCallExpr>(&e));
             case ExprKind::StructLiteral:
@@ -1033,6 +1133,17 @@ private:
         return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
     }
 
+    // メンバを参照するときの、メンバの名前の前に置く部分（`obj.` / `obj->` / `this->`）。
+    std::string member_prefix(const kir::Expr& e) {
+        if (!e.type().is_class()) {
+            return object(e) + ".";
+        }
+        if (kir::isa<kir::ThisExpr>(e)) {
+            return "this->";
+        }
+        return object(e) + "->";
+    }
+
     // `.` の左に置く式。後置の式として読めないものは括弧で囲む。
     std::string object(const kir::Expr& e) {
         switch (e.kind()) {
@@ -1043,6 +1154,7 @@ private:
             case ExprKind::MethodCall:
             case ExprKind::Call:
             case ExprKind::StructLiteral:
+            case ExprKind::New:
             case ExprKind::ListLiteral:
             case ExprKind::Index:
             case ExprKind::BuiltinCall:
@@ -1058,7 +1170,7 @@ private:
 
         if (e.object() == nullptr) {
             const std::string callee =
-                std::format("{}::{}", cpp_type(method.owner()->type()), function_name(method));
+                std::format("{}::{}", record_name(method.owner()->type()), function_name(method));
             if (!args_need_sequencing(args)) {
                 return std::format("{}({})", callee, plain_args(args));
             }
@@ -1072,13 +1184,14 @@ private:
             sequence = sequence || order_matters(object_effects, effects_of(*arg));
         }
         if (!sequence) {
-            return std::format("{}.{}({})", object(*e.object()), function_name(method),
+            return std::format("{}{}({})", member_prefix(*e.object()), function_name(method),
                                plain_args(args));
         }
         // 呼ぶ値、引数の順に評価する。呼ぶ値が変数なら、参照で受けて書き換えられるようにする
         const auto [prelude, names] = sequenced_args(method, args, e.order());
-        return std::format("[&] {{ auto&& self = {}; {}return self.{}({}); }}()", expr(*e.object()),
-                           prelude, function_name(method), names);
+        return std::format("[&] {{ auto&& self = {}; {}return self{}{}({}); }}()",
+                           expr(*e.object()), prelude, e.object()->type().is_class() ? "->" : ".",
+                           function_name(method), names);
     }
 
     // 文字列補間。書式指定のある値は std::format で文字列にしてから渡す。値どうしの評価の順番が
@@ -1175,6 +1288,29 @@ private:
         if (sequence) {
             s += "; }()";
         }
+        return s;
+    }
+
+    // class のオブジェクトを作る。
+    std::string new_expr(const kir::NewExpr& e) {
+        const std::string make = std::format("{}make<{}>", kRuntime, record_name(e.type()));
+        if (const kir::Function* ctor = e.constructor()) {
+            const auto args = e.args();
+            if (!args_need_sequencing(args)) {
+                return std::format("{}({})", make, plain_args(args));
+            }
+            const auto [prelude, names] = sequenced_args(*ctor, args, e.order());
+            return std::format("[&] {{ {}return {}({}); }}()", prelude, make, names);
+        }
+        // 暗黙のコンストラクタ: 作ってから、値を書かれた順にフィールドに入れる
+        if (e.values().empty()) {
+            return std::format("{}()", make);
+        }
+        std::string s = std::format("[&] {{ auto self = {}(); ", make);
+        for (const kir::FieldValue& v : e.values()) {
+            s += std::format("self->{} = {}; ", field_name(*v.field), expr(*v.value));
+        }
+        s += "return self; }()";
         return s;
     }
 

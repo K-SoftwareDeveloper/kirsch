@@ -313,6 +313,21 @@ constexpr std::array kCodes{
         .id = "E0336",
         .summary = "defer の書き方が正しくない",
     },
+    CodeInfo{
+        .code = Code::InaccessibleMember,
+        .id = "E0337",
+        .summary = "private / protected のメンバを外から使っている",
+    },
+    CodeInfo{
+        .code = Code::InvalidConstructor,
+        .id = "E0338",
+        .summary = "コンストラクタ・デストラクタの書き方や使い方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::UninitializedField,
+        .id = "E0339",
+        .summary = "参照型のフィールドを初期化していない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

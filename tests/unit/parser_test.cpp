@@ -736,3 +736,33 @@ TEST_CASE("List の型・リテラル・添字", "[parser][list]") {
     CHECK(expr("a < b") == "(< a b)");
     CHECK(expr("[1, 2,]") == "(list 1 2)");
 }
+
+TEST_CASE("class の宣言", "[parser][class]") {
+    auto p = parse_ok("class Node {\n"
+                      "    int v;\n"
+                      "    public static int count = 0;\n"
+                      "    public Node(int v) { this.v = v; }\n"
+                      "    ~Node() {}\n"
+                      "    protected int get() const => v;\n"
+                      "}\n");
+    CHECK(p->dump() == "(file\n"
+                       "  (class Node\n"
+                       "    (field int v)\n"
+                       "    (static-field public int count 0)\n"
+                       "    (constructor public void Node ((int v))\n"
+                       "      (block\n"
+                       "        (expr (= (. this v) v))))\n"
+                       "    (destructor void Node ()\n"
+                       "      (block))\n"
+                       "    (fn protected int get () const\n"
+                       "      (block\n"
+                       "        (return v)))))");
+    // struct にもアクセス修飾子を書ける。コンストラクタのエラーは意味解析で報告する
+    auto s = parse_ok("struct P { private int x; P() {} }");
+    CHECK(s->dump() == "(file\n"
+                       "  (struct P\n"
+                       "    (field private int x)\n"
+                       "    (constructor void P ()\n"
+                       "      (block))))");
+    CHECK(expr("Node(1, next: n)") == "(call Node 1 next: n)");
+}
