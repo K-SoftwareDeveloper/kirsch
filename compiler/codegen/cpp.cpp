@@ -1822,6 +1822,7 @@ private:
                     return 0;
                 case kir::Builtin::Println:
                 case kir::Builtin::StringLen:
+                case kir::Builtin::StringChars:
                 case kir::Builtin::ListLen:
                 case kir::Builtin::ListPop:
                 case kir::Builtin::ListClear:
@@ -1931,6 +1932,8 @@ private:
             }
             case kir::Builtin::StringSplit:
                 return free_call("split");
+            case kir::Builtin::StringChars:
+                return free_call("chars");
             case kir::Builtin::StringContains:
                 return free_call("contains");
             case kir::Builtin::ListPush:

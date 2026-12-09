@@ -136,6 +136,8 @@ std::string_view builtin_name(Builtin builtin) {
             return "println";
         case Builtin::StringLen:
             return "string.len";
+        case Builtin::StringChars:
+            return "string.chars";
         case Builtin::StringSplit:
             return "string.split";
         case Builtin::StringContains:

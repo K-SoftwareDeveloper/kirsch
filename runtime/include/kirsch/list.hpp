@@ -144,6 +144,35 @@ split(const String& s, const String& sep,
     }
 }
 
+// s の文字（Unicode スカラ値）のリスト（`s.chars()`）。s は正しい UTF-8 であること
+// （kirsch の文字列は常にそう）。
+[[nodiscard]] inline List<char32_t> chars(const String& s) {
+    List<char32_t> result;
+    const std::string_view text = s.view();
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const auto lead = static_cast<unsigned char>(text.at(i));
+        std::size_t length = 1;
+        char32_t cp = lead;
+        if (lead >= 0xF0) {
+            length = 4;
+            cp = lead & 0x07U;
+        } else if (lead >= 0xE0) {
+            length = 3;
+            cp = lead & 0x0FU;
+        } else if (lead >= 0xC0) {
+            length = 2;
+            cp = lead & 0x1FU;
+        }
+        for (std::size_t k = 1; k < length && i + k < text.size(); ++k) {
+            cp = (cp << 6U) | (static_cast<unsigned char>(text.at(i + k)) & 0x3FU);
+        }
+        result.push(cp);
+        i += length;
+    }
+    return result;
+}
+
 // s が part を含むなら true（`s.contains(part)`）。
 [[nodiscard]] inline bool contains(const String& s, const String& part) noexcept {
     return s.view().contains(part.view());

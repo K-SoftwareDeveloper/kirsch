@@ -1018,6 +1018,8 @@ private:
                 return Builtin::StringLen;
             case sema::BuiltinMember::StringSplit:
                 return Builtin::StringSplit;
+            case sema::BuiltinMember::StringChars:
+                return Builtin::StringChars;
             case sema::BuiltinMember::StringContains:
                 return Builtin::StringContains;
             case sema::BuiltinMember::ListLen:
