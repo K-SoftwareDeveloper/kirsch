@@ -204,7 +204,8 @@ target_include_directories(kirsch_driver PUBLIC
 )
 target_link_libraries(kirsch_driver
     PUBLIC
-        # compile.hpp が codegen/cpp.hpp（CppFile）を含む
+        # compile.hpp が ast（ProgramAnalysis）と codegen/cpp.hpp（CppFile）を含む
+        kirsch::ast
         kirsch::codegen
         kirsch::diag
         kirsch::kir
@@ -228,6 +229,7 @@ target_compile_definitions(kirsch_driver PRIVATE
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 find_package(nlohmann_json CONFIG REQUIRED)
 add_library(kirsch_lsp STATIC
+    lsp/analysis.cpp
     lsp/json_rpc.cpp
     lsp/position.cpp
     lsp/server.cpp
@@ -239,8 +241,12 @@ target_include_directories(kirsch_lsp PUBLIC
 )
 target_link_libraries(kirsch_lsp
     PUBLIC
+        # analysis.hpp が driver/compile.hpp（ProgramAnalysis）を含む
+        kirsch::driver
+        kirsch::source
         nlohmann_json::nlohmann_json
     PRIVATE
+        kirsch::diag
         kirsch::version
         kirsch::warnings
 )

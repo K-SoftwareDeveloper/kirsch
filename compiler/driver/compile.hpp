@@ -7,14 +7,18 @@
 // 型エラーなどはすべてここで見つけて報告する。ここを通った C++ がコンパイルできなければ
 // kirsch のバグ（docs/spec.md §2）。
 
+#include "ast/arena.hpp"
+#include "ast/ast.hpp"
 #include "codegen/cpp.hpp"
 #include "diag/diagnostic.hpp"
 #include "sema/sema.hpp"
 #include "source/source_manager.hpp"
 
 #include <cstddef>
+#include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -30,6 +34,9 @@ struct ProgramOptions {
     // import されていなくても読むモジュールのファイル（入口のパッケージの src/ の中）。
     // `kirsch test` で、src/ の .ks ファイルすべてのテストを走らせるのに使う。
     std::vector<std::filesystem::path> extra_modules;
+    // ディスクの代わりに使うファイルの内容（絶対パス → 内容）。LSP で、エディタで開いていて
+    // 保存していないファイルを読むのに使う。ここにあるファイルはディスクになくてもよい。
+    std::map<std::filesystem::path, std::string> overlays;
 };
 
 // path の .ks ファイルを入口のモジュールとするプログラムを C++ のソースにする。import した
@@ -71,6 +78,28 @@ struct Package {
 compile_program_files(std::span<const Package> packages, const std::filesystem::path& root_file,
                       source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
                       const ProgramOptions& options = {});
+
+// 意味解析まで済ませたプログラム。意味解析の結果は AST を指すので、AST と一緒に持つ。
+// 場所が変わらないように、unique_ptr に入れて受け渡す。
+struct ProgramAnalysis {
+    ast::Arena arena;
+    std::deque<ast::File> files;
+    // 先頭が入口のモジュール。
+    std::vector<sema::ModuleInput> modules;
+    // modules と同じ順の、モジュールのあるパッケージ（packages の添字）。
+    std::vector<std::size_t> module_package;
+    // 意味解析の結果。ファイルを読めなかった（E0001 など）ときは、意味解析をしないので空。
+    // エラーがあっても、調べられたところまでの結果が入る。
+    std::optional<sema::Analysis> analysis;
+};
+
+// packages（先頭が入口のパッケージ）からなるプログラムを、入口のモジュール root_file から
+// import をたどって読み、意味解析する（compile_program_files の前半）。エラーは diagnostics に
+// 報告する。入口の main の検査（check_entry_point）はしない。
+[[nodiscard]] std::unique_ptr<ProgramAnalysis>
+analyze_program(std::span<const Package> packages, const std::filesystem::path& root_file,
+                source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
+                const ProgramOptions& options = {});
 
 // 実行ファイルの入口になる main 関数があり、形が正しいか検査する（E0003 / E0004）。
 // 入口になれるのは `void main()` と `int main()`（i32。戻り値が終了コードになる）だけ。

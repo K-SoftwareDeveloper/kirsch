@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <format>
 #include <map>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -70,23 +71,70 @@ std::string join(const std::vector<std::string>& parts, std::string_view separat
     return out;
 }
 
+// path を overlays で探すときのキー。
+std::filesystem::path overlay_key(const std::filesystem::path& path) {
+    std::error_code ec;
+    std::filesystem::path absolute = std::filesystem::absolute(path, ec);
+    if (ec) {
+        absolute = path;
+    }
+    return absolute.lexically_normal();
+}
+
 // compile_program と compile_program_files の本体。KIR まで作って generate に渡す。
 template <typename Generate>
 auto compile_with(std::span<const Package> packages, const std::filesystem::path& root_file,
                   source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
                   const ProgramOptions& options, Generate generate)
     -> std::optional<decltype(generate(kir::Module{}, codegen::CppOptions{}))> {
-    ast::Arena arena;
+    const auto program = analyze_program(packages, root_file, sources, diagnostics, options);
+    if (!program->analysis || diagnostics.has_errors()) {
+        return std::nullopt;
+    }
+    const sema::Analysis& analysis = *program->analysis;
+
+    codegen::CppOptions cpp_options;
+    if (options.test) {
+        cpp_options.entry_point = false;
+        cpp_options.test_entry_point = true;
+        for (std::uint32_t i = 0; i < program->module_package.size(); ++i) {
+            if (program->module_package.at(i) == 0) {
+                cpp_options.test_modules.push_back(i);
+            }
+        }
+    } else {
+        const source::SourceFile& file = sources.file(program->modules.front().file->file);
+        check_entry_point(analysis, file, diagnostics);
+        if (diagnostics.has_errors()) {
+            return std::nullopt;
+        }
+    }
+
+    const kir::Module module = kir::lower(analysis);
+    return generate(module, cpp_options);
+}
+
+} // namespace
+
+std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packages,
+                                                 const std::filesystem::path& root_file,
+                                                 source::SourceManager& sources,
+                                                 diag::DiagnosticEngine& diagnostics,
+                                                 const ProgramOptions& options) {
+    auto program = std::make_unique<ProgramAnalysis>();
+    ast::Arena& arena = program->arena;
     // ast::File は ModuleInput から指すので、場所の変わらない deque に置く
-    std::deque<ast::File> files;
-    std::vector<sema::ModuleInput> modules;
-    // modules と同じ順の、モジュールのあるパッケージ（packages の添字）
-    std::vector<std::size_t> module_package;
+    std::deque<ast::File>& files = program->files;
+    std::vector<sema::ModuleInput>& modules = program->modules;
+    std::vector<std::size_t>& module_package = program->module_package;
     // モジュールのパス（`.` でつないだもの）→ modules の添字
     std::map<std::string, std::uint32_t> by_path;
 
     const auto load = [&](const std::filesystem::path& path) -> const ast::File* {
-        const auto id = sources.load_file(path.string());
+        const auto overlay = options.overlays.find(overlay_key(path));
+        const auto id = overlay != options.overlays.end()
+                            ? sources.add_file(path.string(), overlay->second)
+                            : sources.load_file(path.string());
         if (!id) {
             diagnostics.report(diag::load_error_diagnostic(id.error()));
             return nullptr;
@@ -98,9 +146,8 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
 
     const ast::File* root = load(root_file);
     if (root == nullptr) {
-        return std::nullopt;
+        return program;
     }
-    const source::SourceFile& file = sources.file(root->file);
     modules.push_back({.file = root, .path = {}, .imports = {}});
     module_package.push_back(0);
     std::error_code ec;
@@ -182,7 +229,8 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
                     (std::filesystem::path{"src"} / module_file.lexically_relative(target.src_dir))
                         .generic_string();
             }
-            if (!std::filesystem::is_regular_file(module_file, ec)) {
+            if (!std::filesystem::is_regular_file(module_file, ec) &&
+                !options.overlays.contains(overlay_key(module_file))) {
                 // 意味解析が E0013 を報告する
                 targets.push_back({.module = std::nullopt, .expected_file = display});
                 continue;
@@ -218,36 +266,13 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
                           d.code == diag::Code::InvalidUtf8;
         }
         if (load_failed) {
-            return std::nullopt;
+            return program;
         }
     }
 
-    const sema::Analysis analysis = sema::analyze(modules, diagnostics);
-    if (diagnostics.has_errors()) {
-        return std::nullopt;
-    }
-
-    codegen::CppOptions cpp_options;
-    if (options.test) {
-        cpp_options.entry_point = false;
-        cpp_options.test_entry_point = true;
-        for (std::uint32_t i = 0; i < module_package.size(); ++i) {
-            if (module_package.at(i) == 0) {
-                cpp_options.test_modules.push_back(i);
-            }
-        }
-    } else {
-        check_entry_point(analysis, file, diagnostics);
-        if (diagnostics.has_errors()) {
-            return std::nullopt;
-        }
-    }
-
-    const kir::Module module = kir::lower(analysis);
-    return generate(module, cpp_options);
+    program->analysis.emplace(sema::analyze(modules, diagnostics));
+    return program;
 }
-
-} // namespace
 
 std::optional<std::string> compile_program(const std::filesystem::path& root_file,
                                            const std::filesystem::path& src_dir,

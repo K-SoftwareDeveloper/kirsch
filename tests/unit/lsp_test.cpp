@@ -7,6 +7,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -293,4 +295,174 @@ TEST_CASE("lsp: exit の前に入力が終わったら終了コード 1", "[lsp]
         frame(request(1, "initialize", Json::parse(R"({"capabilities":{}})")).dump())};
     std::ostringstream out;
     CHECK(kirsch::lsp::run(in, out) == 1);
+}
+
+// --- 診断 -----------------------------------------------------------------------------------
+
+namespace {
+
+// テストごとの作業ディレクトリ（終わったら消す）。
+struct TempDir {
+    std::filesystem::path path;
+
+    explicit TempDir(const std::string& name)
+        : path(std::filesystem::temp_directory_path() / ("kirsch-lsp-test-" + name)) {
+        std::filesystem::remove_all(path);
+        std::filesystem::create_directories(path);
+    }
+
+    ~TempDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+
+    TempDir(const TempDir&) = delete;
+    TempDir& operator=(const TempDir&) = delete;
+    TempDir(TempDir&&) = delete;
+    TempDir& operator=(TempDir&&) = delete;
+
+    void write(const std::string& relative, const std::string& text) const {
+        const std::filesystem::path file = path / relative;
+        std::filesystem::create_directories(file.parent_path());
+        std::ofstream{file, std::ios::binary} << text;
+    }
+
+    [[nodiscard]] std::string uri(const std::string& relative) const {
+        return kirsch::lsp::path_to_uri((path / relative).string());
+    }
+};
+
+// out の中の、uri への publishDiagnostics の diagnostics。なければ null。
+Json published(const std::vector<Json>& out, const std::string& uri) {
+    Json found = nullptr;
+    for (const Json& message : out) {
+        if (message.value("method", "") == "textDocument/publishDiagnostics" &&
+            message.at("params").at("uri") == uri) {
+            found = message.at("params").at("diagnostics");
+        }
+    }
+    return found;
+}
+
+Json change_params(const std::string& uri, std::int64_t version, const std::string& text) {
+    return Json::object({
+        {"textDocument", Json::object({{"uri", uri}, {"version", version}})},
+        {"contentChanges", Json::array({Json::object({{"text", text}})})},
+    });
+}
+
+Json close_params(const std::string& uri) {
+    return Json::object({{"textDocument", Json::object({{"uri", uri}})}});
+}
+
+} // namespace
+
+TEST_CASE("lsp: 単独のファイルの診断を送り、直したら消す", "[lsp]") {
+    const TempDir dir{"single"};
+    const std::string uri = dir.uri("a.ks");
+    Server server;
+    initialize(server);
+
+    auto out = server.handle(notification(
+        "textDocument/didOpen",
+        open_params(uri, "void main() {\n    int count = 3;\n    i64 big = count;\n}\n")));
+    Json diagnostics = published(out, uri);
+    REQUIRE(diagnostics.is_array());
+    REQUIRE(diagnostics.size() == 1);
+    const Json& d = diagnostics.at(0);
+    CHECK(d.at("code") == "E0303");
+    CHECK(d.at("severity") == 1);
+    CHECK(d.at("source") == "kirsch");
+    CHECK(d.at("message").get<std::string>().starts_with("型が一致しない"));
+    CHECK(d.at("message").get<std::string>().find("help: ") != std::string::npos);
+    // `count` の位置（3 行目、15 文字目から 5 文字）
+    CHECK(d.at("range").at("start") == Json::object({{"line", 2}, {"character", 14}}));
+    CHECK(d.at("range").at("end") == Json::object({{"line", 2}, {"character", 19}}));
+    // 副ラベル（`i64` と決めている場所）は relatedInformation に
+    REQUIRE(d.contains("relatedInformation"));
+    CHECK(d.at("relatedInformation").at(0).at("location").at("uri") == uri);
+
+    // 直すと空の診断を送る
+    out = server.handle(notification(
+        "textDocument/didChange",
+        change_params(uri, 2,
+                      "void main() {\n    int count = 3;\n    i64 big = i64(count);\n}\n")));
+    diagnostics = published(out, uri);
+    REQUIRE(diagnostics.is_array());
+    CHECK(diagnostics.empty());
+
+    // 書き間違いのまま閉じると、診断を消す
+    (void)server.handle(
+        notification("textDocument/didChange", change_params(uri, 3, "void main() { x; }\n")));
+    out = server.handle(notification("textDocument/didClose", close_params(uri)));
+    diagnostics = published(out, uri);
+    REQUIRE(diagnostics.is_array());
+    CHECK(diagnostics.empty());
+}
+
+TEST_CASE("lsp: 診断の位置は UTF-16 で数える", "[lsp]") {
+    const TempDir dir{"utf16"};
+    const std::string uri = dir.uri("a.ks");
+    Server server;
+    initialize(server);
+    // 「😀」は UTF-16 で 2 単位、「あ」は 1 単位
+    const auto out = server.handle(
+        notification("textDocument/didOpen",
+                     open_params(uri, "void main() {\n    string s = \"あ😀\"; int x = s;\n}\n")));
+    const Json diagnostics = published(out, uri);
+    REQUIRE(diagnostics.size() == 1);
+    // `s`（2 行目、`    string s = "あ😀"; int x = ` の後）
+    CHECK(diagnostics.at(0).at("range").at("start") ==
+          Json::object({{"line", 1}, {"character", 30}}));
+}
+
+TEST_CASE("lsp: プロジェクトでは import したモジュールの診断も送る", "[lsp]") {
+    const TempDir dir{"project"};
+    dir.write("kirsch.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\n");
+    dir.write("src/main.ks", "import geo;\n\nvoid main() {\n    println(geo.twice(2));\n}\n");
+    dir.write("src/geo.ks", "public int twice(int x) => x * true;\n");
+    const std::string main_uri = dir.uri("src/main.ks");
+    const std::string geo_uri = dir.uri("src/geo.ks");
+    Server server;
+    initialize(server);
+
+    auto out = server.handle(notification(
+        "textDocument/didOpen",
+        open_params(main_uri, "import geo;\n\nvoid main() {\n    println(geo.twice(2));\n}\n")));
+    REQUIRE(published(out, main_uri).is_array());
+    CHECK(published(out, main_uri).empty());
+    const Json geo = published(out, geo_uri);
+    REQUIRE(geo.is_array());
+    CHECK_FALSE(geo.empty());
+
+    // geo.ks を開いて（保存せずに）直すと、geo.ks の診断が消える
+    out = server.handle(notification("textDocument/didOpen",
+                                     open_params(geo_uri, "public int twice(int x) => x * 2;\n")));
+    REQUIRE(published(out, geo_uri).is_array());
+    CHECK(published(out, geo_uri).empty());
+
+    // まだ保存していないモジュールを import しても見つかる
+    const std::string new_uri = dir.uri("src/util.ks");
+    (void)server.handle(
+        notification("textDocument/didOpen", open_params(new_uri, "public int one() => 1;\n")));
+    out = server.handle(notification(
+        "textDocument/didChange",
+        change_params(
+            main_uri, 2,
+            "import geo;\nimport util;\n\nvoid main() {\n    println(util.one());\n}\n")));
+    REQUIRE(published(out, main_uri).is_array());
+    CHECK(published(out, main_uri).empty());
+}
+
+TEST_CASE("lsp: kirsch.toml の誤りも診断として送る", "[lsp]") {
+    const TempDir dir{"bad-manifest"};
+    dir.write("kirsch.toml", "[package]\nversion = \"0.1.0\"\n");
+    dir.write("src/main.ks", "void main() {}\n");
+    Server server;
+    initialize(server);
+    const auto out = server.handle(notification(
+        "textDocument/didOpen", open_params(dir.uri("src/main.ks"), "void main() {}\n")));
+    const Json manifest = published(out, dir.uri("kirsch.toml"));
+    REQUIRE(manifest.is_array());
+    CHECK_FALSE(manifest.empty());
 }

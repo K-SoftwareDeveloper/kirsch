@@ -528,7 +528,7 @@ int run_test(std::string source, std::string filter, bool release) {
         .release = release,
         .emit_cpp = {},
     };
-    if (!build(request, work_dir->path(), {.test = true, .extra_modules = {}})) {
+    if (!build(request, work_dir->path(), {.test = true, .extra_modules = {}, .overlays = {}})) {
         return kFailure;
     }
     return run_tests(binary, filter);

@@ -8,6 +8,7 @@
 // JSON は nlohmann/json を JSON_NOEXCEPTION で使う。型を確かめずに値を取り出すと
 // プログラムが止まるので、クライアントから来た値は必ず is_string() などで確かめてから使う。
 
+#include "lsp/analysis.hpp"
 #include "lsp/position.hpp"
 
 #include <nlohmann/json.hpp>
@@ -15,6 +16,7 @@
 #include <cstdint>
 #include <iosfwd>
 #include <map>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -65,17 +67,27 @@ private:
 
     void handle_request(const Json& id, std::string_view method, const Json& params,
                         std::vector<Json>& out);
-    void handle_notification(std::string_view method, const Json& params);
+    void handle_notification(std::string_view method, const Json& params, std::vector<Json>& out);
 
     [[nodiscard]] Json initialize(const Json& params);
-    void did_open(const Json& params);
-    void did_change(const Json& params);
-    void did_close(const Json& params);
+    // 開いた・変えた・閉じたファイルの URI を返す（params が壊れていれば空）。
+    [[nodiscard]] std::string did_open(const Json& params);
+    [[nodiscard]] std::string did_change(const Json& params);
+    [[nodiscard]] std::string did_close(const Json& params);
+
+    // uri のファイルを含むプログラムを解析し、診断の通知（publishDiagnostics）を out に足す。
+    // closed なら、そのファイルを閉じた後の解析（単独のファイルなら診断を消すだけ）。
+    void analyze(const std::string& uri, bool closed, std::vector<Json>& out);
 
     State state_ = State::Uninitialized;
     bool shutdown_requested_ = false;
     PositionEncoding encoding_ = PositionEncoding::Utf16;
     std::map<std::string, Document, std::less<>> documents_;
+    Analyzer analyzer_;
+    // 解析の単位（AnalysisResult::key）→ 最後の解析の結果
+    std::map<std::string, Snapshot> snapshots_;
+    // 解析の単位 → 診断を送った URI（次の解析で診断がなくなったら、空の診断を送って消す）
+    std::map<std::string, std::set<std::string>> published_;
 };
 
 // in からメッセージを読み、Server で処理して out に書く。exit を受け取るか入力が終わるまで続け、

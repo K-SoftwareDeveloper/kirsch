@@ -2,15 +2,19 @@
 
 #include "lsp/json_rpc.hpp"
 #include "lsp/position.hpp"
+#include "lsp/uri.hpp"
 
 #include <kirsch/version.hpp>
 
 #include <nlohmann/json.hpp>
 
 #include <cstdint>
+#include <filesystem>
 #include <istream>
+#include <map>
 #include <optional>
 #include <ostream>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -79,6 +83,14 @@ Json error_response(const Json& id, ErrorCode code, std::string_view text) {
     return Json::object({{"jsonrpc", "2.0"}, {"id", id}, {"error", std::move(error)}});
 }
 
+Json publish_diagnostics(const std::string& uri, Json diagnostics) {
+    return Json::object({
+        {"jsonrpc", "2.0"},
+        {"method", "textDocument/publishDiagnostics"},
+        {"params", Json::object({{"uri", uri}, {"diagnostics", std::move(diagnostics)}})},
+    });
+}
+
 // id として正しい値（数か文字列）か。
 bool is_valid_id(const Json& id) {
     return id.is_number_integer() || id.is_string();
@@ -111,7 +123,7 @@ std::vector<Json> Server::handle(const Json& message) {
     const Json* params_ptr = member(message, "params");
     const Json params = params_ptr != nullptr ? *params_ptr : Json::object();
     if (id == nullptr) {
-        handle_notification(*method, params);
+        handle_notification(*method, params, out);
     } else if (!is_valid_id(*id)) {
         out.push_back(
             error_response(nullptr, ErrorCode::InvalidRequest, "id が数でも文字列でもない"));
@@ -152,7 +164,8 @@ void Server::handle_request(const Json& id, std::string_view method, const Json&
                                  "対応していない要求: " + std::string{method}));
 }
 
-void Server::handle_notification(std::string_view method, const Json& params) {
+void Server::handle_notification(std::string_view method, const Json& params,
+                                 std::vector<Json>& out) {
     if (method == "exit") {
         state_ = State::Exited;
         return;
@@ -162,11 +175,17 @@ void Server::handle_notification(std::string_view method, const Json& params) {
         return;
     }
     if (method == "textDocument/didOpen") {
-        did_open(params);
+        if (const std::string uri = did_open(params); !uri.empty()) {
+            analyze(uri, false, out);
+        }
     } else if (method == "textDocument/didChange") {
-        did_change(params);
+        if (const std::string uri = did_change(params); !uri.empty()) {
+            analyze(uri, false, out);
+        }
     } else if (method == "textDocument/didClose") {
-        did_close(params);
+        if (const std::string uri = did_close(params); !uri.empty()) {
+            analyze(uri, true, out);
+        }
     }
     // initialized、$/cancelRequest、didSave などは今のところすることがない
 }
@@ -200,36 +219,37 @@ Json Server::initialize(const Json& params) {
     return Json::object({{"capabilities", capabilities}, {"serverInfo", server_info}});
 }
 
-void Server::did_open(const Json& params) {
+std::string Server::did_open(const Json& params) {
     const Json* doc = member(params, "textDocument");
     if (doc == nullptr) {
-        return;
+        return {};
     }
     const auto uri = string_member(*doc, "uri");
     const auto text = string_member(*doc, "text");
     if (!uri || !text) {
-        return;
+        return {};
     }
     documents_.insert_or_assign(std::string{*uri},
                                 Document{
                                     .text = std::string{*text},
                                     .version = integer_member(*doc, "version").value_or(0),
                                 });
+    return std::string{*uri};
 }
 
-void Server::did_change(const Json& params) {
+std::string Server::did_change(const Json& params) {
     const Json* doc = member(params, "textDocument");
     const Json* changes = member(params, "contentChanges");
     if (doc == nullptr || changes == nullptr || !changes->is_array()) {
-        return;
+        return {};
     }
     const auto uri = string_member(*doc, "uri");
     if (!uri) {
-        return;
+        return {};
     }
     const auto it = documents_.find(*uri);
     if (it == documents_.end()) {
-        return;
+        return {};
     }
     Document& document = it->second;
     for (const Json& change : *changes) {
@@ -259,18 +279,63 @@ void Server::did_change(const Json& params) {
     if (const auto version = integer_member(*doc, "version")) {
         document.version = *version;
     }
+    return std::string{*uri};
 }
 
-void Server::did_close(const Json& params) {
+std::string Server::did_close(const Json& params) {
     const Json* doc = member(params, "textDocument");
     if (doc == nullptr) {
+        return {};
+    }
+    const auto uri = string_member(*doc, "uri");
+    if (!uri) {
+        return {};
+    }
+    const auto it = documents_.find(*uri);
+    if (it == documents_.end()) {
+        return {};
+    }
+    documents_.erase(it);
+    return std::string{*uri};
+}
+
+void Server::analyze(const std::string& uri, bool closed, std::vector<Json>& out) {
+    const auto path = uri_to_path(uri);
+    if (!path) {
+        // file でない URI（保存していない新しいファイルなど）は解析しない
         return;
     }
-    if (const auto uri = string_member(*doc, "uri")) {
-        if (const auto it = documents_.find(*uri); it != documents_.end()) {
-            documents_.erase(it);
+    std::map<std::filesystem::path, std::string> open;
+    for (const auto& [doc_uri, doc] : documents_) {
+        if (const auto doc_path = uri_to_path(doc_uri)) {
+            open.emplace(*doc_path, doc.text);
         }
     }
+    AnalysisResult result = analyzer_.analyze(*path, open, encoding_);
+    std::set<std::string>& sent = published_[result.key];
+
+    if (closed && result.key == std::filesystem::path{*path}.lexically_normal().string()) {
+        // 単独のファイルを閉じた: 診断を消し、結果も捨てる
+        for (const std::string& old : sent) {
+            out.push_back(publish_diagnostics(old, Json::array()));
+        }
+        published_.erase(result.key);
+        snapshots_.erase(result.key);
+        return;
+    }
+
+    std::set<std::string> now;
+    for (auto& [file_uri, items] : result.diagnostics) {
+        now.insert(file_uri);
+        out.push_back(publish_diagnostics(file_uri, std::move(items)));
+    }
+    for (const std::string& old : sent) {
+        if (!now.contains(old)) {
+            out.push_back(publish_diagnostics(old, Json::array()));
+        }
+    }
+    sent = std::move(now);
+    snapshots_.insert_or_assign(result.key, std::move(result.snapshot));
 }
 
 int run(std::istream& in, std::ostream& out) {
