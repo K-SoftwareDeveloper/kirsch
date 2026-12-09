@@ -1393,3 +1393,26 @@ TEST_CASE("値を持たないケースだけの enum", "[sema][enum]") {
           Codes{Code::InvalidAssignmentTarget});
     CHECK(codes(color + in_main("enum_value(Color.Red);")) == Codes{Code::UndefinedName});
 }
+
+TEST_CASE("値を持つケースのある enum", "[sema][enum]") {
+    const std::string shape = "enum Shape { Circle(f64 r), Rect(f64, f64), Empty } ";
+    auto a = analyze_ok(shape + in_main("Shape s = Shape.Circle(1.0); auto t = Shape.Rect(1, 2);"));
+    CHECK(a->init_type(1, 1).name() == "Shape");
+    CHECK(codes(shape + in_main("Shape s = Shape.Circle(1);")) == Codes{});
+    // 値の数と型
+    CHECK(codes(shape + in_main("Shape s = Shape.Circle;")) == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes(shape + in_main("Shape s = Shape.Rect(1.0);")) ==
+          Codes{Code::ArgumentCountMismatch});
+    CHECK(codes(shape + in_main("Shape s = Shape.Empty();")) == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes(shape + in_main("Shape s = Shape.Circle(true);")) == Codes{Code::TypeMismatch});
+    CHECK(codes(shape + in_main("Shape s = Shape.Circle(r: 1.0);")) ==
+          Codes{Code::InvalidNamedArgument});
+    // 値を持つケースのある enum は == で比べられず、辞書のキーにもできない
+    CHECK(codes(shape + in_main("bool b = Shape.Empty == Shape.Empty;")) ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    CHECK(codes(shape + in_main("Set<Shape> s = [];")) == Codes{Code::InvalidKeyType});
+    CHECK(codes("enum E { A(void) }") == Codes{Code::InvalidVoidType});
+    // 自分自身を含むケースは箱に入れる。struct は enum を通してなら自分自身を含んでよい
+    auto r = analyze_ok("enum E { Leaf, Two(E, int), Wrap(S) } struct S { E e; E? e2; }");
+    (void)r;
+}

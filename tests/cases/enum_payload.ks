@@ -1,0 +1,62 @@
+// 値を持つケースのある enum: 値を作る、フィールド・リスト・引数・戻り値に使う、
+// 自分自身を値として含むケース（箱に入れて持つ）
+enum Shape {
+    Circle(f64 radius),
+    Rect(f64 w, f64 h),
+    Empty,
+}
+
+// 自分自身を含むケース
+enum Expr {
+    Num(int),
+    Add(Expr lhs, Expr rhs),
+    Neg(Expr),
+    Opt(Expr? inner),
+}
+
+// struct を通して自分自身を含む
+struct Pair {
+    Tree left;
+    Tree right;
+}
+
+enum Tree {
+    Leaf(int value),
+    Node(Pair children),
+}
+
+struct Scene {
+    Shape main = Shape.Empty;
+    List<Shape> extra;
+}
+
+Shape square(f64 side) {
+    return Shape.Rect(side, side);
+}
+
+Expr add_all(List<int> values) {
+    Expr e = Expr.Num(0);
+    for (auto v in values) {
+        e = Expr.Add(e, Expr.Num(v));
+    }
+    return e;
+}
+
+void main() {
+    Shape s = Shape.Circle(1.5);
+    s = square(2.0);
+    Scene scene = Scene{extra: [s, Shape.Empty, Shape.Circle(0.5)]};
+    scene.main = Shape.Rect(1.0, 2.0);
+    scene.extra.push(scene.main);
+    println(scene.extra.len); // expect: 4
+
+    Expr e = add_all([1, 2, 3]);
+    Expr n = Expr.Neg(Expr.Opt(null));
+    Expr o = Expr.Opt(e);
+    List<Expr> exprs = [e, n, o];
+    println(exprs.len); // expect: 3
+
+    Tree t = Tree.Node(Pair{Tree.Leaf(1), Tree.Node(Pair{Tree.Leaf(2), Tree.Leaf(3)})});
+    Tree u = t;
+    println("ok"); // expect: ok
+}

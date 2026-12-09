@@ -842,11 +842,6 @@ private:
                 c->fields_.push_back(type);
             }
             c->boxed_.assign(c->fields_.size(), false);
-            if (!c->fields_.empty()) {
-                report(Diagnostic::error(Code::UnsupportedFeature,
-                                         "値を持つ enum のケースにはまだ対応していない")
-                           .primary(c->decl().span));
-            }
         }
     }
 

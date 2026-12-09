@@ -806,19 +806,53 @@ private:
     }
 
     // 値を持たないケースだけの enum は enum class にする（`==` と辞書のキーにそのまま使える）。
+    // 値を持つケースのある enum は、ケースごとの struct の std::variant を持つ struct にする。
     void enum_definition(const kir::Enum& en) {
         line_directive(en.span());
-        if (!en.is_simple()) {
-            bug("値を持つケースのある enum はまだ生成できない");
+        if (en.is_simple()) {
+            line(std::format("enum class {} : std::uint32_t {{", record_name(en.type())));
+            ++indent_;
+            for (const kir::EnumCase& c : en.cases()) {
+                line(std::format("{},", case_name(c.name)));
+            }
+            --indent_;
+            line("};");
+            return;
         }
-        line(std::format("enum class {} : std::uint32_t {{", record_name(en.type())));
+        line(std::format("struct {} {{", record_name(en.type())));
         ++indent_;
+        std::vector<std::string> alternatives;
         for (const kir::EnumCase& c : en.cases()) {
-            line(std::format("{},", case_name(c.name)));
+            if (c.fields.empty()) {
+                line(std::format("struct {} {{}};", case_name(c.name)));
+            } else {
+                line(std::format("struct {} {{", case_name(c.name)));
+                ++indent_;
+                std::size_t i = 0;
+                for (const kir::EnumField& field : c.fields) {
+                    line(std::format("{} {};", enum_field_type(field), enum_field_name(i)));
+                    ++i;
+                }
+                --indent_;
+                line("};");
+            }
+            alternatives.push_back(case_name(c.name));
         }
+        line(std::format("std::variant<{}> value;", join(alternatives)));
         --indent_;
         line("};");
     }
+
+    // ケースが持つ値の C++ の型。箱に入れる値は Box<T>。
+    static std::string enum_field_type(const kir::EnumField& field) {
+        if (field.boxed) {
+            return std::format("{}Box<{}>", kRuntime, cpp_type(field.type));
+        }
+        return cpp_type(field.type);
+    }
+
+    // ケースが持つ i 番目の値の C++ の名前。
+    static std::string enum_field_name(std::size_t i) { return std::format("f{}", i); }
 
     // 型 type の enum。
     const kir::Enum& enum_of(Type type) const {
@@ -833,10 +867,23 @@ private:
     std::string enum_case(const kir::EnumCaseExpr& e) {
         const kir::Enum& en = enum_of(e.type());
         const kir::EnumCase& c = en.cases().subspan(e.case_index(), 1).front();
+        const std::string type = record_name(e.type());
         if (en.is_simple()) {
-            return std::format("{}::{}", record_name(e.type()), case_name(c.name));
+            return std::format("{}::{}", type, case_name(c.name));
         }
-        bug("値を持つケースのある enum はまだ生成できない");
+        // 波括弧の初期化子は左から順に評価される
+        std::vector<std::string> values;
+        std::size_t i = 0;
+        for (const kir::Expr* arg : e.args()) {
+            const kir::EnumField& field = c.fields.subspan(i, 1).front();
+            std::string value = expr(*arg);
+            if (field.boxed) {
+                value = std::format("{}{{{}}}", enum_field_type(field), value);
+            }
+            values.push_back(std::move(value));
+            ++i;
+        }
+        return std::format("{0}{{{0}::{1}{{{2}}}}}", type, case_name(c.name), join(values));
     }
 
     // interface は、純粋仮想関数だけを持つ抽象 class にする。

@@ -179,6 +179,29 @@ void main() { println(add(1, 2)); }
     CHECK(contains(cpp, "int main() {\n    ks::f_main();\n    return 0;\n}"));
 }
 
+TEST_CASE("codegen: enums", "[codegen][enum]") {
+    const std::string cpp = generate_plain(R"(
+enum Color { Red, Green }
+enum Expr { Num(int), Add(Expr l, Expr r), Zero }
+void main() { Color c = Color.Green; Expr e = Expr.Add(Expr.Num(1), Expr.Zero); }
+)");
+    // 値を持たないケースだけの enum は enum class
+    CHECK(contains(cpp, "enum class t_Color : std::uint32_t;\n"));
+    CHECK(contains(cpp, "enum class t_Color : std::uint32_t {\n    c_Red,\n    c_Green,\n};"));
+    CHECK(contains(cpp, "t_Color::c_Green"));
+    // 値を持つケースのある enum は、ケースごとの struct の variant
+    CHECK(contains(cpp, "struct t_Expr {\n    struct c_Num {\n        std::int32_t f0;\n    };\n"));
+    // 自分自身を含む値は箱に入れる
+    CHECK(contains(
+        cpp, "        ::kirsch::rt::Box<t_Expr> f0;\n        ::kirsch::rt::Box<t_Expr> f1;\n"));
+    CHECK(
+        contains(cpp, "    struct c_Zero {};\n    std::variant<c_Num, c_Add, c_Zero> value;\n};"));
+    CHECK(contains(
+        cpp,
+        "t_Expr{t_Expr::c_Add{::kirsch::rt::Box<t_Expr>{t_Expr{t_Expr::c_Num{std::int32_t{1}}}}, "
+        "::kirsch::rt::Box<t_Expr>{t_Expr{t_Expr::c_Zero{}}}}}"));
+}
+
 TEST_CASE("codegen: i32 main returns the exit code", "[codegen]") {
     const std::string cpp = generate_plain("int main() { return 3; }");
     CHECK(contains(cpp, "int main() {\n    return ks::f_main();\n}"));
