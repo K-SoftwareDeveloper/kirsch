@@ -735,6 +735,9 @@ public:
                 declare_enum(*en);
             }
         }
+        for (const auto& st : result_.structs_) {
+            resolve_constraints(st->decl().type_params(), st->type_params());
+        }
         for (const ast::Decl* decl : file.decls) {
             if (const auto* fn = ast::dyn_cast<ast::FunctionDecl>(decl)) {
                 declare_function(*fn);
@@ -821,6 +824,8 @@ private:
     std::unordered_map<const Function*, std::vector<const Function*>> overloads_;
     // 今の宣言の中で使える型引数（struct の型引数、メソッド自身の型引数の順）。
     std::vector<Type> type_params_in_scope_;
+    // 型引数の TypeNode（制約を後から書き込むため、書き換えられるものを持っておく）。
+    std::unordered_map<const TypeNode*, TypeNode*> param_nodes_;
 
     void report(Diagnostic diagnostic) { diagnostics_.report(std::move(diagnostic)); }
 
@@ -1035,13 +1040,51 @@ private:
     }
 
     // 型引数 param に arg を与えてよいか（void でなく、制約を満たす）。だめなら報告して false。
-    bool check_type_arg(Type arg, [[maybe_unused]] Type param, Span at) {
+    bool check_type_arg(Type arg, Type param, Span at) {
         if (arg.is_void()) {
             report(
                 Diagnostic::error(Code::InvalidVoidType, "型引数に `void` は使えない").primary(at));
             return false;
         }
+        const TypeNode& node = *param.node();
+        const auto unsatisfied = [&](std::string_view constraint, std::string_view why) {
+            report(Diagnostic::error(Code::UnsatisfiedConstraint,
+                                     std::format("{} は型引数 `{}` の制約 `{}` を満たさない",
+                                                 quoted(arg), param.name(), constraint))
+                       .primary(at, std::format("型引数 `{}` の値は {}", param.name(), quoted(arg)))
+                       .note(std::string{why}));
+            return false;
+        };
+        if (node.comparable && !is_comparable(arg)) {
+            return unsatisfied("Comparable",
+                               "`Comparable` を満たすのは数値・`char`・`string` と、`operator<` と "
+                               "`operator==` を定義した struct");
+        }
+        if (node.equatable && !is_equatable(arg)) {
+            return unsatisfied("Equatable",
+                               "`Equatable` を満たすのは数値・`bool`・`char`・`string`、値を"
+                               "持たないケースだけの enum と、`operator==` を定義した struct");
+        }
+        for (const Struct* iface : node.constraints) {
+            if (!satisfies_interface(arg, *iface)) {
+                return unsatisfied(iface->name(),
+                                   std::format("interface `{}` を実装した class / struct の型か、"
+                                               "`{}` 自身の型でなければならない",
+                                               iface->name(), iface->name()));
+            }
+        }
         return true;
+    }
+
+    // type が interface iface を実装しているか（iface 自身の型か、制約に iface を持つ型引数を
+    // 含む）。
+    static bool satisfies_interface(Type type, const Struct& iface) {
+        if (type.is_param()) {
+            return std::ranges::find(type.node()->constraints, &iface) !=
+                   type.node()->constraints.end();
+        }
+        const Struct* st = type.as_struct();
+        return st != nullptr && (st == &iface || st->implements(iface));
     }
 
     Type resolve_generic_type(const ast::GenericTypeExpr& type) {
@@ -1486,19 +1529,48 @@ private:
             auto node = std::make_unique<TypeNode>();
             node->name = std::string{decl.name.name};
             node->param_index = static_cast<std::uint32_t>(params.size());
-            params.emplace_back(TypeKind::Param,
-                                result_.list_nodes_.emplace_back(std::move(node)).get());
+            TypeNode* p = result_.list_nodes_.emplace_back(std::move(node)).get();
+            param_nodes_.emplace(p, p);
+            params.emplace_back(TypeKind::Param, p);
         }
         return params;
     }
 
-    // 型引数の制約（`T: Comparable`）を決める。
+    // 型引数の制約（`T: Comparable`）を決める。組み込みの制約 `Equatable` / `Comparable` か、
+    // interface を書ける。
     void resolve_constraints(std::span<const ast::TypeParam> decls, std::span<const Type> params) {
         for (std::size_t i = 0; i < decls.size() && i < params.size(); ++i) {
-            if (!nth(decls, i).constraints.empty()) {
-                report(Diagnostic::error(Code::UnsupportedFeature,
-                                         "型引数の制約にはまだ対応していない")
-                           .primary(nth(decls, i).constraints.front().span));
+            TypeNode& node = *param_nodes_.at(nth(params, i).node());
+            for (const ast::Identifier& name : nth(decls, i).constraints) {
+                const Entry* entry = lookup(name.name);
+                const auto* const* st =
+                    entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
+                if (st != nullptr && (*st)->is_interface()) {
+                    if (std::ranges::find(node.constraints, *st) != node.constraints.end()) {
+                        report(
+                            Diagnostic::error(Code::InvalidGeneric,
+                                              std::format("制約 `{}` を 2 回書いている", name.name))
+                                .primary(name.span));
+                        continue;
+                    }
+                    node.constraints.push_back(*st);
+                } else if (st == nullptr && name.name == "Equatable") {
+                    node.equatable = true;
+                } else if (st == nullptr && name.name == "Comparable") {
+                    node.equatable = true;
+                    node.comparable = true;
+                } else {
+                    report(Diagnostic::error(
+                               Code::InvalidGeneric,
+                               st != nullptr
+                                   ? std::format("`{}` は interface ではないので制約にできない",
+                                                 name.name)
+                                   : std::format("制約 `{}` が見つからない", name.name))
+                               .primary(name.span)
+                               .note("制約にできるのは interface と、組み込みの `Equatable`"
+                                     "（`==` で比べられる）・`Comparable`（`<` などでも比べ"
+                                     "られる）"));
+                }
             }
         }
     }
@@ -3660,10 +3732,29 @@ private:
         return TypeKind::Error;
     }
 
-    // == で比べられる型（List の contains に使う）。
+    // == で比べられる型（List の contains、制約 `Equatable`）。
     static bool is_equatable(Type type) {
+        if (type.is_param()) {
+            return type.node()->equatable;
+        }
+        if (type.is_struct()) {
+            return binary_operator(type, ast::BinaryOp::Eq) != nullptr;
+        }
         return type.is_numeric() || type.is_bool() || type.is_char() || type.is_string() ||
                is_simple_enum(type);
+    }
+
+    // < などで比べられる型（制約 `Comparable`）。struct は `operator<` と `operator==` を
+    // 定義していること。
+    static bool is_comparable(Type type) {
+        if (type.is_param()) {
+            return type.node()->comparable;
+        }
+        if (type.is_struct()) {
+            return binary_operator(type, ast::BinaryOp::Lt) != nullptr &&
+                   binary_operator(type, ast::BinaryOp::Eq) != nullptr;
+        }
+        return type.is_numeric() || type.is_char() || type.is_string();
     }
 
     std::optional<ResolvedMember> resolve_member(const ast::MemberExpr& expr) {
@@ -3728,6 +3819,9 @@ private:
             }
             object = object.element();
         }
+        if (object.is_param()) {
+            return resolve_param_member(expr, object);
+        }
         const Struct* st = object.as_struct();
         if (const std::optional<BuiltinMember> builtin = find_builtin_member(object, name.name)) {
             result_.builtin_members_.insert_or_assign(&expr, *builtin);
@@ -3766,6 +3860,46 @@ private:
         result_.members_.insert_or_assign(&expr, *member);
         return ResolvedMember{
             .member = *member,
+            .via_type = false,
+            .builtin = std::nullopt,
+            .object = TypeKind::Error,
+            .receiver = object,
+        };
+    }
+
+    // 型引数の値のメンバ。制約の interface のメソッドだけを使える（静的に呼ぶ）。
+    std::optional<ResolvedMember> resolve_param_member(const ast::MemberExpr& expr, Type object) {
+        const ast::Identifier& name = expr.member();
+        std::optional<Member> found;
+        const Struct* found_in = nullptr;
+        for (const Struct* iface : object.node()->constraints) {
+            const std::optional<Member> member = iface->find_member(name.name);
+            if (!member) {
+                continue;
+            }
+            if (found) {
+                report(Diagnostic::error(Code::AmbiguousCall,
+                                         std::format("メソッド `{}` は制約の interface `{}` と "
+                                                     "`{}` の両方にある",
+                                                     name.name, found_in->name(), iface->name()))
+                           .primary(name.span));
+                return std::nullopt;
+            }
+            found = member;
+            found_in = iface;
+        }
+        if (!found) {
+            auto d = Diagnostic::error(
+                Code::NoSuchMember,
+                std::format("型引数 {} の値にはメンバ `{}` がない", quoted(object), name.name));
+            d.primary(name.span).note(
+                "型引数の値のメソッドは、制約に書いた interface のものだけを呼べる");
+            report(std::move(d));
+            return std::nullopt;
+        }
+        result_.members_.insert_or_assign(&expr, *found);
+        return ResolvedMember{
+            .member = *found,
             .via_type = false,
             .builtin = std::nullopt,
             .object = TypeKind::Error,
@@ -4531,8 +4665,9 @@ private:
     }
 
     // instance_subst() で用意した置き換えから、作った値の型を求める。型引数の値が決まって
-    // いなければ報告して TypeKind::Error。
-    Type finish_instance(const Struct& st, const Subst& s, Span at) {
+    // いなければ報告して TypeKind::Error。置かれた場所の型が誤っていた（報告済み）なら
+    // quiet にして、重ねて報告しない。
+    Type finish_instance(const Struct& st, const Subst& s, Span at, bool quiet = false) {
         if (!st.is_generic()) {
             return st.type();
         }
@@ -4540,6 +4675,9 @@ private:
         for (const Type param : st.type_params()) {
             const std::optional<Type>* v = s.find(param);
             if (v == nullptr || !*v) {
+                if (quiet) {
+                    return TypeKind::Error;
+                }
                 report(Diagnostic::error(Code::CannotInferType,
                                          std::format("`{}` の型引数 `{}` を決められない", st.name(),
                                                      param.name()))
@@ -4601,7 +4739,7 @@ private:
         if (!targets) {
             return record(&expr, TypeKind::Error);
         }
-        const Type type = finish_instance(st, *subst, expr.span());
+        const Type type = finish_instance(st, *subst, expr.span(), hint && hint->is_error());
         result_.literal_fields_.insert_or_assign(&expr, std::move(*targets));
         return record(&expr, type);
     }
@@ -4619,7 +4757,7 @@ private:
         if (!c) {
             return record(&expr, TypeKind::Error);
         }
-        const Type type = finish_instance(cls, *subst, callee.span());
+        const Type type = finish_instance(cls, *subst, callee.span(), hint && hint->is_error());
         result_.constructions_.insert_or_assign(&expr, std::move(*c));
         return record(&expr, type);
     }
@@ -5388,6 +5526,10 @@ private:
                 }
                 const bool equality = op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
                 const auto usable = [&](Type t) {
+                    if (t.is_param()) {
+                        // 型引数は制約 `Equatable` / `Comparable` があれば比べられる
+                        return equality ? t.node()->equatable : t.node()->comparable;
+                    }
                     return t.is_numeric() || t.is_char() || t.kind() == TypeKind::String ||
                            (equality && (t.is_bool() || is_simple_enum(t)));
                 };

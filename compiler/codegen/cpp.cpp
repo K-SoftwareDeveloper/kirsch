@@ -178,6 +178,27 @@ std::string_view runtime_function(BinaryOp op) {
 
 // operand_type の値どうしの演算 op が panic しうる（オーバーフロー、0 での割り算、シフト量の
 // 範囲外）なら true。浮動小数の演算は IEEE 754 に従い、panic しない。
+// 型引数の値を比べるランタイムの関数の名前。
+std::string_view generic_comparison(BinaryOp op) {
+    switch (op) {
+        case BinaryOp::Eq:
+            return "eq";
+        case BinaryOp::Ne:
+            return "ne";
+        case BinaryOp::Lt:
+            return "lt";
+        case BinaryOp::Le:
+            return "le";
+        case BinaryOp::Gt:
+            return "gt";
+        case BinaryOp::Ge:
+            return "ge";
+        default:
+            break;
+    }
+    bug("比較でない演算子");
+}
+
 bool may_panic(BinaryOp op, Type operand_type) {
     if (operand_type.is_float() || operand_type.kind() == TypeKind::String) {
         return false;
@@ -1593,6 +1614,10 @@ private:
     // operand_type は左辺の型（浮動小数なら、算術も C++ の演算子のまま書く）。
     static std::string apply(BinaryOp op, Type operand_type, std::string_view lhs,
                              std::string_view rhs, bool parenthesize = true) {
+        if (operand_type.is_param() && kir::is_comparison(op)) {
+            // 型引数の値の比較（runtime/include/kirsch/generic.hpp）
+            return std::format("{}{}({}, {})", kRuntime, generic_comparison(op), lhs, rhs);
+        }
         if (kir::is_comparison(op) || kir::is_logical(op) || operand_type.is_float() ||
             operand_type.kind() == TypeKind::String) {
             if (!parenthesize) {
@@ -1707,6 +1732,10 @@ private:
 
     // メンバを参照するときの、メンバの名前の前に置く部分（`obj.` / `obj->` / `this->`）。
     std::string member_prefix(const kir::Expr& e) {
+        if (e.type().is_param()) {
+            // 型引数の値は class（Rc）か値型かわからない
+            return std::format("{}deref({}).", kRuntime, expr(e));
+        }
         if (!e.type().is_class()) {
             return object(e) + ".";
         }
@@ -1769,9 +1798,14 @@ private:
         }
         // 呼ぶ値、引数の順に評価する。呼ぶ値が変数なら、参照で受けて書き換えられるようにする
         const auto [prelude, names] = sequenced_args(method, args, e.order());
-        return std::format("[&] {{ auto&& self = {}; {}return self{}{}({}); }}()",
-                           expr(*e.object()), prelude, e.object()->type().is_class() ? "->" : ".",
-                           name, names);
+        std::string self = "self.";
+        if (e.object()->type().is_param()) {
+            self = std::format("{}deref(self).", kRuntime);
+        } else if (e.object()->type().is_class()) {
+            self = "self->";
+        }
+        return std::format("[&] {{ auto&& self = {}; {}return {}{}({}); }}()", expr(*e.object()),
+                           prelude, self, name, names);
     }
 
     // 文字列補間。書式指定のある値は std::format で文字列にしてから渡す。値どうしの評価の順番が
