@@ -8,6 +8,7 @@
 // ランタイムは例外を使わない（-fno-exceptions でコンパイルできる）。
 #pragma once
 
+#include "kirsch/box.hpp"     // IWYU pragma: export
 #include "kirsch/convert.hpp" // IWYU pragma: export
 #include "kirsch/defer.hpp"   // IWYU pragma: export
 #include "kirsch/format.hpp"  // IWYU pragma: export
@@ -20,3 +21,4 @@
 #include "kirsch/string.hpp"  // IWYU pragma: export
 
 #include <optional> // IWYU pragma: export
+#include <variant>  // IWYU pragma: export
