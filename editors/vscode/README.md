@@ -1,0 +1,43 @@
+# kirsch for VS Code
+
+[kirsch](https://github.com/K-SoftwareDeveloper/kirsch) 言語を VS Code で書くための拡張です。
+
+- `.ks` ファイルに色を付けます
+- 書き間違いに波線を出します（保存しなくても、打つたびに調べます）
+- 「ドキュメントのフォーマット」で `kirsch fmt` と同じ形に整えます
+- 名前にマウスを乗せると、型や宣言の形を見せます
+
+## 使う前に
+
+この拡張は `kirsch lsp` を起動して動きます。先に kirsch をインストールして、
+ターミナルで `kirsch --version` が動くことを確かめてください。
+
+`kirsch` が `PATH` にないときは、設定の **kirsch.path** にコマンドの場所を書きます。
+
+```json
+{
+  "kirsch.path": "/home/you/.local/bin/kirsch"
+}
+```
+
+## 設定
+
+| 設定 | 意味 |
+|---|---|
+| `kirsch.path` | `kirsch` コマンドの場所。空なら `PATH` から探す |
+| `kirsch.trace.server` | `kirsch lsp` とのやりとりを出力パネルに記録する（`off` / `messages` / `verbose`） |
+
+## コマンド
+
+- **kirsch: 言語サーバーを再起動する** — 動きがおかしいときや、kirsch を入れ直したときに使います。
+
+## ビルドのしかた
+
+Node.js と npm が要ります。
+
+```sh
+cd editors/vscode
+npm ci
+npm run package   # kirsch.vsix ができる
+code --install-extension kirsch.vsix
+```

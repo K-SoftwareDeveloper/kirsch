@@ -94,3 +94,20 @@ jobs:
             ${{ env.VCPKG_ROOT }}/buildtrees/*/*.log
             build/${{ matrix.preset }}/vcpkg-manifest-install.log
           if-no-files-found: ignore
+
+  # VS Code 拡張（editors/vscode）の型検査と .vsix の作成（docs/tech-stack.md §5.2）
+  vscode-extension:
+    name: vscode-extension
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: editors/vscode
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - run: npm ci
+      - run: npm run package

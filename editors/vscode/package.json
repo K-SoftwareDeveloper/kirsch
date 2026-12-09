@@ -1,0 +1,88 @@
+{
+  "name": "kirsch",
+  "displayName": "kirsch",
+  "description": "kirsch 言語のサポート（色付け・診断・整形・ホバー）",
+  "version": "0.1.0",
+  "publisher": "kirsch-lang",
+  "license": "(MIT OR Apache-2.0)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/K-SoftwareDeveloper/kirsch.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "languages": [
+      {
+        "id": "kirsch",
+        "aliases": [
+          "kirsch",
+          "Kirsch"
+        ],
+        "extensions": [
+          ".ks"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "kirsch",
+        "scopeName": "source.kirsch",
+        "path": "./syntaxes/kirsch.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "kirsch",
+      "properties": {
+        "kirsch.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "`kirsch` コマンドの場所。空なら `PATH` から探す。"
+        },
+        "kirsch.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "kirsch lsp とのやりとりを出力パネルに記録する（不具合を調べるとき用）。"
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "kirsch.restartServer",
+        "title": "kirsch: 言語サーバーを再起動する"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node20 --minify",
+    "watch": "npm run build -- --sourcemap --watch",
+    "check": "tsc --noEmit",
+    "vscode:prepublish": "npm run check && npm run build",
+    "package": "cp ../../LICENSE-MIT ../../LICENSE-APACHE . && vsce package --skip-license --out kirsch.vsix"
+  },
+  "dependencies": {
+    "vscode-languageclient": "11.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "3.9.2",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}
