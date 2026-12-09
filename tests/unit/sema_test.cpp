@@ -1296,3 +1296,39 @@ TEST_CASE("super(...)", "[sema][class][inheritance]") {
     CHECK(codes("class B { public int x = 0; } class D : B { public int y = 0; }\n"
                 "void main() { D d = D(y: 1); }") == Codes{});
 }
+
+TEST_CASE("interface", "[sema][interface]") {
+    const std::string shape = "interface Shape { int area() const; }\n";
+    // class / struct は interface を実装でき、その値は interface の値として使える
+    CHECK(codes(shape + "class C : Shape { public int area() const => 1; }\n"
+                        "struct P : Shape { int area() const => 2; }\n"
+                        "int f(Shape s) => s.area();\n"
+                        "void main() { Shape a = C(); Shape? b = P{}; List<Shape> xs = [C(), P{}]; "
+                        "int n = f(P{}) + f(C()); }") == Codes{});
+    // 基底 class のメソッドで実装してもよい
+    CHECK(codes(shape + "class B { public int area() const => 1; } class D : B, Shape {}\n"
+                        "void main() { Shape s = D(); }") == Codes{});
+    // 実装していない・シグネチャが違う・public でない
+    CHECK(codes(shape + "class C : Shape {} void main() {}") ==
+          Codes{Code::MissingInterfaceMethod});
+    CHECK(codes(shape + "class C : Shape { public int area() => 1; } void main() {}") ==
+          Codes{Code::MissingInterfaceMethod});
+    CHECK(codes(shape + "class C : Shape { public string area() const => \"\"; } void main() {}") ==
+          Codes{Code::MissingInterfaceMethod});
+    CHECK(codes(shape + "class C : Shape { private int area() const => 1; } void main() {}") ==
+          Codes{Code::MissingInterfaceMethod});
+    // interface に書けるのはメソッドの宣言だけ
+    CHECK(codes("interface I { int x; } void main() {}") == Codes{Code::InvalidInterface});
+    CHECK(codes("interface I { int f() => 1; } void main() {}") == Codes{Code::InvalidInterface});
+    CHECK(codes("interface I { static int f(); } void main() {}") == Codes{Code::InvalidInterface});
+    CHECK(codes(shape + "interface J : Shape {} void main() {}") == Codes{Code::InvalidInterface});
+    // interface のオブジェクトは作れない。実装していない型の値は使えない
+    CHECK(codes(shape + "void main() { Shape s = Shape(); }") == Codes{Code::InvalidInterface});
+    CHECK(codes(shape + "class C {} void main() { Shape s = C(); }") == Codes{Code::TypeMismatch});
+    CHECK(
+        codes(shape + "class C : Shape, Shape { public int area() const => 1; } void main() {}") ==
+        Codes{Code::InvalidInheritance});
+    // interface の値から struct / class の値には戻せない
+    CHECK(codes(shape + "class C : Shape { public int area() const => 1; }\n"
+                        "void main() { Shape s = C(); C c = s; }") == Codes{Code::TypeMismatch});
+}

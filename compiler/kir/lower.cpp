@@ -87,9 +87,15 @@ public:
             declare_struct(*st);
         }
         for (const auto& st : analysis_.structs()) {
+            Struct& kst = *structs_.at(st.get());
             if (st->base() != nullptr) {
-                structs_.at(st.get())->set_base(structs_.at(st->base()));
+                kst.set_base(structs_.at(st->base()));
             }
+            std::vector<const Struct*> interfaces;
+            for (const sema::Struct* iface : st->interfaces()) {
+                interfaces.push_back(structs_.at(iface));
+            }
+            kst.set_interfaces(arena().copy(interfaces));
         }
         for (const auto& fn : analysis_.functions()) {
             if (fn->is_duplicate()) {
@@ -158,7 +164,8 @@ private:
     }
 
     void declare_struct(const sema::Struct& st) {
-        auto* kst = make<Struct>(arena().copy(st.name()), st.type(), st.decl().span());
+        auto* kst =
+            make<Struct>(arena().copy(st.name()), st.type(), st.is_interface(), st.decl().span());
         structs_.emplace(&st, kst);
         const auto make_fields = [&](const std::vector<const sema::Field*>& fields) {
             std::vector<Field*> result;
@@ -231,6 +238,9 @@ private:
         kfn.set_locals(arena().copy(locals_), fn.params().size());
 
         const ast::BlockStmt* body = fn.decl().body();
+        if (body == nullptr && fn.owner() != nullptr && fn.owner()->is_interface()) {
+            return; // interface のメソッドは宣言だけ
+        }
         if (body == nullptr) {
             bug("関数の本体がない");
         }
@@ -470,6 +480,9 @@ private:
         Expr* result = lower_expr_unchecked(expr);
         if (result->type() != type_of(expr)) {
             bug("変換した式の型が意味解析の結果と違う");
+        }
+        if (const std::optional<sema::Type> box = analysis_.box_of(expr)) {
+            result = builtin(expr.span(), checked(*box, "式"), Builtin::Box, {result});
         }
         if (const std::optional<sema::Type> wrap = analysis_.optional_wrap_of(expr)) {
             return builtin(expr.span(), checked(*wrap, "式"), Builtin::OptionalWrap, {result});

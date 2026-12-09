@@ -157,6 +157,8 @@ std::string_view builtin_name(Builtin builtin) {
             return "??";
         case Builtin::WeakLock:
             return "weak.lock";
+        case Builtin::Box:
+            return "box";
     }
     std::abort();
 }

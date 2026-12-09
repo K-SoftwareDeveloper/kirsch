@@ -35,7 +35,11 @@ public:
     }
 
     void struct_decl(const Struct& st) {
-        out_ += st.is_class() ? "(class " : "(struct ";
+        if (st.is_interface()) {
+            out_ += "(interface ";
+        } else {
+            out_ += st.is_class() ? "(class " : "(struct ";
+        }
         out_ += st.name();
         indented([&] {
             const auto field = [&](const Field& f) {
@@ -97,7 +101,9 @@ public:
         if (fn.is_const()) {
             out_ += " const";
         }
-        child_stmt(fn.body());
+        if (fn.body() != nullptr) {
+            child_stmt(fn.body());
+        }
         out_ += ')';
     }
 

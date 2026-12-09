@@ -964,6 +964,7 @@ public:
 
     [[nodiscard]] std::span<const Param> params() const { return params_; }
 
+    // 本体。interface のメソッドの宣言（`void draw() const;`）では nullptr。
     [[nodiscard]] BlockStmt* body() const { return body_; }
 
 private:
@@ -992,6 +993,8 @@ struct FieldDecl {
 enum class RecordKind : std::uint8_t {
     Struct,
     Class,
+    // `interface Drawable { void draw() const; }`。メソッドは本体のない宣言だけ。
+    Interface,
 };
 
 // struct の宣言 `struct Vec2 { ... };`。class の宣言 `class Node { ... };` もこれで表す。
@@ -1015,6 +1018,8 @@ public:
     [[nodiscard]] RecordKind record_kind() const { return record_kind_; }
 
     [[nodiscard]] bool is_class() const { return record_kind_ == RecordKind::Class; }
+
+    [[nodiscard]] bool is_interface() const { return record_kind_ == RecordKind::Interface; }
 
     // フィールド（static のものも含む。書かれた順）。
     [[nodiscard]] std::span<const FieldDecl> fields() const { return fields_; }

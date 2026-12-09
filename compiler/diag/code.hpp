@@ -94,6 +94,8 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidWeak,              // E0340
     InvalidInheritance,       // E0341
     InvalidOverride,          // E0342
+    InvalidInterface,         // E0343
+    MissingInterfaceMethod,   // E0344
 };
 
 struct CodeInfo {
