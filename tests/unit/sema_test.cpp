@@ -1552,3 +1552,25 @@ TEST_CASE("Result の値を使わないと警告する", "[sema][result]") {
     CHECK(codes(parse + in_main("match (1) { 1 => parse(), _ => {} }")) ==
           Codes{Code::UnusedResult});
 }
+
+TEST_CASE("Result と T? の値を取り出すメソッド", "[sema][result]") {
+    auto a = analyze_ok(in_main("Result<int, string> r = Ok(1); int? o = 2; "
+                                "auto a = r.unwrap(); auto b = r.unwrap_err(); "
+                                "auto c = r.is_ok(); auto d = r.unwrap_or(0); "
+                                "auto e = o.unwrap(); auto f = o.expect(\"none\");"));
+    CHECK(a->init_type(0, 2).name() == "i32");
+    CHECK(a->init_type(0, 3).name() == "string");
+    CHECK(a->init_type(0, 4).name() == "bool");
+    CHECK(a->init_type(0, 5).name() == "i32");
+    CHECK(a->init_type(0, 6).name() == "i32");
+    CHECK(a->init_type(0, 7).name() == "i32");
+    CHECK(codes(in_main("Result<int, string> r = Ok(1); int x = r.unwrap_or(\"x\");")) ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes(in_main("Result<int, string> r = Ok(1); int x = r.expect(1);")) ==
+          Codes{Code::TypeMismatch});
+    // `Result<void, E>` に unwrap_or はない
+    CHECK(codes(in_main("Result<void, string> r = Ok(); r.unwrap_or(1);")) ==
+          Codes{Code::NoSuchMember});
+    // T? の unwrap_or はない（`??` を使う）
+    CHECK(codes(in_main("int? o = 1; int x = o.unwrap_or(0);")) == Codes{Code::NoSuchMember});
+}

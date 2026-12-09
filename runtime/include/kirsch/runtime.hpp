@@ -18,6 +18,7 @@
 #include "kirsch/map.hpp"     // IWYU pragma: export
 #include "kirsch/panic.hpp"   // IWYU pragma: export
 #include "kirsch/rc.hpp"      // IWYU pragma: export
+#include "kirsch/result.hpp"  // IWYU pragma: export
 #include "kirsch/string.hpp"  // IWYU pragma: export
 
 #include <expected> // IWYU pragma: export

@@ -1056,6 +1056,22 @@ private:
                 return Builtin::SetClear;
             case sema::BuiltinMember::SetItems:
                 return Builtin::SetItems;
+            case sema::BuiltinMember::ResultIsOk:
+                return Builtin::ResultIsOk;
+            case sema::BuiltinMember::ResultIsErr:
+                return Builtin::ResultIsErr;
+            case sema::BuiltinMember::ResultUnwrap:
+                return Builtin::ResultUnwrap;
+            case sema::BuiltinMember::ResultUnwrapErr:
+                return Builtin::ResultUnwrapErr;
+            case sema::BuiltinMember::ResultExpect:
+                return Builtin::ResultExpect;
+            case sema::BuiltinMember::ResultUnwrapOr:
+                return Builtin::ResultUnwrapOr;
+            case sema::BuiltinMember::OptionalUnwrap:
+                return Builtin::OptionalUnwrap;
+            case sema::BuiltinMember::OptionalExpect:
+                return Builtin::OptionalExpect;
         }
         std::abort();
     }

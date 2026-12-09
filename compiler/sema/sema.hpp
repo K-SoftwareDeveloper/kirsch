@@ -512,6 +512,22 @@ enum class BuiltinMember : std::uint8_t {
     SetClear,
     // `s.items()`: 要素のリスト（小さい順）。
     SetItems,
+    // `r.is_ok()`: Ok なら true。
+    ResultIsOk,
+    // `r.is_err()`: Err なら true。
+    ResultIsErr,
+    // `r.unwrap()`: Ok の値。Err なら panic。
+    ResultUnwrap,
+    // `r.unwrap_err()`: Err の値。Ok なら panic。
+    ResultUnwrapErr,
+    // `r.expect(msg)`: Ok の値。Err なら msg を表示して panic。
+    ResultExpect,
+    // `r.unwrap_or(v)`: Ok の値。Err なら v。
+    ResultUnwrapOr,
+    // `o.unwrap()`: 中の値。null なら panic。
+    OptionalUnwrap,
+    // `o.expect(msg)`: 中の値。null なら msg を表示して panic。
+    OptionalExpect,
 };
 
 enum class BuiltinFunction : std::uint8_t {

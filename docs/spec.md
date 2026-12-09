@@ -667,6 +667,9 @@ match (load("app.toml")) {
   - `defer` の中・フィールドのデフォルト値・デフォルト引数・`super(...)` の引数・for の更新式には書けない。
   - `r?.m` は `T?` の `?.` と読むので、Result の値には使えない。Ok の値のメンバは `(r?).m` と書く。
 - `Result` の戻り値を無視するとコンパイル警告。
+- 値を取り出すメソッド（取り出せなければ panic）:
+  - `Result<T, E>`: `is_ok()` / `is_err()`、`unwrap()`（Ok の値）、`unwrap_err()`（Err の値）、`expect(msg)`（Err なら msg で panic）、`unwrap_or(v)`（Err なら v。`Result<void, E>` にはない）。
+  - `T?`: `unwrap()`、`expect(msg)`（null なら panic）。代わりの値は `??` で書く。
 - 致命的なバグ（配列の範囲外アクセス、`unwrap()` の失敗、境界を越えた C++ 例外など）は `panic` でプロセスを停止する。`panic` は回復できない（捕まえる手段はない）。
 
 ---

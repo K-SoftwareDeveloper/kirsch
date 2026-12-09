@@ -2905,6 +2905,62 @@ private:
             .is_method = true,
             .mutates = false,
         },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ResultIsOk,
+            .object = TypeKind::Result,
+            .name = "is_ok",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ResultIsErr,
+            .object = TypeKind::Result,
+            .name = "is_err",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ResultUnwrap,
+            .object = TypeKind::Result,
+            .name = "unwrap",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ResultUnwrapErr,
+            .object = TypeKind::Result,
+            .name = "unwrap_err",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ResultExpect,
+            .object = TypeKind::Result,
+            .name = "expect",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ResultUnwrapOr,
+            .object = TypeKind::Result,
+            .name = "unwrap_or",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::OptionalUnwrap,
+            .object = TypeKind::Optional,
+            .name = "unwrap",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::OptionalExpect,
+            .object = TypeKind::Optional,
+            .name = "expect",
+            .is_method = true,
+            .mutates = false,
+        },
     };
 
     static const BuiltinMemberInfo& builtin_info(BuiltinMember member) {
@@ -2920,6 +2976,10 @@ private:
     static std::optional<BuiltinMember> find_builtin_member(Type object, std::string_view name) {
         for (const BuiltinMemberInfo& info : kBuiltinMembers) {
             if (info.object == object.kind() && info.name == name) {
+                // `Result<void, E>` には代わりの値がない
+                if (info.member == BuiltinMember::ResultUnwrapOr && object.element().is_void()) {
+                    return std::nullopt;
+                }
                 return info.member;
             }
         }
@@ -2953,7 +3013,17 @@ private:
             case BuiltinMember::SetLen:
             case BuiltinMember::SetClear:
             case BuiltinMember::SetItems:
+            case BuiltinMember::ResultIsOk:
+            case BuiltinMember::ResultIsErr:
+            case BuiltinMember::ResultUnwrap:
+            case BuiltinMember::ResultUnwrapErr:
+            case BuiltinMember::OptionalUnwrap:
                 return {};
+            case BuiltinMember::ResultExpect:
+            case BuiltinMember::OptionalExpect:
+                return {TypeKind::String};
+            case BuiltinMember::ResultUnwrapOr:
+                return {object.element()};
         }
         return {};
     }
@@ -2990,6 +3060,17 @@ private:
             case BuiltinMember::MapValues:
             case BuiltinMember::SetItems:
                 return result_.list_type(object.element());
+            case BuiltinMember::ResultIsOk:
+            case BuiltinMember::ResultIsErr:
+                return TypeKind::Bool;
+            case BuiltinMember::ResultUnwrap:
+            case BuiltinMember::ResultExpect:
+            case BuiltinMember::ResultUnwrapOr:
+            case BuiltinMember::OptionalUnwrap:
+            case BuiltinMember::OptionalExpect:
+                return object.element();
+            case BuiltinMember::ResultUnwrapErr:
+                return object.key();
         }
         return TypeKind::Error;
     }
