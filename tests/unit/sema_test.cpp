@@ -1695,3 +1695,25 @@ TEST_CASE("ラムダと関数型", "[sema][lambda]") {
     CHECK(codes_in_main("fn(int) -> int f = (int x) => x; fn(i64) -> i64 g = f;") ==
           Codes{Code::TypeMismatch});
 }
+
+TEST_CASE("自動キャプチャは読み取り専用", "[sema][lambda]") {
+    CHECK(codes_in_main("int n = 0; auto f = () { n += 1; };") == Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("List<int> xs = []; auto f = () { xs.push(1); };") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes_in_main("int n = 0; auto f = () { int m = n; m += 1; };") == Codes{});
+    // class のオブジェクトの中身は共有するので書き換えられる（変数そのものは書き換えられない）
+    const std::string box = "class Box { public int v = 0; } ";
+    CHECK(codes(box + in_main("auto b = Box(); auto f = () { b.v = 1; };")) == Codes{});
+    CHECK(codes(box + in_main("auto b = Box(); auto f = () { b = Box(); };")) ==
+          Codes{Code::AssignToReadOnly});
+    // struct の this はコピー、class の this は共有
+    CHECK(codes("struct P { int x; fn() f() => () { x = 1; }; }" + in_main("")) ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes("class C { int x = 0; public fn() f() => () { x = 1; }; }" + in_main("")) ==
+          Codes{});
+    auto a = analyze_ok("class C { int x = 0; public fn() -> int f() => () => x; }" + in_main(""));
+    const sema::Function& f = *a->analysis.structs().front()->methods().front();
+    const auto* body = ast::cast<ast::ReturnStmt>(f.decl().body()->stmts().front());
+    REQUIRE(a->analysis.lambda_of(*ast::cast<ast::LambdaExpr>(body->value())) != nullptr);
+    CHECK(a->analysis.lambda_of(*ast::cast<ast::LambdaExpr>(body->value()))->captures_this);
+}

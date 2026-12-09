@@ -5257,7 +5257,36 @@ private:
         std::string what;
         std::optional<Span> declared;
         bool is_param = false;
+        // ラムダがコピーしてキャプチャした値なら true。
+        bool is_capture = false;
     };
+
+    // var が、検査中のラムダがコピーしてキャプチャした（外側の）変数なら true。
+    [[nodiscard]] bool captured_by_copy(const Variable& var) const {
+        if (lambda_stack_.empty() || &var.owner() != function_ ||
+            var.index() >= lambda_stack_.back().first_var) {
+            return false;
+        }
+        const auto& captures = lambda_stack_.back().info->captures;
+        return std::ranges::none_of(captures,
+                                    [&](const auto& c) { return c.var == &var && c.by_ref; });
+    }
+
+    // 検査中のラムダが自身（struct の値）をコピーしてキャプチャしているなら true。class の
+    // オブジェクトは共有するので、ラムダの中でも書き換えられる。
+    [[nodiscard]] bool this_captured_by_copy() const {
+        return !lambda_stack_.empty() && function_ != nullptr && function_->owner() != nullptr &&
+               !function_->owner()->is_class();
+    }
+
+    [[nodiscard]] static ReadOnly captured_this(Span span) {
+        return ReadOnly{
+            .span = span,
+            .what = "ラムダがキャプチャした `this`（struct の値のコピー）",
+            .declared = std::nullopt,
+            .is_capture = true,
+        };
+    }
 
     // e（検査済みの式）が書き換えられない値の一部なら、その大元。一時的な値（関数の戻り値など）
     // は書き換えてよい。
@@ -5269,6 +5298,14 @@ private:
                 return std::nullopt;
             }
             if (const auto* const* var = std::get_if<const Variable*>(&*symbol)) {
+                if (captured_by_copy(**var)) {
+                    return ReadOnly{
+                        .span = name->span(),
+                        .what = std::format("ラムダがキャプチャした変数 `{}`", (*var)->name().name),
+                        .declared = (*var)->name().span,
+                        .is_capture = true,
+                    };
+                }
                 if ((*var)->is_const()) {
                     return ReadOnly{
                         .span = name->span(),
@@ -5295,9 +5332,15 @@ private:
                     .declared = std::nullopt,
                 };
             }
+            if (field != nullptr && !(*field)->is_static() && this_captured_by_copy()) {
+                return captured_this(name->span());
+            }
             return std::nullopt;
         }
         if (ast::isa<ast::ThisExpr>(*e)) {
+            if (this_captured_by_copy() && !function_->is_const()) {
+                return captured_this(e->span());
+            }
             if (function_ != nullptr && function_->is_const()) {
                 return ReadOnly{
                     .span = e->span(),
@@ -5354,10 +5397,20 @@ private:
             d.secondary(ro.span, "読み取り専用");
         }
         if (ro.declared) {
-            d.secondary(*ro.declared, ro.is_param ? "ここで引数として宣言している"
-                                                  : "ここで const として宣言している");
+            const char* label = "ここで const として宣言している";
+            if (ro.is_capture) {
+                label = "ここで宣言している";
+            } else if (ro.is_param) {
+                label = "ここで引数として宣言している";
+            }
+            d.secondary(*ro.declared, label);
         }
-        if (ro.is_param) {
+        if (ro.is_capture) {
+            d.note("ラムダは外側の変数の値をコピーしてキャプチャするので、書き換えても外側の変数"
+                   "は変わらない（class のオブジェクトの中身は共有するので書き換えられる）");
+            d.help("外側の変数を書き換えるなら `[ref x]` でキャプチャする。状態を共有するなら "
+                   "class に入れる");
+        } else if (ro.is_param) {
             d.note("`ref` の付かない引数は読み取り専用");
             d.help("書き換えたいなら、ローカル変数にコピーしてから使う");
         } else if (method != nullptr) {
@@ -6402,6 +6455,8 @@ private:
                     .declared = std::nullopt,
                 },
                 name.span, &name);
+        } else if (this_captured_by_copy() && !method.is_const()) {
+            report_read_only(captured_this(name.span), name.span, &name);
         }
         return true;
     }

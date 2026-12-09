@@ -1766,11 +1766,18 @@ private:
     std::string lambda(const kir::LambdaExpr& e) {
         std::vector<std::string> captures;
         if (e.captures_this()) {
-            // struct は値をコピーし、class は自身を指す
-            const kir::Function* owner = current_function_;
-            const bool is_class =
-                owner != nullptr && owner->owner() != nullptr && owner->owner()->type().is_class();
-            captures.emplace_back(is_class ? "this" : "*this");
+            // struct は値をコピーする（読み取り専用）。class は自身を指し、ラムダが生きている間
+            // オブジェクトが壊れないように参照カウントを 1 つ持つ
+            const kir::Struct* owner =
+                current_function_ != nullptr ? current_function_->owner() : nullptr;
+            if (owner != nullptr && owner->type().is_class()) {
+                const std::string cls = record_name(owner->type());
+                captures.emplace_back("this");
+                captures.push_back(
+                    std::format("self_ = {}Rc<{}>{{const_cast<{}*>(this)}}", kRuntime, cls, cls));
+            } else {
+                captures.emplace_back("*this");
+            }
         }
         for (const kir::Capture& c : e.captures()) {
             captures.push_back(std::format("{}{}", c.by_ref ? "&" : "", local_name(*c.local)));
