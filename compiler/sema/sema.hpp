@@ -122,6 +122,11 @@
 //     型から残りの型引数を決める。ラムダの引数・本体の変数は、ラムダを書いた関数の Variable。
 //     ラムダの中で使った外側の変数は、そのラムダのキャプチャ（Analysis::lambda_of）。
 //     コピーしてキャプチャした変数（struct の this も）はラムダの中で読み取り専用。
+//   - タプル型 `(A, B)` は TypeKind::Tuple（Analysis::tuple_type）。要素は `t.0` で読むだけで、
+//     書き換えられない（Analysis::tuple_field_of）。
+//   - 関数を受け取るリストのメソッド（`xs.map(f)` など）は組み込みのメンバ。結果の型は引数で
+//     決まる（map は渡した関数の戻り値の型、reduce は初期値の型）。渡す関数は escaping でない
+//     引数として扱う。
 //   - `[ref x]` でキャプチャしたラムダと、escaping でない関数型の引数（Variable::is_non_escaping）
 //     は「持ち出せない」値。escaping でない関数型の引数に渡す式・呼び出す式（Analyzer::scoped_ok_）
 //     にだけ置ける（E0355）。
@@ -539,6 +544,28 @@ enum class BuiltinMember : std::uint8_t {
     ListClear,
     // `xs.contains(v)`: v と等しい要素があれば true。
     ListContains,
+    // 関数を受け取るメソッド。どれもリストを書き換えず、新しい値を返す。渡す関数は escaping で
+    // ない引数として扱う（`[ref x]` でキャプチャしたラムダも渡せる）。
+    // `xs.map(f)`: f(x) のリスト（List<U>。U は f の戻り値の型）。
+    ListMap,
+    // `xs.filter(f)`: f(x) が true の要素のリスト。
+    ListFilter,
+    // `xs.reduce(init, f)`: acc = f(acc, x) を順に適用した値（init と同じ型 U）。
+    ListReduce,
+    // `xs.sort()`: 小さい順に並べたリスト（要素は Comparable）。`xs.sort(less)`: less(a, b) が
+    // true なら a を前にする。どちらも安定。
+    ListSort,
+    // `xs.find(f)`: f(x) が true の最初の要素（`T?`）。
+    ListFind,
+    // `xs.any(f)` / `xs.all(f)`: bool。
+    ListAny,
+    ListAll,
+    // `xs.zip(ys)`: 組のリスト `List<(T, U)>`（短い方に合わせる）。
+    ListZip,
+    // `xs.enumerate()`: 添字と要素の組のリスト `List<(int, T)>`。
+    ListEnumerate,
+    // `xs.for_each(f)`: 要素ごとに f を呼ぶ（void）。
+    ListForEach,
     // `m.len`: 組の数（int）。読むだけ。
     MapLen,
     // `m.get(k)`: k の値（`V?`）。なければ null。
@@ -676,6 +703,9 @@ public:
         const Variable* values = nullptr;
         // 辞書のコピー（キーのリストと値のリストを作るために、辞書を一度だけ評価して入れておく）。
         const Variable* map = nullptr;
+        // 要素が 2 個のタプルのリストの分割代入 `auto (i, x)` なら true。var は要素の .0、
+        // value_var は .1（values と map は使わない）。
+        bool tuple_pair = false;
     };
 
     [[nodiscard]] const ForInVariables* for_in_of(const ast::ForInStmt& stmt) const;
@@ -697,6 +727,9 @@ public:
 
     // 引数の型が params、戻り値の型が ret の関数型 `fn(int) -> bool`。
     [[nodiscard]] Type function_type(std::span<const Type> params, Type ret) const;
+
+    // 要素の型が elements（2 個以上）のタプル型 `(int, string)`。
+    [[nodiscard]] Type tuple_type(std::span<const Type> elements) const;
 
     // ジェネリックな struct / class st に型引数 args を与えた型（`Stack<int>`）。args が
     // st の型引数そのものなら st.type()。
@@ -764,6 +797,12 @@ public:
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
+    // タプルの要素 `t.0` なら、要素の位置。
+    [[nodiscard]] std::optional<std::uint32_t> tuple_field_of(const ast::MemberExpr& expr) const {
+        const auto it = tuple_fields_.find(&expr);
+        return it == tuple_fields_.end() ? std::nullopt : std::optional{it->second};
+    }
+
     // ラムダの引数・キャプチャ。
     struct Lambda {
         // 引数（ラムダを書いた関数の Variable。書かれた順）。
@@ -807,6 +846,10 @@ private:
     // function_type() が作った TypeNode（戻り値の型・引数の型 → TypeNode）。
     mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
         function_types_;
+    // tuple_type() が作った TypeNode（要素の型 → TypeNode）。
+    mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
+        tuple_types_;
+    std::unordered_map<const ast::MemberExpr*, std::uint32_t> tuple_fields_;
     // instance_type() が作った TypeNode（struct と型引数 → TypeNode）。
     mutable std::map<std::pair<const Struct*, std::vector<std::pair<TypeKind, const TypeNode*>>>,
                      const TypeNode*>

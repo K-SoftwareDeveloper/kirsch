@@ -70,6 +70,8 @@ enum class TypeKind : std::uint8_t {
     // 関数型 `fn(int, string) -> bool`（ラムダ・関数の値）。引数の型は TypeNode::args、戻り値の
     // 型は TypeNode::element。
     Function,
+    // タプル型 `(int, string)`（`std::tuple`）。要素の型は TypeNode::args。
+    Tuple,
 };
 
 class Type {
@@ -131,6 +133,12 @@ public:
     // 関数型なら true。
     [[nodiscard]] constexpr bool is_function() const { return kind_ == TypeKind::Function; }
 
+    // タプル型なら true。
+    [[nodiscard]] constexpr bool is_tuple() const { return kind_ == TypeKind::Tuple; }
+
+    // タプル型の要素の型。タプル型でなければ空。
+    [[nodiscard]] std::span<const Type> elements() const;
+
     // 関数型の引数の型。関数型でなければ空。
     [[nodiscard]] std::span<const Type> params() const;
 
@@ -185,7 +193,7 @@ struct TypeNode {
     // TypeKind::Map のときキーの型、Result のときエラーの値の型。
     Type key = TypeKind::Error;
     // TypeKind::Struct / Class のとき、ジェネリックな struct / class の型引数。Function のとき
-    // 引数の型。
+    // 引数の型。Tuple のとき要素の型。
     std::vector<Type> args;
     // TypeKind::Param のとき、宣言の中での位置（`<K, V>` の V なら 1）と制約。
     std::uint32_t param_index = 0;
@@ -206,6 +214,13 @@ inline std::span<const Type> Type::args() const {
 
 inline std::span<const Type> Type::params() const {
     if (kind_ == TypeKind::Function && node_ != nullptr) {
+        return node_->args;
+    }
+    return {};
+}
+
+inline std::span<const Type> Type::elements() const {
+    if (kind_ == TypeKind::Tuple && node_ != nullptr) {
         return node_->args;
     }
     return {};

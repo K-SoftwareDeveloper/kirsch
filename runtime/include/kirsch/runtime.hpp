@@ -25,4 +25,5 @@
 #include <expected>   // IWYU pragma: export
 #include <functional> // IWYU pragma: export
 #include <optional>   // IWYU pragma: export
+#include <tuple>      // IWYU pragma: export
 #include <variant>    // IWYU pragma: export

@@ -418,6 +418,11 @@ constexpr std::array kCodes{
         .id = "W0002",
         .summary = "`Result` の値を使っていない",
     },
+    CodeInfo{
+        .code = Code::UnusedValue,
+        .id = "W0003",
+        .summary = "新しい値を返すだけのメソッド（`map` など）の結果を使っていない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

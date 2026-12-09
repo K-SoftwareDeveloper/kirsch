@@ -152,6 +152,28 @@ std::string_view builtin_name(Builtin builtin) {
             return "list.clear";
         case Builtin::ListContains:
             return "list.contains";
+        case Builtin::ListMap:
+            return "list.map";
+        case Builtin::ListFilter:
+            return "list.filter";
+        case Builtin::ListReduce:
+            return "list.reduce";
+        case Builtin::ListSort:
+            return "list.sort";
+        case Builtin::ListSortBy:
+            return "list.sort-by";
+        case Builtin::ListFind:
+            return "list.find";
+        case Builtin::ListAny:
+            return "list.any";
+        case Builtin::ListAll:
+            return "list.all";
+        case Builtin::ListZip:
+            return "list.zip";
+        case Builtin::ListEnumerate:
+            return "list.enumerate";
+        case Builtin::ListForEach:
+            return "list.for-each";
         case Builtin::MapLen:
             return "map.len";
         case Builtin::MapGet:

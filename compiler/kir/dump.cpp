@@ -390,6 +390,8 @@ public:
             case ExprKind::ListLiteral: {
                 if (e.type().is_map()) {
                     open("map", e);
+                } else if (e.type().is_tuple()) {
+                    open("tuple", e);
                 } else {
                     open(e.type().is_set() ? "set" : "list", e);
                 }
@@ -449,6 +451,13 @@ public:
                 const auto& t = *cast<CaseTestExpr>(&e);
                 open(std::format("is-case {}", t.case_index()), e);
                 operand(*t.value());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::TupleField: {
+                const auto& f = *cast<TupleFieldExpr>(&e);
+                open(std::format("tuple-field {}", f.index()), e);
+                operand(*f.object());
                 out_ += ')';
                 return;
             }

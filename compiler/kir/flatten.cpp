@@ -403,6 +403,9 @@ private:
             case ExprKind::CaseField:
                 out.push_back({.expr = &cast<CaseFieldExpr>(&e)->value_, .role = Role::Value});
                 break;
+            case ExprKind::TupleField:
+                out.push_back({.expr = &cast<TupleFieldExpr>(&e)->object_, .role = Role::Value});
+                break;
         }
         return out;
     }

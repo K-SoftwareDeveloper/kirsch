@@ -139,6 +139,7 @@ enum class ExprKind : std::uint8_t {
     Lambda,
     Invoke,
     FunctionRef,
+    TupleField,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -511,6 +512,28 @@ enum class Builtin : std::uint8_t {
     ListClear,
     // `xs.contains(v)`: bool を返す。
     ListContains,
+    // `xs.map(f)`: 引数はリストと関数。各要素に f を適用した新しいリストを返す。
+    ListMap,
+    // `xs.filter(f)`: f が true を返す要素だけの新しいリストを返す。
+    ListFilter,
+    // `xs.reduce(init, f)`: 引数はリスト・初期値・関数。init から始めて f(acc, x) を順に
+    // 適用した値を返す。
+    ListReduce,
+    // `xs.sort()`: 小さい順に並べた新しいリストを返す（安定）。
+    ListSort,
+    // `xs.sort(less)`: less(a, b) が true なら a を前に並べた新しいリストを返す（安定）。
+    ListSortBy,
+    // `xs.find(f)`: f が true を返す最初の要素（`T?`）。
+    ListFind,
+    // `xs.any(f)` / `xs.all(f)`: bool を返す。
+    ListAny,
+    ListAll,
+    // `xs.zip(ys)`: 引数は 2 つのリスト。組のリスト `List<(T, U)>`（短い方に合わせる）。
+    ListZip,
+    // `xs.enumerate()`: 添字と要素の組のリスト `List<(int, T)>`。
+    ListEnumerate,
+    // `xs.for_each(f)`: 要素ごとに f を呼ぶ。void。
+    ListForEach,
     // `m.len`: 組の数を i32 で返す。
     MapLen,
     // `m.get(k)`: `V?` を返す。
@@ -757,6 +780,7 @@ private:
 
 // リストリテラル `[1, 2, 3]`。要素は左から順に評価する。型が集合なら集合のリテラル、辞書なら
 // 辞書のリテラル（elements はキーと値を交互に並べたもの。同じキーは後ろの値を使う）。
+// リスト・集合・辞書（キーと値を交互に並べる）・タプルのリテラル。
 class ListLiteralExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::ListLiteral;
@@ -772,6 +796,27 @@ private:
     friend class Flattener;
 
     std::span<Expr*> elements_;
+};
+
+// タプルの要素 `t.0`（読むだけ）。タプルのリテラル `(1, "a")` は ListLiteralExpr で表す（型が
+// タプル型）。
+class TupleFieldExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::TupleField;
+
+    TupleFieldExpr(source::Span span, Type type, Expr* object, std::uint32_t index)
+        : Expr(kKind, type, span), object_(object), index_(index) {}
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    [[nodiscard]] std::uint32_t index() const { return index_; }
+
+private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
+    Expr* object_;
+    std::uint32_t index_;
 };
 
 // 添字アクセス `xs[i]`。範囲外なら panic。is_write なら代入先・書き換えるメソッドの対象として

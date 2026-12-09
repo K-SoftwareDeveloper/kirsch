@@ -1743,3 +1743,54 @@ TEST_CASE("ref キャプチャと escaping な引数", "[sema][lambda]") {
     CHECK(codes(each + in_main("int t = 0; auto f = () { each([ref t](x) {}); };")) ==
           Codes{Code::InvalidCapture});
 }
+
+TEST_CASE("タプル", "[sema][tuple]") {
+    auto a = analyze_ok(in_main("auto t = (1, \"a\"); auto x = t.1; (i64, bool) u = (1, true);"));
+    CHECK(a->init_type(0, 0).name() == "(i32, string)");
+    CHECK(a->init_type(0, 1) == Type{TypeKind::String});
+    CHECK(a->init_type(0, 2).name() == "(i64, bool)");
+    CHECK(codes(in_main("auto t = (1, 2); auto x = t.2;")) == Codes{Code::NoSuchMember});
+    CHECK(codes(in_main("auto t = (1, 2); t.0 = 3;")) == Codes{Code::AssignToReadOnly});
+    CHECK(codes(in_main("auto t = (1, 2); t = (3, 4);")) == Codes{});
+    CHECK(codes(in_main("(int, int) t = (1, \"a\");")) == Codes{Code::TypeMismatch});
+    CHECK(
+        codes(in_main("List<(int, string)> xs = []; for (auto (n, s) in xs) { string v = s; }")) ==
+        Codes{});
+    CHECK(codes(in_main("List<int> xs = []; for (auto (n, s) in xs) {}")) ==
+          Codes{Code::InvalidOperandType});
+}
+
+TEST_CASE("リストの関数を受け取るメソッド", "[sema][lambda]") {
+    auto a = analyze_ok(in_main("List<int> xs = [1]; "
+                                "auto a = xs.map((x) => \"s\"); "
+                                "auto b = xs.filter((x) => x > 0); "
+                                "auto c = xs.reduce(0.5, (acc, x) => acc + f64(x)); "
+                                "auto d = xs.find((x) => x > 0); "
+                                "auto e = xs.zip([true]); "
+                                "auto f = xs.enumerate(); "
+                                "auto g = xs.sort();"));
+    CHECK(a->init_type(0, 1).name() == "List<string>");
+    CHECK(a->init_type(0, 2).name() == "List<i32>");
+    CHECK(a->init_type(0, 3) == Type{TypeKind::F64});
+    CHECK(a->init_type(0, 4).name() == "i32?");
+    CHECK(a->init_type(0, 5).name() == "List<(i32, bool)>");
+    CHECK(a->init_type(0, 6).name() == "List<(i32, i32)>");
+    CHECK(a->init_type(0, 7).name() == "List<i32>");
+    // reduce の初期値の型は、置かれた場所の型から決まる
+    auto r = analyze_ok(in_main("List<int> xs = []; i64 s = xs.reduce(0, (acc, x) => acc);"));
+    CHECK(r->init_type(0, 1) == Type{TypeKind::I64});
+    // 渡した関数は escaping でない引数として扱う
+    CHECK(codes(in_main("List<int> xs = []; int t = 0; "
+                        "auto ys = xs.map([ref t](x) { t += x; return x; });")) == Codes{});
+    CHECK(codes("List<int> g(List<int> xs, fn(int) -> int f) => xs.map(f);" + in_main("")) ==
+          Codes{});
+    CHECK(codes(in_main("List<int> xs = []; auto ys = xs.map((x) {});")) ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes(in_main("List<int> xs = []; auto ys = xs.filter((x) => 1);")) ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes("struct P { int x; };" + in_main("List<P> ps = []; auto s = ps.sort();")) ==
+          Codes{Code::InvalidOperandType});
+    CHECK(codes("struct P { int x; };" +
+                in_main("List<P> ps = []; auto s = ps.sort((a, b) => a.x < b.x);")) == Codes{});
+    CHECK(codes(in_main("List<int> xs = []; xs.map((x) => x);")) == Codes{Code::UnusedValue});
+}
