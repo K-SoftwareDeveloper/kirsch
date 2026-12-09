@@ -542,8 +542,11 @@ TEST_CASE("関数呼び出し", "[sema][call]") {
           Codes{Code::ArgumentCountMismatch, Code::UndefinedName});
     CHECK(codes_in_main("int x = 1; x(1);") == Codes{Code::NotCallable});
     CHECK(codes_in_main("(1)(2);") == Codes{Code::NotCallable});
-    CHECK(codes("int f() { return 1; } void main() { int x = f; }") ==
+    // 関数は関数型の値として使える（オーバーロードした関数・ジェネリックな関数は使えない）
+    CHECK(codes("int f() { return 1; } void main() { int x = f; }") == Codes{Code::TypeMismatch});
+    CHECK(codes("int f() { return 1; } int f(int a) { return a; } void main() { auto x = f; }") ==
           Codes{Code::FunctionAsValue});
+    CHECK(codes("T f<T>(T a) => a; void main() { auto x = f; }") == Codes{Code::FunctionAsValue});
     CHECK(codes_in_main("println;") == Codes{Code::FunctionAsValue});
     analyze_ok("int f() { return 1; } void main() { int x = (f)(); f(); }");
 }
@@ -1642,4 +1645,53 @@ TEST_CASE("型引数の制約", "[sema][generics]") {
     const sema::Function& f = *a->analysis.functions().front();
     REQUIRE(f.type_params().size() == 1);
     CHECK(f.type_params().front().is_param());
+}
+
+TEST_CASE("ラムダと関数型", "[sema][lambda]") {
+    auto a =
+        analyze_ok("int apply(fn(int) -> int f, int x) => f(x); "
+                   "List<U> map<T, U>(List<T> xs, fn(T) -> U f) => []; "
+                   "int sq(int x) => x * x; " +
+                   in_main("auto f = (int x) => x > 0; auto g = () { return 1; }; "
+                           "int b = apply((x) => x + 1, 1); auto c = map([1], (x) => \"s\"); "
+                           "auto d = sq; fn(i64) h = (x) => x; auto e = (int x) => (int y) => x;"));
+    CHECK(a->init_type(3, 0).name() == "fn(i32) -> bool");
+    CHECK(a->init_type(3, 1).name() == "fn() -> i32");
+    CHECK(a->init_type(3, 3).name() == "List<string>");
+    CHECK(a->init_type(3, 4).name() == "fn(i32) -> i32");
+    CHECK(a->init_type(3, 5).name() == "fn(i64)");
+    CHECK(a->init_type(3, 6).name() == "fn(i32) -> fn(i32) -> i32");
+    // 同じ関数型は同じ型
+    CHECK(a->init_type(3, 4) == a->analysis.type_of(*ast::cast<ast::NameExpr>(
+                                    ast::cast<ast::VarDeclStmt>(&a->stmt(3, 4))->init())));
+    // キャプチャ
+    auto c = analyze_ok(in_main("int n = 1; int m = 2; auto f = () => n + n; "
+                                "auto g = (int x) => () => x + m;"));
+    const auto* f = ast::cast<ast::LambdaExpr>(ast::cast<ast::VarDeclStmt>(&c->stmt(0, 2))->init());
+    REQUIRE(c->analysis.lambda_of(*f) != nullptr);
+    REQUIRE(c->analysis.lambda_of(*f)->captures.size() == 1);
+    CHECK(c->analysis.lambda_of(*f)->captures.front().var->name().name == "n");
+    const auto* g = ast::cast<ast::LambdaExpr>(ast::cast<ast::VarDeclStmt>(&c->stmt(0, 3))->init());
+    // 中のラムダが使う外側の変数は、外のラムダもキャプチャする
+    REQUIRE(c->analysis.lambda_of(*g)->captures.size() == 1);
+    CHECK(c->analysis.lambda_of(*g)->captures.front().var->name().name == "m");
+
+    // 誤り
+    CHECK(codes_in_main("auto f = (x) => x;") == Codes{Code::CannotInferType});
+    CHECK(codes("int apply(fn(int) -> int f) => f(1);" + in_main("apply((x, y) => x);")) ==
+          Codes{Code::InvalidLambda});
+    CHECK(codes("int apply(fn(int) -> int f) => f(1);" + in_main("apply((x) => \"s\");")) ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes_in_main("fn(int) f = (x) {}; f(\"a\"); f(1, 2);") ==
+          Codes{Code::TypeMismatch, Code::ArgumentCountMismatch});
+    CHECK(codes_in_main("auto f = () { if (true) { return 1; } };") == Codes{Code::MissingReturn});
+    CHECK(codes_in_main("auto f = () { return; return 1; };") == Codes{Code::InvalidReturn});
+    CHECK(codes_in_main("auto f = (int x) { break; };") == Codes{Code::JumpOutsideLoop});
+    CHECK(codes_in_main("fn() f = () {}; bool b = f == f;") ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    CHECK(codes("struct S { fn() f = () {}; }" + in_main("")) == Codes{Code::InvalidLambda});
+    CHECK(codes("void f(fn(void, int) g) {}" + in_main("")) == Codes{Code::InvalidVoidType});
+    // 値の決まった関数型の値を、別の関数型の値として使えない
+    CHECK(codes_in_main("fn(int) -> int f = (int x) => x; fn(i64) -> i64 g = f;") ==
+          Codes{Code::TypeMismatch});
 }

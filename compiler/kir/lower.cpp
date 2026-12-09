@@ -142,6 +142,8 @@ private:
     const sema::Function* function_ = nullptr;
     // 変換中の関数の ChainExpr の数（ChainExpr::id() に使う）。
     std::uint32_t chain_count_ = 0;
+    // 変換中のラムダの戻り値の型（外側から順）。
+    std::vector<Type> lambda_returns_;
 
     ast::Arena& arena() { return module_.arena(); }
 
@@ -567,7 +569,8 @@ private:
         const source::Span span = expr.span();
         const Local& holder = local_of(*var);
         const Type type = holder.type();
-        const Type ret = checked(function_->return_type(), "関数の戻り値");
+        const Type ret = lambda_returns_.empty() ? checked(function_->return_type(), "関数の戻り値")
+                                                 : lambda_returns_.back();
         const auto ref = [&] { return make<LocalRefExpr>(span, holder); };
         Expr* ok = nullptr;
         Expr* returned = nullptr;
@@ -868,6 +871,8 @@ private:
                 return lower_assign(*ast::cast<ast::AssignExpr>(&expr));
             case ast::ExprKind::Call:
                 return lower_call(*ast::cast<ast::CallExpr>(&expr));
+            case ast::ExprKind::Lambda:
+                return lower_lambda(*ast::cast<ast::LambdaExpr>(&expr));
             case ast::ExprKind::Error:
                 bug("構文エラーの跡が残っている");
         }
@@ -908,6 +913,9 @@ private:
         if (symbol) {
             if (const auto* const* field = std::get_if<const sema::Field*>(&*symbol)) {
                 return read_field(field_access(expr.span(), nullptr, **field));
+            }
+            if (const auto* const* fn = std::get_if<const sema::Function*>(&*symbol)) {
+                return make<FunctionRefExpr>(expr.span(), type_of(expr), function_of(**fn));
             }
         }
         return make<LocalRefExpr>(expr.span(), local_of(variable_of(expr)));
@@ -1296,7 +1304,52 @@ private:
                              std::span<std::uint32_t>{}, arena().copy(values));
     }
 
+    // ラムダ。式の本体は `{ return 式; }`（戻り値が void なら `{ 式; }`）にする。
+    Expr* lower_lambda(const ast::LambdaExpr& expr) {
+        const sema::Analysis::Lambda* info = analysis_.lambda_of(expr);
+        if (info == nullptr) {
+            bug("ラムダが意味解析されていない");
+        }
+        const Type type = type_of(expr);
+        std::vector<const Local*> params;
+        params.reserve(info->params.size());
+        for (const sema::Variable* var : info->params) {
+            params.push_back(&local_of(*var));
+        }
+        std::vector<Capture> captures;
+        captures.reserve(info->captures.size());
+        for (const sema::Analysis::Lambda::Capture& c : info->captures) {
+            captures.push_back({.local = &local_of(*c.var), .by_ref = c.by_ref});
+        }
+        lambda_returns_.push_back(type.return_type());
+        BlockStmt* body = nullptr;
+        if (const ast::Expr* value = expr.body_expr()) {
+            Stmt* stmt = nullptr;
+            if (type.return_type().is_void()) {
+                stmt = make<ExprStmt>(value->span(), lower_expr(*value));
+            } else {
+                stmt = make<ReturnStmt>(value->span(), lower_expr(*value));
+            }
+            const std::vector<Stmt*> stmts{stmt};
+            body = make<BlockStmt>(value->span(), arena().copy(stmts));
+        } else {
+            body = lower_block(*expr.body_block());
+        }
+        lambda_returns_.pop_back();
+        return make<LambdaExpr>(expr.span(), type, arena().copy(params), arena().copy(captures),
+                                info->captures_this, body);
+    }
+
+    // 関数型の値を呼ぶ `f(1)`。
+    Expr* lower_invoke(const ast::CallExpr& expr) {
+        Expr* callee = lower_expr(*expr.callee());
+        return make<InvokeExpr>(expr.span(), callee, lower_args(expr));
+    }
+
     Expr* lower_call(const ast::CallExpr& expr) {
+        if (analysis_.is_value_call(expr)) {
+            return lower_invoke(expr);
+        }
         if (const std::optional<Type> target = analysis_.conversion_of(expr)) {
             if (expr.args().size() != 1) {
                 bug("型変換の引数が 1 つではない");

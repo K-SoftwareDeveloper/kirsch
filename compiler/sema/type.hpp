@@ -67,6 +67,9 @@ enum class TypeKind : std::uint8_t {
     // ジェネリックな関数・struct・class の型引数 `T`（の宣言の中で使う型）。TypeNode::name が
     // 名前、TypeNode::param_index が宣言の中での位置、TypeNode::constraints が制約。
     Param,
+    // 関数型 `fn(int, string) -> bool`（ラムダ・関数の値）。引数の型は TypeNode::args、戻り値の
+    // 型は TypeNode::element。
+    Function,
 };
 
 class Type {
@@ -125,6 +128,15 @@ public:
     // 型引数 `T` なら true。
     [[nodiscard]] constexpr bool is_param() const { return kind_ == TypeKind::Param; }
 
+    // 関数型なら true。
+    [[nodiscard]] constexpr bool is_function() const { return kind_ == TypeKind::Function; }
+
+    // 関数型の引数の型。関数型でなければ空。
+    [[nodiscard]] std::span<const Type> params() const;
+
+    // 関数型の戻り値の型。関数型でなければ TypeKind::Error。
+    [[nodiscard]] Type return_type() const;
+
     // ジェネリックな struct / class の型（`Stack<int>`）の型引数。ジェネリックな struct / class の
     // 宣言の中で使う自分自身の型（`Stack<T>`）では、型引数は自分の型引数そのもの。
     // ジェネリックでなければ空。
@@ -168,11 +180,12 @@ struct TypeNode {
     // TypeKind::Enum のとき、その enum。
     const Enum* enum_decl = nullptr;
     // TypeKind::List / Set のとき要素の型、Map のとき値の型、Optional のとき中の型、Result の
-    // とき成功の値の型。
+    // とき成功の値の型、Function のとき戻り値の型。
     Type element = TypeKind::Error;
     // TypeKind::Map のときキーの型、Result のときエラーの値の型。
     Type key = TypeKind::Error;
-    // TypeKind::Struct / Class のとき、ジェネリックな struct / class の型引数。
+    // TypeKind::Struct / Class のとき、ジェネリックな struct / class の型引数。Function のとき
+    // 引数の型。
     std::vector<Type> args;
     // TypeKind::Param のとき、宣言の中での位置（`<K, V>` の V なら 1）と制約。
     std::uint32_t param_index = 0;
@@ -189,6 +202,17 @@ inline std::span<const Type> Type::args() const {
         return node_->args;
     }
     return {};
+}
+
+inline std::span<const Type> Type::params() const {
+    if (kind_ == TypeKind::Function && node_ != nullptr) {
+        return node_->args;
+    }
+    return {};
+}
+
+inline Type Type::return_type() const {
+    return kind_ == TypeKind::Function && node_ != nullptr ? node_->element : Type{TypeKind::Error};
 }
 
 inline Type Type::element() const {

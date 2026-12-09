@@ -447,3 +447,13 @@ TEST_CASE("ジェネリックな関数の呼び出しは型引数を持つ", "[k
     REQUIRE(l->function("id").type_params().size() == 1);
     CHECK(l->function("id").type_params().front().is_param());
 }
+
+TEST_CASE("ラムダと関数型の値の呼び出し", "[kir][lambda]") {
+    auto l = lower("int f(int n) { fn(int) -> int g = (x) => x + n; return g(1); }");
+    CHECK(kir::dump(*l->function("f").body()) ==
+          "(block\n"
+          "  (let fn(i32) -> i32 g#2 (lambda:fn(i32) -> i32 (x#1) [n#0]\n"
+          "    (block\n"
+          "      (return (+:i32 x#1 n#0)))))\n"
+          "  (return (invoke:i32 g#2 1:i32)))");
+}

@@ -508,6 +508,42 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::Lambda: {
+                const auto& l = *cast<LambdaExpr>(&e);
+                out_ += "(lambda";
+                if (!l.captures().empty()) {
+                    out_ += " [";
+                    bool first = true;
+                    for (const LambdaCapture& c : l.captures()) {
+                        out_ += first ? "ref " : ", ref ";
+                        out_ += c.name.name;
+                        first = false;
+                    }
+                    out_ += ']';
+                }
+                out_ += " (";
+                bool first = true;
+                for (const LambdaParam& p : l.params()) {
+                    out_ += first ? "" : " ";
+                    first = false;
+                    out_ += '(';
+                    if (p.type != nullptr) {
+                        type(*p.type);
+                        out_ += ' ';
+                    }
+                    out_ += p.name.name;
+                    out_ += ')';
+                }
+                out_ += ')';
+                if (l.body_expr() != nullptr) {
+                    out_ += ' ';
+                    expr(*l.body_expr());
+                } else {
+                    child_stmt(l.body_block());
+                }
+                out_ += ')';
+                return;
+            }
             case ExprKind::Error:
                 out_ += "<error>";
                 return;
@@ -623,6 +659,24 @@ public:
                 type(*cast<OptionalTypeExpr>(&t)->inner());
                 out_ += '?';
                 return;
+            case TypeExprKind::Function: {
+                const auto* f = cast<FunctionTypeExpr>(&t);
+                out_ += "fn(";
+                bool first = true;
+                for (const TypeExpr* param : f->params()) {
+                    if (!first) {
+                        out_ += ", ";
+                    }
+                    first = false;
+                    type(*param);
+                }
+                out_ += ')';
+                if (f->return_type() != nullptr) {
+                    out_ += " -> ";
+                    type(*f->return_type());
+                }
+                return;
+            }
             case TypeExprKind::Error:
                 out_ += "<error>";
                 return;

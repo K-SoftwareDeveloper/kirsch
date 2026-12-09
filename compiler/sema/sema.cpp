@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <deque>
 #include <format>
 #include <memory>
 #include <optional>
@@ -550,6 +551,40 @@ Type Analysis::result_type(Type ok, Type err) const {
     return {TypeKind::Result, p};
 }
 
+Type Analysis::function_type(std::span<const Type> params, Type ret) const {
+    std::vector<std::pair<TypeKind, const TypeNode*>> id;
+    id.reserve(params.size() + 1);
+    id.emplace_back(ret.kind(), ret.node());
+    for (const Type param : params) {
+        id.emplace_back(param.kind(), param.node());
+    }
+    if (const auto it = function_types_.find(id); it != function_types_.end()) {
+        return {TypeKind::Function, it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = "fn(";
+    bool first = true;
+    for (const Type param : params) {
+        node->name += first ? "" : ", ";
+        node->name += param.name();
+        first = false;
+    }
+    node->name += ')';
+    if (!ret.is_void()) {
+        node->name += std::format(" -> {}", ret.name());
+    }
+    node->args.assign(params.begin(), params.end());
+    node->element = ret;
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    function_types_.emplace(std::move(id), p);
+    return {TypeKind::Function, p};
+}
+
+const Analysis::Lambda* Analysis::lambda_of(const ast::LambdaExpr& expr) const {
+    const auto it = lambdas_.find(&expr);
+    return it == lambdas_.end() ? nullptr : &it->second;
+}
+
 Type Analysis::instance_type(const Struct& st, std::span<const Type> args) const {
     if (std::ranges::equal(args, st.type_params())) {
         return st.type();
@@ -635,6 +670,20 @@ Type Analysis::substitute(Type type, std::span<const Type> params,
                 }
             }
             return instance_type(*type.as_struct(), new_args);
+        }
+        case TypeKind::Function: {
+            std::vector<Type> new_params;
+            for (const Type param : type.params()) {
+                new_params.push_back(sub(param));
+                if (new_params.back().is_error()) {
+                    return TypeKind::Error;
+                }
+            }
+            const Type ret = sub(type.return_type());
+            if (ret.is_error()) {
+                return TypeKind::Error;
+            }
+            return function_type(new_params, ret);
         }
         default:
             return type;
@@ -827,6 +876,21 @@ private:
     // 型引数の TypeNode（制約を後から書き込むため、書き換えられるものを持っておく）。
     std::unordered_map<const TypeNode*, TypeNode*> param_nodes_;
 
+    // 検査中のラムダ 1 つ分の状態。
+    struct LambdaContext {
+        Analysis::Lambda* info = nullptr;
+        // ラムダの中で作った変数は、この位置から後ろ（Variable::index()）。
+        std::uint32_t first_var = 0;
+        // 戻り値の型。nullopt ならまだ決まっていない（最初の return の値から決める）。
+        std::optional<Type> return_type;
+        // 戻り値の型を決めたところ（置かれた場所の関数型から決めたときは nullopt）。
+        std::optional<Span> return_declared;
+    };
+
+    // 検査中のラムダ（外側から順）。中のラムダを検査している間も外側の要素への参照が
+    // 無効にならないよう、deque にする。
+    std::deque<LambdaContext> lambda_stack_;
+
     void report(Diagnostic diagnostic) { diagnostics_.report(std::move(diagnostic)); }
 
     // -----------------------------------------------------------------------
@@ -875,6 +939,9 @@ private:
                 return TypeKind::Error;
             }
             return result_.optional_type(inner);
+        }
+        if (const auto* fn = ast::dyn_cast<ast::FunctionTypeExpr>(type)) {
+            return resolve_function_type(*fn);
         }
         if (ast::isa<ast::AutoTypeExpr>(*type)) {
             report(Diagnostic::error(Code::CannotInferType,
@@ -928,6 +995,29 @@ private:
         report(Diagnostic::error(Code::UnknownType, std::format("型 `{}` が見つからない", name))
                    .primary(named->span(), "この名前の型はない"));
         return TypeKind::Error;
+    }
+
+    // 関数型 `fn(int) -> bool`。
+    Type resolve_function_type(const ast::FunctionTypeExpr& type) {
+        std::vector<Type> params;
+        bool ok = true;
+        for (const ast::TypeExpr* param : type.params()) {
+            const Type t = resolve_type(param);
+            if (t.is_void()) {
+                report(Diagnostic::error(Code::InvalidVoidType, "関数型の引数を `void` にできない")
+                           .primary(param->span())
+                           .help("引数のない関数型は `fn()` と書く"));
+                ok = false;
+            }
+            ok = ok && !t.is_error();
+            params.push_back(t);
+        }
+        const Type ret =
+            type.return_type() != nullptr ? resolve_type(type.return_type()) : TypeKind::Void;
+        if (!ok || ret.is_error()) {
+            return TypeKind::Error;
+        }
+        return result_.function_type(params, ret);
     }
 
     // 辞書のキー・集合の要素にできる型（整数・char・bool・string）。
@@ -1202,6 +1292,10 @@ private:
             case TypeKind::Class:
                 return std::ranges::any_of(type.args(),
                                            [&](Type arg) { return has_unbound(arg, s); });
+            case TypeKind::Function:
+                return has_unbound(type.return_type(), s) ||
+                       std::ranges::any_of(type.params(),
+                                           [&](Type param) { return has_unbound(param, s); });
             default:
                 return false;
         }
@@ -1244,6 +1338,14 @@ private:
                     for (std::size_t i = 0; i < pattern.args().size(); ++i) {
                         unify(nth(pattern.args(), i), nth(actual.args(), i), s);
                     }
+                }
+                return;
+            case TypeKind::Function:
+                if (pattern.params().size() == actual.params().size()) {
+                    for (std::size_t i = 0; i < pattern.params().size(); ++i) {
+                        unify(nth(pattern.params(), i), nth(actual.params(), i), s);
+                    }
+                    unify(pattern.return_type(), actual.return_type(), s);
                 }
                 return;
             default:
@@ -3009,6 +3111,10 @@ private:
             }
             return;
         }
+        if (!lambda_stack_.empty()) {
+            check_lambda_return(stmt);
+            return;
+        }
         const Type ret = function_->return_type_;
         const ast::TypeExpr* ret_expr = function_->decl().return_type();
         if (stmt.value() == nullptr) {
@@ -3029,6 +3135,47 @@ private:
         }
         if (function_->is_constructor() && flow_.reachable) {
             check_constructor_fields(stmt.span());
+        }
+        flow_ = FlowState::unreachable();
+    }
+
+    // ラムダの中の return。戻り値の型が決まっていなければ、最初の return の値の型にする。
+    void check_lambda_return(const ast::ReturnStmt& stmt) {
+        LambdaContext& ctx = lambda_stack_.back();
+        if (!ctx.return_type) {
+            Type type = TypeKind::Void;
+            if (stmt.value() != nullptr) {
+                type = check_expr(stmt.value(), std::nullopt);
+                if (type.is_void()) {
+                    report(Diagnostic::error(Code::InvalidReturn, "`void` の値は返せない")
+                               .primary(stmt.value()->span()));
+                    type = TypeKind::Error;
+                }
+                ctx.return_declared = stmt.value()->span();
+            }
+            ctx.return_type = type;
+            flow_ = FlowState::unreachable();
+            return;
+        }
+        const Type ret = *ctx.return_type;
+        if (stmt.value() == nullptr) {
+            if (!ret.is_void() && !ret.is_error()) {
+                auto d =
+                    Diagnostic::error(Code::InvalidReturn, "`return` に値がない")
+                        .primary(stmt.span(), std::format("{} の値を返す必要がある", quoted(ret)));
+                if (ctx.return_declared) {
+                    d.secondary(*ctx.return_declared, "戻り値の型はここで決まった");
+                }
+                report(std::move(d));
+            }
+        } else if (ret.is_void()) {
+            check_expr(stmt.value(), std::nullopt);
+            report(
+                Diagnostic::error(Code::InvalidReturn, "戻り値が `void` のラムダで値を返している")
+                    .primary(stmt.value()->span(), "この値は返せない"));
+        } else {
+            const Type value = check_expr(stmt.value(), ret);
+            require_type(stmt.value(), value, ret, ctx.return_declared);
         }
         flow_ = FlowState::unreachable();
     }
@@ -3216,6 +3363,8 @@ private:
                 return check_match(*ast::cast<ast::MatchExpr>(expr), original_hint, false);
             case ast::ExprKind::Try:
                 return check_try(*ast::cast<ast::TryExpr>(expr));
+            case ast::ExprKind::Lambda:
+                return check_lambda(*ast::cast<ast::LambdaExpr>(expr), original_hint);
             case ast::ExprKind::Unary:
                 return check_unary(*ast::cast<ast::UnaryExpr>(expr), hint);
             case ast::ExprKind::Binary:
@@ -3318,6 +3467,7 @@ private:
         result_.symbols_.insert_or_assign(&expr, entry->symbol);
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
             check_read(expr, **var);
+            note_variable_use(**var);
             return record(&expr, (*var)->type());
         }
         if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
@@ -3346,18 +3496,66 @@ private:
                                  : std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
             return record(&expr, TypeKind::Error);
         }
+        if (const auto* const* fn = std::get_if<const Function*>(&entry->symbol)) {
+            if (const std::optional<Type> type = function_value_type(**fn)) {
+                return record(&expr, *type);
+            }
+        }
         report(Diagnostic::error(Code::FunctionAsValue,
                                  std::format("関数 `{}` は値として使えない", expr.name().name))
                    .primary(expr.span(), "関数を値として使っている")
-                   .help(std::format("呼び出すなら `{}(...)` と書く", expr.name().name)));
+                   .help(std::format("呼び出すなら `{}(...)` と書く", expr.name().name))
+                   .note("値として使えるのは、オーバーロードしていない、ジェネリックでない "
+                         "トップレベルの関数（ref 引数のないもの）だけ"));
         return record(&expr, TypeKind::Error);
+    }
+
+    // 関数 fn を値として使うときの型（`fn(int) -> int`）。値として使えなければ nullopt。
+    std::optional<Type> function_value_type(const Function& fn) {
+        if (fn.is_method() || fn.is_generic() || overloads_of(fn).size() != 1 ||
+            fn.return_type().is_error()) {
+            return std::nullopt;
+        }
+        std::vector<Type> params;
+        for (const Variable* param : fn.params()) {
+            if (param->is_ref() || param->type().is_error()) {
+                return std::nullopt;
+            }
+            params.push_back(param->type());
+        }
+        return result_.function_type(params, fn.return_type());
+    }
+
+    // 外側の変数 var を、検査中のラムダの中で使った。そのラムダ（と、その外側のラムダ）の
+    // キャプチャとして記録する。
+    void note_variable_use(const Variable& var) {
+        for (const LambdaContext& ctx : lambda_stack_ | std::views::reverse) {
+            if (&var.owner() != function_ || var.index() >= ctx.first_var) {
+                break;
+            }
+            auto& captures = ctx.info->captures;
+            if (std::ranges::none_of(captures, [&](const auto& c) { return c.var == &var; })) {
+                captures.push_back({.var = &var, .by_ref = false});
+            }
+        }
+    }
+
+    // 検査中のラムダの中で自身（this）を使った。
+    void note_this_use() {
+        for (const LambdaContext& ctx : lambda_stack_) {
+            ctx.info->captures_this = true;
+        }
     }
 
     // メソッドの中で名前だけで書いたフィールド（`this.x` の意味）を使えるか。static フィールドは
     // いつでも使える。インスタンスのフィールドは、static でないメソッドの中でだけ使える。
     bool check_implicit_this(const ast::Identifier& name, std::string_view what,
                              const Field& field) {
-        if (field.is_static() || (function_ != nullptr && function_->has_this())) {
+        if (field.is_static()) {
+            return true;
+        }
+        if (function_ != nullptr && function_->has_this()) {
+            note_this_use();
             return true;
         }
         report(Diagnostic::error(Code::ThisOutsideMethod,
@@ -3369,6 +3567,7 @@ private:
 
     Type check_this(const ast::ThisExpr& expr) {
         if (function_ != nullptr && function_->has_this()) {
+            note_this_use();
             return record(&expr, function_->owner()->type());
         }
         report(Diagnostic::error(Code::ThisOutsideMethod,
@@ -4140,7 +4339,23 @@ private:
                                 std::format("この式の型は {}", quoted(operand))));
             return record(&expr, TypeKind::Error);
         }
-        const Type ret = function_->return_type_;
+        Type ret = function_->return_type_;
+        std::optional<Span> ret_span;
+        if (const ast::TypeExpr* ret_expr = function_->decl().return_type()) {
+            ret_span = ret_expr->span();
+        }
+        if (!lambda_stack_.empty()) {
+            const LambdaContext& ctx = lambda_stack_.back();
+            if (!ctx.return_type) {
+                report(Diagnostic::error(Code::InvalidTry,
+                                         "戻り値の型が決まっていないラムダの中では `?` を使えない")
+                           .primary(expr.span())
+                           .help("ラムダを関数型の決まった所（引数・変数）に置く"));
+                return record(&expr, TypeKind::Error);
+            }
+            ret = *ctx.return_type;
+            ret_span = ctx.return_declared;
+        }
         if (!ret.is_error()) {
             std::optional<Diagnostic> d;
             if (operand.is_result() && !ret.is_result()) {
@@ -4163,8 +4378,8 @@ private:
                         .help("戻り値の型を `U?` にするか、`if (T x = opt)` で取り出す");
             }
             if (d) {
-                if (const ast::TypeExpr* ret_expr = function_->decl().return_type()) {
-                    d->secondary(ret_expr->span(), std::format("戻り値の型は {}", quoted(ret)));
+                if (ret_span) {
+                    d->secondary(*ret_span, std::format("戻り値の型は {}", quoted(ret)));
                 }
                 report(std::move(*d));
             }
@@ -4174,6 +4389,150 @@ private:
         flow_.set_assigned(holder.index(), true);
         result_.try_holders_.insert_or_assign(&expr, &holder);
         return record(&expr, operand.element());
+    }
+
+    // ラムダ `(int x) => x * 2` / `(x) { ... }`。hint は置かれた場所から期待される型で、関数型
+    // なら、型を省略した引数の型と戻り値の型をそこから決める（TypeKind::Error の部分は決まって
+    // いない）。戻り値の型が決まっていなければ、本体から決める。
+    Type check_lambda(const ast::LambdaExpr& expr, std::optional<Type> hint) {
+        if (hint && hint->is_optional()) {
+            hint = hint->element();
+        }
+        const std::optional<Type> expected =
+            hint && hint->is_function() ? hint : std::optional<Type>{};
+        if (!no_match_context_.empty() || function_ == nullptr) {
+            report(Diagnostic::error(Code::InvalidLambda, std::format("{}にはラムダを書けない",
+                                                                      no_match_context_.empty()
+                                                                          ? std::string_view{"ここ"}
+                                                                          : no_match_context_))
+                       .primary(expr.span()));
+            return record(&expr, TypeKind::Error);
+        }
+        Analysis::Lambda& info = result_.lambdas_[&expr];
+        info = Analysis::Lambda();
+        const FlowState saved_flow = flow_;
+        std::vector<Loop> saved_loops = std::exchange(loops_, {});
+        const int saved_defer_depth = std::exchange(defer_depth_, 0);
+        LambdaContext ctx{
+            .info = &info,
+            .first_var = static_cast<std::uint32_t>(function_->variables_.size()),
+            .return_type = std::nullopt,
+            .return_declared = std::nullopt,
+        };
+        if (expected && !expected->return_type().is_error()) {
+            ctx.return_type = expected->return_type();
+        }
+
+        const bool arity_mismatch = expected && expected->params().size() != expr.params().size();
+        if (arity_mismatch) {
+            report(Diagnostic::error(Code::InvalidLambda,
+                                     std::format("ラムダの引数は {} 個だが、{} の値の引数は {} 個",
+                                                 expr.params().size(), quoted(*expected),
+                                                 expected->params().size()))
+                       .primary(expr.span()));
+        }
+        // 引数と本体の一番外側は同じスコープ（関数と同じ）
+        scopes_.emplace_back();
+        std::vector<Type> param_types;
+        bool ok = !arity_mismatch;
+        for (std::size_t i = 0; i < expr.params().size(); ++i) {
+            const ast::LambdaParam& p = nth(expr.params(), i);
+            Type type = TypeKind::Error;
+            if (p.type != nullptr) {
+                type = resolve_type(p.type);
+                if (type.is_void()) {
+                    report(Diagnostic::error(Code::InvalidVoidType, "引数の型を `void` にできない")
+                               .primary(p.type->span()));
+                    type = TypeKind::Error;
+                }
+            } else if (expected && i < expected->params().size() &&
+                       !nth(expected->params(), i).is_error()) {
+                type = nth(expected->params(), i);
+            } else if (!arity_mismatch) {
+                report(
+                    Diagnostic::error(
+                        Code::CannotInferType,
+                        std::format("ラムダの引数 `{}` の型を決められない", p.name.name))
+                        .primary(p.span)
+                        .help(std::format("`(int {}) => ...` のように型を書くか、関数型の決まった"
+                                          "所（引数・変数）に置く",
+                                          p.name.name)));
+            }
+            ok = ok && !type.is_error();
+            Variable& var = new_variable(Variable::Kind::Param, p.name, type);
+            flow_.set_assigned(var.index(), true);
+            if (!p.name.name.empty()) {
+                declare(p.name, &var, "引数");
+            }
+            info.params.push_back(&var);
+            param_types.push_back(type);
+        }
+
+        lambda_stack_.push_back(ctx);
+        if (const ast::Expr* body = expr.body_expr()) {
+            LambdaContext& c = lambda_stack_.back();
+            if (c.return_type && c.return_type->is_void()) {
+                check_expr(body, std::nullopt); // 値は捨てる
+            } else if (c.return_type) {
+                const Type ret = *c.return_type;
+                const Type type = check_expr(body, ret);
+                require_type(body, type, ret, std::nullopt);
+            } else {
+                c.return_type = check_expr(body, std::nullopt);
+            }
+        } else if (const ast::BlockStmt* block = expr.body_block()) {
+            check_block_stmts(*block);
+            LambdaContext& c = lambda_stack_.back();
+            if (!c.return_type) {
+                c.return_type = TypeKind::Void; // 値を返す return がない
+            }
+            if (flow_.reachable && !c.return_type->is_void() && !c.return_type->is_error()) {
+                const Span end{
+                    .file = block->span().file,
+                    .begin = block->span().end - std::min(block->span().size(), 1U),
+                    .end = block->span().end,
+                };
+                report(
+                    Diagnostic::error(Code::MissingReturn, "ラムダが値を返さずに終わることがある")
+                        .primary(end, "`return` せずにここに達する")
+                        .note(std::format("戻り値の型は {}", quoted(*c.return_type))));
+            }
+        }
+        const Type ret = lambda_stack_.back().return_type.value_or(TypeKind::Error);
+        lambda_stack_.pop_back();
+        scopes_.pop_back();
+        flow_ = saved_flow;
+        loops_ = std::move(saved_loops);
+        defer_depth_ = saved_defer_depth;
+        if (!ok || ret.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, result_.function_type(param_types, ret));
+    }
+
+    // 関数型の値 callee（の型）を呼ぶ `f(1)`。
+    Type check_value_call(const ast::CallExpr& expr, Type callee) {
+        if (!reject_named_args(expr, callee.name()) ||
+            !check_arg_count(expr, callee.name(), callee.params().size(), std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        for (std::size_t i = 0; i < expr.args().size(); ++i) {
+            const ast::Expr* arg = expr.arg(i);
+            const Type param = nth(callee.params(), i);
+            if (const auto* ref = ast::dyn_cast<ast::RefExpr>(arg)) {
+                check_expr(ref->inner(), std::nullopt);
+                report(Diagnostic::error(Code::InvalidRefArgument,
+                                         "関数型の値には `ref` を付けて渡せない")
+                           .primary(arg->span())
+                           .note("関数型の引数は値で受け取る"));
+                continue;
+            }
+            const Type type = check_expr(arg, param);
+            require_type(arg, type, param, std::nullopt);
+        }
+        result_.value_calls_.insert(&expr);
+        return record(&expr, callee.return_type());
     }
 
     // パターンを type の値と照合できるか調べ、変数を今のスコープに登録する。
@@ -5051,6 +5410,7 @@ private:
             if (reads) {
                 check_read(name, **var);
             }
+            note_variable_use(**var);
             return Place{
                 .type = (*var)->type(),
                 .var = *var,
@@ -5791,11 +6151,34 @@ private:
             }
             return;
         }
-        const Type type = check_expr(arg, open ? std::nullopt : std::optional{expected});
+        std::optional<Type> hint = expected;
+        if (open) {
+            // ラムダには、型引数の値の決まっている部分だけを伝える
+            hint = ast::isa<ast::LambdaExpr>(*strip_parens(arg))
+                       ? std::optional{partial_function_hint(expected, *subst)}
+                       : std::nullopt;
+        }
+        const Type type = check_expr(arg, hint);
         if (!infer(type)) {
             return;
         }
         require_type(arg, type, expected, decl.type->span());
+    }
+
+    // 関数型 type の、s で値の決まっていない型引数を含む引数・戻り値の型を TypeKind::Error に
+    // した型（ラムダの hint にする）。関数型でなければ TypeKind::Error。
+    Type partial_function_hint(Type type, const Subst& s) const {
+        if (!type.is_function()) {
+            return TypeKind::Error;
+        }
+        const auto part = [&](Type t) {
+            return has_unbound(t, s) ? Type{TypeKind::Error} : substitute(t, s);
+        };
+        std::vector<Type> params;
+        for (const Type param : type.params()) {
+            params.push_back(part(param));
+        }
+        return result_.function_type(params, part(type.return_type()));
     }
 
     // 置かれた場所の型で値の型が決まる引数（サフィックスのない数値リテラル、null、
@@ -5806,7 +6189,8 @@ private:
         if (literal_arg(arg)) {
             return true;
         }
-        if (ast::isa<ast::ListLiteralExpr>(*arg) || ast::isa<ast::MapLiteralExpr>(*arg)) {
+        if (ast::isa<ast::ListLiteralExpr>(*arg) || ast::isa<ast::MapLiteralExpr>(*arg) ||
+            ast::isa<ast::LambdaExpr>(*arg)) {
             return true;
         }
         if (const auto* call = ast::dyn_cast<ast::CallExpr>(arg)) {
@@ -5874,6 +6258,9 @@ private:
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
             const Type type = check_expr(expr.callee(), std::nullopt);
+            if (type.is_function()) {
+                return check_value_call(expr, type);
+            }
             if (!type.is_error()) {
                 report(Diagnostic::error(Code::NotCallable, "この式は呼び出せない")
                            .primary(expr.callee()->span(), "呼び出せるのは関数だけ"));
@@ -5913,6 +6300,13 @@ private:
         result_.symbols_.insert_or_assign(callee, entry->symbol);
 
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
+            if ((*var)->type().is_function() && callee->type_args().empty()) {
+                return check_value_call(expr, check_expr(expr.callee(), std::nullopt));
+            }
+            if ((*var)->type().is_error()) {
+                check_args_without_types(expr);
+                return record(&expr, TypeKind::Error);
+            }
             report(Diagnostic::error(Code::NotCallable,
                                      std::format("変数 `{}` は呼び出せない", callee->name().name))
                        .primary(callee->span(), "関数ではない")
@@ -5920,7 +6314,15 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
-        if (std::holds_alternative<const Field*>(entry->symbol)) {
+        if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
+            if ((*field)->type().is_function() && callee->type_args().empty()) {
+                const Type type = check_expr(expr.callee(), std::nullopt);
+                if (type.is_error()) {
+                    check_args_without_types(expr);
+                    return record(&expr, TypeKind::Error);
+                }
+                return check_value_call(expr, type);
+            }
             report(
                 Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",
                                                                  callee->name().name))
@@ -5991,6 +6393,7 @@ private:
                        .primary(name.span, "`this` がないところで呼んでいる"));
             return false;
         }
+        note_this_use();
         if (function_->is_const() && !method.is_const()) {
             report_read_only(
                 ReadOnly{
@@ -6024,6 +6427,24 @@ private:
             return record(&expr, TypeKind::Error);
         }
         const auto* const* method = std::get_if<const Function*>(&resolved->member);
+        if (const auto* const* field = std::get_if<const Field*>(&resolved->member);
+            field != nullptr && (*field)->type().is_function()) {
+            // 関数型のフィールドの値を呼ぶ `obj.handler(1)`
+            if (callee.is_optional()) {
+                report(Diagnostic::error(Code::NotCallable,
+                                         "関数型のフィールドは `?.` を使って呼べない")
+                           .primary(callee.span())
+                           .help("`if (T x = opt)` で値を取り出してから呼ぶ"));
+                check_args_without_types(expr);
+                return record(&expr, TypeKind::Error);
+            }
+            if (ast::isa<ast::ThisExpr>(*strip_parens(callee.object()))) {
+                check_field_read(callee.span(), **field);
+            }
+            const Type type =
+                record(&callee, substitute((*field)->type(), receiver_subst(resolved->receiver)));
+            return check_value_call(expr, type);
+        }
         if (method == nullptr) {
             report(
                 Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",

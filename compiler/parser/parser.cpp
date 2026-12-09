@@ -212,7 +212,6 @@ bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
         case TokenKind::KwEscaping:
         case TokenKind::KwExtern:
-        case TokenKind::KwFn:
         case TokenKind::KwImport:
         case TokenKind::KwModule:
         case TokenKind::KwPanic:
@@ -360,6 +359,9 @@ private:
 
     // `?` を除いた型のトークンの数。
     [[nodiscard]] std::optional<std::size_t> base_type_length_at(std::size_t offset) const {
+        if (peek(offset).is(TokenKind::KwFn)) {
+            return function_type_length_at(offset);
+        }
         if (!peek(offset).is(TokenKind::Identifier)) {
             return std::nullopt;
         }
@@ -369,6 +371,15 @@ private:
         int depth = 0;
         for (std::size_t i = offset + 1;; ++i) {
             const TokenKind kind = peek(i).kind;
+            if (kind == TokenKind::KwFn) {
+                // 型引数の中の関数型（`List<fn(int) -> int>`）
+                const std::optional<std::size_t> n = function_type_length_at(i);
+                if (!n) {
+                    return std::nullopt;
+                }
+                i += *n - 1;
+                continue;
+            }
             if (kind == TokenKind::Less) {
                 ++depth;
             } else if (kind == TokenKind::Greater) {
@@ -386,6 +397,74 @@ private:
                 return i + 1 - offset;
             }
         }
+    }
+
+    // offset 番目のトークンから関数型（`fn(int, string) -> bool`）が書かれているように見えれば、
+    // そのトークンの数。
+    [[nodiscard]] std::optional<std::size_t> function_type_length_at(std::size_t offset) const {
+        if (!peek(offset).is(TokenKind::KwFn) || !peek(offset + 1).is(TokenKind::LParen)) {
+            return std::nullopt;
+        }
+        std::size_t i = offset + 2;
+        if (!peek(i).is(TokenKind::RParen)) {
+            while (true) {
+                const std::optional<std::size_t> n = type_length_at(i);
+                if (!n) {
+                    return std::nullopt;
+                }
+                i += *n;
+                if (peek(i).is(TokenKind::RParen)) {
+                    break;
+                }
+                if (!peek(i).is(TokenKind::Comma)) {
+                    return std::nullopt;
+                }
+                ++i;
+            }
+        }
+        ++i; // `)`
+        if (peek(i).is(TokenKind::Arrow)) {
+            const std::optional<std::size_t> n = type_length_at(i + 1);
+            if (!n) {
+                return std::nullopt;
+            }
+            i += 1 + *n;
+        }
+        return i - offset;
+    }
+
+    // `(` から始まるラムダ（`(int x) => ...`, `(x, y) => ...`, `(string msg) { ... }`）に
+    // 見えれば true。引数の並びの `)` の後ろが `=>` か、（struct のリテラルを書ける所なら）`{`。
+    // offset は `(` の位置。
+    [[nodiscard]] bool looks_like_lambda(std::size_t offset = 0) const {
+        if (!peek(offset).is(TokenKind::LParen)) {
+            return false;
+        }
+        std::size_t i = offset + 1;
+        if (!peek(i).is(TokenKind::RParen)) {
+            while (true) {
+                if (peek(i).is(TokenKind::Identifier) &&
+                    (peek(i + 1).is(TokenKind::Comma) || peek(i + 1).is(TokenKind::RParen))) {
+                    ++i; // 型を省略した引数
+                } else {
+                    const std::optional<std::size_t> n = type_length_at(i);
+                    if (!n || !peek(i + *n).is(TokenKind::Identifier)) {
+                        return false;
+                    }
+                    i += *n + 1;
+                }
+                if (peek(i).is(TokenKind::RParen)) {
+                    break;
+                }
+                if (!peek(i).is(TokenKind::Comma)) {
+                    return false;
+                }
+                ++i;
+            }
+        }
+        const Token& next = peek(i + 1);
+        return next.is(TokenKind::FatArrow) ||
+               (allow_struct_literal_ && next.is(TokenKind::LBrace));
     }
 
     // offset 番目のトークンから型引数の宣言（`<T>`, `<K, V: Comparable + Hashable>`）が
@@ -1191,6 +1270,9 @@ private:
         if (at(TokenKind::KwAuto)) {
             return arena_.make<ast::AutoTypeExpr>(advance().span);
         }
+        if (at(TokenKind::KwFn)) {
+            return parse_function_type();
+        }
         if (at(TokenKind::Identifier)) {
             const std::uint32_t begin = peek().span.begin;
             ast::TypeExpr* type = parse_base_type();
@@ -1217,6 +1299,32 @@ private:
             }
         }
         return arena_.make<ast::ErrorTypeExpr>(after_prev());
+    }
+
+    // 関数型 `fn(int, string) -> bool`。今のトークンは `fn`。`-> 型` を省略すると戻り値は void。
+    // 引数がなければ `fn()` か `fn(void)`。
+    ast::TypeExpr* parse_function_type() {
+        const std::uint32_t begin = advance().span.begin; // `fn`
+        const Span open = peek().span;
+        if (!eat(TokenKind::LParen)) {
+            report_expected_token(TokenKind::LParen);
+            return arena_.make<ast::ErrorTypeExpr>(span_from(begin));
+        }
+        std::vector<ast::TypeExpr*> params;
+        if (at(TokenKind::Identifier) && text(peek()) == "void" && peek(1).is(TokenKind::RParen)) {
+            advance(); // `fn(void)`
+        } else if (!at(TokenKind::RParen)) {
+            do {
+                params.push_back(parse_type());
+            } while (eat(TokenKind::Comma));
+        }
+        expect_closing(TokenKind::RParen, open, false);
+        ast::TypeExpr* return_type = nullptr;
+        if (eat(TokenKind::Arrow)) {
+            return_type = parse_type();
+        }
+        return arena_.make<ast::FunctionTypeExpr>(span_from(begin), arena_.copy(params),
+                                                  return_type);
     }
 
     // `int` / `List<int>`（`?` の付かない型。名前のトークンにいるときだけ呼ぶ）。
@@ -1685,6 +1793,9 @@ private:
             case TokenKind::KwMatch:
                 return parse_match();
             case TokenKind::LParen: {
+                if (looks_like_lambda()) {
+                    return parse_lambda(t.span.begin, {});
+                }
                 advance();
                 const bool saved = std::exchange(allow_struct_literal_, true);
                 ast::Expr* inner = parse_expr();
@@ -1709,6 +1820,47 @@ private:
         }
         // 読まずに残す（`)` や `;` なら、呼び出し側がそれを読んで続けられる）
         return arena_.make<ast::ErrorExpr>(after_prev());
+    }
+
+    // ラムダ `(引数, ...) => 式` / `(引数, ...) { 文... }`（`=> { 文... }` とも書ける）。
+    // 今のトークンは引数の `(`。
+    // 引数は `int x` か、型を省略した `x`。captures は前に書いた `[ref x]`。
+    ast::Expr* parse_lambda(std::uint32_t begin, std::span<ast::LambdaCapture> captures) {
+        const Span open = advance().span; // `(`
+        std::vector<ast::LambdaParam> params;
+        if (!at(TokenKind::RParen)) {
+            do {
+                const std::uint32_t param_begin = peek().span.begin;
+                ast::LambdaParam param;
+                if (!(at(TokenKind::Identifier) &&
+                      (peek(1).is(TokenKind::Comma) || peek(1).is(TokenKind::RParen)))) {
+                    param.type = parse_type();
+                }
+                if (at(TokenKind::Identifier)) {
+                    param.name = identifier(advance());
+                } else {
+                    if (can_report()) {
+                        report(
+                            Diagnostic::error(Code::ExpectedToken, expected_message("引数の名前"))
+                                .primary(peek().span));
+                    }
+                    param.name = {.name = {}, .span = after_prev()};
+                }
+                param.span = span_from(param_begin);
+                params.push_back(param);
+            } while (eat(TokenKind::Comma));
+        }
+        expect_closing(TokenKind::RParen, open);
+        ast::Expr* body_expr = nullptr;
+        ast::BlockStmt* body_block = nullptr;
+        // `=> { ... }` も（match の腕と同じく）ブロックの本体
+        if (eat(TokenKind::FatArrow) && !at(TokenKind::LBrace)) {
+            body_expr = parse_expr();
+        } else {
+            body_block = parse_block();
+        }
+        return arena_.make<ast::LambdaExpr>(span_from(begin), captures, arena_.copy(params),
+                                            body_expr, body_block);
     }
 
     // `match (値) { パターン => 式, パターン => { ... } ... }`。今のトークンは `match`。
