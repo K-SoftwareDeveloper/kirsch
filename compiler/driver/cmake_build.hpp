@@ -7,6 +7,7 @@
 //
 //   target/
 //     CMakeLists.txt      生成する（ビルドの種類に共通）
+//     kirsch-state.txt    前回のビルドの記録（入力と生成したファイルのハッシュ）
 //     gen/                生成した C++（main.cpp, geometry/vec.hpp, ...）
 //     debug/
 //       cmake/            CMake のビルドディレクトリ（-DCMAKE_BUILD_TYPE=Debug）
@@ -22,16 +23,36 @@
 //   オプション       toolchain.hpp と同じ（-std=c++23 -fno-exceptions、デバッグは -g -O0、
 //                    リリースは -O2 -DNDEBUG、環境変数 KIRSCH_CXXFLAGS）
 //
+//   ランチャー       CXX で指定していなければ、ccache があれば使う（KIRSCH_NO_CCACHE で止める）
+//   リンカ           mold → lld の順に探し、あれば -fuse-ld= で使う（なければシステムのもの）
+//
 // これらが前回と変わったら、CMake のビルドディレクトリを作り直す（CMake はキャッシュした
 // コンパイラを変えられないため）。
+//
+// ## 差分ビルド（docs/tech-stack.md §4.3）
+//
+//   1. 入力（kirsch のバージョン、kirsch.toml、ソースディレクトリの .ks ファイルすべて）の
+//      ハッシュ（xxHash の XXH3）が前回と同じなら、C++ への変換を省く。モジュールの間で型を
+//      共有するので、変換するときはすべてのモジュールを変換する。
+//   2. 変換したら、生成したファイルのハッシュを前回と比べ、変わったファイルだけ書き込む。
+//      書き込まなかったファイルは更新時刻が変わらないので、Ninja がコンパイルし直さない
+//      （モジュールを 1 つ変えると、そのモジュールと、それを import するモジュールだけ）。
+//   3. C++ のコンパイルとリンクの差分は Ninja に任せる。
+//
+// 変換を省いたときは、前回の警告をもう一度表示しない（仮決め）。
 
 #include "codegen/cpp.hpp"
 #include "diag/diagnostic.hpp"
 #include "driver/toolchain.hpp"
 
+#include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <functional>
+#include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace kirsch::driver {
@@ -53,15 +74,38 @@ struct ProjectBuild {
     std::filesystem::path root;
     std::string name;
     bool release = false;
+    // .ks ファイルを置くディレクトリ（変更の検出に使う）。
+    std::vector<std::filesystem::path> source_dirs;
 };
+
+// 前回のビルドの記録（target/kirsch-state.txt）。
+struct BuildState {
+    // 入力のハッシュ。
+    std::optional<std::uint64_t> inputs;
+    // 生成したファイル（target/gen/ からのパス）と、その中身のハッシュ。
+    std::map<std::string, std::uint64_t> files;
+};
+
+[[nodiscard]] std::uint64_t hash_text(std::string_view text);
+
+// 入力（kirsch のバージョン、kirsch.toml、source_dirs の .ks ファイル）のハッシュ。読めない
+// ファイルがあれば nullopt。
+[[nodiscard]] std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build);
+
+// kirsch-state.txt の読み書き。読めない行は無視する。
+[[nodiscard]] BuildState parse_state(std::string_view text);
+[[nodiscard]] std::string format_state(const BuildState& state);
+
+// C++ への変換。エラーがあれば（診断を表示して）nullopt を返す。
+using GenerateFiles = std::function<std::optional<std::vector<codegen::CppFile>>()>;
 
 // 実行ファイルのパス（target/debug/<name> か target/release/<name>）。
 [[nodiscard]] std::filesystem::path project_output(const ProjectBuild& build);
 
-// files（generate_cpp_files の結果）を target/gen/ に書き、CMake + Ninja でビルドする。
-// CMake や Ninja が見つからなければ E0015、ビルドに失敗したら E0016 の診断を返す。
-[[nodiscard]] std::expected<void, diag::Diagnostic>
-build_project(const ProjectBuild& build, const std::vector<codegen::CppFile>& files,
-              const Toolchain& toolchain);
+// 必要なら generate で C++ に変換して target/gen/ に書き、CMake + Ninja でビルドする。
+// 成功したら true、generate が失敗したら false。CMake や Ninja が見つからなければ E0015、
+// ビルドに失敗したら E0016 の診断を返す。
+[[nodiscard]] std::expected<bool, diag::Diagnostic>
+build_project(const ProjectBuild& build, const Toolchain& toolchain, const GenerateFiles& generate);
 
 } // namespace kirsch::driver

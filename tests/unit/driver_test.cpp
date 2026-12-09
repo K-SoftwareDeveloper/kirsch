@@ -163,3 +163,50 @@ TEST_CASE("driver: generate_cmake_lists", "[driver]") {
     CHECK(text.contains(R"("/opt/my \"kirsch\"/include")"));
     CHECK(text.contains("-fno-exceptions"));
 }
+
+TEST_CASE("driver: build state round-trips", "[driver]") {
+    using kirsch::driver::BuildState;
+    BuildState state;
+    state.inputs = 0x0123456789abcdefULL;
+    state.files.emplace("main.cpp", 1);
+    state.files.emplace("geometry/vec.hpp", 0xffffffffffffffffULL);
+    const std::string text = kirsch::driver::format_state(state);
+    CHECK(text == "0123456789abcdef :inputs\n"
+                  "ffffffffffffffff geometry/vec.hpp\n"
+                  "0000000000000001 main.cpp\n");
+    const BuildState parsed = kirsch::driver::parse_state(text + "broken line\nzz main.hpp\n");
+    CHECK(parsed.inputs == state.inputs);
+    CHECK(parsed.files == state.files);
+    CHECK_FALSE(kirsch::driver::parse_state("").inputs);
+}
+
+TEST_CASE("driver: hash_inputs detects changes to .ks files", "[driver]") {
+    const std::filesystem::path dir =
+        std::filesystem::temp_directory_path() / ("kirsch-hash-test-" + std::to_string(::getpid()));
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir / "src" / "a");
+    const auto write = [](const std::filesystem::path& path, std::string_view text) {
+        std::ofstream{path, std::ios::binary} << text;
+    };
+    write(dir / "kirsch.toml", "[package]\nname = \"x\"\nversion = \"0.1.0\"\n");
+    write(dir / "src" / "main.ks", "void main() {}\n");
+    write(dir / "src" / "a" / "b.ks", "public int f() => 1;\n");
+    const kirsch::driver::ProjectBuild build{
+        .root = dir,
+        .name = "x",
+        .release = false,
+        .source_dirs = {dir / "src"},
+    };
+    const auto first = kirsch::driver::hash_inputs(build);
+    REQUIRE(first);
+    CHECK(kirsch::driver::hash_inputs(build) == first);
+    // .ks 以外のファイルは見ない
+    write(dir / "src" / "notes.txt", "memo");
+    CHECK(kirsch::driver::hash_inputs(build) == first);
+    write(dir / "src" / "a" / "b.ks", "public int f() => 2;\n");
+    const auto second = kirsch::driver::hash_inputs(build);
+    CHECK(second != first);
+    write(dir / "kirsch.toml", "[package]\nname = \"y\"\nversion = \"0.1.0\"\n");
+    CHECK(kirsch::driver::hash_inputs(build) != second);
+    std::filesystem::remove_all(dir);
+}
