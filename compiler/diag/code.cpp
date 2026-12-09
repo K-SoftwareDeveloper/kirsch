@@ -54,6 +54,46 @@ constexpr std::array kCodes{
         .summary = "ビルドしたプログラムを起動できない",
     },
     CodeInfo{
+        .code = Code::InvalidManifest,
+        .id = "E0010",
+        .summary = "kirsch.toml の書き方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::ManifestNotFound,
+        .id = "E0011",
+        .summary = "kirsch.toml が見つからない",
+    },
+    CodeInfo{
+        .code = Code::CannotCreateProject,
+        .id = "E0012",
+        .summary = "プロジェクトを作れない",
+    },
+    CodeInfo{
+        .code = Code::ModuleNotFound,
+        .id = "E0013",
+        .summary = "import したモジュールが見つからない",
+    },
+    CodeInfo{
+        .code = Code::ImportCycle,
+        .id = "E0014",
+        .summary = "モジュールの import が循環している",
+    },
+    CodeInfo{
+        .code = Code::BuildToolNotFound,
+        .id = "E0015",
+        .summary = "ビルドに使う道具（CMake・Ninja など）が見つからない",
+    },
+    CodeInfo{
+        .code = Code::BuildFailed,
+        .id = "E0016",
+        .summary = "生成した C++ のビルドに失敗した（kirsch の内部エラー）",
+    },
+    CodeInfo{
+        .code = Code::DependencyFailed,
+        .id = "E0017",
+        .summary = "依存パッケージを取得できない",
+    },
+    CodeInfo{
         .code = Code::UnexpectedCharacter,
         .id = "E0100",
         .summary = "ソースコードに使えない文字がある",

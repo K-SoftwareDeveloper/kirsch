@@ -30,6 +30,14 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     RuntimeNotFound,              // E0007
     CannotWriteFile,              // E0008
     CannotRunProgram,             // E0009
+    InvalidManifest,              // E0010
+    ManifestNotFound,             // E0011
+    CannotCreateProject,          // E0012
+    ModuleNotFound,               // E0013
+    ImportCycle,                  // E0014
+    BuildToolNotFound,            // E0015
+    BuildFailed,                  // E0016
+    DependencyFailed,             // E0017
 
     // 字句解析
     UnexpectedCharacter,      // E0100
