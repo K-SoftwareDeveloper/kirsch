@@ -225,7 +225,11 @@ public:
                 out_ += "(for-in ";
                 type(*f.type());
                 out_ += ' ';
-                out_ += f.name().name;
+                if (f.value_name()) {
+                    out_ += std::format("({} {})", f.name().name, f.value_name()->name);
+                } else {
+                    out_ += f.name().name;
+                }
                 out_ += ' ';
                 if (f.range_end() != nullptr) {
                     out_ += "(.. ";
@@ -343,6 +347,18 @@ public:
                 for (const Expr* element : cast<ListLiteralExpr>(&e)->elements()) {
                     out_ += ' ';
                     expr(*element);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::MapLiteral: {
+                out_ += "(map";
+                for (const MapEntry& entry : cast<MapLiteralExpr>(&e)->entries()) {
+                    out_ += " (";
+                    expr(*entry.key);
+                    out_ += ' ';
+                    expr(*entry.value);
+                    out_ += ')';
                 }
                 out_ += ')';
                 return;

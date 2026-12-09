@@ -1263,8 +1263,13 @@ private:
         return arena_.make<ast::ForStmt>(span_from(kw.span.begin), init, cond, step, body);
     }
 
-    // `型 名前 in` / `auto 名前 in` の並び（範囲 for の始まり）。
+    // `型 名前 in` / `auto 名前 in` / `auto (名前, 名前) in` の並び（範囲 for の始まり）。
     [[nodiscard]] bool looks_like_for_in() const {
+        if (at(TokenKind::KwAuto) && peek(1).is(TokenKind::LParen)) {
+            return peek(2).is(TokenKind::Identifier) && peek(3).is(TokenKind::Comma) &&
+                   peek(4).is(TokenKind::Identifier) && peek(5).is(TokenKind::RParen) &&
+                   peek(6).is(TokenKind::KwIn);
+        }
         std::optional<std::size_t> n =
             at(TokenKind::KwAuto) ? std::optional<std::size_t>{1} : type_length_at(0);
         return n && peek(*n).is(TokenKind::Identifier) && peek(*n + 1).is(TokenKind::KwIn);
@@ -1273,7 +1278,17 @@ private:
     // `for (型 名前 in 式) 文` / `for (型 名前 in 始まり..終わり) 文`（`for (` は読んだ後）。
     ast::Stmt* parse_for_in(const Token& kw, Span open, bool has_paren) {
         ast::TypeExpr* type = parse_type();
-        const ast::Identifier name = identifier(advance());
+        std::optional<ast::Identifier> value_name;
+        ast::Identifier name;
+        if (eat(TokenKind::LParen)) {
+            // `auto (k, v)`（並びは looks_like_for_in で確かめてある）
+            name = identifier(advance());
+            advance(); // `,`
+            value_name = identifier(advance());
+            advance(); // `)`
+        } else {
+            name = identifier(advance());
+        }
         advance(); // `in`
         ast::Expr* iterable = parse_expr();
         ast::Expr* range_end = nullptr;
@@ -1284,8 +1299,8 @@ private:
             expect_closing(TokenKind::RParen, open, /*stop_at_semicolon=*/false);
         }
         ast::Stmt* body = parse_stmt();
-        return arena_.make<ast::ForInStmt>(span_from(kw.span.begin), type, name, iterable,
-                                           range_end, body);
+        return arena_.make<ast::ForInStmt>(span_from(kw.span.begin), type, name, value_name,
+                                           iterable, range_end, body);
     }
 
     // `return;` / `return value;`
@@ -1401,14 +1416,29 @@ private:
                 const Span open = advance().span;
                 const bool saved = std::exchange(allow_struct_literal_, true);
                 std::vector<ast::Expr*> elements;
+                std::vector<ast::MapEntry> entries;
                 while (!at(TokenKind::RBracket) && !at(TokenKind::Eof)) {
-                    elements.push_back(parse_expr());
+                    ast::Expr* element = parse_expr();
+                    // 最初の要素の後ろに `:` があれば辞書リテラル
+                    const bool is_map = elements.empty() && entries.empty() ? at(TokenKind::Colon)
+                                                                            : !entries.empty();
+                    if (is_map) {
+                        if (expect(TokenKind::Colon)) {
+                            entries.push_back({.key = element, .value = parse_expr()});
+                        }
+                    } else {
+                        elements.push_back(element);
+                    }
                     if (!eat(TokenKind::Comma)) {
                         break;
                     }
                 }
                 allow_struct_literal_ = saved;
                 expect_closing(TokenKind::RBracket, open);
+                if (!entries.empty()) {
+                    return arena_.make<ast::MapLiteralExpr>(span_from(open.begin),
+                                                            arena_.copy(entries));
+                }
                 return arena_.make<ast::ListLiteralExpr>(span_from(open.begin),
                                                          arena_.copy(elements));
             }

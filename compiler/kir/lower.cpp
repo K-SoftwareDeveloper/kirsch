@@ -443,7 +443,23 @@ private:
             current = ref(first);
         } else {
             const Type index_type{TypeKind::I32};
-            outer.push_back(make<LetStmt>(span, first, lower_expr(*stmt.iterable())));
+            Expr* iterable = lower_expr(*stmt.iterable());
+            if (iterable->type().is_set()) {
+                // 集合は要素のリストにしてから取り出す
+                iterable = builtin(span, first.type(), Builtin::SetItems, {iterable});
+            } else if (iterable->type().is_map()) {
+                // 辞書は、キーのリストと値のリストにしてから取り出す
+                if (vars->map == nullptr || vars->values == nullptr) {
+                    bug("辞書の範囲 for に変数が対応していない");
+                }
+                const Local& map = local_of(*vars->map);
+                outer.push_back(make<LetStmt>(span, map, iterable));
+                outer.push_back(make<LetStmt>(
+                    span, local_of(*vars->values),
+                    builtin(span, local_of(*vars->values).type(), Builtin::MapValues, {ref(map)})));
+                iterable = builtin(span, first.type(), Builtin::MapKeys, {ref(map)});
+            }
+            outer.push_back(make<LetStmt>(span, first, iterable));
             outer.push_back(make<LetStmt>(span, second, int_const(span, index_type, 0, false)));
             const std::vector<Expr*> len_args{ref(first)};
             Expr* len =
@@ -455,6 +471,12 @@ private:
 
         const BlockStmt* body = lower_as_block(stmt.body());
         std::vector<Stmt*> inner{make<LetStmt>(span, var, current)};
+        if (vars->value_var != nullptr) {
+            const Local& values = local_of(*vars->values);
+            inner.push_back(make<LetStmt>(
+                span, local_of(*vars->value_var),
+                make<IndexExpr>(span, values.type().element(), ref(values), ref(second), false)));
+        }
         inner.insert(inner.end(), body->stmts().begin(), body->stmts().end());
         auto* loop =
             make<LoopStmt>(span, cond, make<BlockStmt>(body->span(), arena().copy(inner)), step);
@@ -581,6 +603,15 @@ private:
                 for (const ast::Expr* element :
                      ast::cast<ast::ListLiteralExpr>(&expr)->elements()) {
                     elements.push_back(lower_expr(*element));
+                }
+                return make<ListLiteralExpr>(expr.span(), type_of(expr), arena().copy(elements));
+            }
+            case ast::ExprKind::MapLiteral: {
+                std::vector<Expr*> elements;
+                for (const ast::MapEntry& entry :
+                     ast::cast<ast::MapLiteralExpr>(&expr)->entries()) {
+                    elements.push_back(lower_expr(*entry.key));
+                    elements.push_back(lower_expr(*entry.value));
                 }
                 return make<ListLiteralExpr>(expr.span(), type_of(expr), arena().copy(elements));
             }
@@ -761,6 +792,32 @@ private:
                 return Builtin::ListClear;
             case sema::BuiltinMember::ListContains:
                 return Builtin::ListContains;
+            case sema::BuiltinMember::MapLen:
+                return Builtin::MapLen;
+            case sema::BuiltinMember::MapGet:
+                return Builtin::MapGet;
+            case sema::BuiltinMember::MapContains:
+                return Builtin::MapContains;
+            case sema::BuiltinMember::MapRemove:
+                return Builtin::MapRemove;
+            case sema::BuiltinMember::MapClear:
+                return Builtin::MapClear;
+            case sema::BuiltinMember::MapKeys:
+                return Builtin::MapKeys;
+            case sema::BuiltinMember::MapValues:
+                return Builtin::MapValues;
+            case sema::BuiltinMember::SetLen:
+                return Builtin::SetLen;
+            case sema::BuiltinMember::SetContains:
+                return Builtin::SetContains;
+            case sema::BuiltinMember::SetInsert:
+                return Builtin::SetInsert;
+            case sema::BuiltinMember::SetRemove:
+                return Builtin::SetRemove;
+            case sema::BuiltinMember::SetClear:
+                return Builtin::SetClear;
+            case sema::BuiltinMember::SetItems:
+                return Builtin::SetItems;
         }
         std::abort();
     }
@@ -886,6 +943,13 @@ private:
         if (expr.op() == ast::AssignOp::Assign) {
             // 右辺を先に評価する（意味解析と同じ順）
             Expr* value = lower_expr(*expr.value());
+            const auto* index = ast::dyn_cast<ast::IndexExpr>(strip_parens(expr.target()));
+            if (index != nullptr && type_of(*index->object()).is_map()) {
+                // `m[k] = v` はキーがなくても加える
+                return builtin(
+                    expr.span(), type_of(*index), Builtin::MapSet,
+                    {lower_lvalue(*index->object()), lower_expr(*index->index()), value});
+            }
             Expr* target = lower_place(*expr.target());
             return make<AssignExpr>(expr.span(), target, value);
         }

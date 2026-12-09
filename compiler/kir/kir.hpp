@@ -457,6 +457,35 @@ enum class Builtin : std::uint8_t {
     ListClear,
     // `xs.contains(v)`: bool を返す。
     ListContains,
+    // `m.len`: 組の数を i32 で返す。
+    MapLen,
+    // `m.get(k)`: `V?` を返す。
+    MapGet,
+    // `m.contains(k)`: bool を返す。
+    MapContains,
+    // `m.remove(k)`: 辞書を書き換え、あったかを bool で返す。
+    MapRemove,
+    // `m.clear()`: 辞書を書き換える。
+    MapClear,
+    // `m.keys()`: List<K> を返す。
+    MapKeys,
+    // `m.values()`: List<V> を返す。
+    MapValues,
+    // `m[k] = v`: 引数は辞書（代入先として使える式）・キー・値。値・辞書・キーの順に評価する
+    // （代入と同じく右辺が先）。型は V で、式の値は代入した値。
+    MapSet,
+    // `s.len`: 要素の数を i32 で返す。
+    SetLen,
+    // `s.contains(v)`: bool を返す。
+    SetContains,
+    // `s.insert(v)`: 集合を書き換え、加えたかを bool で返す。
+    SetInsert,
+    // `s.remove(v)`: 集合を書き換え、あったかを bool で返す。
+    SetRemove,
+    // `s.clear()`: 集合を書き換える。
+    SetClear,
+    // `s.items()`: List<T> を返す。
+    SetItems,
     // `null`: 引数なし。式の型（`T?`）の値がないこと。
     OptionalNone,
     // T の値（引数 1 つ）を `T?`（式の型）の値にする。
@@ -635,7 +664,8 @@ private:
     std::uint32_t id_;
 };
 
-// リストリテラル `[1, 2, 3]`。要素は左から順に評価する。
+// リストリテラル `[1, 2, 3]`。要素は左から順に評価する。型が集合なら集合のリテラル、辞書なら
+// 辞書のリテラル（elements はキーと値を交互に並べたもの。同じキーは後ろの値を使う）。
 class ListLiteralExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::ListLiteral;

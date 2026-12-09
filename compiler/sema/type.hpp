@@ -52,6 +52,10 @@ enum class TypeKind : std::uint8_t {
     List,
     // 値がないこともある型 `T?`（`std::optional<T>`）。中の型は TypeNode::element。
     Optional,
+    // 辞書 `Map<K, V>`（COW）。キーの型は TypeNode::key、値の型は TypeNode::element。
+    Map,
+    // 集合 `Set<T>`（COW）。要素の型は TypeNode::element。
+    Set,
 };
 
 class Type {
@@ -99,8 +103,15 @@ public:
 
     [[nodiscard]] constexpr bool is_optional() const { return kind_ == TypeKind::Optional; }
 
-    // リストの要素の型、`T?` の T。どちらでもなければ TypeKind::Error。
+    [[nodiscard]] constexpr bool is_map() const { return kind_ == TypeKind::Map; }
+
+    [[nodiscard]] constexpr bool is_set() const { return kind_ == TypeKind::Set; }
+
+    // リスト・集合の要素の型、辞書の値の型、`T?` の T。どれでもなければ TypeKind::Error。
     [[nodiscard]] Type element() const;
+
+    // 辞書のキーの型。辞書でなければ TypeKind::Error。
+    [[nodiscard]] Type key() const;
 
     // struct / class の型なら、その struct / class。そうでなければ nullptr。
     [[nodiscard]] const Struct* as_struct() const;
@@ -127,14 +138,22 @@ struct TypeNode {
     std::string name;
     // TypeKind::Struct / Class のとき、その struct / class。
     const Struct* struct_decl = nullptr;
-    // TypeKind::List のとき要素の型、TypeKind::Optional のとき中の型。
+    // TypeKind::List / Set のとき要素の型、Map のとき値の型、Optional のとき中の型。
     Type element = TypeKind::Error;
+    // TypeKind::Map のときキーの型。
+    Type key = TypeKind::Error;
 };
 
 inline Type Type::element() const {
-    return (kind_ == TypeKind::List || kind_ == TypeKind::Optional) && node_ != nullptr
+    return (kind_ == TypeKind::List || kind_ == TypeKind::Optional || kind_ == TypeKind::Map ||
+            kind_ == TypeKind::Set) &&
+                   node_ != nullptr
                ? node_->element
                : Type{TypeKind::Error};
+}
+
+inline Type Type::key() const {
+    return kind_ == TypeKind::Map && node_ != nullptr ? node_->key : Type{TypeKind::Error};
 }
 
 inline const Struct* Type::as_struct() const {

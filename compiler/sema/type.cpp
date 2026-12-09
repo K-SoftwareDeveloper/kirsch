@@ -41,9 +41,8 @@ constexpr std::array kBuiltinTypes{
     NamedType{.name = "double", .kind = TypeKind::F64},
 };
 
-constexpr std::array<std::string_view, 2> kUnsupportedTypeNames{
-    "Map",
-    "Set",
+constexpr std::array<std::string_view, 1> kUnsupportedTypeNames{
+    "Mutex",
 };
 
 } // namespace
@@ -155,6 +154,10 @@ std::string_view Type::name() const {
             return node_ != nullptr ? std::string_view{node_->name} : "<list>";
         case TypeKind::Optional:
             return node_ != nullptr ? std::string_view{node_->name} : "<optional>";
+        case TypeKind::Map:
+            return node_ != nullptr ? std::string_view{node_->name} : "<map>";
+        case TypeKind::Set:
+            return node_ != nullptr ? std::string_view{node_->name} : "<set>";
     }
     return "<unknown>";
 }

@@ -78,6 +78,11 @@ std::string cpp_type(Type type) {
             return std::format("::kirsch::rt::List<{}>", cpp_type(type.element()));
         case TypeKind::Optional:
             return std::format("std::optional<{}>", cpp_type(type.element()));
+        case TypeKind::Map:
+            return std::format("::kirsch::rt::Map<{}, {}>", cpp_type(type.key()),
+                               cpp_type(type.element()));
+        case TypeKind::Set:
+            return std::format("::kirsch::rt::Set<{}>", cpp_type(type.element()));
         case TypeKind::Struct:
             return record_name(type);
         case TypeKind::Class:
@@ -1607,7 +1612,23 @@ private:
                 case kir::Builtin::OptionalValue:
                 case kir::Builtin::WeakLock:
                 case kir::Builtin::Box:
+                case kir::Builtin::MapLen:
+                case kir::Builtin::MapClear:
+                case kir::Builtin::MapKeys:
+                case kir::Builtin::MapValues:
+                case kir::Builtin::SetLen:
+                case kir::Builtin::SetClear:
+                case kir::Builtin::SetItems:
                     return 1;
+                case kir::Builtin::MapGet:
+                case kir::Builtin::MapContains:
+                case kir::Builtin::MapRemove:
+                case kir::Builtin::SetContains:
+                case kir::Builtin::SetInsert:
+                case kir::Builtin::SetRemove:
+                    return 2;
+                case kir::Builtin::MapSet:
+                    return 3;
                 case kir::Builtin::StringSplit:
                 case kir::Builtin::StringContains:
                 case kir::Builtin::ListPush:
@@ -1648,7 +1669,40 @@ private:
                 return free_call("println");
             case kir::Builtin::StringLen:
             case kir::Builtin::ListLen:
+            case kir::Builtin::MapLen:
+            case kir::Builtin::SetLen:
                 return free_call("len");
+            case kir::Builtin::MapGet:
+                return member_call("find");
+            case kir::Builtin::MapContains:
+            case kir::Builtin::SetContains:
+                return member_call("contains");
+            case kir::Builtin::MapRemove:
+            case kir::Builtin::SetRemove:
+                return member_call("remove");
+            case kir::Builtin::MapClear:
+            case kir::Builtin::SetClear:
+                return member_call("clear");
+            case kir::Builtin::MapKeys:
+                return member_call("keys");
+            case kir::Builtin::MapValues:
+                return member_call("values");
+            case kir::Builtin::SetInsert:
+                return member_call("insert");
+            case kir::Builtin::SetItems:
+                return member_call("items");
+            case kir::Builtin::MapSet: {
+                const kir::Expr& map = *args.front();
+                const kir::Expr& key = *args.subspan(1, 1).front();
+                const kir::Expr& value = *args.back();
+                if (!args_need_sequencing(args)) {
+                    return std::format("{}.set({}, {})", object(map), expr(key), expr(value));
+                }
+                // 代入と同じく右辺（値）を先に、次に辞書、キーの順に評価する
+                return std::format("[&]() -> decltype(auto) {{ auto v = {}; auto&& self = {}; "
+                                   "auto k = {}; return self.set(std::move(k), std::move(v)); }}()",
+                                   expr(value), object(map), expr(key));
+            }
             case kir::Builtin::StringSplit:
                 return free_call("split");
             case kir::Builtin::StringContains:
@@ -1691,6 +1745,14 @@ private:
         std::vector<std::string> elements;
         for (const kir::Expr* element : e.elements()) {
             elements.push_back(expr(*element));
+        }
+        if (e.type().is_map()) {
+            // キーと値を交互に並べてある
+            std::vector<std::string> entries;
+            for (std::size_t i = 0; i + 1 < elements.size(); i += 2) {
+                entries.push_back(std::format("{{{}, {}}}", elements.at(i), elements.at(i + 1)));
+            }
+            return std::format("{}{{{}}}", cpp_type(e.type()), join(entries));
         }
         return std::format("{}{{{}}}", cpp_type(e.type()), join(elements));
     }

@@ -83,12 +83,16 @@
 //   - class のオブジェクトの中身は、変数が const でも、ref のない引数でも書き換えられる（§4.5）。
 //     書き換えられないのは、const メソッドの中の this だけ。
 //   - interface には本体のない public のメソッドの宣言だけを書く（フィールド・コンストラクタ・
-//     static・演算子・本体は書けず、ほかの型も継承できない）。interface の値は参照（TypeKind::Class）
-//     で、interface 自体のオブジェクトは作れない。
+//     static・演算子・本体は書けず、ほかの型も継承できない）。interface
+//     の値は参照（TypeKind::Class） で、interface 自体のオブジェクトは作れない。
 //   - class（基底 class 1 つに加えて）と struct は interface をいくつでも実装できる。interface の
 //     メソッドは、引数の型・戻り値の型・const が同じ public のメソッドで実装する（基底 class の
 //     メソッドでもよい）。実装した型の値は interface の値として使える。struct の値はヒープの箱に
 //     コピーして使う（以後、元の値とは別のもの）。
+//   - `Map<K, V>` / `Set<T>` のキー（要素）にできるのは整数・char・bool・string。`[]` は置かれた
+//     場所の型で空のリスト・辞書・集合になり、`[1, 2]` は集合の型の場所なら集合のリテラル。辞書の
+//     リテラルは `["a": 1]`。`m[k] = v` はキーがなければ加え、`m[k]` を読む（`+=` なども）ときに
+//     キーがなければ panic。辞書は `for (auto (k, v) in m)` で取り出す。
 //
 // `string` などのまだ使えない型は E0316 にする。
 
@@ -98,11 +102,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <variant>
 #include <vector>
@@ -392,6 +398,32 @@ enum class BuiltinMember : std::uint8_t {
     ListClear,
     // `xs.contains(v)`: v と等しい要素があれば true。
     ListContains,
+    // `m.len`: 組の数（int）。読むだけ。
+    MapLen,
+    // `m.get(k)`: k の値（`V?`）。なければ null。
+    MapGet,
+    // `m.contains(k)`: k があれば true。
+    MapContains,
+    // `m.remove(k)`: k を取り除く（書き換える）。あったら true。
+    MapRemove,
+    // `m.clear()`: 空にする（書き換える）。
+    MapClear,
+    // `m.keys()`: キーのリスト（小さい順）。
+    MapKeys,
+    // `m.values()`: 値のリスト（キーの小さい順）。
+    MapValues,
+    // `s.len`: 要素の数（int）。読むだけ。
+    SetLen,
+    // `s.contains(v)`: v があれば true。
+    SetContains,
+    // `s.insert(v)`: v を加える（書き換える）。なかったら true。
+    SetInsert,
+    // `s.remove(v)`: v を取り除く（書き換える）。あったら true。
+    SetRemove,
+    // `s.clear()`: 空にする（書き換える）。
+    SetClear,
+    // `s.items()`: 要素のリスト（小さい順）。
+    SetItems,
 };
 
 enum class BuiltinFunction : std::uint8_t {
@@ -473,6 +505,13 @@ public:
         const Variable* first = nullptr;
         // 範囲なら終わりの値、リストなら次に取り出す要素の添字（i32）。
         const Variable* second = nullptr;
+        // 辞書の分割代入 `auto (k, v)` の v（読み取り専用）。var は k。そうでなければ nullptr。
+        // 辞書・集合は、キー（要素）のリストを first に、辞書の値のリストを values に入れて、
+        // リストと同じように取り出す。
+        const Variable* value_var = nullptr;
+        const Variable* values = nullptr;
+        // 辞書のコピー（キーのリストと値のリストを作るために、辞書を一度だけ評価して入れておく）。
+        const Variable* map = nullptr;
     };
 
     [[nodiscard]] const ForInVariables* for_in_of(const ast::ForInStmt& stmt) const;
@@ -482,6 +521,12 @@ public:
 
     // 中の型が inner の `T?` の型。
     [[nodiscard]] Type optional_type(Type inner) const;
+
+    // 要素の型が element の集合の型。
+    [[nodiscard]] Type set_type(Type element) const;
+
+    // キーの型が key、値の型が value の辞書の型。
+    [[nodiscard]] Type map_type(Type key, Type value) const;
 
     // `T?` の値が要る所に置いた T の式なら、その `T?` の型（T から `T?` へ暗黙に変換する）。
     [[nodiscard]] std::optional<Type> optional_wrap_of(const ast::Expr& expr) const;
@@ -524,6 +569,11 @@ private:
     mutable std::vector<std::unique_ptr<TypeNode>> list_nodes_;
     mutable std::unordered_map<const TypeNode*, std::unordered_map<std::uint16_t, const TypeNode*>>
         list_types_;
+
+    // map_type() が作った TypeNode（キーの型・値の型 → Map の TypeNode）。
+    mutable std::map<std::tuple<TypeKind, const TypeNode*, TypeKind, const TypeNode*>,
+                     const TypeNode*>
+        map_types_;
 
     [[nodiscard]] Type compound_type(TypeKind kind, Type element) const;
     std::vector<std::unique_ptr<Function>> functions_;

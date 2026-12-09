@@ -364,7 +364,11 @@ public:
                 out_ += std::format("#{}", cast<ChainValueExpr>(&e)->id());
                 return;
             case ExprKind::ListLiteral: {
-                open("list", e);
+                if (e.type().is_map()) {
+                    open("map", e);
+                } else {
+                    open(e.type().is_set() ? "set" : "list", e);
+                }
                 for (const Expr* element : cast<ListLiteralExpr>(&e)->elements()) {
                     operand(*element);
                 }

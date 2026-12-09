@@ -42,6 +42,7 @@ static_assert(std::is_trivially_destructible_v<ThisExpr>);
 static_assert(std::is_trivially_destructible_v<StructLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<RefExpr>);
 static_assert(std::is_trivially_destructible_v<ListLiteralExpr>);
+static_assert(std::is_trivially_destructible_v<MapLiteralExpr>);
 static_assert(std::is_trivially_destructible_v<IndexExpr>);
 static_assert(std::is_trivially_destructible_v<GenericTypeExpr>);
 static_assert(std::is_trivially_destructible_v<InterpolatedStringExpr>);

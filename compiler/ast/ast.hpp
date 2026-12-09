@@ -189,6 +189,7 @@ enum class ExprKind : std::uint8_t {
     Ref,
     InterpolatedString,
     ListLiteral,
+    MapLiteral,
     Index,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
@@ -562,6 +563,27 @@ private:
     std::span<Expr*> elements_;
 };
 
+// 辞書リテラルの 1 組 `キー: 値`。
+struct MapEntry {
+    Expr* key = nullptr;
+    Expr* value = nullptr;
+};
+
+// 辞書リテラル `["a": 1, "b": 2]`（空の辞書は `[]` と書き、ListLiteralExpr になる）。
+class MapLiteralExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::MapLiteral;
+
+    // entries は Arena に置いたものであること。
+    MapLiteralExpr(source::Span span, std::span<MapEntry> entries)
+        : Expr(kKind, span), entries_(entries) {}
+
+    [[nodiscard]] std::span<const MapEntry> entries() const { return entries_; }
+
+private:
+    std::span<MapEntry> entries_;
+};
+
 // 添字アクセス `xs[i]`。
 class IndexExpr final : public Expr {
 public:
@@ -779,15 +801,19 @@ public:
     static constexpr StmtKind kKind = StmtKind::ForIn;
 
     // range_end が nullptr でなければ範囲 `iterable..range_end`（iterable は範囲の始まり）。
-    ForInStmt(source::Span span, TypeExpr* type, Identifier name, Expr* iterable, Expr* range_end,
-              Stmt* body)
-        : Stmt(kKind, span), type_(type), name_(name), iterable_(iterable), range_end_(range_end),
-          body_(body) {}
+    // value_name があれば分割代入 `auto (k, v)`（name がキー、value_name が値）。
+    ForInStmt(source::Span span, TypeExpr* type, Identifier name,
+              std::optional<Identifier> value_name, Expr* iterable, Expr* range_end, Stmt* body)
+        : Stmt(kKind, span), type_(type), name_(name), value_name_(value_name), iterable_(iterable),
+          range_end_(range_end), body_(body) {}
 
     // ループ変数の型（`auto` なら AutoTypeExpr）。
     [[nodiscard]] TypeExpr* type() const { return type_; }
 
     [[nodiscard]] const Identifier& name() const { return name_; }
+
+    // 分割代入 `auto (k, v)` の 2 つ目の名前。分割代入でなければ std::nullopt。
+    [[nodiscard]] const std::optional<Identifier>& value_name() const { return value_name_; }
 
     // 要素を順に取り出す値（リスト）か、範囲の始まり。
     [[nodiscard]] Expr* iterable() const { return iterable_; }
@@ -800,6 +826,7 @@ public:
 private:
     TypeExpr* type_;
     Identifier name_;
+    std::optional<Identifier> value_name_;
     Expr* iterable_;
     Expr* range_end_;
     Stmt* body_;
