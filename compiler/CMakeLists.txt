@@ -168,6 +168,7 @@ target_link_libraries(kirsch_codegen
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 find_package(reproc++ CONFIG REQUIRED)
 find_package(tomlplusplus CONFIG REQUIRED)
+find_package(xxHash CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
     driver/compile.cpp
     driver/manifest.cpp
@@ -191,8 +192,10 @@ target_link_libraries(kirsch_driver
         kirsch::lexer
         kirsch::parser
         kirsch::warnings
+        kirsch::version
         reproc++
         tomlplusplus::tomlplusplus
+        xxHash::xxhash
 )
 # 開発中（インストールしていないとき）にランタイムのヘッダを見つけるため
 target_compile_definitions(kirsch_driver PRIVATE

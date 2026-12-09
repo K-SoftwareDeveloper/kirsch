@@ -201,7 +201,12 @@ struct Project {
     [[nodiscard]] std::filesystem::path main_source() const { return root / "src" / "main.ks"; }
 
     [[nodiscard]] kirsch::driver::ProjectBuild build(bool release) const {
-        return {.root = root, .name = manifest.name, .release = release};
+        return {
+            .root = root,
+            .name = manifest.name,
+            .release = release,
+            .source_dirs = {root / "src"},
+        };
     }
 };
 
@@ -232,25 +237,28 @@ std::optional<Project> find_project() {
 // プロジェクトをビルドする（src/ の .ks を C++ にして、CMake + Ninja でビルドする）。成功したら
 // 実行ファイルのパス。診断はすべて表示する。
 std::optional<std::filesystem::path> build_project(const Project& project, bool release) {
-    SourceManager sources;
-    DiagnosticEngine diagnostics;
-    const auto files = kirsch::driver::compile_program_files(
-        project.main_source(), project.root / "src", sources, diagnostics);
-    print_diagnostics(diagnostics, sources);
-    if (!files) {
-        return std::nullopt;
-    }
-    const auto fail = [&](const Diagnostic& d) -> std::optional<std::filesystem::path> {
-        print_diagnostic(d, sources);
-        return std::nullopt;
-    };
+    const SourceManager none;
     const auto toolchain = kirsch::driver::find_toolchain();
     if (!toolchain) {
-        return fail(toolchain.error());
+        print_diagnostic(toolchain.error(), none);
+        return std::nullopt;
     }
+    const auto generate = [&] -> std::optional<std::vector<kirsch::codegen::CppFile>> {
+        SourceManager sources;
+        DiagnosticEngine diagnostics;
+        auto files = kirsch::driver::compile_program_files(
+            project.main_source(), project.root / "src", sources, diagnostics);
+        print_diagnostics(diagnostics, sources);
+        return files;
+    };
     const kirsch::driver::ProjectBuild build = project.build(release);
-    if (auto built = kirsch::driver::build_project(build, *files, *toolchain); !built) {
-        return fail(built.error());
+    const auto built = kirsch::driver::build_project(build, *toolchain, generate);
+    if (!built) {
+        print_diagnostic(built.error(), none);
+        return std::nullopt;
+    }
+    if (!*built) {
+        return std::nullopt;
     }
     return kirsch::driver::project_output(build);
 }

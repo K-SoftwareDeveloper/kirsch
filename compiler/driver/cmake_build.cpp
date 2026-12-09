@@ -1,15 +1,21 @@
 #include "driver/cmake_build.hpp"
 
+#include <kirsch/version.hpp>
+
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
+#include <xxhash.h>
 
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
 #include <expected>
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
-#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -66,13 +72,9 @@ std::optional<std::string> read_file(const std::filesystem::path& path) {
     return std::move(text).str();
 }
 
-// contents を path に書く。中身が同じなら書かない（ファイルの更新時刻を変えると、Ninja が
-// コンパイルし直すため）。
-std::expected<void, diag::Diagnostic> write_if_changed(const std::filesystem::path& path,
-                                                       std::string_view contents) {
-    if (const std::optional<std::string> old = read_file(path); old && *old == contents) {
-        return {};
-    }
+// contents を path に書く（ディレクトリがなければ作る）。
+std::expected<void, diag::Diagnostic> write_file(const std::filesystem::path& path,
+                                                 std::string_view contents) {
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
     if (ec) {
@@ -90,17 +92,25 @@ std::expected<void, diag::Diagnostic> write_if_changed(const std::filesystem::pa
     return {};
 }
 
-// gen/ にある、files に含まれないファイル（消したモジュールのもの）を消す。
-void remove_stale(const std::filesystem::path& gen, const std::vector<codegen::CppFile>& files) {
-    std::set<std::filesystem::path> keep;
-    for (const codegen::CppFile& file : files) {
-        keep.insert((gen / file.path).lexically_normal());
+// contents を path に書く。中身が同じなら書かない（ファイルの更新時刻を変えると、CMake や
+// Ninja がやり直すため）。
+std::expected<void, diag::Diagnostic> write_if_changed(const std::filesystem::path& path,
+                                                       std::string_view contents) {
+    if (const std::optional<std::string> old = read_file(path); old && *old == contents) {
+        return {};
     }
+    return write_file(path, contents);
+}
+
+// gen/ にある、keep に含まれないファイル（消したモジュールのもの）を消す。
+void remove_stale(const std::filesystem::path& gen,
+                  const std::map<std::string, std::uint64_t>& keep) {
     std::error_code ec;
     std::vector<std::filesystem::path> stale;
     for (auto it = std::filesystem::recursive_directory_iterator{gen, ec};
          !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
-        if (it->is_regular_file(ec) && !keep.contains(it->path().lexically_normal())) {
+        if (it->is_regular_file(ec) &&
+            !keep.contains(it->path().lexically_relative(gen).generic_string())) {
             stale.push_back(it->path());
         }
     }
@@ -108,6 +118,12 @@ void remove_stale(const std::filesystem::path& gen, const std::vector<codegen::C
         std::filesystem::remove(path, ec);
     }
 }
+
+// 前回のビルドの記録（target/kirsch-state.txt）。1 行に 1 つ、`<xxHash の 16 進> <名前>`。
+//
+//   <hash> :inputs          入力（kirsch のバージョン、kirsch.toml、.ks ファイル）のハッシュ
+//   <hash> main.cpp         生成したファイル（target/gen/ からのパス）の中身のハッシュ
+constexpr std::string_view kInputsKey = ":inputs";
 
 struct CommandResult {
     int status = -1;
@@ -191,6 +207,33 @@ CompilerCommand split_compiler(const std::vector<std::string>& cxx) {
     return result;
 }
 
+// C++ コンパイラのランチャー。CXX で指定していなければ、ccache があれば使う
+// （環境変数 KIRSCH_NO_CCACHE を設定すれば使わない）。
+std::string compiler_launcher(const CompilerCommand& compiler) {
+    if (!compiler.launcher.empty()) {
+        return compiler.launcher;
+    }
+    if (env_value("KIRSCH_NO_CCACHE")) {
+        return {};
+    }
+    if (const std::optional<std::filesystem::path> ccache = find_in_path("ccache")) {
+        return std::filesystem::absolute(*ccache).string();
+    }
+    return {};
+}
+
+// 速いリンカ。mold → lld の順に探し、見つかったものの -fuse-ld= の名前を返す。どちらも
+// なければ空（システムのリンカ）。
+std::string_view fast_linker() {
+    if (find_in_path("mold")) {
+        return "mold";
+    }
+    if (find_in_path("ld.lld")) {
+        return "lld";
+    }
+    return {};
+}
+
 } // namespace
 
 std::string generate_cmake_lists(const CMakeProject& project) {
@@ -216,6 +259,7 @@ target_include_directories(kirsch_program PRIVATE
     {2}
 )
 target_compile_options(kirsch_program PRIVATE -fno-exceptions ${{KIRSCH_CXXFLAGS}})
+target_link_options(kirsch_program PRIVATE ${{KIRSCH_LINK_OPTIONS}})
 set_target_properties(kirsch_program PROPERTIES
     OUTPUT_NAME {3}
     RUNTIME_OUTPUT_DIRECTORY "${{KIRSCH_OUTPUT_DIR}}"
@@ -229,9 +273,87 @@ std::filesystem::path project_output(const ProjectBuild& build) {
     return build.root / "target" / (build.release ? "release" : "debug") / build.name;
 }
 
-std::expected<void, diag::Diagnostic> build_project(const ProjectBuild& build,
-                                                    const std::vector<codegen::CppFile>& files,
-                                                    const Toolchain& toolchain) {
+std::uint64_t hash_text(std::string_view text) {
+    return XXH3_64bits(text.data(), text.size());
+}
+
+std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
+    // 入力を順に 1 つの文字列に並べてからハッシュする（パスと長さも入れて、境界を区別する）
+    std::string all{kirsch::version};
+    const auto add = [&](const std::filesystem::path& path) -> bool {
+        const std::optional<std::string> text = read_file(path);
+        if (!text) {
+            return false;
+        }
+        all += std::format("\n{}\n{}\n", path.string(), text->size());
+        all += *text;
+        return true;
+    };
+    if (!add(build.root / "kirsch.toml")) {
+        return std::nullopt;
+    }
+    for (const std::filesystem::path& dir : build.source_dirs) {
+        std::vector<std::filesystem::path> files;
+        std::error_code ec;
+        for (auto it = std::filesystem::recursive_directory_iterator{dir, ec};
+             !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
+            if (it->path().extension() == ".ks" && it->is_regular_file(ec)) {
+                files.push_back(it->path());
+            }
+        }
+        if (ec) {
+            return std::nullopt;
+        }
+        std::ranges::sort(files);
+        for (const std::filesystem::path& file : files) {
+            if (!add(file)) {
+                return std::nullopt;
+            }
+        }
+    }
+    return hash_text(all);
+}
+
+BuildState parse_state(std::string_view text) {
+    BuildState state;
+    std::istringstream in{std::string{text}};
+    std::string line;
+    while (std::getline(in, line)) {
+        const std::size_t space = line.find(' ');
+        if (space == std::string::npos) {
+            continue;
+        }
+        std::uint64_t value = 0;
+        const char* const begin = line.c_str();
+        const char* const end = begin + space;
+        if (const auto [ptr, ec] = std::from_chars(begin, end, value, 16);
+            ec != std::errc{} || ptr != end) {
+            continue;
+        }
+        std::string name = line.substr(space + 1);
+        if (name == kInputsKey) {
+            state.inputs = value;
+        } else {
+            state.files.emplace(std::move(name), value);
+        }
+    }
+    return state;
+}
+
+std::string format_state(const BuildState& state) {
+    std::string text;
+    if (state.inputs) {
+        text += std::format("{:016x} {}\n", *state.inputs, kInputsKey);
+    }
+    for (const auto& [name, value] : state.files) {
+        text += std::format("{:016x} {}\n", value, name);
+    }
+    return text;
+}
+
+std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
+                                                    const Toolchain& toolchain,
+                                                    const GenerateFiles& generate) {
     const auto cmake = find_tool("cmake", "CMake 3.25 以上をインストールする");
     if (!cmake) {
         return std::unexpected{cmake.error()};
@@ -243,20 +365,53 @@ std::expected<void, diag::Diagnostic> build_project(const ProjectBuild& build,
 
     const std::filesystem::path target = build.root / "target";
     const std::filesystem::path gen = target / "gen";
-    CMakeProject project{.name = build.name, .sources = {}, .runtime_include = {}};
-    project.runtime_include = toolchain.runtime_include;
-    for (const codegen::CppFile& file : files) {
-        if (auto written = write_if_changed(gen / file.path, file.content); !written) {
-            return written;
+    const std::filesystem::path state_path = target / "kirsch-state.txt";
+    BuildState state = parse_state(read_file(state_path).value_or(""));
+
+    // .ks が前回 C++ にしたときから変わっていなければ、C++ への変換を省く
+    const std::optional<std::uint64_t> inputs = hash_inputs(build);
+    std::error_code ec;
+    const bool up_to_date = inputs && state.inputs == inputs && !state.files.empty() &&
+                            std::ranges::all_of(state.files, [&](const auto& entry) {
+                                return std::filesystem::is_regular_file(gen / entry.first, ec);
+                            });
+    if (!up_to_date) {
+        const std::optional<std::vector<codegen::CppFile>> files = generate();
+        if (!files) {
+            return false;
         }
-        if (file.path.ends_with(".cpp")) {
-            project.sources.push_back(file.path);
+        BuildState next;
+        next.inputs = inputs;
+        for (const codegen::CppFile& file : *files) {
+            const std::uint64_t hash = hash_text(file.content);
+            next.files.emplace(file.path, hash);
+            // 中身が変わったファイルだけ書く（更新時刻が変わると Ninja がコンパイルし直すため）
+            const auto old = state.files.find(file.path);
+            if (old != state.files.end() && old->second == hash &&
+                std::filesystem::is_regular_file(gen / file.path, ec)) {
+                continue;
+            }
+            if (auto written = write_file(gen / file.path, file.content); !written) {
+                return std::unexpected{written.error()};
+            }
+        }
+        remove_stale(gen, next.files);
+        state = std::move(next);
+        if (auto written = write_file(state_path, format_state(state)); !written) {
+            return std::unexpected{written.error()};
         }
     }
-    remove_stale(gen, files);
+
+    CMakeProject project{.name = build.name, .sources = {}, .runtime_include = {}};
+    project.runtime_include = toolchain.runtime_include;
+    for (const auto& [name, hash] : state.files) {
+        if (name.ends_with(".cpp")) {
+            project.sources.push_back(name);
+        }
+    }
     if (auto written = write_if_changed(target / "CMakeLists.txt", generate_cmake_lists(project));
         !written) {
-        return written;
+        return std::unexpected{written.error()};
     }
 
     // 構成（configure）の引数。前回と同じなら構成し直さない（CMakeLists.txt が変われば、
@@ -284,23 +439,29 @@ std::expected<void, diag::Diagnostic> build_project(const ProjectBuild& build,
         "-DKIRSCH_OUTPUT_DIR=" + out_dir.string(),
         "-DKIRSCH_CXXFLAGS=" + join(flags, ";"),
     };
-    if (!compiler.launcher.empty()) {
-        configure.push_back("-DCMAKE_CXX_COMPILER_LAUNCHER=" + compiler.launcher);
+    if (const std::string launcher = compiler_launcher(compiler); !launcher.empty()) {
+        configure.push_back("-DCMAKE_CXX_COMPILER_LAUNCHER=" + launcher);
+    }
+    if (const std::string_view linker = fast_linker(); !linker.empty()) {
+        configure.push_back(std::format("-DKIRSCH_LINK_OPTIONS=-fuse-ld={}", linker));
     }
     const std::filesystem::path stamp = cmake_dir / "kirsch-configure.txt";
     const std::string key = join(configure, "\n");
-    std::error_code ec;
     if (read_file(stamp) != key || !std::filesystem::exists(cmake_dir / "build.ninja", ec)) {
         std::filesystem::remove_all(cmake_dir, ec);
         if (auto configured = run_step(configure, "CMake の構成に失敗した"); !configured) {
-            return configured;
+            return std::unexpected{configured.error()};
         }
-        if (auto written = write_if_changed(stamp, key); !written) {
-            return written;
+        if (auto written = write_file(stamp, key); !written) {
+            return std::unexpected{written.error()};
         }
     }
-    return run_step({cmake->string(), "--build", cmake_dir.string()},
-                    "生成した C++ のビルドに失敗した");
+    if (auto built = run_step({cmake->string(), "--build", cmake_dir.string()},
+                              "生成した C++ のビルドに失敗した");
+        !built) {
+        return std::unexpected{built.error()};
+    }
+    return true;
 }
 
 } // namespace kirsch::driver
