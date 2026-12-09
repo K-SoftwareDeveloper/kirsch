@@ -12,8 +12,11 @@
 #include "sema/sema.hpp"
 #include "source/source_manager.hpp"
 
+#include <cstddef>
 #include <filesystem>
+#include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -36,10 +39,24 @@ namespace kirsch::driver {
                                                          source::SourceManager& sources,
                                                          diag::DiagnosticEngine& diagnostics);
 
-// compile_program と同じだが、モジュールごとの .hpp / .cpp にする（codegen::generate_cpp_files）。
-// プロジェクトのビルドで使う。
+// プログラムを作るパッケージ 1 つ（docs/spec.md §10, §11.1）。
+struct Package {
+    // パッケージの名前。依存するパッケージのモジュールのパスの先頭になる（入口のパッケージの
+    // モジュールには付けない）。
+    std::string name;
+    // .ks ファイルを置くディレクトリ（<パッケージ>/src）。
+    std::filesystem::path src_dir;
+    // 依存するパッケージ: 名前 → packages の添字。
+    std::map<std::string, std::size_t> dependencies;
+};
+
+// packages（先頭が入口のパッケージ）からなるプログラムを、モジュールごとの .hpp / .cpp にする
+// （codegen::generate_cpp_files）。プロジェクトのビルドで使う。入口のモジュールは root_file。
+//
+// `import a.b;` は、a が import するモジュールのパッケージの依存の名前なら、そのパッケージの
+// src/b.ks（`import a;` だけなら src/lib.ks）。そうでなければ同じパッケージの src/a/b.ks。
 [[nodiscard]] std::optional<std::vector<codegen::CppFile>>
-compile_program_files(const std::filesystem::path& root_file, const std::filesystem::path& src_dir,
+compile_program_files(std::span<const Package> packages, const std::filesystem::path& root_file,
                       source::SourceManager& sources, diag::DiagnosticEngine& diagnostics);
 
 // 実行ファイルの入口になる main 関数があり、形が正しいか検査する（E0003 / E0004）。

@@ -1899,7 +1899,7 @@ Codes module_codes(const std::vector<std::pair<std::string, std::string>>& modul
             parts.emplace_back(rest.substr(0, dot));
             rest = dot == std::string_view::npos ? std::string_view{} : rest.substr(dot + 1);
         }
-        inputs.push_back({.file = &files.back(), .path = std::move(parts)});
+        inputs.push_back({.file = &files.back(), .path = std::move(parts), .imports = {}});
     }
     const auto analysis = kirsch::sema::analyze(inputs, diagnostics);
     Codes result;

@@ -721,6 +721,9 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 - 今の実装の規則:
   - `[package]` の `name`（英小文字・数字・`_`。英小文字で始め、予約語は使えない）と `version` は必須。
   - `[dependencies]` の取得元は `git = "URL"`（`rev` / `tag` / `branch` のどれか 1 つを付けられる）か `path = "ディレクトリ"`。`json = "1.2"` のようなバージョンだけの指定は、パッケージの置き場所ができるまで使えない。
+  - 依存するパッケージも kirsch.toml を持つプロジェクトで、`[package] name` は依存に付けた名前と同じにする（違えば E0017）。依存の依存もたどる。同じ名前のパッケージを違う取得元から使うことはできない（E0017）。
+  - `import mathlib.geo.point;` のように、パスの先頭が依存の名前ならそのパッケージの `src/geo/point.ks`、`import mathlib;` だけなら `src/lib.ks` を読む。依存と同じ名前の自分のモジュール（`src/mathlib.ks`）は import できない。依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す。
+  - git の依存は `target/deps/<名前>/` に clone し、決めたコミットを `kirsch.lock` に書く。次からはそのコミットを使う（依存の先が進んでも変わらない。kirsch.lock を消すか、kirsch.toml の git / rev / tag / branch を変えると決め直す）。取得済みなら git を呼ばない。path の依存は kirsch.lock に書かない。
   - 知らないキーはエラー（E0010）。書き間違いに気づけるように。
   - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
   - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.ks`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。

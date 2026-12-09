@@ -136,10 +136,13 @@ TEST_CASE("driver: create_project", "[driver]") {
 TEST_CASE("driver: compile_program_files splits modules", "[driver]") {
     const std::filesystem::path src =
         std::filesystem::path{KIRSCH_SOURCE_DIR} / "tests" / "projects" / "modules" / "src";
+    const std::vector<kirsch::driver::Package> packages{
+        {.name = "modules", .src_dir = src, .dependencies = {}},
+    };
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const auto files =
-        kirsch::driver::compile_program_files(src / "main.ks", src, sources, diagnostics);
+        kirsch::driver::compile_program_files(packages, src / "main.ks", sources, diagnostics);
     REQUIRE(files);
     std::vector<std::string> paths;
     for (const auto& f : *files) {

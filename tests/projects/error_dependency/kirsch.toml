@@ -1,0 +1,6 @@
+[package]
+name = "error_dependency"
+version = "0.1.0"
+
+[dependencies]
+textutil = { path = "vendor/textutil" }

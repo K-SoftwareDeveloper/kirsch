@@ -28,6 +28,7 @@ add_executable(kirsch_unit_tests
     driver_test.cpp
     kir_test.cpp
     lexer_test.cpp
+    deps_test.cpp
     manifest_test.cpp
     parser_test.cpp
     runtime_int_test.cpp

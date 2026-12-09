@@ -11,9 +11,11 @@
 #include <deque>
 #include <filesystem>
 #include <format>
+#include <map>
 #include <optional>
-#include <set>
+#include <span>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -56,16 +58,30 @@ std::optional<std::string> compile_to_cpp(const std::string& path, source::Sourc
 
 namespace {
 
+std::string join(const std::vector<std::string>& parts, std::string_view separator) {
+    std::string out;
+    for (const std::string& part : parts) {
+        if (!out.empty()) {
+            out += separator;
+        }
+        out += part;
+    }
+    return out;
+}
+
 // compile_program と compile_program_files の本体。KIR まで作って generate に渡す。
 template <typename Generate>
-auto compile_with(const std::filesystem::path& root_file, const std::filesystem::path& src_dir,
+auto compile_with(std::span<const Package> packages, const std::filesystem::path& root_file,
                   source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
                   Generate generate) -> std::optional<decltype(generate(kir::Module{}))> {
     ast::Arena arena;
     // ast::File は ModuleInput から指すので、場所の変わらない deque に置く
     std::deque<ast::File> files;
     std::vector<sema::ModuleInput> modules;
-    std::set<std::string> seen;
+    // modules と同じ順の、モジュールのあるパッケージ（packages の添字）
+    std::vector<std::size_t> module_package;
+    // モジュールのパス（`.` でつないだもの）→ modules の添字
+    std::map<std::string, std::uint32_t> by_path;
 
     const auto load = [&](const std::filesystem::path& path) -> const ast::File* {
         const auto id = sources.load_file(path.string());
@@ -83,45 +99,97 @@ auto compile_with(const std::filesystem::path& root_file, const std::filesystem:
         return std::nullopt;
     }
     const source::SourceFile& file = sources.file(root->file);
-    modules.push_back({.file = root, .path = {}});
+    modules.push_back({.file = root, .path = {}, .imports = {}});
+    module_package.push_back(0);
     std::error_code ec;
     const std::filesystem::path root_canonical = std::filesystem::weakly_canonical(root_file, ec);
     // import をたどって、届くモジュールを読む（modules に足しながら先頭から順に見る）
     for (std::size_t i = 0; i < modules.size(); ++i) {
+        const std::size_t package = module_package.at(i);
+        std::vector<sema::ImportTarget> targets;
         for (const ast::ImportDecl& import : modules.at(i).file->imports) {
             if (import.path.empty()) {
+                targets.push_back({.module = std::nullopt, .expected_file = {}});
                 continue;
             }
-            std::vector<std::string> path;
-            std::filesystem::path module_file = src_dir;
+            std::vector<std::string> written;
             for (const ast::Identifier& part : import.path) {
-                path.emplace_back(part.name);
-                module_file /= std::string{part.name};
+                written.emplace_back(part.name);
+            }
+            // 行き先のパッケージ。パスの先頭が依存するパッケージの名前なら、そのパッケージの
+            // モジュール（`import mathlib.vec;` は mathlib の src/vec.ks、`import mathlib;` は
+            // src/lib.ks）。そうでなければ、同じパッケージのモジュール
+            std::size_t target_package = package;
+            std::vector<std::string> rest = written;
+            const auto& deps = packages.subspan(package, 1).front().dependencies;
+            if (const auto dep = deps.find(written.front()); dep != deps.end()) {
+                target_package = dep->second;
+                rest.erase(rest.begin());
+            }
+            const Package& target = packages.subspan(target_package, 1).front();
+            std::filesystem::path module_file = target.src_dir;
+            if (rest.empty()) {
+                module_file /= "lib";
+            }
+            for (const std::string& part : rest) {
+                module_file /= part;
             }
             module_file += ".ks";
-            std::string key;
-            for (const std::string& part : path) {
-                key += key.empty() ? "" : ".";
-                key += part;
+            std::vector<std::string> path;
+            if (target_package != 0) {
+                path.push_back(target.name);
             }
-            if (!seen.insert(key).second) {
+            path.insert(path.end(), rest.begin(), rest.end());
+
+            const std::string key = join(path, ".");
+            if (const auto found = by_path.find(key); found != by_path.end()) {
+                targets.push_back({.module = found->second, .expected_file = {}});
                 continue;
             }
+            // 入口のパッケージのファイルは src/ からのパスで示す
+            std::string display = module_file.string();
+            if (target_package == 0) {
+                display =
+                    (std::filesystem::path{"src"} / module_file.lexically_relative(target.src_dir))
+                        .generic_string();
+            }
             if (!std::filesystem::is_regular_file(module_file, ec)) {
-                continue; // 意味解析が E0013 を報告する
+                // 意味解析が E0013 を報告する
+                targets.push_back({.module = std::nullopt, .expected_file = display});
+                continue;
             }
             if (std::filesystem::weakly_canonical(module_file, ec) == root_canonical) {
                 diagnostics.report(
                     diag::Diagnostic::error(
                         diag::Code::ImportCycle,
-                        std::format("入口のモジュール `{}` は import できない", key))
+                        std::format("入口のモジュール `{}` は import できない", join(written, ".")))
                         .primary(import.path_span)
                         .note("入口のモジュールは、ほかのすべてのモジュールを import する側"));
+                targets.push_back({.module = std::nullopt, .expected_file = display});
                 continue;
             }
-            if (const ast::File* loaded = load(module_file)) {
-                modules.push_back({.file = loaded, .path = std::move(path)});
+            const ast::File* loaded = load(module_file);
+            if (loaded == nullptr) {
+                targets.push_back({.module = std::nullopt, .expected_file = display});
+                continue;
             }
+            const auto index = static_cast<std::uint32_t>(modules.size());
+            by_path.emplace(key, index);
+            modules.push_back({.file = loaded, .path = std::move(path), .imports = {}});
+            module_package.push_back(target_package);
+            targets.push_back({.module = index, .expected_file = {}});
+        }
+        modules.at(i).imports = std::move(targets);
+    }
+    if (diagnostics.has_errors()) {
+        // 読み込みのエラー（E0001 など）があれば、意味解析の E0013 を重ねない
+        bool load_failed = false;
+        for (const diag::Diagnostic& d : diagnostics.diagnostics()) {
+            load_failed = load_failed || d.code == diag::Code::CannotReadFile ||
+                          d.code == diag::Code::InvalidUtf8;
+        }
+        if (load_failed) {
+            return std::nullopt;
         }
     }
 
@@ -145,15 +213,16 @@ std::optional<std::string> compile_program(const std::filesystem::path& root_fil
                                            const std::filesystem::path& src_dir,
                                            source::SourceManager& sources,
                                            diag::DiagnosticEngine& diagnostics) {
-    return compile_with(root_file, src_dir, sources, diagnostics, [&](const kir::Module& module) {
+    const std::vector<Package> packages{{.name = {}, .src_dir = src_dir, .dependencies = {}}};
+    return compile_with(packages, root_file, sources, diagnostics, [&](const kir::Module& module) {
         return codegen::generate_cpp(module, sources);
     });
 }
 
 std::optional<std::vector<codegen::CppFile>>
-compile_program_files(const std::filesystem::path& root_file, const std::filesystem::path& src_dir,
+compile_program_files(std::span<const Package> packages, const std::filesystem::path& root_file,
                       source::SourceManager& sources, diag::DiagnosticEngine& diagnostics) {
-    return compile_with(root_file, src_dir, sources, diagnostics, [&](const kir::Module& module) {
+    return compile_with(packages, root_file, sources, diagnostics, [&](const kir::Module& module) {
         return codegen::generate_cpp_files(module, sources);
     });
 }

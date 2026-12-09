@@ -34,6 +34,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace kirsch::driver {
@@ -54,6 +55,18 @@ struct CompileOptions {
 
 // 環境変数の値。設定されていないか空なら nullopt。
 [[nodiscard]] std::optional<std::string> env_value(const char* name);
+
+struct CommandResult {
+    int status = -1;
+    // 標準出力と標準エラー出力を合わせたもの。
+    std::string output;
+};
+
+// コマンドを実行して、終了コードと出力を返す。extra_env は足す環境変数。起動できなければ
+// その理由を返す。
+[[nodiscard]] std::expected<CommandResult, std::string>
+run_command(const std::vector<std::string>& args,
+            const std::vector<std::pair<std::string, std::string>>& extra_env = {});
 
 // text を空白で区切る（引用符やエスケープは扱わない）。
 [[nodiscard]] std::vector<std::string> split_words(std::string_view text);
