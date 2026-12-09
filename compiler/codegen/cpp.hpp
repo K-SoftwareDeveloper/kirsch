@@ -57,6 +57,7 @@
 #include "source/source_manager.hpp"
 
 #include <string>
+#include <vector>
 
 namespace kirsch::codegen {
 
@@ -75,5 +76,27 @@ struct CppOptions {
 [[nodiscard]] std::string generate_cpp(const kir::Module& module,
                                        const source::SourceManager& sources,
                                        const CppOptions& options = {});
+
+// 生成した C++ のファイル 1 つ。
+struct CppFile {
+    // 出力先のディレクトリからの相対パス（`main.cpp`, `geometry/vec.hpp` など）。
+    std::string path;
+    std::string content;
+};
+
+// module を、kirsch のモジュール（.ks のファイル）ごとの .hpp / .cpp にする（docs/spec.md §10）。
+// 入口のモジュールは `main.hpp` / `main.cpp`、`import a.b` で読み込むモジュールは
+// `a/b.hpp` / `a/b.cpp`。
+//
+//   .hpp  import したモジュールの .hpp のインクルード、struct と関数の宣言、struct と enum の
+//         定義、テンプレート（ジェネリックな関数・型）の定義
+//   .cpp  自分の .hpp のインクルードと、テンプレートでない関数・メソッドの定義。入口の
+//         モジュールの .cpp には `int main()` もある（CppOptions::entry_point）
+//
+// 1 つのモジュールを変えても、それを import していないモジュールの .cpp はコンパイルし直さずに
+// 済む（インクリメンタルビルド）。
+[[nodiscard]] std::vector<CppFile> generate_cpp_files(const kir::Module& module,
+                                                      const source::SourceManager& sources,
+                                                      const CppOptions& options = {});
 
 } // namespace kirsch::codegen

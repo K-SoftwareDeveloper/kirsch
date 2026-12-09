@@ -7,6 +7,7 @@
 // 型エラーなどはすべてここで見つけて報告する。ここを通った C++ がコンパイルできなければ
 // kirsch のバグ（docs/spec.md §2）。
 
+#include "codegen/cpp.hpp"
 #include "diag/diagnostic.hpp"
 #include "sema/sema.hpp"
 #include "source/source_manager.hpp"
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace kirsch::driver {
 
@@ -33,6 +35,12 @@ namespace kirsch::driver {
                                                          const std::filesystem::path& src_dir,
                                                          source::SourceManager& sources,
                                                          diag::DiagnosticEngine& diagnostics);
+
+// compile_program と同じだが、モジュールごとの .hpp / .cpp にする（codegen::generate_cpp_files）。
+// プロジェクトのビルドで使う。
+[[nodiscard]] std::optional<std::vector<codegen::CppFile>>
+compile_program_files(const std::filesystem::path& root_file, const std::filesystem::path& src_dir,
+                      source::SourceManager& sources, diag::DiagnosticEngine& diagnostics);
 
 // 実行ファイルの入口になる main 関数があり、形が正しいか検査する（E0003 / E0004）。
 // 入口になれるのは `void main()` と `int main()`（i32。戻り値が終了コードになる）だけ。

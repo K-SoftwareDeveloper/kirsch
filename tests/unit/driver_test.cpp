@@ -131,3 +131,19 @@ TEST_CASE("driver: create_project", "[driver]") {
     CHECK_FALSE(fs::exists(dir.parent_path() / "x"));
     fs::remove_all(dir.parent_path());
 }
+
+TEST_CASE("driver: compile_program_files splits modules", "[driver]") {
+    const std::filesystem::path src =
+        std::filesystem::path{KIRSCH_SOURCE_DIR} / "tests" / "projects" / "modules" / "src";
+    SourceManager sources;
+    DiagnosticEngine diagnostics;
+    const auto files =
+        kirsch::driver::compile_program_files(src / "main.ks", src, sources, diagnostics);
+    REQUIRE(files);
+    std::vector<std::string> paths;
+    for (const auto& f : *files) {
+        paths.push_back(f.path);
+    }
+    CHECK(paths == std::vector<std::string>{"main.hpp", "main.cpp", "geometry/vec.hpp",
+                                            "geometry/vec.cpp", "util/text.hpp", "util/text.cpp"});
+}

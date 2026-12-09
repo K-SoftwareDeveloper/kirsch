@@ -19,7 +19,9 @@
 #include <reproc++/reproc.hpp>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -565,4 +567,259 @@ void main() {
     CHECK(contains(cpp, "(v0_a = ks::f_with(std::move(v0_a), "));
     // 後で使う変数はコピーする
     CHECK(contains(cpp, "v1_b = v0_a;"));
+}
+
+// ---------------------------------------------------------------------------
+// モジュールごとのファイル（generate_cpp_files）
+// ---------------------------------------------------------------------------
+
+namespace {
+
+struct ModuleSource {
+    std::vector<std::string> path;
+    std::string text;
+};
+
+// 複数のモジュールを解析して、モジュールごとの .hpp / .cpp を生成する。先頭が入口のモジュール。
+std::vector<codegen::CppFile> generate_files(const std::vector<ModuleSource>& sources) {
+    SourceManager sm;
+    ast::Arena arena;
+    DiagnosticEngine diags;
+    std::deque<ast::File> files;
+    std::vector<sema::ModuleInput> modules;
+    for (const ModuleSource& source : sources) {
+        std::string name = "main";
+        if (!source.path.empty()) {
+            name = source.path.back();
+        }
+        const auto id = sm.add_file(name + ".ks", source.text);
+        REQUIRE(id.has_value());
+        files.push_back(kirsch::parser::parse_file(sm.file(*id), arena, diags));
+        modules.push_back({.file = &files.back(), .path = source.path});
+    }
+    const sema::Analysis analysis = sema::analyze(modules, diags);
+    std::string rendered;
+    for (const auto& d : diags.diagnostics()) {
+        rendered += kirsch::diag::render(d, sm);
+    }
+    INFO(rendered);
+    REQUIRE_FALSE(diags.has_errors());
+    const kir::Module module = kir::lower(analysis);
+    return codegen::generate_cpp_files(module, sm);
+}
+
+// generate_files の結果を 1 つずつ（.cpp ごとに）コンパイルしてリンクし、実行する。
+RunResult compile_and_run_files(const std::vector<codegen::CppFile>& files) {
+    const std::filesystem::path dir = temp_dir();
+    std::vector<std::string> objects;
+    for (const codegen::CppFile& file : files) {
+        const std::filesystem::path path = dir / file.path;
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream out{path, std::ios::binary};
+        out << file.content;
+    }
+    for (const codegen::CppFile& file : files) {
+        const std::filesystem::path path = dir / file.path;
+        if (path.extension() != ".cpp") {
+            continue;
+        }
+        std::filesystem::path object = path;
+        object.replace_extension(".o");
+        const RunResult compiled = run_process({
+            KIRSCH_TEST_CXX,
+            "-std=c++23",
+            "-fno-exceptions",
+            "-Wall",
+            "-Wextra",
+            "-Wpedantic",
+            "-Wconversion",
+            "-Wsign-conversion",
+            "-Werror",
+            "-I",
+            KIRSCH_RT_INCLUDE_DIR,
+            "-I",
+            dir.string(),
+            "-c",
+            path.string(),
+            "-o",
+            object.string(),
+        });
+        INFO(file.path);
+        INFO(file.content);
+        INFO(compiled.err);
+        REQUIRE(compiled.exit_code == 0);
+        objects.push_back(object.string());
+    }
+    const std::filesystem::path binary = dir / "main";
+    std::vector<std::string> link{KIRSCH_TEST_CXX};
+    link.insert(link.end(), objects.begin(), objects.end());
+    link.emplace_back("-o");
+    link.emplace_back(binary.string());
+    const RunResult linked = run_process(link);
+    INFO(linked.err);
+    REQUIRE(linked.exit_code == 0);
+    RunResult result = run_process({binary.string()});
+    std::error_code ec;
+    std::filesystem::remove_all(dir, ec);
+    return result;
+}
+
+const codegen::CppFile& find_file(const std::vector<codegen::CppFile>& files,
+                                  std::string_view path) {
+    const auto it = std::ranges::find(files, path, &codegen::CppFile::path);
+    REQUIRE(it != files.end());
+    return *it;
+}
+
+} // namespace
+
+TEST_CASE("codegen files: モジュールごとに .hpp と .cpp を作る", "[codegen][files]") {
+    const auto files = generate_files({
+        {
+            .path = {},
+            .text = R"(
+import geometry.vec;
+void main() {
+    println(vec.dot(vec.Vec2{1, 2}, vec.Vec2{3, 4}));
+}
+)",
+        },
+        {
+            .path = {"geometry", "vec"},
+            .text = R"(
+public struct Vec2 { int x; int y; }
+public int dot(Vec2 a, Vec2 b) => a.x * b.x + a.y * b.y;
+public T first<T>(List<T> xs) => xs[0];
+)",
+        },
+    });
+    REQUIRE(files.size() == 4);
+    CHECK(files.at(0).path == "main.hpp");
+    CHECK(files.at(1).path == "main.cpp");
+    CHECK(files.at(2).path == "geometry/vec.hpp");
+    CHECK(files.at(3).path == "geometry/vec.cpp");
+
+    const std::string& main_hpp = find_file(files, "main.hpp").content;
+    CHECK(contains(main_hpp, "#pragma once"));
+    CHECK(contains(main_hpp, "#include \"geometry/vec.hpp\""));
+    CHECK_FALSE(contains(main_hpp, "Vec2"));
+    const std::string& main_cpp = find_file(files, "main.cpp").content;
+    CHECK(contains(main_cpp, "#include \"main.hpp\""));
+    CHECK(contains(main_cpp, "int main("));
+
+    const std::string& vec_hpp = find_file(files, "geometry/vec.hpp").content;
+    CHECK(contains(vec_hpp, "struct t_8geometry3vec_Vec2 {"));
+    // テンプレートの定義はヘッダに、ほかの関数の定義はソースに置く
+    CHECK(contains(vec_hpp, "f_8geometry3vec_first("));
+    CHECK(contains(vec_hpp, "std::int32_t f_8geometry3vec_dot(t_8geometry3vec_Vec2 v0_a, "
+                            "t_8geometry3vec_Vec2 v1_b);"));
+    const std::string& vec_cpp = find_file(files, "geometry/vec.cpp").content;
+    CHECK(contains(vec_cpp, "#include \"geometry/vec.hpp\""));
+    CHECK(contains(vec_cpp, "f_8geometry3vec_dot("));
+    CHECK_FALSE(contains(vec_cpp, "f_8geometry3vec_first("));
+    CHECK_FALSE(contains(vec_cpp, "int main("));
+}
+
+TEST_CASE("codegen files run: 分けたファイルをコンパイルして実行する", "[codegen][files][run]") {
+    const auto files = generate_files({
+        {
+            .path = {},
+            .text = R"(
+import shapes.base;
+import shapes.stack { Stack };
+import util;
+
+void main() {
+    Stack<base.Shape> s = Stack<base.Shape>{[]};
+    s.push(base.Circle(2.0));
+    s.push(base.Rect{2.0, 3.0});
+    while (!s.is_empty()) {
+        if (base.Shape top = s.pop()) {
+            println("{top.name()} {top.area()}");
+        }
+    }
+    println(util.second<int>(1, 42));
+    util.Counter c = util.Counter();
+    c.bump();
+    c.bump();
+    println(c.n);
+    println(util.Counter.created);
+    println(base.Kind.Round == base.kind_of(true));
+}
+)",
+        },
+        {
+            .path = {"shapes", "base"},
+            .text = R"(
+public interface Shape {
+    double area() const;
+    string name() const;
+};
+
+public class Circle : Shape {
+    public double r;
+    public Circle(double r) {
+        this.r = r;
+    }
+    public double area() const => 3.0 * r * r;
+    public string name() const => "circle";
+};
+
+public struct Rect : Shape {
+    double w;
+    double h;
+    double area() const => w * h;
+    string name() const => "rect";
+};
+
+public enum Kind { Round, Square }
+
+public Kind kind_of(bool round) {
+    if (round) {
+        return Kind.Round;
+    }
+    return Kind.Square;
+}
+)",
+        },
+        {
+            .path = {"shapes", "stack"},
+            .text = R"(
+public struct Stack<T> {
+    List<T> items;
+    void push(T value) {
+        items.push(value);
+    }
+    T? pop() {
+        if (items.len == 0) {
+            return null;
+        }
+        return items.pop();
+    }
+    bool is_empty() const => items.len == 0;
+}
+)",
+        },
+        {
+            .path = {"util"},
+            .text = R"(
+public T second<T>(T a, T b) => b;
+
+public class Counter {
+    public static int created = 0;
+    public int n = 0;
+    public Counter() {
+        created++;
+    }
+    public void bump() {
+        n++;
+    }
+}
+)",
+        },
+    });
+    const RunResult result = compile_and_run_files(files);
+    INFO(result.err);
+    CHECK(result.exit_code == 0);
+    CHECK(result.out == "rect 6.0\ncircle 12.0\n42\n2\n1\ntrue\n");
 }
