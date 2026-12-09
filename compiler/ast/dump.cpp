@@ -35,7 +35,34 @@ public:
             struct_decl(*st);
             return;
         }
+        if (const auto* en = dyn_cast<EnumDecl>(&d)) {
+            enum_decl(*en);
+            return;
+        }
         function(*cast<FunctionDecl>(&d));
+    }
+
+    void enum_decl(const EnumDecl& en) {
+        out_ += "(enum ";
+        out_ += en.name().name;
+        indented([&] {
+            for (const EnumCaseDecl& c : en.cases()) {
+                newline();
+                out_ += "(case ";
+                out_ += c.name.name;
+                for (const EnumFieldDecl& f : c.fields) {
+                    out_ += " (";
+                    type(*f.type);
+                    if (!f.name.name.empty()) {
+                        out_ += ' ';
+                        out_ += f.name.name;
+                    }
+                    out_ += ')';
+                }
+                out_ += ')';
+            }
+        });
+        out_ += ')';
     }
 
     void struct_decl(const StructDecl& st) {

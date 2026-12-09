@@ -26,11 +26,33 @@ public:
                 newline();
                 struct_decl(*st);
             }
+            for (const Enum* en : m.enums()) {
+                newline();
+                enum_decl(*en);
+            }
             for (const Function* fn : m.functions()) {
                 newline();
                 function(*fn);
             }
         });
+        out_ += ')';
+    }
+
+    void enum_decl(const Enum& en) {
+        out_ += "(enum ";
+        out_ += en.name();
+        for (const EnumCase& c : en.cases()) {
+            out_ += " (";
+            out_ += c.name;
+            for (const EnumField& f : c.fields) {
+                out_ += ' ';
+                out_ += f.type.name();
+                if (f.boxed) {
+                    out_ += " boxed";
+                }
+            }
+            out_ += ')';
+        }
         out_ += ')';
     }
 
@@ -409,6 +431,15 @@ public:
             case ExprKind::Convert: {
                 open("convert", e);
                 operand(*cast<ConvertExpr>(&e)->operand());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::EnumCase: {
+                const auto& c = *cast<EnumCaseExpr>(&e);
+                open(std::format("case {}", c.case_index()), e);
+                for (const Expr* arg : c.args()) {
+                    operand(*arg);
+                }
                 out_ += ')';
                 return;
             }

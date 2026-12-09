@@ -188,6 +188,11 @@ const Function* Analysis::find_function(std::string_view name) const {
     return it == functions_by_name_.end() ? nullptr : it->second;
 }
 
+const EnumCase* Analysis::enum_case_of(const ast::Expr& expr) const {
+    const auto it = enum_cases_.find(&expr);
+    return it == enum_cases_.end() ? nullptr : it->second;
+}
+
 const Function* Analysis::function_of(const ast::FunctionDecl& decl) const {
     const auto it = function_decls_.find(&decl);
     return it == function_decls_.end() ? nullptr : it->second;
@@ -377,6 +382,8 @@ public:
         for (const ast::Decl* decl : file.decls) {
             if (const auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
                 declare_struct(*st);
+            } else if (const auto* en = ast::dyn_cast<ast::EnumDecl>(decl)) {
+                declare_enum(*en);
             }
         }
         for (const ast::Decl* decl : file.decls) {
@@ -392,10 +399,14 @@ public:
         for (Struct* st : structs_by_depth()) {
             declare_members(*st);
         }
+        for (const auto& en : result_.enums_) {
+            declare_enum_cases(*en);
+        }
         for (const auto& st : result_.structs_) {
             check_inheritance(*st);
         }
         check_recursive_structs();
+        decide_enum_boxes();
         for (const auto& st : result_.structs_) {
             check_field_defaults(*st);
         }
@@ -525,6 +536,9 @@ private:
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                 return (*st)->type();
             }
+            if (const auto* const* en = std::get_if<const Enum*>(&entry->symbol)) {
+                return (*en)->type();
+            }
         }
         if (is_unsupported_builtin_type_name(name)) {
             report(Diagnostic::error(Code::UnsupportedFeature,
@@ -547,8 +561,12 @@ private:
 
     // 辞書のキー・集合の要素にできる型（整数・char・bool・string）。
     static bool is_key_type(Type type) {
-        return type.is_integer() || type.is_char() || type.is_bool() || type.is_string();
+        return type.is_integer() || type.is_char() || type.is_bool() || type.is_string() ||
+               is_simple_enum(type);
     }
+
+    // 値を持たないケースだけの enum の型なら true（`==` で比べられ、辞書のキーにもできる）。
+    static bool is_simple_enum(Type type) { return type.is_enum() && type.as_enum()->is_simple(); }
 
     // `Map<K, V>` / `Set<T>`。
     Type resolve_map_or_set(const ast::GenericTypeExpr& type, const std::vector<Type>& args) {
@@ -570,7 +588,8 @@ private:
                                      std::format("{} は{}にできない", quoted(key),
                                                  name == "Map" ? "辞書のキー" : "集合の要素"))
                        .primary(type.args().front()->span())
-                       .note("使えるのは整数・`char`・`bool`・`string`"));
+                       .note("使えるのは整数・`char`・`bool`・`string` と、値を持たないケース"
+                             "だけの enum"));
             return TypeKind::Error;
         }
         if (name == "Set") {
@@ -777,6 +796,114 @@ private:
         auto& st = *result_.structs_.emplace_back(std::make_unique<Struct>(decl));
         if (!decl.name().name.empty()) {
             declare(decl.name(), &st, "struct");
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // enum
+    // -----------------------------------------------------------------------
+
+    void declare_enum(const ast::EnumDecl& decl) {
+        auto& en = *result_.enums_.emplace_back(std::make_unique<Enum>(decl));
+        if (!decl.name().name.empty()) {
+            declare(decl.name(), &en, "enum");
+        }
+        if (decl.cases().empty()) {
+            report(Diagnostic::error(Code::InvalidEnum,
+                                     std::format("enum `{}` にケースがない", decl.name().name))
+                       .primary(decl.name().span)
+                       .help("`enum Color { Red, Green, Blue }` のようにケースを 1 つ以上書く"));
+        }
+        for (const ast::EnumCaseDecl& c : decl.cases()) {
+            if (const EnumCase* first = en.find_case(c.name.name)) {
+                report(Diagnostic::error(Code::DuplicateDefinition,
+                                         std::format("`{}` にケース `{}` はすでにある",
+                                                     decl.name().name, c.name.name))
+                           .primary(c.name.span, "同じ名前のケースをもう一度宣言している")
+                           .secondary(first->decl().name.span, "最初の宣言はここ"));
+                continue;
+            }
+            const auto index = static_cast<std::uint32_t>(en.cases_.size());
+            en.cases_.push_back(std::make_unique<EnumCase>(c, en, index));
+        }
+    }
+
+    // ケースが持つ値の型を決める。
+    void declare_enum_cases(Enum& en) {
+        for (const auto& c : en.cases_) {
+            for (const ast::EnumFieldDecl& field : c->decl().fields) {
+                Type type = resolve_type(field.type);
+                if (type.is_void()) {
+                    report(Diagnostic::error(Code::InvalidVoidType,
+                                             "ケースが持つ値の型に `void` は使えない")
+                               .primary(field.type->span()));
+                    type = TypeKind::Error;
+                }
+                c->fields_.push_back(type);
+            }
+            c->boxed_.assign(c->fields_.size(), false);
+            if (!c->fields_.empty()) {
+                report(Diagnostic::error(Code::UnsupportedFeature,
+                                         "値を持つ enum のケースにはまだ対応していない")
+                           .primary(c->decl().span));
+            }
+        }
+    }
+
+    // 値として持つ（ヒープを通さずに含む）struct / enum の型。`T?` の T も値として持つ。
+    static void value_parts(Type type, std::vector<Type>& out) {
+        switch (type.kind()) {
+            case TypeKind::Struct:
+            case TypeKind::Enum:
+                out.push_back(type);
+                return;
+            case TypeKind::Optional:
+                value_parts(type.element(), out);
+                return;
+            default:
+                return;
+        }
+    }
+
+    // from の値が、値として（間接的にでも）target を含むなら true。
+    static bool contains_value(Type from, const Enum& target) {
+        std::vector<Type> stack;
+        value_parts(from, stack);
+        std::vector<const TypeNode*> seen;
+        while (!stack.empty()) {
+            const Type t = stack.back();
+            stack.pop_back();
+            if (std::ranges::find(seen, t.node()) != seen.end()) {
+                continue;
+            }
+            seen.push_back(t.node());
+            if (const Enum* en = t.as_enum()) {
+                if (en == &target) {
+                    return true;
+                }
+                for (const auto& c : en->cases()) {
+                    for (const Type field : c->fields()) {
+                        value_parts(field, stack);
+                    }
+                }
+            } else if (const Struct* st = t.as_struct()) {
+                for (const Field* field : st->fields()) {
+                    value_parts(field->type(), stack);
+                }
+            }
+        }
+        return false;
+    }
+
+    // ケースが持つ値のうち、自分の enum を値として含むものは箱に入れて持つ（そうしないと
+    // 大きさが決まらない）。
+    void decide_enum_boxes() {
+        for (const auto& en : result_.enums_) {
+            for (const auto& c : en->cases_) {
+                for (std::size_t i = 0; i < c->fields_.size(); ++i) {
+                    c->boxed_.at(i) = contains_value(c->fields_.at(i), *en);
+                }
+            }
         }
     }
 
@@ -1300,9 +1427,13 @@ private:
             state[st] = 1;
             path.push_back(st);
             for (const Field* field : st->fields_) {
-                // class は参照で持つので、自分自身を含んでもよい
-                const Struct* inner =
-                    field->type().is_struct() ? field->type().as_struct() : nullptr;
+                // class は参照で持つので、自分自身を含んでもよい。enum は自分自身を含むケースの
+                // 値を箱に入れて持つので、enum を通した循環はよい（decide_enum_boxes）
+                std::vector<Type> parts;
+                value_parts(field->type(), parts);
+                const Struct* inner = !parts.empty() && parts.front().is_struct()
+                                          ? parts.front().as_struct()
+                                          : nullptr;
                 if (inner == nullptr) {
                     continue;
                 }
@@ -2255,6 +2386,15 @@ private:
             check_field_read(expr.span(), **field);
             return record(&expr, (*field)->type());
         }
+        if (const auto* const* en = std::get_if<const Enum*>(&entry->symbol)) {
+            const std::string_view first =
+                (*en)->cases().empty() ? std::string_view{"Case"} : (*en)->cases().front()->name();
+            report(Diagnostic::error(Code::TypeAsValue,
+                                     std::format("型 `{}` は値として使えない", (*en)->name()))
+                       .primary(expr.span(), "型を値として使っている")
+                       .help(std::format("ケースは `{}.{}` のように書く", (*en)->name(), first)));
+            return record(&expr, TypeKind::Error);
+        }
         if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
             report(Diagnostic::error(Code::TypeAsValue,
                                      std::format("型 `{}` は値として使えない", (*st)->name()))
@@ -2558,7 +2698,8 @@ private:
 
     // == で比べられる型（List の contains に使う）。
     static bool is_equatable(Type type) {
-        return type.is_numeric() || type.is_bool() || type.is_char() || type.is_string();
+        return type.is_numeric() || type.is_bool() || type.is_char() || type.is_string() ||
+               is_simple_enum(type);
     }
 
     std::optional<ResolvedMember> resolve_member(const ast::MemberExpr& expr) {
@@ -2663,6 +2804,71 @@ private:
         };
     }
 
+    // `Color.Red` のように、左辺が enum の名前なら、その enum（名前の指すものも記録する）。
+    const Enum* enum_of_type_name(const ast::MemberExpr& expr) {
+        const auto* name = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.object()));
+        if (name == nullptr || expr.is_optional()) {
+            return nullptr;
+        }
+        const Entry* entry = lookup(name->name().name);
+        const auto* const* en =
+            entry != nullptr ? std::get_if<const Enum*>(&entry->symbol) : nullptr;
+        if (en == nullptr) {
+            return nullptr;
+        }
+        result_.symbols_.insert_or_assign(name, entry->symbol);
+        return *en;
+    }
+
+    // `Color.Red` のケース。見つからなければ報告して nullptr。
+    const EnumCase* resolve_enum_case(const ast::MemberExpr& expr, const Enum& en) {
+        const ast::Identifier& name = expr.member();
+        if (name.name.empty()) {
+            return nullptr;
+        }
+        const EnumCase* c = en.find_case(name.name);
+        if (c == nullptr) {
+            report(
+                Diagnostic::error(Code::NoSuchMember, std::format("enum `{}` にケース `{}` はない",
+                                                                  en.name(), name.name))
+                    .primary(name.span, "この名前のケースはない"));
+        }
+        return c;
+    }
+
+    // `Shape.Circle(1.0)`（値を持つケースの値を作る）。
+    Type check_enum_construction(const ast::CallExpr& expr, const ast::MemberExpr& callee,
+                                 const Enum& en) {
+        const EnumCase* c = resolve_enum_case(callee, en);
+        if (c == nullptr) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (c->fields().empty()) {
+            report(Diagnostic::error(
+                       Code::ArgumentCountMismatch,
+                       std::format("ケース `{}` は値を持たないので、`()` は付けない", c->name()))
+                       .primary(expr.span())
+                       .help(std::format("`{}.{}` と書く", en.name(), c->name())));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (!reject_named_args(expr, c->name()) ||
+            !check_arg_count(expr, c->name(), c->fields().size(), c->decl().span)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        std::size_t i = 0;
+        for (const ast::Expr* arg : expr.args()) {
+            const Type field = c->fields().at(i);
+            const Type type = check_expr(arg, field);
+            require_type(arg, type, field, c->decl().fields.subspan(i, 1).front().type->span());
+            ++i;
+        }
+        result_.enum_cases_.insert_or_assign(&expr, c);
+        return record(&expr, en.type());
+    }
+
     // `a?.b` の型。b の型が `T?` か void ならそのまま、そうでなければ `T?` にする。
     // `.` のメンバの参照なら inner のまま。
     Type chain_result(const ast::MemberExpr& expr, Type inner) const {
@@ -2699,6 +2905,22 @@ private:
 
     // 値として使うメンバの参照（フィールドを読む）。is_target なら代入先として使う（読まない）。
     Type check_member(const ast::MemberExpr& expr, bool is_target = false) {
+        if (const Enum* en = enum_of_type_name(expr)) {
+            const EnumCase* c = resolve_enum_case(expr, *en);
+            if (c == nullptr) {
+                return record(&expr, TypeKind::Error);
+            }
+            if (!c->fields().empty()) {
+                report(Diagnostic::error(
+                           Code::ArgumentCountMismatch,
+                           std::format("ケース `{}` は値を持つので、値を渡して作る", c->name()))
+                           .primary(expr.span())
+                           .help(std::format("`{}.{}(...)` と書く", en->name(), c->name())));
+                return record(&expr, TypeKind::Error);
+            }
+            result_.enum_cases_.insert_or_assign(&expr, c);
+            return record(&expr, en->type());
+        }
         const std::optional<ResolvedMember> resolved = resolve_member(expr);
         if (!resolved) {
             return record(&expr, TypeKind::Error);
@@ -3222,6 +3444,11 @@ private:
                        .primary(member.member().span, "読み取り専用のメンバ"));
             return std::nullopt;
         }
+        if (result_.enum_case_of(member) != nullptr) {
+            report(Diagnostic::error(Code::InvalidAssignmentTarget, "enum のケースには代入できない")
+                       .primary(member.span(), "代入できるのは変数とフィールドだけ"));
+            return std::nullopt;
+        }
         const std::optional<Member> m = result_.member_of(member);
         const auto* const* field = m ? std::get_if<const Field*>(&*m) : nullptr;
         if (field == nullptr) {
@@ -3648,7 +3875,7 @@ private:
                 const bool equality = op == ast::BinaryOp::Eq || op == ast::BinaryOp::Ne;
                 const auto usable = [&](Type t) {
                     return t.is_numeric() || t.is_char() || t.kind() == TypeKind::String ||
-                           (equality && t.is_bool());
+                           (equality && (t.is_bool() || is_simple_enum(t)));
                 };
                 bool ok = true;
                 if (!usable(l)) {
@@ -3891,6 +4118,9 @@ private:
             return check_super_call(expr);
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
+            if (const Enum* en = enum_of_type_name(*member)) {
+                return check_enum_construction(expr, *member, *en);
+            }
             return check_method_call(expr, *member);
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
@@ -3928,6 +4158,14 @@ private:
                 Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",
                                                                  callee->name().name))
                     .primary(callee->span(), "関数ではない"));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (const auto* const* en = std::get_if<const Enum*>(&entry->symbol)) {
+            report(Diagnostic::error(Code::NotCallable,
+                                     std::format("enum `{}` は呼び出せない", (*en)->name()))
+                       .primary(callee->span())
+                       .help(std::format("値は `{}.ケースの名前` のように書く", (*en)->name())));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -4599,7 +4837,8 @@ private:
             report(Diagnostic::error(Code::InvalidKeyType,
                                      std::format("{} は辞書のキーにできない", quoted(key)))
                        .primary(entries.front().key->span())
-                       .note("使えるのは整数・`char`・`bool`・`string`"));
+                       .note("使えるのは整数・`char`・`bool`・`string` と、値を持たないケース"
+                             "だけの enum"));
             ok = false;
         }
         if (ok && value.is_void()) {

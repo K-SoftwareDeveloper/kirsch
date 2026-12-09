@@ -880,6 +880,7 @@ public:
 enum class DeclKind : std::uint8_t {
     Function,
     Struct,
+    Enum,
 };
 
 class Decl {
@@ -1060,6 +1061,41 @@ private:
     std::span<FunctionDecl*> methods_;
     RecordKind record_kind_;
     std::span<Identifier> bases_;
+};
+
+// enum のケースが持つ値 1 つ `float radius`（名前は省略できる）。
+struct EnumFieldDecl {
+    TypeExpr* type = nullptr;
+    // 名前。省略したときは name.name が空。
+    Identifier name;
+};
+
+// enum のケース 1 つ `Red` / `Circle(float radius)`。
+struct EnumCaseDecl {
+    Identifier name;
+    // ケースが持つ値（書かれた順）。Arena に置いたもの。
+    std::span<EnumFieldDecl> fields;
+    // ケースの名前から値の `)` まで。
+    source::Span span;
+};
+
+// enum の宣言 `enum Color { Red, Green, Blue };` / `enum Shape { Circle(float r), ... };`。
+class EnumDecl final : public Decl {
+public:
+    static constexpr DeclKind kKind = DeclKind::Enum;
+
+    // cases は Arena に置いたものであること。
+    EnumDecl(source::Span span, Identifier name, std::span<EnumCaseDecl> cases)
+        : Decl(kKind, span), name_(name), cases_(cases) {}
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    // ケース（書かれた順）。
+    [[nodiscard]] std::span<const EnumCaseDecl> cases() const { return cases_; }
+
+private:
+    Identifier name_;
+    std::span<EnumCaseDecl> cases_;
 };
 
 // ---------------------------------------------------------------------------

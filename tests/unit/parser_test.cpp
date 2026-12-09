@@ -820,3 +820,20 @@ TEST_CASE("辞書リテラルと分割代入の範囲 for", "[parser][map]") {
     // 辞書リテラルの途中で `:` を書き忘れた
     CHECK(!parse("void f() { auto m = [\"a\": 1, \"b\"]; }")->codes().empty());
 }
+
+TEST_CASE("enum の宣言", "[parser][enum]") {
+    auto p = parse_ok("enum Color { Red, Green, Blue } enum Shape { Circle(float r), "
+                      "Rect(float, float h), };");
+    CHECK(p->dump() == "(file\n"
+                       "  (enum Color\n"
+                       "    (case Red)\n"
+                       "    (case Green)\n"
+                       "    (case Blue))\n"
+                       "  (enum Shape\n"
+                       "    (case Circle (float r))\n"
+                       "    (case Rect (float) (float h))))");
+    // ケースの代わりにメソッドを書いた
+    CHECK(!parse("enum E { A, int f() { return 1; } }")->codes().empty());
+    // `{` がない
+    CHECK(!parse("enum E;")->codes().empty());
+}

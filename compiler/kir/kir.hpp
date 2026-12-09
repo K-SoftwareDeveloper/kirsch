@@ -32,6 +32,7 @@
 #include "sema/type.hpp"
 #include "source/source_manager.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -125,6 +126,7 @@ enum class ExprKind : std::uint8_t {
     Interpolate,
     ListLiteral,
     Index,
+    EnumCase,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -701,6 +703,25 @@ private:
     bool is_write_;
 };
 
+// enum の値を作る `Color.Red` / `Shape.Circle(1.0)`。型は enum で、case_index はケースの位置。
+// 値は args を左から順に評価したもの（ケースが持つ値の数と同じ）。
+class EnumCaseExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::EnumCase;
+
+    // args は Module の Arena に置いたものであること。
+    EnumCaseExpr(source::Span span, Type type, std::uint32_t case_index, std::span<Expr*> args)
+        : Expr(kKind, type, span), case_index_(case_index), args_(args) {}
+
+    [[nodiscard]] std::uint32_t case_index() const { return case_index_; }
+
+    [[nodiscard]] std::span<Expr* const> args() const { return args_; }
+
+private:
+    std::uint32_t case_index_;
+    std::span<Expr*> args_;
+};
+
 // 文字列補間の値 1 つ。
 struct InterpolatedValue {
     Expr* value = nullptr;
@@ -1131,6 +1152,48 @@ private:
     const Struct* base_ = nullptr;
 };
 
+// enum のケースが持つ値 1 つ。
+struct EnumField {
+    Type type = TypeKind::Error;
+    // 値として自分の enum を含むので、ヒープの箱に入れて持つなら true。
+    bool boxed = false;
+};
+
+// enum のケース。
+struct EnumCase {
+    std::string_view name;
+    // 持つ値（書かれた順）。Module の Arena に置いたもの。
+    std::span<EnumField> fields;
+};
+
+// ソースに書かれた enum（値型）。
+class Enum {
+public:
+    // cases は Module の Arena に置いたものであること。
+    Enum(std::string_view name, Type type, std::span<EnumCase> cases, source::Span span)
+        : name_(name), type_(type), cases_(cases), span_(span) {}
+
+    [[nodiscard]] std::string_view name() const { return name_; }
+
+    [[nodiscard]] Type type() const { return type_; }
+
+    // ケース（書かれた順）。
+    [[nodiscard]] std::span<const EnumCase> cases() const { return cases_; }
+
+    // どのケースも値を持たないなら true。
+    [[nodiscard]] bool is_simple() const {
+        return std::ranges::all_of(cases_, [](const EnumCase& c) { return c.fields.empty(); });
+    }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+private:
+    std::string_view name_;
+    Type type_;
+    std::span<EnumCase> cases_;
+    source::Span span_;
+};
+
 // 1 つのソースファイルを変換した結果。すべてのノードを持つ。
 class Module {
 public:
@@ -1149,6 +1212,19 @@ public:
     // struct（ソースに書かれた順）。
     [[nodiscard]] std::span<Struct* const> structs() const { return structs_; }
 
+    // enum（ソースに書かれた順）。
+    [[nodiscard]] std::span<Enum* const> enums() const { return enums_; }
+
+    // 型 type の enum。なければ nullptr。
+    [[nodiscard]] const Enum* find_enum(Type type) const {
+        for (const Enum* en : enums_) {
+            if (en->type() == type) {
+                return en;
+            }
+        }
+        return nullptr;
+    }
+
     // 名前で関数を探す。なければ nullptr。
     [[nodiscard]] const Function* find_function(std::string_view name) const;
 
@@ -1160,10 +1236,13 @@ public:
 
     void add_struct(Struct* st) { structs_.push_back(st); }
 
+    void add_enum(Enum* en) { enums_.push_back(en); }
+
 private:
     std::unique_ptr<ast::Arena> arena_;
     std::vector<Function*> functions_;
     std::vector<Struct*> structs_;
+    std::vector<Enum*> enums_;
 };
 
 } // namespace kirsch::kir

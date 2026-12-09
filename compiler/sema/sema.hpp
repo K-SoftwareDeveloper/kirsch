@@ -94,12 +94,19 @@
 //     リテラルは `["a": 1]`。`m[k] = v` はキーがなければ加え、`m[k]` を読む（`+=` なども）ときに
 //     キーがなければ panic。辞書は `for (auto (k, v) in m)` で取り出す。
 //
+// ## 規則（M4: enum・パターンマッチ・エラー処理）
+//
+//   - enum は値型（TypeKind::Enum）。ケースの値は `Color.Red` と書く（ケースの名前だけでは
+//     書けない）。値を持たないケースだけの enum は `==` / `!=` で比べられ、辞書のキー・集合の
+//     要素にもできる。
+//
 // `string` などのまだ使えない型は E0316 にする。
 
 #include "ast/ast.hpp"
 #include "diag/diagnostic.hpp"
 #include "sema/type.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -379,7 +386,86 @@ private:
     std::vector<const Struct*> interfaces_;
 };
 
-// 組み込み関数。
+class Enum;
+
+// enum のケース 1 つ。
+class EnumCase {
+public:
+    EnumCase(const ast::EnumCaseDecl& decl, const Enum& owner, std::uint32_t index)
+        : decl_(&decl), owner_(&owner), index_(index) {}
+
+    [[nodiscard]] const ast::EnumCaseDecl& decl() const { return *decl_; }
+
+    [[nodiscard]] std::string_view name() const { return decl_->name.name; }
+
+    [[nodiscard]] const Enum& owner() const { return *owner_; }
+
+    // enum の中での位置（書かれた順に 0 から）。
+    [[nodiscard]] std::uint32_t index() const { return index_; }
+
+    // ケースが持つ値の型（書かれた順）。型を書き間違えた値は TypeKind::Error。
+    [[nodiscard]] const std::vector<Type>& fields() const { return fields_; }
+
+    // fields() と同じ長さで、値として自分の enum を（ほかの型を通してでも）含むため、ヒープの
+    // 箱に入れて持つ値なら true。enum の値は書き換えられないので、箱は共有してよい。
+    [[nodiscard]] const std::vector<bool>& boxed() const { return boxed_; }
+
+private:
+    friend class Analyzer;
+
+    const ast::EnumCaseDecl* decl_;
+    const Enum* owner_;
+    std::uint32_t index_;
+    std::vector<Type> fields_;
+    std::vector<bool> boxed_;
+};
+
+// ソースに書かれた enum（値型）。
+class Enum {
+public:
+    explicit Enum(const ast::EnumDecl& decl) : decl_(&decl) {
+        node_.name = std::string{decl.name().name};
+        node_.enum_decl = this;
+    }
+
+    Enum(const Enum&) = delete;
+    Enum& operator=(const Enum&) = delete;
+    Enum(Enum&&) = delete;
+    Enum& operator=(Enum&&) = delete;
+    ~Enum() = default;
+
+    [[nodiscard]] const ast::EnumDecl& decl() const { return *decl_; }
+
+    [[nodiscard]] std::string_view name() const { return decl_->name().name; }
+
+    [[nodiscard]] Type type() const { return Type{TypeKind::Enum, &node_}; }
+
+    // ケース（書かれた順）。
+    [[nodiscard]] const std::vector<std::unique_ptr<EnumCase>>& cases() const { return cases_; }
+
+    // 名前でケースを引く。なければ nullptr。
+    [[nodiscard]] const EnumCase* find_case(std::string_view name) const {
+        for (const auto& c : cases_) {
+            if (c->name() == name) {
+                return c.get();
+            }
+        }
+        return nullptr;
+    }
+
+    // どのケースも値を持たない（`enum Color { Red, Green, Blue }` のような）enum なら true。
+    [[nodiscard]] bool is_simple() const {
+        return std::ranges::all_of(cases_, [](const auto& c) { return c->fields().empty(); });
+    }
+
+private:
+    friend class Analyzer;
+
+    const ast::EnumDecl* decl_;
+    TypeNode node_;
+    std::vector<std::unique_ptr<EnumCase>> cases_;
+};
+
 // 組み込みの型（string など）のメンバ。
 enum class BuiltinMember : std::uint8_t {
     // `s.len`: 文字列のバイト数（int）。読むだけ。
@@ -433,8 +519,8 @@ enum class BuiltinFunction : std::uint8_t {
 
 // 名前が指すもの。Field は、メソッドの中で `x` のように書いたフィールド（`this.x` の意味）か
 // static フィールド。Function はメソッドのこともある（メソッドの中で書いた `length()`）。
-using Symbol =
-    std::variant<const Variable*, const Function*, BuiltinFunction, const Field*, const Struct*>;
+using Symbol = std::variant<const Variable*, const Function*, BuiltinFunction, const Field*,
+                            const Struct*, const Enum*>;
 
 // 意味解析の結果。解析した ast::File（とその Arena）が生きている間だけ使える。
 class Analysis {
@@ -453,6 +539,13 @@ public:
 
     // struct（書かれた順）。
     [[nodiscard]] const std::vector<std::unique_ptr<Struct>>& structs() const { return structs_; }
+
+    // enum（書かれた順）。
+    [[nodiscard]] const std::vector<std::unique_ptr<Enum>>& enums() const { return enums_; }
+
+    // enum の値を作る式（`Color.Red` の MemberExpr、`Shape.Circle(1.0)` の CallExpr）なら、その
+    // ケース。
+    [[nodiscard]] const EnumCase* enum_case_of(const ast::Expr& expr) const;
 
     // 名前で関数を探す（is_duplicate() のものは見つからない）。
     [[nodiscard]] const Function* find_function(std::string_view name) const;
@@ -585,6 +678,8 @@ private:
     std::unordered_map<const ast::VarDeclStmt*, const Variable*> var_decls_;
     std::unordered_map<const ast::CallExpr*, Type> conversions_;
     std::vector<std::unique_ptr<Struct>> structs_;
+    std::vector<std::unique_ptr<Enum>> enums_;
+    std::unordered_map<const ast::Expr*, const EnumCase*> enum_cases_;
     std::unordered_map<const ast::MemberExpr*, Member> members_;
     std::unordered_map<const ast::Expr*, const Function*> operators_;
     std::unordered_map<const ast::StructLiteralExpr*, std::vector<const Field*>> literal_fields_;

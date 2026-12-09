@@ -20,6 +20,7 @@
 
 namespace kirsch::sema {
 
+class Enum;
 class Struct;
 struct TypeNode;
 
@@ -56,6 +57,8 @@ enum class TypeKind : std::uint8_t {
     Map,
     // 集合 `Set<T>`（COW）。要素の型は TypeNode::element。
     Set,
+    // ソースに書かれた enum（値型）。TypeNode::enum_decl が指す。
+    Enum,
 };
 
 class Type {
@@ -107,6 +110,8 @@ public:
 
     [[nodiscard]] constexpr bool is_set() const { return kind_ == TypeKind::Set; }
 
+    [[nodiscard]] constexpr bool is_enum() const { return kind_ == TypeKind::Enum; }
+
     // リスト・集合の要素の型、辞書の値の型、`T?` の T。どれでもなければ TypeKind::Error。
     [[nodiscard]] Type element() const;
 
@@ -115,6 +120,9 @@ public:
 
     // struct / class の型なら、その struct / class。そうでなければ nullptr。
     [[nodiscard]] const Struct* as_struct() const;
+
+    // enum の型なら、その enum。そうでなければ nullptr。
+    [[nodiscard]] const Enum* as_enum() const;
 
     // 整数型のビット数。整数型でなければ 0。
     [[nodiscard]] unsigned bit_width() const;
@@ -138,6 +146,8 @@ struct TypeNode {
     std::string name;
     // TypeKind::Struct / Class のとき、その struct / class。
     const Struct* struct_decl = nullptr;
+    // TypeKind::Enum のとき、その enum。
+    const Enum* enum_decl = nullptr;
     // TypeKind::List / Set のとき要素の型、Map のとき値の型、Optional のとき中の型。
     Type element = TypeKind::Error;
     // TypeKind::Map のときキーの型。
@@ -160,6 +170,10 @@ inline const Struct* Type::as_struct() const {
     return (kind_ == TypeKind::Struct || kind_ == TypeKind::Class) && node_ != nullptr
                ? node_->struct_decl
                : nullptr;
+}
+
+inline const Enum* Type::as_enum() const {
+    return kind_ == TypeKind::Enum && node_ != nullptr ? node_->enum_decl : nullptr;
 }
 
 // 型の名前（`int`, `i64`, `f64`, `bool`, `char`, `void` など）から組み込み型を引く。
