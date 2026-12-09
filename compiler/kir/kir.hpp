@@ -294,8 +294,15 @@ public:
 
     [[nodiscard]] const Local& local() const { return *local_; }
 
+    // 変数の最後の使用で、値をコピーせずに移してよい（C++ では std::move する）なら true。
+    // mark_last_uses() が決める。
+    [[nodiscard]] bool is_move() const { return is_move_; }
+
+    void set_move() { is_move_ = true; }
+
 private:
     const Local* local_;
+    bool is_move_ = false;
 };
 
 // 単項演算。型はオペランドと同じ（Not は bool、Neg は符号付き整数、BitNot は整数）。

@@ -1,6 +1,7 @@
 #include "kir/lower.hpp"
 
 #include "kir/flatten.hpp"
+#include "kir/last_use.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -1492,6 +1493,7 @@ Module lower(const sema::Analysis& analysis) {
     Module module;
     Lowerer{module, analysis}.run();
     flatten(module);
+    mark_last_uses(module);
     return module;
 }
 

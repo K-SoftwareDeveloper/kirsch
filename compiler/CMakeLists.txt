@@ -131,6 +131,7 @@ add_library(kirsch_kir STATIC
     kir/dump.cpp
     kir/flatten.cpp
     kir/kir.cpp
+    kir/last_use.cpp
     kir/lower.cpp
 )
 add_library(kirsch::kir ALIAS kirsch_kir)
