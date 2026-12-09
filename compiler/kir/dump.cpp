@@ -235,6 +235,12 @@ public:
                 string_literal(cast<StringConstExpr>(&e)->value());
                 return;
             case ExprKind::LocalRef:
+                if (cast<LocalRefExpr>(&e)->is_move()) {
+                    out_ += "(move ";
+                    local(cast<LocalRefExpr>(&e)->local());
+                    out_ += ')';
+                    return;
+                }
                 local(cast<LocalRefExpr>(&e)->local());
                 return;
             case ExprKind::Unary: {

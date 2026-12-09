@@ -46,20 +46,8 @@ T& nth(std::span<T> items, std::size_t i) {
 }
 
 // 子の式の置き場所と、その子をどう評価するか。
-enum class Role : std::uint8_t {
-    // 値として評価する。後ろの子に SeqExpr があれば、値を一時変数に入れておく。
-    Value,
-    // 書き換える場所（代入先・ref 引数・メソッドを呼ぶ値など）。変数などの場所はそのまま残し、
-    // 添字などの値の部分だけを先に評価しておく。
-    Place,
-    // 条件付きで評価する（`&&` / `||` の右辺、`??` の右辺、`?.` の右側）。
-    Lazy,
-};
-
-struct Slot {
-    Expr** expr;
-    Role role;
-};
+using Role = SlotRole;
+using Slot = ExprSlot;
 
 } // namespace
 
@@ -77,6 +65,9 @@ public:
             }
         }
     }
+
+    // 式 e の子（expr_slots() の実装）。
+    static std::vector<Slot> children(Expr& e) { return slots(e); }
 
 private:
     // Flattener は flatten() の間だけ使う短命なオブジェクトで、コピーも代入もしない
@@ -680,6 +671,10 @@ private:
         }
     }
 };
+
+std::vector<ExprSlot> expr_slots(Expr& e) {
+    return Flattener::children(e);
+}
 
 void flatten(Module& module) {
     Flattener flattener{module};

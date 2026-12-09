@@ -9,7 +9,29 @@
 
 #include "kir/kir.hpp"
 
+#include <cstdint>
+#include <vector>
+
 namespace kirsch::kir {
+
+// 式の子の評価のされ方。
+enum class SlotRole : std::uint8_t {
+    // 値として評価する。
+    Value,
+    // 書き換える場所（代入先・ref 引数・メソッドを呼ぶ値など）。
+    Place,
+    // 条件付きで評価する（`&&` / `||` の右辺、`??` の右辺、`?.` の右側）。
+    Lazy,
+};
+
+// 式の子（の式を指すポインタ。置き換えられる）と、その評価のされ方。
+struct ExprSlot {
+    Expr** expr;
+    SlotRole role;
+};
+
+// 式 e の子を評価する順に返す。ラムダの本体は含まない。
+[[nodiscard]] std::vector<ExprSlot> expr_slots(Expr& e);
 
 // module の関数の本体にある SeqExpr を展開する。関数の Local には一時変数が加わる。
 void flatten(Module& module);

@@ -457,3 +457,43 @@ TEST_CASE("ラムダと関数型の値の呼び出し", "[kir][lambda]") {
           "      (return (+:i32 x#1 n#0)))))\n"
           "  (return (invoke:i32 g#2 1:i32)))");
 }
+
+TEST_CASE("最後の使用で値を移す", "[kir][last-use]") {
+    const std::string g = "void g(List<int> v) {} void g2(List<int> a, List<int> b) {} ";
+    // 後で使わない変数は移す
+    auto a = lower(g + "void f() { List<int> a = [1]; List<int> b = a; g(b); }");
+    CHECK(kir::dump(*a->function("f").body()) == "(block\n"
+                                                 "  (let List<i32> a#0 (list:List<i32> 1:i32))\n"
+                                                 "  (let List<i32> b#1 (move a#0))\n"
+                                                 "  (expr (call:void g (move b#1))))");
+    // 後で使う変数は移さない
+    auto b = lower(g + "void f() { List<int> a = [1]; List<int> b = a; g(a); g(b); }");
+    CHECK(kir::dump(*b->function("f").body()) == "(block\n"
+                                                 "  (let List<i32> a#0 (list:List<i32> 1:i32))\n"
+                                                 "  (let List<i32> b#1 a#0)\n"
+                                                 "  (expr (call:void g (move a#0)))\n"
+                                                 "  (expr (call:void g (move b#1))))");
+    // ループの中では、次の周回で使う
+    auto c = lower(g + "void f(bool c) { List<int> a = [1]; while (c) { g(a); } }");
+    CHECK(kir::dump(*c->function("f").body()).find("move") == std::string::npos);
+    // 同じ式の中で 2 回使う変数・数値・class・ref 引数は移さない
+    auto d = lower(g + "class C {} void k(C c) {} "
+                       "void f(ref List<int> r) { List<int> a = [1]; g2(a, a); int n = 1; "
+                       "int m = n; C x = C(); k(x); g(r); }");
+    CHECK(kir::dump(*d->function("f").body()).find("move") == std::string::npos);
+    // 代入の右辺で使って、同じ文で値を入れ直す
+    auto e = lower("List<int> t(List<int> v) => v; "
+                   "void f() { List<int> a = [1]; a = t(a); a.push(1); }");
+    CHECK(kir::dump(*e->function("f").body())
+              .find("(=:List<i32> a#0 (call:List<i32> t (move a#0)))") != std::string::npos);
+    // defer で使う変数、ref でキャプチャした変数は移さない
+    auto f = lower(g + "void f() { List<int> a = [1]; defer g(a); g(a); }");
+    CHECK(kir::dump(*f->function("f").body()).find("move") == std::string::npos);
+    auto h = lower(g + "void each(fn() f) { f(); } "
+                       "void f() { List<int> a = [1]; g(a); each([ref a]() { a.push(1); }); }");
+    CHECK(kir::dump(*h->function("f").body()).find("move") == std::string::npos);
+    // if の片方の枝だけで使う
+    auto i = lower(g + "void f(bool c) { List<int> a = [1]; if (c) { g(a); } else { g(a); } }");
+    CHECK(kir::dump(*i->function("f").body()).find("(call:void g (move a#1))") !=
+          std::string::npos);
+}
