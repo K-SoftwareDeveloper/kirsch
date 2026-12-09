@@ -926,7 +926,16 @@ private:
                 line(std::format("{} {};", field_type(*field), field_name(*field)));
             }
         }
-        if (st.is_unique()) {
+        if (has_drop(st)) {
+            // デストラクタを持つ unique struct: 所有権を移した値ではデストラクタの本体を実行しない
+            // ように、生きている印を持つ（コピーもできなくなる。docs/spec.md §15）
+            line(std::format("{}Live k_live{{}};", kRuntime));
+            line(std::format("{}() = default;", name));
+            line(std::format("{0}({0}&&) noexcept = default;", name));
+            line(std::format("{0}& operator=({0}&& other) noexcept {{ {1}move_assign(*this, "
+                             "std::move(other)); return *this; }}",
+                             name, kRuntime));
+        } else if (st.is_unique()) {
             // コピーできなくする（docs/spec.md §15）
             line(std::format("[[no_unique_address]] {}NoCopy k_no_copy{{}};", kRuntime));
         }
@@ -1135,6 +1144,20 @@ private:
         bug("型に対応する struct がない");
     }
 
+    // 型 type（ジェネリックな struct なら型引数を当てはめた型）を宣言した struct。なければ
+    // nullptr。
+    const kir::Struct* declared_struct(Type type) const {
+        if (type.as_struct() == nullptr) {
+            return nullptr;
+        }
+        for (const kir::Struct* st : module_.structs()) {
+            if (st->type().as_struct() == type.as_struct()) {
+                return st;
+            }
+        }
+        return nullptr;
+    }
+
     static std::string box_name(const kir::Struct& st) { return std::format("b_{}", st.name()); }
 
     // st（とその基底 class）が iface を実装していれば true。
@@ -1301,7 +1324,7 @@ private:
             }
         }
         s += ')';
-        if (fn.is_destructor() && !definition) {
+        if (fn.is_destructor() && !definition && fn.owner()->is_class()) {
             s += " override";
         }
         return s;
@@ -1326,6 +1349,11 @@ private:
     static bool has_destructor(const kir::Struct& st) {
         return std::ranges::any_of(st.methods(),
                                    [](const kir::Function* m) { return m->is_destructor(); });
+    }
+
+    // デストラクタを持つ unique struct なら true。
+    static bool has_drop(const kir::Struct& st) {
+        return !st.is_class() && st.is_unique() && has_destructor(st);
     }
 
     // class のコンストラクタの初期化子（` : m_a(...), m_b(...)`）。デフォルト値のあるフィールドを
@@ -1373,6 +1401,12 @@ private:
         defer_count_ = 0;
         has_defer_ = contains_defer(*fn.body());
         current_function_ = &fn;
+        if (fn.is_destructor() && has_drop(*fn.owner())) {
+            // 所有権を移した後の値（中身は移した先にある）では本体を実行しない
+            line("if (!k_live.alive) {");
+            line("    return;");
+            line("}");
+        }
         const auto stmts = fn.body()->stmts();
         for (const kir::Stmt* s : stmts) {
             stmt(*s);
@@ -1459,6 +1493,11 @@ private:
                     // 戻り値に見えることがあるので、コピーを返す
                     line(std::format("return static_cast<{}>({});", cpp_type(ret->value()->type()),
                                      expr(*ret->value())));
+                } else if (const auto* ref = kir::dyn_cast<kir::LocalRefExpr>(ret->value());
+                           ref != nullptr && ref->is_move()) {
+                    // ローカル変数・値で受けた引数を返すときは、C++ でも暗黙に移す（std::move を
+                    // 書くと NRVO を妨げる）
+                    line(std::format("return {};", local_name(ref->local())));
                 } else if (ret->value() != nullptr) {
                     line(std::format("return {};", expr(*ret->value())));
                 } else {
@@ -2019,6 +2058,15 @@ private:
     // 順に評価する必要があり、それが宣言順と違えば、先に一時変数に入れる。
     std::string struct_literal(const kir::StructLiteralExpr& e) {
         const auto values = e.values();
+        if (const kir::Struct* st = declared_struct(e.type()); st != nullptr && has_drop(*st)) {
+            // デストラクタを持つ unique struct は集成体でないので、作ってからフィールドに
+            // 書かれた順に値を入れる
+            std::string s = std::format("[&] {{ {} k; ", cpp_type(e.type()));
+            for (const kir::FieldValue& v : values) {
+                s += std::format("k.{} = {}; ", field_name(*v.field), expr(*v.value));
+            }
+            return s + "return k; }()";
+        }
         std::vector<std::size_t> order(values.size());
         for (std::size_t i = 0; i < order.size(); ++i) {
             order.at(i) = i;

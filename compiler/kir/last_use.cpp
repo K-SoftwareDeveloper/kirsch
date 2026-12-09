@@ -572,6 +572,9 @@ void mark_function(TypeInspector& types, const Function& fn) {
 } // namespace
 
 bool is_movable_type(const Module& module, Type type) {
+    if (!sema::Analysis::is_copyable(type)) {
+        return true; // コピーできない値は、移すしかない
+    }
     TypeInspector types{module};
     return types.copy_is_costly(type) && !types.may_own_class(type);
 }
