@@ -477,17 +477,21 @@ class MemberExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Member;
 
-    MemberExpr(source::Span span, Expr* object, Identifier member)
-        : Expr(kKind, span), object_(object), member_(member) {}
+    MemberExpr(source::Span span, Expr* object, Identifier member, bool is_optional = false)
+        : Expr(kKind, span), object_(object), member_(member), is_optional_(is_optional) {}
 
     [[nodiscard]] Expr* object() const { return object_; }
 
     // 構文エラーで名前を読めなかったときは member().name が空（エラーは報告済み）。
     [[nodiscard]] const Identifier& member() const { return member_; }
 
+    // `a?.b`（a が null なら全体が null になる）なら true。
+    [[nodiscard]] bool is_optional() const { return is_optional_; }
+
 private:
     Expr* object_;
     Identifier member_;
+    bool is_optional_;
 };
 
 // `this`（メソッドの中で、メソッドを呼んだ値を指す）。

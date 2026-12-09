@@ -1198,3 +1198,27 @@ TEST_CASE("class のメソッドと this", "[sema][class]") {
     CHECK(codes("class N { public int v = 0; public N? o; public void c() const { if (N x = o) "
                 "{ x.v = 1; } } } void main() {}") == Codes{});
 }
+
+TEST_CASE("参照型の null 安全と ?.", "[sema][optional][class]") {
+    const std::string decls = "class U { public string name = \"\"; public U? next; "
+                              "public void m() {} public int n() const => 1; }\n"
+                              "struct P { int x = 0; void inc() { x += 1; } }\n";
+    // 参照型の変数は null にならない
+    CHECK(codes(decls + "void main() { U u = null; }") == Codes{Code::CannotInferType});
+    CHECK(codes(decls + "void main() { U? u = null; U v = u; }") == Codes{Code::TypeMismatch});
+    // `?.` の型: 中の型を `T?` にする（`T?` と void はそのまま）
+    auto a = analyze_ok(decls + "void main() { U? u = U(); auto a = u?.name; auto b = u?.next; "
+                                "auto c = u?.n(); u?.m(); string s = u?.name ?? \"-\"; }");
+    CHECK(a->init_type(2, 1).name() == "string?");
+    CHECK(a->init_type(2, 2).name() == "U?");
+    CHECK(a->init_type(2, 3).name() == "i32?");
+    CHECK(codes(decls + "void main() { U u = U(); auto a = u?.name; }") ==
+          Codes{Code::InvalidOperandType});
+    CHECK(codes(decls + "void main() { U? u = U(); u?.name = \"x\"; }") ==
+          Codes{Code::InvalidAssignmentTarget});
+    // 値型の中身を書き換えるメソッドは `?.` では呼べない（取り出したコピーを書き換えるので）
+    CHECK(codes(decls + "void main() { P? p = P{}; p?.inc(); }") == Codes{Code::AssignToReadOnly});
+    CHECK(codes(decls + "void main() { List<int>? xs = [1]; xs?.push(2); }") ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes(decls + "void main() { List<int>? xs = [1]; int n = xs?.len ?? 0; }") == Codes{});
+}

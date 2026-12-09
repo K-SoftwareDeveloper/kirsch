@@ -120,6 +120,8 @@ enum class ExprKind : std::uint8_t {
     MethodCall,
     StructLiteral,
     New,
+    Chain,
+    ChainValue,
     Interpolate,
     ListLiteral,
     Index,
@@ -589,6 +591,43 @@ private:
     std::span<Expr*> args_;
     std::span<std::uint32_t> order_;
     std::span<FieldValue> values_;
+};
+
+// `a?.b` / `a?.f(x)`。object（`T?` の値）を評価し、値がなければ全体が null（void なら何もしない）。
+// 値があれば、その値を ChainValueExpr（同じ id）として inner を評価する。inner の型が `T?` か
+// void でなければ、結果は inner の値を `T?` に包んだもの。
+class ChainExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Chain;
+
+    ChainExpr(source::Span span, Type type, std::uint32_t id, Expr* object, Expr* inner)
+        : Expr(kKind, type, span), id_(id), object_(object), inner_(inner) {}
+
+    // 関数の中で ChainExpr ごとに違う番号。
+    [[nodiscard]] std::uint32_t id() const { return id_; }
+
+    [[nodiscard]] Expr* object() const { return object_; }
+
+    [[nodiscard]] Expr* inner() const { return inner_; }
+
+private:
+    std::uint32_t id_;
+    Expr* object_;
+    Expr* inner_;
+};
+
+// ChainExpr の中で、取り出した値（ChainExpr::object() の中の値）を指す。
+class ChainValueExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::ChainValue;
+
+    ChainValueExpr(source::Span span, Type type, std::uint32_t id)
+        : Expr(kKind, type, span), id_(id) {}
+
+    [[nodiscard]] std::uint32_t id() const { return id_; }
+
+private:
+    std::uint32_t id_;
 };
 
 // リストリテラル `[1, 2, 3]`。要素は左から順に評価する。
