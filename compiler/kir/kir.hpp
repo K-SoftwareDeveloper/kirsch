@@ -469,6 +469,9 @@ enum class Builtin : std::uint8_t {
     OptionalCoalesce,
     // `weak` のフィールドを値として読む（引数は FieldExpr / StaticFieldExpr）。型は `T?`。
     WeakLock,
+    // struct の値（引数 1 つ）をヒープの箱にコピーして、それが実装した
+    // interface（式の型）の値にする。
+    Box,
 };
 
 // 最初の引数（リスト）を書き換える組み込み関数なら true。
@@ -1042,14 +1045,24 @@ private:
 // ソースに書かれた struct。class（type() が TypeKind::Class）もこれで表す。
 class Struct {
 public:
-    Struct(std::string_view name, Type type, source::Span span)
-        : name_(name), type_(type), span_(span) {}
+    Struct(std::string_view name, Type type, bool is_interface, source::Span span)
+        : name_(name), type_(type), is_interface_(is_interface), span_(span) {}
 
     [[nodiscard]] std::string_view name() const { return name_; }
 
     [[nodiscard]] Type type() const { return type_; }
 
-    [[nodiscard]] bool is_class() const { return type_.is_class(); }
+    // class なら true（interface は false）。
+    [[nodiscard]] bool is_class() const { return type_.is_class() && !is_interface_; }
+
+    // interface なら true。メソッドはどれも本体がない（Function::body() が nullptr）。
+    [[nodiscard]] bool is_interface() const { return is_interface_; }
+
+    // 実装すると書いた interface（書かれた順）。
+    [[nodiscard]] std::span<const Struct* const> interfaces() const { return interfaces_; }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_interfaces(std::span<const Struct*> interfaces) { interfaces_ = interfaces; }
 
     // 基底 class。なければ nullptr。
     [[nodiscard]] const Struct* base() const { return base_; }
@@ -1079,7 +1092,9 @@ public:
 private:
     std::string_view name_;
     Type type_;
+    bool is_interface_;
     source::Span span_;
+    std::span<const Struct*> interfaces_;
     std::span<Field*> fields_;
     std::span<Field*> static_fields_;
     std::span<Function*> methods_;

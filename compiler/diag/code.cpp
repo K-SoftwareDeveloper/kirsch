@@ -343,6 +343,16 @@ constexpr std::array kCodes{
         .id = "E0342",
         .summary = "virtual / override の使い方が正しくない",
     },
+    CodeInfo{
+        .code = Code::InvalidInterface,
+        .id = "E0343",
+        .summary = "interface の書き方や使い方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::MissingInterfaceMethod,
+        .id = "E0344",
+        .summary = "interface のメソッドを実装していない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

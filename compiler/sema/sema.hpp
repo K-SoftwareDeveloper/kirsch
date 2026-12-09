@@ -82,6 +82,13 @@
 //     呼ぶ（暗黙のコンストラクタは使えない）。
 //   - class のオブジェクトの中身は、変数が const でも、ref のない引数でも書き換えられる（§4.5）。
 //     書き換えられないのは、const メソッドの中の this だけ。
+//   - interface には本体のない public のメソッドの宣言だけを書く（フィールド・コンストラクタ・
+//     static・演算子・本体は書けず、ほかの型も継承できない）。interface の値は参照（TypeKind::Class）
+//     で、interface 自体のオブジェクトは作れない。
+//   - class（基底 class 1 つに加えて）と struct は interface をいくつでも実装できる。interface の
+//     メソッドは、引数の型・戻り値の型・const が同じ public のメソッドで実装する（基底 class の
+//     メソッドでもよい）。実装した型の値は interface の値として使える。struct の値はヒープの箱に
+//     コピーして使う（以後、元の値とは別のもの）。
 //
 // `string` などのまだ使えない型は E0316 にする。
 
@@ -287,9 +294,27 @@ public:
 
     [[nodiscard]] bool is_class() const { return decl_->is_class(); }
 
-    // struct なら TypeKind::Struct、class なら TypeKind::Class の型。
+    [[nodiscard]] bool is_interface() const { return decl_->is_interface(); }
+
+    // struct なら TypeKind::Struct、class と interface なら TypeKind::Class の型（interface の値も
+    // 参照で、オブジェクトを共有する）。
     [[nodiscard]] Type type() const {
-        return Type{is_class() ? TypeKind::Class : TypeKind::Struct, &node_};
+        return Type{is_class() || is_interface() ? TypeKind::Class : TypeKind::Struct, &node_};
+    }
+
+    // 実装すると書いた interface（`class Sprite : Drawable` の Drawable。書かれた順）。
+    [[nodiscard]] const std::vector<const Struct*>& interfaces() const { return interfaces_; }
+
+    // iface を（基底 class を通してでも）実装していれば true。
+    [[nodiscard]] bool implements(const Struct& iface) const {
+        for (const Struct* s = this; s != nullptr; s = s->base_) {
+            for (const Struct* i : s->interfaces_) {
+                if (i == &iface) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // メンバのアクセス修飾子を書かなかったときの既定の値（class は private、struct は public）。
@@ -345,6 +370,7 @@ private:
     std::vector<const Function*> constructors_;
     const Function* destructor_ = nullptr;
     const Struct* base_ = nullptr;
+    std::vector<const Struct*> interfaces_;
 };
 
 // 組み込み関数。
@@ -460,6 +486,10 @@ public:
     // `T?` の値が要る所に置いた T の式なら、その `T?` の型（T から `T?` へ暗黙に変換する）。
     [[nodiscard]] std::optional<Type> optional_wrap_of(const ast::Expr& expr) const;
 
+    // struct の値を、それが実装した interface の値として使う式なら、その interface の型
+    // （値をヒープの箱にコピーして、参照で持つ）。
+    [[nodiscard]] std::optional<Type> box_of(const ast::Expr& expr) const;
+
     // `if (T x = opt)` で使う変数。
     struct IfBinding {
         // 取り出した値の変数（then の中だけで使える）。
@@ -488,6 +518,7 @@ private:
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;
     std::unordered_map<const ast::Expr*, Type> optional_wraps_;
+    std::unordered_map<const ast::Expr*, Type> boxes_;
     // list_type() / optional_type() が作った TypeNode
     // （中の型の TypeNode → 種類の組 → List / Optional の TypeNode）。
     mutable std::vector<std::unique_ptr<TypeNode>> list_nodes_;

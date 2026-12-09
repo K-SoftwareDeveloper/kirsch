@@ -323,6 +323,14 @@ const Analysis::Construction* Analysis::construction_of(const ast::CallExpr& exp
     return it == constructions_.end() ? nullptr : &it->second;
 }
 
+std::optional<Type> Analysis::box_of(const ast::Expr& expr) const {
+    const auto it = boxes_.find(&expr);
+    if (it == boxes_.end()) {
+        return std::nullopt;
+    }
+    return it->second;
+}
+
 const Analysis::Construction* Analysis::super_call_of(const ast::CallExpr& expr) const {
     const auto it = super_calls_.find(&expr);
     return it == super_calls_.end() ? nullptr : &it->second;
@@ -380,6 +388,10 @@ public:
             check_function(*fn);
         }
         for (const auto& st : result_.structs_) {
+            if (st->is_interface()) {
+                continue; // interface のメソッドは宣言だけ（本体は check_interface_decl
+                          // で報告する）
+            }
             for (const auto& method : st->methods_) {
                 check_function(*method);
             }
@@ -798,6 +810,23 @@ private:
                 continue;
             }
             const Struct& base = **found;
+            if (base.is_interface() && !st.is_interface()) {
+                if (std::ranges::find(st.interfaces_, &base) != st.interfaces_.end()) {
+                    report(Diagnostic::error(
+                               Code::InvalidInheritance,
+                               std::format("interface `{}` を 2 回書いている", base.name()))
+                               .primary(name.span));
+                    continue;
+                }
+                st.interfaces_.push_back(&base);
+                continue;
+            }
+            if (st.is_interface()) {
+                report(
+                    Diagnostic::error(Code::InvalidInterface, "interface はほかの型を継承できない")
+                        .primary(name.span));
+                continue;
+            }
             if (!st.is_class()) {
                 report(Diagnostic::error(Code::InvalidInheritance,
                                          std::format("struct `{}` は継承できない", st.name()))
@@ -866,6 +895,11 @@ private:
 
     // virtual / override と、基底 class のメンバと名前が重なっていないかを調べる。
     void check_inheritance(Struct& st) {
+        if (st.is_interface()) {
+            check_interface_decl(st);
+            return;
+        }
+        check_interface_impls(st);
         for (const auto& method : st.methods_) {
             if (method->kind() != ast::FunctionKind::Normal || method->is_duplicate()) {
                 continue;
@@ -953,6 +987,10 @@ private:
                 bad(std::format("const かどうかが基底 class の `{}` と違う", method->name()));
             } else {
                 method->overridden_ = target;
+                // C++ の名前（オーバーロードの通し番号を含む）を基底 class のメソッドとそろえて、
+                // C++ でも override になるようにする。派生 class の同じ名前のメソッドはどれも
+                // override なので、番号は重ならない
+                method->overload_index_ = target->overload_index_;
             }
         }
         if (st.base_ == nullptr) {
@@ -976,6 +1014,84 @@ private:
                     .note(std::format("基底 class `{}` は引数なしでは作れない", st.base_->name()))
                     .help("コンストラクタを書き、最初の文で `super(...);` と書いて基底 class "
                           "を初期化する"));
+        }
+    }
+
+    // interface に書けるのは、本体のないメソッドの宣言だけ。
+    void check_interface_decl(const Struct& st) {
+        for (const Field* field : st.field_storage_ | std::views::transform([](const auto& f) {
+                                      return static_cast<const Field*>(f.get());
+                                  })) {
+            report(Diagnostic::error(Code::InvalidInterface, "interface にはフィールドを書けない")
+                       .primary(field->decl().name.span)
+                       .note("interface に書けるのはメソッドの宣言だけ"));
+        }
+        for (const auto& method : st.methods_) {
+            const ast::FunctionDecl& decl = method->decl();
+            const auto bad = [&](std::string_view what) {
+                report(Diagnostic::error(Code::InvalidInterface,
+                                         std::format("interface には{}を書けない", what))
+                           .primary(decl.name().span)
+                           .note("interface に書けるのは `void draw() const;` のようなメソッドの"
+                                 "宣言だけ"));
+            };
+            if (method->kind() != ast::FunctionKind::Normal) {
+                bad(method->is_constructor() ? "コンストラクタ" : "デストラクタ");
+            } else if (method->is_static()) {
+                bad(" static メソッド");
+            } else if (method->op()) {
+                bad("演算子オーバーロード");
+            } else if (method->is_virtual()) {
+                bad(" virtual / override のメソッド");
+            } else if (decl.body() != nullptr) {
+                bad("メソッドの本体");
+            } else if (decl.access() != ast::Access::Default &&
+                       decl.access() != ast::Access::Public) {
+                bad(" private / protected のメソッド");
+            }
+        }
+    }
+
+    // st が、実装すると書いた interface のメソッドをすべて実装しているか。
+    void check_interface_impls(const Struct& st) {
+        for (const Struct* iface : st.interfaces_) {
+            for (const auto& required : iface->methods_) {
+                if (required->kind() != ast::FunctionKind::Normal || required->is_static()) {
+                    continue;
+                }
+                const std::optional<Member> found = st.find_member(required->name());
+                const auto* const* primary =
+                    found ? std::get_if<const Function*>(&*found) : nullptr;
+                const Function* impl = nullptr;
+                if (primary != nullptr) {
+                    for (const Function* candidate : overloads_of(**primary)) {
+                        if (!candidate->is_static() && same_params(*candidate, *required) &&
+                            candidate->return_type() == required->return_type() &&
+                            candidate->is_const() == required->is_const()) {
+                            impl = candidate;
+                        }
+                    }
+                }
+                if (impl == nullptr) {
+                    report(
+                        Diagnostic::error(
+                            Code::MissingInterfaceMethod,
+                            std::format("`{}` が interface `{}` のメソッド `{}` を実装していない",
+                                        st.name(), iface->name(), signature(*required)))
+                            .primary(st.decl().name().span)
+                            .secondary(required->decl().name().span, "interface のメソッドはここ")
+                            .note("引数の型・戻り値の型・const が同じメソッドが必要"));
+                    continue;
+                }
+                if (impl->access() != ast::Access::Public) {
+                    report(Diagnostic::error(Code::MissingInterfaceMethod,
+                                             std::format("interface `{}` のメソッド `{}` を実装する"
+                                                         "メソッドは public でなければならない",
+                                                         iface->name(), required->name()))
+                               .primary(impl->decl().name().span)
+                               .help("`public` を付ける"));
+                }
+            }
         }
     }
 
@@ -1004,6 +1120,10 @@ private:
         const ast::FunctionDecl& decl = method.decl();
         const bool is_ctor = method.is_constructor();
         const std::string_view what = is_ctor ? "コンストラクタ" : "デストラクタ";
+        if (st.is_interface()) {
+            method.is_duplicate_ = true; // check_interface_decl で報告する
+            return;
+        }
         if (!st.is_class()) {
             auto d = Diagnostic::error(Code::InvalidConstructor,
                                        std::format("struct には{}を書けない", what));
@@ -1769,10 +1889,22 @@ private:
             if (s == to.as_struct()) {
                 return steps;
             }
+            if (std::ranges::find(s->interfaces(), to.as_struct()) != s->interfaces().end()) {
+                return steps + 1;
+            }
             ++steps;
         }
         return std::nullopt;
     }
+
+    // struct の値 from を、それが実装した interface の値 to として使える（箱に入れる）なら true。
+    static bool needs_box(Type from, Type to) {
+        return from.is_struct() && to.is_class() && to.as_struct()->is_interface() &&
+               from.as_struct()->implements(*to.as_struct());
+    }
+
+    // 箱に入れる変換のコスト（継承の段数より大きくする）。
+    static constexpr int kBoxCost = 2;
 
     // from の値を、暗黙の変換で to の値として使えるなら、そのコスト（オーバーロードを選ぶのに
     // 使う。小さいほど優先）。使える変換は、派生 class → 基底 class と、T → `T?`。
@@ -1780,14 +1912,35 @@ private:
         if (const std::optional<int> cost = upcast_cost(from, to)) {
             return cost;
         }
+        if (needs_box(from, to)) {
+            return kBoxCost;
+        }
         if (!to.is_optional()) {
             return std::nullopt;
         }
         if (from.is_optional()) {
             return upcast_cost(from.element(), to.element());
         }
+        if (needs_box(from, to.element())) {
+            return kBoxCost + kOptionalWrapCost;
+        }
         const std::optional<int> cost = upcast_cost(from, to.element());
         return cost ? std::optional<int>{*cost + kOptionalWrapCost} : std::nullopt;
+    }
+
+    // actual の式 expr を expected の値として使うための変換（箱に入れる、`T?` に包む）を記録する。
+    void record_conversion(const ast::Expr* expr, Type actual, Type expected) {
+        if (actual.is_optional() || !expected.is_optional()) {
+            if (needs_box(actual, expected)) {
+                result_.boxes_.insert_or_assign(expr, expected);
+            }
+            return;
+        }
+        if (needs_box(actual, expected.element())) {
+            result_.boxes_.insert_or_assign(expr, expected.element());
+        }
+        // T の値は `T?` の値に暗黙に変換する
+        result_.optional_wraps_.insert_or_assign(expr, expected);
     }
 
     void require_type(const ast::Expr* expr, Type actual, Type expected,
@@ -1796,10 +1949,7 @@ private:
             return;
         }
         if (conversion_cost(actual, expected)) {
-            if (expected.is_optional() && !actual.is_optional()) {
-                // T の値は `T?` の値に暗黙に変換する
-                result_.optional_wraps_.insert_or_assign(expr, expected);
-            }
+            record_conversion(expr, actual, expected);
             return;
         }
         auto d = Diagnostic::error(Code::TypeMismatch, "型が一致しない")
@@ -2465,11 +2615,14 @@ private:
             return record(&expr, TypeKind::Error);
         }
         const Struct& st = **found;
-        if (st.is_class()) {
+        if (st.is_class() || st.is_interface()) {
             report(Diagnostic::error(Code::InvalidStructLiteral,
-                                     std::format("class `{}` は `{{...}}` では作れない", st.name()))
+                                     std::format("{} `{}` は `{{...}}` では作れない",
+                                                 st.is_class() ? "class" : "interface", st.name()))
                        .primary(expr.type_name().span)
-                       .help(std::format("class のオブジェクトは `{}(...)` で作る", st.name())));
+                       .help(st.is_class()
+                                 ? std::format("class のオブジェクトは `{}(...)` で作る", st.name())
+                                 : std::string{"interface を実装した class / struct の値を作る"}));
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
@@ -3534,6 +3687,15 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+            if ((*st)->is_interface()) {
+                report(Diagnostic::error(
+                           Code::InvalidInterface,
+                           std::format("interface `{}` のオブジェクトは作れない", (*st)->name()))
+                           .primary(callee->span())
+                           .help("interface を実装した class / struct の値を作る"));
+                check_args_without_types(expr);
+                return record(&expr, TypeKind::Error);
+            }
             if ((*st)->is_class()) {
                 return check_construction(expr, **st);
             }

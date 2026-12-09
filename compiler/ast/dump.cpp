@@ -39,11 +39,17 @@ public:
     }
 
     void struct_decl(const StructDecl& st) {
-        out_ += st.is_class() ? "(class " : "(struct ";
+        if (st.is_interface()) {
+            out_ += "(interface ";
+        } else {
+            out_ += st.is_class() ? "(class " : "(struct ";
+        }
         out_ += st.name().name;
+        std::string_view separator = " : ";
         for (const Identifier& base : st.bases()) {
-            out_ += " : ";
+            out_ += separator;
             out_ += base.name;
+            separator = " ";
         }
         indented([&] {
             for (const FieldDecl& f : st.fields()) {
@@ -136,7 +142,9 @@ public:
         if (fn->is_const()) {
             out_ += " const";
         }
-        child_stmt(fn->body());
+        if (fn->body() != nullptr) {
+            child_stmt(fn->body());
+        }
         out_ += ')';
     }
 

@@ -215,7 +215,6 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwExtern:
         case TokenKind::KwFn:
         case TokenKind::KwImport:
-        case TokenKind::KwInterface:
         case TokenKind::KwMatch:
         case TokenKind::KwModule:
         case TokenKind::KwPanic:
@@ -269,7 +268,7 @@ public:
     ast::File parse_file() {
         std::vector<ast::Decl*> decls;
         while (!at(TokenKind::Eof)) {
-            if (at(TokenKind::KwStruct) || at(TokenKind::KwClass)) {
+            if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) || at(TokenKind::KwInterface)) {
                 decls.push_back(parse_struct());
                 continue;
             }
@@ -585,7 +584,7 @@ private:
         std::size_t depth = 0;
         while (!at(TokenKind::Eof)) {
             if (depth == 0 && (looks_like_function_start() || at(TokenKind::KwStruct) ||
-                               at(TokenKind::KwClass))) {
+                               at(TokenKind::KwClass) || at(TokenKind::KwInterface))) {
                 return;
             }
             if (at(TokenKind::LBrace)) {
@@ -651,6 +650,8 @@ private:
             body = parse_block();
         } else if (at(TokenKind::FatArrow)) {
             body = parse_expression_body(return_type);
+        } else if (in_interface_ && eat(TokenKind::Semicolon)) {
+            // interface のメソッドの宣言（本体なし）
         } else {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
@@ -705,9 +706,15 @@ private:
 
     // `struct 名前 { メンバ... }` / `class 名前 { メンバ... }`。最後の `;` は省略できる。
     ast::Decl* parse_struct() {
-        const ast::RecordKind kind =
-            at(TokenKind::KwClass) ? ast::RecordKind::Class : ast::RecordKind::Struct;
-        const std::string_view keyword = kind == ast::RecordKind::Class ? "class" : "struct";
+        ast::RecordKind kind = ast::RecordKind::Struct;
+        std::string_view keyword = "struct";
+        if (at(TokenKind::KwClass)) {
+            kind = ast::RecordKind::Class;
+            keyword = "class";
+        } else if (at(TokenKind::KwInterface)) {
+            kind = ast::RecordKind::Interface;
+            keyword = "interface";
+        }
         const std::uint32_t begin = advance().span.begin; // `struct` / `class`
         ast::Identifier name{.name = {}, .span = after_prev()};
         if (at(TokenKind::Identifier)) {
@@ -748,6 +755,7 @@ private:
         }
 
         in_struct_ = true;
+        in_interface_ = kind == ast::RecordKind::Interface;
         record_name_ = name.name;
         while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
             const std::size_t start = pos_;
@@ -757,6 +765,7 @@ private:
             }
         }
         in_struct_ = false;
+        in_interface_ = false;
         record_name_ = {};
         expect_closing(TokenKind::RBrace, open);
         eat(TokenKind::Semicolon);
@@ -1615,6 +1624,8 @@ private:
     bool in_struct_ = false;
     // 読んでいる struct / class の名前（コンストラクタを見分けるのに使う）。
     std::string_view record_name_;
+    // interface の本体を読んでいる間 true（メソッドの本体を省略できる）。
+    bool in_interface_ = false;
     // false の間は `名前 {` を struct のリテラルとして読まない（`(` のない `if x {` の `{` を
     // 本体として読むため）。
     bool allow_struct_literal_ = true;

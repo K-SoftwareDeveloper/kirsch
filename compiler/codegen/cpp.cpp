@@ -467,6 +467,9 @@ std::vector<const kir::Struct*> sorted_structs(const kir::Module& module) {
             // 基底 class は派生 class より先に定義する
             self(self, st->base());
         }
+        for (const kir::Struct* iface : st->interfaces()) {
+            self(self, iface);
+        }
         for (const kir::Field* field : st->fields()) {
             if (const kir::Struct* inner = find(field->type())) {
                 self(self, inner);
@@ -561,6 +564,12 @@ public:
             struct_definition(*st);
         }
         for (const kir::Struct* st : module_.structs()) {
+            if (!st->is_class() && !st->is_interface() && !st->interfaces().empty()) {
+                line("");
+                box_definition(*st);
+            }
+        }
+        for (const kir::Struct* st : module_.structs()) {
             for (const kir::Field* field : st->static_fields()) {
                 if (field->default_value() == nullptr) {
                     bug("static フィールドに初期値がない");
@@ -575,9 +584,21 @@ public:
             function(*fn);
         }
         for (const kir::Struct* st : module_.structs()) {
+            if (st->is_interface()) {
+                continue;
+            }
             for (const kir::Function* method : st->methods()) {
                 line("");
                 function(*method);
+            }
+            for (const Forwarder& f : forwarders(*st)) {
+                line("");
+                forwarder_definition(*st, f);
+            }
+            if (!st->is_class() && !st->interfaces().empty()) {
+                line("");
+                line(std::format("{0}::{0}({1} v) : value(std::move(v)) {{}}", box_name(*st),
+                                 record_name(st->type())));
             }
             if (st->is_class() && !has_constructor(*st)) {
                 // 暗黙のコンストラクタ（フィールドの値は NewExpr で後から入れる）
@@ -646,13 +667,29 @@ private:
     // された後ろで定義する（フィールドの Rc<T> を壊すには T の定義が要るので）。
     void struct_definition(const kir::Struct& st) {
         line_directive(st.span());
+        if (st.is_interface()) {
+            interface_definition(st);
+            return;
+        }
+        std::vector<std::string> bases;
         if (st.base() != nullptr) {
-            line(std::format("struct {} : {} {{", record_name(st.type()),
-                             record_name(st.base()->type())));
-        } else if (st.is_class()) {
-            line(std::format("struct {} : virtual {}Object {{", record_name(st.type()), kRuntime));
-        } else {
+            bases.push_back(record_name(st.base()->type()));
+        }
+        if (st.is_class()) {
+            // 基底 class が実装済みの interface は、基底 class を通して継承している
+            for (const kir::Struct* iface : st.interfaces()) {
+                if (st.base() == nullptr || !implements(*st.base(), *iface)) {
+                    bases.push_back(record_name(iface->type()));
+                }
+            }
+            if (bases.empty()) {
+                bases.push_back(std::format("virtual {}Object", kRuntime));
+            }
+        }
+        if (bases.empty()) {
             line(std::format("struct {} {{", record_name(st.type())));
+        } else {
+            line(std::format("struct {} : {} {{", record_name(st.type()), join(bases)));
         }
         ++indent_;
         for (const kir::Field* field : st.fields()) {
@@ -672,11 +709,12 @@ private:
             line(std::format("static {} {};", field_type(*field), field_name(*field)));
         }
         for (const kir::Function* method : st.methods()) {
-            const bool is_virtual = method->is_virtual() && !method->is_override();
+            const bool is_override =
+                method->is_override() || (st.is_class() && overrides_interface(st, *method));
+            const bool is_virtual = method->is_virtual() && !is_override;
             line(std::format("{}{}{}{}{};", method->is_static() ? "static " : "",
                              is_virtual ? "virtual " : "", signature(*method, false),
-                             method->is_const() ? " const" : "",
-                             method->is_override() ? " override" : ""));
+                             method->is_const() ? " const" : "", is_override ? " override" : ""));
         }
         if (st.is_class() && !has_constructor(st)) {
             line(std::format("{}();", record_name(st.type())));
@@ -684,8 +722,189 @@ private:
         if (st.is_class() && !has_destructor(st)) {
             line(std::format("~{}() override;", record_name(st.type())));
         }
+        if (st.is_class()) {
+            std::vector<std::string> used;
+            for (const Forwarder& f : forwarders(st)) {
+                line(signature(*f.method, false) + (f.method->is_const() ? " const" : "") +
+                     " override;");
+                // 基底 class の同じ C++ の名前のメソッドを隠さないようにする
+                const std::string name = function_name(*f.method);
+                if (st.base() != nullptr && has_method_named(*st.base(), name) &&
+                    std::ranges::find(used, name) == used.end()) {
+                    line(std::format("using {}::{};", record_name(st.base()->type()), name));
+                    used.push_back(name);
+                }
+            }
+        }
         --indent_;
         line("};");
+    }
+
+    // interface は、純粋仮想関数だけを持つ抽象 class にする。
+    void interface_definition(const kir::Struct& st) {
+        line(std::format("struct {} : virtual {}Object {{", record_name(st.type()), kRuntime));
+        ++indent_;
+        for (const kir::Function* method : st.methods()) {
+            line(std::format("virtual {}{} = 0;", signature(*method, false),
+                             method->is_const() ? " const" : ""));
+        }
+        --indent_;
+        line("};");
+    }
+
+    // struct の値を interface の値として使うときの箱。値をコピーして持ち、interface のメソッドを
+    // 値のメソッドに転送する。
+    void box_definition(const kir::Struct& st) {
+        std::vector<std::string> bases;
+        for (const kir::Struct* iface : st.interfaces()) {
+            bases.push_back(record_name(iface->type()));
+        }
+        line(std::format("struct {} final : {} {{", box_name(st), join(bases)));
+        ++indent_;
+        line(std::format("{} value;", record_name(st.type())));
+        line(std::format("explicit {}({} v);", box_name(st), record_name(st.type())));
+        for (const Forwarder& f : forwarders(st)) {
+            line(signature(*f.method, false) + (f.method->is_const() ? " const" : "") +
+                 " override;");
+        }
+        --indent_;
+        line("};");
+    }
+
+    // 型 type の struct / class / interface。
+    const kir::Struct* struct_of(Type type) const {
+        for (const kir::Struct* st : module_.structs()) {
+            if (st->type() == type) {
+                return st;
+            }
+        }
+        bug("型に対応する struct がない");
+    }
+
+    static std::string box_name(const kir::Struct& st) { return std::format("b_{}", st.name()); }
+
+    // st（とその基底 class）が iface を実装していれば true。
+    static bool implements(const kir::Struct& st, const kir::Struct& iface) {
+        for (const kir::Struct* s = &st; s != nullptr; s = s->base()) {
+            if (std::ranges::find(s->interfaces(), &iface) != s->interfaces().end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // class st のメソッド method が、C++ で st の実装した interface のメソッドを override するなら
+    // true（C++ の名前・引数・const が同じ）。
+    static bool overrides_interface(const kir::Struct& st, const kir::Function& method) {
+        if (method.is_static() || method.is_constructor() || method.is_destructor()) {
+            return false;
+        }
+        for (const kir::Struct* s = &st; s != nullptr; s = s->base()) {
+            for (const kir::Struct* iface : s->interfaces()) {
+                for (const kir::Function* m : iface->methods()) {
+                    if (function_name(*m) == function_name(method) && same_params(*m, method) &&
+                        m->is_const() == method.is_const()) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // st（とその基底 class）に C++ の名前が name のメソッドがあれば true。
+    static bool has_method_named(const kir::Struct& st, std::string_view name) {
+        for (const kir::Struct* s = &st; s != nullptr; s = s->base()) {
+            if (std::ranges::any_of(s->methods(), [&](const kir::Function* m) {
+                    return !m->is_constructor() && !m->is_destructor() && function_name(*m) == name;
+                })) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // interface のメソッド method を、実装したメソッド impl に転送する関数。
+    struct Forwarder {
+        const kir::Function* method;
+        const kir::Function* impl;
+    };
+
+    // st に要る転送関数。class なら、interface のメソッドと C++ の名前が違うか、基底 class で
+    // 実装したメソッドについて作る（同じ名前で自分で実装したものは、C++ でもそのまま override に
+    // なる）。struct なら、箱のメソッドとしてすべて作る。
+    static std::vector<Forwarder> forwarders(const kir::Struct& st) {
+        std::vector<Forwarder> result;
+        for (const kir::Struct* iface : st.interfaces()) {
+            if (st.is_class() && st.base() != nullptr && implements(*st.base(), *iface)) {
+                continue;
+            }
+            for (const kir::Function* method : iface->methods()) {
+                const kir::Function* impl = find_impl(st, *method);
+                if (impl == nullptr) {
+                    bug("interface のメソッドを実装したメソッドがない");
+                }
+                const bool same =
+                    impl->owner() == &st && function_name(*impl) == function_name(*method);
+                if (st.is_class() && same) {
+                    continue;
+                }
+                const bool duplicate = std::ranges::any_of(result, [&](const Forwarder& f) {
+                    return function_name(*f.method) == function_name(*method) &&
+                           same_params(*f.method, *method);
+                });
+                if (!duplicate) {
+                    result.push_back({.method = method, .impl = impl});
+                }
+            }
+        }
+        return result;
+    }
+
+    static bool same_params(const kir::Function& a, const kir::Function& b) {
+        return std::ranges::equal(a.params(), b.params(),
+                                  [](const kir::Local* x, const kir::Local* y) {
+                                      return x->type() == y->type() && x->is_ref() == y->is_ref();
+                                  });
+    }
+
+    // interface のメソッド method を実装した、st（とその基底 class）のメソッド。
+    static const kir::Function* find_impl(const kir::Struct& st, const kir::Function& method) {
+        for (const kir::Struct* s = &st; s != nullptr; s = s->base()) {
+            for (const kir::Function* m : s->methods()) {
+                if (!m->is_static() && !m->is_constructor() && !m->is_destructor() &&
+                    m->name() == method.name() && m->is_const() == method.is_const() &&
+                    m->return_type() == method.return_type() && same_params(*m, method)) {
+                    return m;
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    void forwarder_definition(const kir::Struct& st, const Forwarder& f) {
+        const std::string owner = st.is_class() ? record_name(st.type()) : box_name(st);
+        std::string head = signature(*f.method, true);
+        // signature は interface の名前で修飾するので、転送関数を持つ型の名前に置き換える
+        head.replace(head.find(record_name(f.method->owner()->type()) + "::"),
+                     record_name(f.method->owner()->type()).size(), owner);
+        std::vector<std::string> args;
+        for (const kir::Local* param : f.method->params()) {
+            args.push_back(local_name(*param));
+        }
+        std::string callee;
+        if (!st.is_class()) {
+            callee = std::format("value.{}", function_name(*f.impl));
+        } else if (function_name(*f.impl) == function_name(*f.method)) {
+            // 同じ名前なら基底 class のメソッドを直接呼ぶ（派生 class で override したものは、
+            // この転送関数も override する）
+            callee =
+                std::format("{}::{}", record_name(f.impl->owner()->type()), function_name(*f.impl));
+        } else {
+            callee = std::format("this->{}", function_name(*f.impl));
+        }
+        line(std::format("{}{} {{ return {}({}); }}", head, f.method->is_const() ? " const" : "",
+                         callee, join(args)));
     }
 
     static std::string signature(const kir::Function& fn, bool definition) {
@@ -1387,6 +1606,7 @@ private:
                 case kir::Builtin::OptionalHasValue:
                 case kir::Builtin::OptionalValue:
                 case kir::Builtin::WeakLock:
+                case kir::Builtin::Box:
                     return 1;
                 case kir::Builtin::StringSplit:
                 case kir::Builtin::StringContains:
@@ -1451,6 +1671,11 @@ private:
                 return std::format("(*{})", object(*args.front()));
             case kir::Builtin::WeakLock:
                 return member_call("lock");
+            case kir::Builtin::Box: {
+                const kir::Struct* st = struct_of(args.front()->type());
+                return std::format("{}{{{}make<{}>({})}}", cpp_type(e.type()), kRuntime,
+                                   box_name(*st), expr(*args.front()));
+            }
             case kir::Builtin::OptionalCoalesce:
                 // 右辺は左辺に値がないときだけ評価する
                 return std::format(

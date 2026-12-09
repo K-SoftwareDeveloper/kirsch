@@ -797,3 +797,14 @@ TEST_CASE("継承と virtual / override", "[parser][class]") {
                        "    (destructor void C ()\n"
                        "      (block))))");
 }
+
+TEST_CASE("interface の宣言", "[parser][interface]") {
+    auto p = parse_ok("interface I { int f(int x) const; void g(); } class C : B, I {}");
+    CHECK(p->dump() == "(file\n"
+                       "  (interface I\n"
+                       "    (fn int f ((int x)) const)\n"
+                       "    (fn void g ()))\n"
+                       "  (class C : B I))");
+    // interface の外では、本体のないメソッドは書けない
+    CHECK(!parse("class C { void f(); }")->codes().empty());
+}
