@@ -199,6 +199,7 @@ TEST_CASE("driver: hash_inputs detects changes to .ks files", "[driver]") {
         .name = "x",
         .release = false,
         .source_dirs = {dir / "src"},
+        .target_dir = {},
     };
     const auto first = kirsch::driver::hash_inputs(build);
     REQUIRE(first);

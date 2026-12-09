@@ -693,7 +693,7 @@ public struct Vec2 { ... }           // public を付けたものだけがモジ
 kirsch new myapp        # プロジェクト作成
 kirsch build            # ビルド (--release)
 kirsch run              # ビルドして実行
-kirsch test             # テスト実行
+kirsch test             # テスト実行（§12.5）
 kirsch add json         # 依存パッケージを追加
 kirsch fmt              # フォーマッタ
 ```
@@ -756,7 +756,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 - 標準ライブラリのモジュールは `import std.<名前>;` で取り込む。ファイルはなく、コンパイラが直接知っている。依存するパッケージに `std` という名前は使えない（`std.` で始まる import は常に標準ライブラリ）。
 - `import std.math;` の後は `math.sqrt(2.0)` のようにモジュール名を付けて呼ぶ。`import std.math { sqrt, max };` なら名前だけで呼べる。
 - 文字列・文字のメソッド（`s.trim()`、`c.is_digit()` など）は import しなくても使える。`import std.string;` は書いてもよいが何も足さない（名前は取り込めない）。
-- 同じ名前の関数が型ごとにあるもの（`math.abs`・`min`・`max`）は、引数の型がちょうど合うものを選ぶ。数の型は変換しない（`math.min(1, 2.0)` はエラー。`math.min(f64(1), 2.0)` と書く）。
+- 同じ名前の関数が型ごとにあるもの（`math.abs`・`min`・`max`、`test.assert_eq`）は、引数の型がちょうど合うものを選ぶ。数の型は変換しない（`math.min(1, 2.0)` はエラー。`math.min(f64(1), 2.0)` と書く）。ただし数のリテラルは、ほかの引数で選べればその型になる（n が `i64` なら `math.max(n, 0)` の 0 も `i64`）。
 - `print(x)` は `println` と同じ値を受け取り、改行を付けずに書く。`print` / `println` は import なしで使える組み込み関数。
 
 ### 12.2 std.string
@@ -792,6 +792,26 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 | `eprintln(text)` | 標準エラー出力に改行付きで書く |
 
 - 失敗したときの `Err` はエラーの説明の文字列（パスと OS のエラーを含む）。エラーの種類を表す型（`IoError`）は v0.1 では作らない。
+
+### 12.5 std.test と `kirsch test`
+
+```cpp
+import std.test;
+
+int add(int a, int b) => a + b;
+
+void test_add() {
+    test.assert_eq(add(1, 2), 3);
+    test.assert("abc".starts_with("a"));
+}
+```
+
+- `void test_名前()`（引数なし、ジェネリックでない、トップレベルの関数）がテストになる。どのモジュールに書いてもよい。
+- `test.assert(cond)`、`test.assert_eq(a, b)` / `test.assert_ne(a, b)`（`int`・`i64`・`f64`・`bool`・`char`・`string`）、`test.fail(msg)`。失敗すると panic し、そのテストは失敗になる（値と .ks の行を表示する）。
+- `kirsch test` はプロジェクトの src/ の .ks ファイルすべて（main.ks から import されていなくてもよい）のテストを走らせる。`kirsch test file.ks` はそのファイル（と import したモジュール）のテスト。テストのビルドでは `main` は要らない。
+- テストは 1 つずつ別のプロセスで走らせる。panic したテストだけが失敗になり、残りのテストは続ける。失敗したテストがあれば終了コードは 1。
+- `kirsch test <文字列>` で、名前にその文字列を含むテストだけを走らせる。名前は入口のモジュールなら `test_add`、ほかのモジュールなら `geo.vec.test_dot`。
+- プロジェクトのテストの生成物は target/test/ に置く（普段のビルドの target/debug/ とは別）。
 
 ---
 

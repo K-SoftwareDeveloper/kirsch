@@ -51,9 +51,10 @@ void check_entry_point(const sema::Analysis& analysis, const source::SourceFile&
 }
 
 std::optional<std::string> compile_to_cpp(const std::string& path, source::SourceManager& sources,
-                                          diag::DiagnosticEngine& diagnostics) {
+                                          diag::DiagnosticEngine& diagnostics,
+                                          const ProgramOptions& options) {
     const std::filesystem::path file{path};
-    return compile_program(file, file.parent_path(), sources, diagnostics);
+    return compile_program(file, file.parent_path(), sources, diagnostics, options);
 }
 
 namespace {
@@ -73,7 +74,8 @@ std::string join(const std::vector<std::string>& parts, std::string_view separat
 template <typename Generate>
 auto compile_with(std::span<const Package> packages, const std::filesystem::path& root_file,
                   source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
-                  Generate generate) -> std::optional<decltype(generate(kir::Module{}))> {
+                  const ProgramOptions& options, Generate generate)
+    -> std::optional<decltype(generate(kir::Module{}, codegen::CppOptions{}))> {
     ast::Arena arena;
     // ast::File は ModuleInput から指すので、場所の変わらない deque に置く
     std::deque<ast::File> files;
@@ -103,6 +105,28 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
     module_package.push_back(0);
     std::error_code ec;
     const std::filesystem::path root_canonical = std::filesystem::weakly_canonical(root_file, ec);
+    // import されていなくても読むモジュール（`kirsch test`）
+    for (const std::filesystem::path& extra : options.extra_modules) {
+        if (std::filesystem::weakly_canonical(extra, ec) == root_canonical) {
+            continue;
+        }
+        std::vector<std::string> path;
+        for (const auto& part :
+             extra.lexically_relative(packages.front().src_dir).replace_extension()) {
+            path.push_back(part.string());
+        }
+        const std::string key = join(path, ".");
+        if (path.empty() || by_path.contains(key)) {
+            continue;
+        }
+        const ast::File* loaded = load(extra);
+        if (loaded == nullptr) {
+            continue;
+        }
+        by_path.emplace(key, static_cast<std::uint32_t>(modules.size()));
+        modules.push_back({.file = loaded, .path = std::move(path), .imports = {}});
+        module_package.push_back(0);
+    }
     // import をたどって、届くモジュールを読む（modules に足しながら先頭から順に見る）
     for (std::size_t i = 0; i < modules.size(); ++i) {
         const std::size_t package = module_package.at(i);
@@ -203,13 +227,24 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
         return std::nullopt;
     }
 
-    check_entry_point(analysis, file, diagnostics);
-    if (diagnostics.has_errors()) {
-        return std::nullopt;
+    codegen::CppOptions cpp_options;
+    if (options.test) {
+        cpp_options.entry_point = false;
+        cpp_options.test_entry_point = true;
+        for (std::uint32_t i = 0; i < module_package.size(); ++i) {
+            if (module_package.at(i) == 0) {
+                cpp_options.test_modules.push_back(i);
+            }
+        }
+    } else {
+        check_entry_point(analysis, file, diagnostics);
+        if (diagnostics.has_errors()) {
+            return std::nullopt;
+        }
     }
 
     const kir::Module module = kir::lower(analysis);
-    return generate(module);
+    return generate(module, cpp_options);
 }
 
 } // namespace
@@ -217,19 +252,23 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
 std::optional<std::string> compile_program(const std::filesystem::path& root_file,
                                            const std::filesystem::path& src_dir,
                                            source::SourceManager& sources,
-                                           diag::DiagnosticEngine& diagnostics) {
+                                           diag::DiagnosticEngine& diagnostics,
+                                           const ProgramOptions& options) {
     const std::vector<Package> packages{{.name = {}, .src_dir = src_dir, .dependencies = {}}};
-    return compile_with(packages, root_file, sources, diagnostics, [&](const kir::Module& module) {
-        return codegen::generate_cpp(module, sources);
-    });
+    return compile_with(packages, root_file, sources, diagnostics, options,
+                        [&](const kir::Module& module, const codegen::CppOptions& cpp_options) {
+                            return codegen::generate_cpp(module, sources, cpp_options);
+                        });
 }
 
 std::optional<std::vector<codegen::CppFile>>
 compile_program_files(std::span<const Package> packages, const std::filesystem::path& root_file,
-                      source::SourceManager& sources, diag::DiagnosticEngine& diagnostics) {
-    return compile_with(packages, root_file, sources, diagnostics, [&](const kir::Module& module) {
-        return codegen::generate_cpp_files(module, sources);
-    });
+                      source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
+                      const ProgramOptions& options) {
+    return compile_with(packages, root_file, sources, diagnostics, options,
+                        [&](const kir::Module& module, const codegen::CppOptions& cpp_options) {
+                            return codegen::generate_cpp_files(module, sources, cpp_options);
+                        });
 }
 
 } // namespace kirsch::driver

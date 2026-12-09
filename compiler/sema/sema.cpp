@@ -1459,6 +1459,26 @@ private:
 
     // 標準ライブラリの関数・メソッドの呼び出し。candidates は同じ名前の行（1 つ以上）。
     // callee はメソッドの呼び出しなら `s.trim` の部分（object が受け手の型）。
+    // 数のリテラル（`3`、`-1.5`。括弧で囲んでもよい）なら true。
+    static bool is_number_literal(const ast::Expr* expr) {
+        expr = strip_parens(expr);
+        if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(expr);
+            unary != nullptr && unary->op() == ast::UnaryOp::Neg) {
+            expr = strip_parens(unary->operand());
+        }
+        return ast::isa<ast::IntegerLiteralExpr>(*expr) || ast::isa<ast::FloatLiteralExpr>(*expr);
+    }
+
+    // まだ調べていない引数（known が nullopt）を、型を決めずに調べる。
+    void check_literal_args(std::span<ast::Expr* const> args,
+                            std::vector<std::optional<Type>>& known) {
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            if (!known.at(i)) {
+                known.at(i) = check_expr(args.subspan(i, 1).front(), std::nullopt);
+            }
+        }
+    }
+
     Type check_native_call(const ast::CallExpr& expr,
                            const std::vector<const NativeFunction*>& candidates,
                            const ast::MemberExpr* callee, Type object) {
@@ -1480,20 +1500,62 @@ private:
                 ++i;
             }
         } else {
-            // 引数の型で選ぶ（数値の変換はしない）
+            // 引数の型で選ぶ（数値の変換はしない）。数のリテラル（`3`、`-1.5`）は、ほかの引数で
+            // 選べたらその型にする（`math.max(n, 0)` の n が i64 なら 0 も i64）
+            const auto args = expr.args();
+            std::vector<std::optional<Type>> known(args.size());
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                const ast::Expr* arg = args.subspan(i, 1).front();
+                if (!is_number_literal(arg)) {
+                    known.at(i) = check_expr(arg, std::nullopt);
+                }
+            }
+            if (std::ranges::any_of(
+                    known, [](const std::optional<Type>& t) { return t && t->is_error(); })) {
+                check_literal_args(args, known);
+                return record(&expr, TypeKind::Error);
+            }
+            const auto matches = [&](const NativeFunction& candidate) {
+                const auto& params = native_signature(candidate).params;
+                for (std::size_t i = 0; i < known.size(); ++i) {
+                    if (known.at(i) && *known.at(i) != params.at(i)) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            const auto viable =
+                std::ranges::count_if(candidates, [&](const auto* c) { return matches(*c); });
+            chosen = nullptr;
+            if (viable == 1) {
+                chosen =
+                    *std::ranges::find_if(candidates, [&](const auto* c) { return matches(*c); });
+                for (std::size_t i = 0; i < known.size(); ++i) {
+                    if (!known.at(i)) {
+                        const Type param = native_signature(*chosen).params.at(i);
+                        const ast::Expr* arg = args.subspan(i, 1).front();
+                        const Type type = check_expr(arg, param);
+                        require_type(arg, type, param, std::nullopt);
+                        known.at(i) = type.is_error() ? type : param;
+                    }
+                }
+            } else {
+                // リテラルだけで決まらない（`math.min(1, 2)`）ときは、リテラルの既定の型で選ぶ
+                check_literal_args(args, known);
+                for (const NativeFunction* candidate : candidates) {
+                    if (matches(*candidate)) {
+                        chosen = candidate;
+                        break;
+                    }
+                }
+            }
             std::vector<Type> types;
-            for (const ast::Expr* arg : expr.args()) {
-                types.push_back(check_expr(arg, std::nullopt));
+            types.reserve(known.size());
+            for (const std::optional<Type>& t : known) {
+                types.push_back(t.value_or(TypeKind::Error));
             }
             if (std::ranges::any_of(types, [](Type t) { return t.is_error(); })) {
                 return record(&expr, TypeKind::Error);
-            }
-            chosen = nullptr;
-            for (const NativeFunction* candidate : candidates) {
-                if (native_signature(*candidate).params == types) {
-                    chosen = candidate;
-                    break;
-                }
             }
             if (chosen == nullptr) {
                 std::string given;

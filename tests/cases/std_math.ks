@@ -13,6 +13,8 @@ void main() {
     println(math.abs(-2.5));         // expect: 2.5
     i64 big = -5000000000;
     println(math.abs(big));          // expect: 5000000000
+    println(math.max(big, 0));       // expect: 0
+    println(math.min(-1, big));      // expect: -5000000000
     println(math.min(3, 8));         // expect: 3
     println(max(3, 8));              // expect: 8
     println(math.max(1.5, 0.5));     // expect: 1.5

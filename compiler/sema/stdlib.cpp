@@ -98,6 +98,23 @@ constexpr std::array kFunctions{
     function("io", "read_line", "string?()", "io_read_line"),
     // 標準エラー出力に改行付きで書く
     function("io", "eprintln", "void(string)", "io_eprintln"),
+
+    // ---- std.test（`kirsch test`） -----------------------------------------------------
+    // 条件が false なら、そのテストを失敗にする（panic）
+    function("test", "assert", "void(bool)", "test_assert"),
+    function("test", "assert_eq", "void(int, int)", "test_assert_eq"),
+    function("test", "assert_eq", "void(i64, i64)", "test_assert_eq"),
+    function("test", "assert_eq", "void(f64, f64)", "test_assert_eq"),
+    function("test", "assert_eq", "void(bool, bool)", "test_assert_eq"),
+    function("test", "assert_eq", "void(char, char)", "test_assert_eq"),
+    function("test", "assert_eq", "void(string, string)", "test_assert_eq"),
+    function("test", "assert_ne", "void(int, int)", "test_assert_ne"),
+    function("test", "assert_ne", "void(i64, i64)", "test_assert_ne"),
+    function("test", "assert_ne", "void(f64, f64)", "test_assert_ne"),
+    function("test", "assert_ne", "void(bool, bool)", "test_assert_ne"),
+    function("test", "assert_ne", "void(char, char)", "test_assert_ne"),
+    function("test", "assert_ne", "void(string, string)", "test_assert_ne"),
+    function("test", "fail", "void(string)", "test_fail"),
 };
 
 } // namespace
@@ -107,7 +124,7 @@ std::span<const NativeFunction> native_functions() {
 }
 
 bool is_native_module(std::string_view name) {
-    return name == "math" || name == "io" || name == "string";
+    return name == "math" || name == "io" || name == "string" || name == "test";
 }
 
 } // namespace kirsch::sema

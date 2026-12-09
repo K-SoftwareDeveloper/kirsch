@@ -56,6 +56,7 @@
 #include "kir/kir.hpp"
 #include "source/source_manager.hpp"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -69,6 +70,17 @@ struct CppOptions {
     // `void main()` か `i32 main()`（引数なし）があること（そうでなければ kirsch のバグとして
     // 異常終了する。入口の検査はドライバで行う）。i32 の戻り値は終了コードになる。
     bool entry_point = true;
+
+    // entry_point の代わりに、テストを走らせる `int main` を出す（`kirsch test`）。テストは
+    // `void test_名前()`（引数なし、ジェネリックでない、トップレベルの関数）。
+    //
+    //   <実行ファイル> --list         テストの名前を 1 行に 1 つ書く
+    //   <実行ファイル> --run <名前>   そのテストを走らせる（失敗すれば panic で止まる）
+    //
+    // 名前は、入口のモジュールなら `test_a`、ほかのモジュールなら `geometry.vec.test_a`。
+    bool test_entry_point = false;
+    // テストを探すモジュール（Module::modules() の添字）。空ならすべて。
+    std::vector<std::uint32_t> test_modules;
 };
 
 // module を C++ のソースにする。sources は module の span() が指すファイルを持っていること
