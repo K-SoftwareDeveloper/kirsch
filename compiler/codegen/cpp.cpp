@@ -2065,7 +2065,7 @@ private:
             for (const kir::FieldValue& v : values) {
                 s += std::format("k.{} = {}; ", field_name(*v.field), expr(*v.value));
             }
-            return s + "return k; }()";
+            return s + "k.k_live.alive = true; return k; }()";
         }
         std::vector<std::size_t> order(values.size());
         for (std::size_t i = 0; i < order.size(); ++i) {
@@ -2364,6 +2364,11 @@ private:
                 entries.push_back(std::format("{{{}, {}}}", elements.at(i), elements.at(i + 1)));
             }
             return std::format("{}{{{}}}", cpp_type(e.type()), join(entries));
+        }
+        if (!kir::is_copyable(e.type().element()) && !elements.empty()) {
+            // コピーできない要素は initializer_list に入れられないので、順に移して作る
+            return std::format("{}{{{}from_values, {}}}", cpp_type(e.type()), kRuntime,
+                               join(elements));
         }
         return std::format("{}{{{}}}", cpp_type(e.type()), join(elements));
     }

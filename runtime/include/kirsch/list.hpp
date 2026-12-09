@@ -21,10 +21,16 @@
 #include <source_location>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace kirsch::rt {
+
+// List の要素を順に移して作るコンストラクタの印。
+struct FromValues {};
+
+inline constexpr FromValues from_values{};
 
 template <typename T>
 class List {
@@ -33,6 +39,17 @@ public:
 
     List(std::initializer_list<T> items)
         : data_(items.size() == 0 ? nullptr : std::make_shared<std::vector<T>>(items)) {}
+
+    // 要素を順に移して作る（`List<T>{from_values, a, b}`。コピーできない要素のリストのリテラル）。
+    // 波かっこの初期化なので、要素は書いた順に評価される。
+    template <typename... Items>
+    explicit List(FromValues /*tag*/, Items&&... items) {
+        if constexpr (sizeof...(Items) > 0) {
+            data_ = std::make_shared<std::vector<T>>();
+            data_->reserve(sizeof...(Items));
+            (data_->push_back(std::forward<Items>(items)), ...);
+        }
+    }
 
     explicit List(std::vector<T> items)
         : data_(items.empty() ? nullptr : std::make_shared<std::vector<T>>(std::move(items))) {}
@@ -110,7 +127,10 @@ private:
         if (!data_) {
             data_ = std::make_shared<std::vector<T>>();
         } else if (data_.use_count() > 1) {
-            data_ = std::make_shared<std::vector<T>>(*data_);
+            // コピーできない要素のリストは、意味解析でコピーしないことを確かめてあるので共有しない
+            if constexpr (std::is_copy_constructible_v<T>) {
+                data_ = std::make_shared<std::vector<T>>(*data_);
+            }
         }
         return *data_;
     }

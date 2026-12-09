@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using kirsch::rt::List;
@@ -84,4 +85,30 @@ TEST_CASE("文字列の文字のリスト", "[runtime][list][string]") {
     CHECK(cs.get(2) == U'字');
     CHECK(cs.get(3) == U'😀');
     CHECK(kirsch::rt::chars(String{}).size() == 0);
+}
+
+TEST_CASE("コピーできない要素のリスト", "[runtime][list]") {
+    struct Owned {
+        int value = 0;
+        Owned() = default;
+
+        explicit Owned(int v) : value(v) {}
+
+        Owned(const Owned&) = delete;
+        Owned& operator=(const Owned&) = delete;
+        Owned(Owned&&) noexcept = default;
+        Owned& operator=(Owned&&) noexcept = default;
+        ~Owned() = default;
+    };
+
+    Owned first{1};
+    List<Owned> list{kirsch::rt::from_values, std::move(first), Owned{2}};
+    list.push(Owned{3});
+    CHECK(list.size() == 3);
+    CHECK(list.get(1).value == 2);
+    list.at_mut(0) = Owned{4};
+    CHECK(list.pop().value == 3);
+    CHECK(list.get(0).value == 4);
+    const List<Owned> empty{kirsch::rt::from_values};
+    CHECK(empty.empty());
 }

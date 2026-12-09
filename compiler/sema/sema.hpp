@@ -133,6 +133,8 @@
 //     変数以外（フィールド・リストの要素など）からは移せない（E0357）。「移した」状態は
 //     FlowState::moved に持つ（合流ではどちらかで移していれば移したことにする）。ループの中で
 //     外の変数を移したまま次の周回に入る場合と、同じ文の中で先に使った変数を移す場合もエラー。
+//     コピーできない値は、unique struct・class のフィールドと List の要素にできる。そのリストでは
+//     要素をコピーするメソッドと `for (... in ...)` は使えない。
 //   - `[ref x]` でキャプチャしたラムダと、escaping でない関数型の引数（Variable::is_non_escaping）
 //     は「持ち出せない」値。escaping でない関数型の引数に渡す式・呼び出す式（Analyzer::scoped_ok_）
 //     にだけ置ける（E0355）。
@@ -815,7 +817,8 @@ public:
     // 使ったもの）。
     [[nodiscard]] bool is_move(const ast::NameExpr& expr) const { return moves_.contains(&expr); }
 
-    // 型 type の値をコピーできるなら true。`unique struct` はコピーできない。
+    // 型 type の値をコピーできるなら true。`unique struct` と、その List はコピーできない
+    // （unique struct を値として持つ struct は unique struct でなければならない）。
     [[nodiscard]] static bool is_copyable(Type type);
 
     // タプルの要素 `t.0` なら、要素の位置。

@@ -1845,8 +1845,24 @@ TEST_CASE("unique struct の所有権の移動", "[sema][unique]") {
           Codes{Code::InvalidRefArgument});
     CHECK(codes("struct V { int x; V operator+(const ref V o) const => V{x + o.x}; }" +
                 in_main("V a = V{1}; V b = a + a;")) == Codes{});
+    // List の要素にはできる（要素をコピーする操作は使えない）
+    CHECK(codes(h + in_main("List<H> xs = []; H a = H{1}; xs.push(a); xs = [H{2}, xs.pop()];")) ==
+          Codes{});
+    CHECK(codes(h + in_main("H a = H{1}; List<H> xs = [a]; take(a);")) == Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("List<H> xs = [H{1}]; List<H> ys = xs; int n = xs.len;")) ==
+          Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("List<H> xs = [H{1}]; H a = xs[0];")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("List<H> xs = [H{1}]; int fd = xs[0].fd; xs[0] = H{2};")) == Codes{});
+    CHECK(codes(h + in_main("List<H> xs = []; for (H x in xs) {}")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("List<H> xs = []; bool b = xs.any((H x) => true);")) ==
+          Codes{Code::NotCopyable});
+    // コピーできない値のフィールドは、unique struct と class だけが持てる
+    CHECK(codes(h + "unique struct P { H a; List<H> b; } class C { H h = H{1}; }" + in_main("")) ==
+          Codes{});
+    CHECK(codes(h + "struct P { H a; }" + in_main("")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + "struct P { List<H> a; }" + in_main("")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + "enum E { A(H h) }" + in_main("")) == Codes{Code::NotCopyable});
     // まだほかの型の一部にできない
-    CHECK(codes(h + in_main("List<H> xs = [];")) == Codes{Code::NotCopyable});
     CHECK(codes(h + in_main("H? x = null;")) == Codes{Code::NotCopyable});
     CHECK(codes(h + in_main("H a = H{1}; auto f = () => a.fd;")) == Codes{Code::NotCopyable});
 }

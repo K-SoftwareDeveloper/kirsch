@@ -10,6 +10,10 @@ void two(int fd, Handle h) {}
 void edit(ref Handle h) {
     Handle g = h;                               // expect-error: E0357
 }
+struct Holder {
+    Handle h;                                   // expect-error: E0357
+}
+
 void look(const ref Handle h) {
     take(h);                                    // expect-error: E0357
     h.fd = 2;                                   // expect-error: E0309
@@ -37,5 +41,7 @@ void main() {
     const Handle d = Handle{5};
     take(d);                                    // expect-error: E0357
 
-    List<Handle> hs = [];                       // expect-error: E0357
+    List<Handle> hs = [Handle{5}];
+    for (Handle x in hs) {}                     // expect-error: E0357
+    Handle first = hs[0];                       // expect-error: E0357
 }
