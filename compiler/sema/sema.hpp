@@ -63,6 +63,19 @@
 //   - void でない関数で、return せずに本体の終わりに達しうるときはエラー。
 //   - return / break / continue の後ろの到達できないコードでは、未初期化のエラーを出さない。
 //
+// ## 規則（M3: class）
+//
+//   - class は参照型（TypeKind::Class）。`Node(1)` で作る（`Node{...}` は struct だけ）。
+//   - コンストラクタを書かなければ、フィールドを順に（または名前で）受け取る暗黙のコンストラクタを
+//     使う。暗黙のコンストラクタは class 自身のものなので、private のフィールドにも値を渡せる。
+//   - デフォルト値がなく `T?` でもないフィールド（値の要るフィールド）は、暗黙のコンストラクタ・
+//     struct のリテラルで必ず値を指定し、コンストラクタでは必ず代入する。代入する前に読むとエラー。
+//     `T?` のフィールドは、デフォルト値を書かなければ null。
+//   - メンバのアクセス修飾子の既定は、class は private、struct は public。private / protected の
+//     メンバはその class / struct のメソッドの中からだけ使える（継承は #38 で扱う）。
+//   - class のオブジェクトの中身は、変数が const でも、ref のない引数でも書き換えられる（§4.5）。
+//     書き換えられないのは、const メソッドの中の this だけ。
+//
 // `string` などのまだ使えない型は E0316 にする。
 
 #include "ast/ast.hpp"
@@ -149,6 +162,16 @@ public:
     // static メソッドなら true。
     [[nodiscard]] bool is_static() const { return decl_->is_static(); }
 
+    // コンストラクタ・デストラクタか、普通の関数・メソッドか。
+    [[nodiscard]] ast::FunctionKind kind() const { return decl_->function_kind(); }
+
+    [[nodiscard]] bool is_constructor() const { return kind() == ast::FunctionKind::Constructor; }
+
+    [[nodiscard]] bool is_destructor() const { return kind() == ast::FunctionKind::Destructor; }
+
+    // メソッドのアクセス修飾子（書かなかったときは、持ち主の既定の値にしたもの）。
+    [[nodiscard]] ast::Access access() const { return access_; }
+
     // const メソッド（自身を書き換えない）なら true。
     [[nodiscard]] bool is_const() const { return decl_->is_const(); }
 
@@ -183,6 +206,7 @@ private:
     std::vector<const Variable*> variables_;
     bool is_duplicate_ = false;
     std::uint32_t overload_index_ = 0;
+    ast::Access access_ = ast::Access::Public;
 };
 
 // struct のフィールド（static フィールドも含む）。
@@ -201,6 +225,9 @@ public:
 
     [[nodiscard]] bool is_static() const { return decl_->is_static; }
 
+    // アクセス修飾子（書かなかったときは、持ち主の既定の値にしたもの）。
+    [[nodiscard]] ast::Access access() const { return access_; }
+
     // デフォルト値（static フィールドなら初期値）。なければ nullptr。
     [[nodiscard]] const ast::Expr* default_value() const { return decl_->default_value; }
 
@@ -209,16 +236,19 @@ public:
     [[nodiscard]] std::uint32_t index() const { return index_; }
 
 private:
+    friend class Analyzer;
+
     const ast::FieldDecl* decl_;
     Type type_;
     const Struct* owner_;
     std::uint32_t index_;
+    ast::Access access_ = ast::Access::Public;
 };
 
 // struct のメンバ（名前で引いた結果）。
 using Member = std::variant<const Field*, const Function*>;
 
-// ソースに書かれた struct。
+// ソースに書かれた struct。class（参照型）もこれで表す。
 class Struct {
 public:
     explicit Struct(const ast::StructDecl& decl) : decl_(&decl) {
@@ -236,7 +266,24 @@ public:
 
     [[nodiscard]] std::string_view name() const { return decl_->name().name; }
 
-    [[nodiscard]] Type type() const { return Type{TypeKind::Struct, &node_}; }
+    [[nodiscard]] bool is_class() const { return decl_->is_class(); }
+
+    // struct なら TypeKind::Struct、class なら TypeKind::Class の型。
+    [[nodiscard]] Type type() const {
+        return Type{is_class() ? TypeKind::Class : TypeKind::Struct, &node_};
+    }
+
+    // メンバのアクセス修飾子を書かなかったときの既定の値（class は private、struct は public）。
+    [[nodiscard]] ast::Access default_access() const {
+        return is_class() ? ast::Access::Private : ast::Access::Public;
+    }
+
+    // コンストラクタ（書かれた順）。class でコンストラクタを書かなかったときは空で、
+    // フィールドを順に受け取る暗黙のコンストラクタを使う。
+    [[nodiscard]] const std::vector<const Function*>& constructors() const { return constructors_; }
+
+    // デストラクタ。なければ nullptr。
+    [[nodiscard]] const Function* destructor() const { return destructor_; }
 
     // インスタンスのフィールド（書かれた順）。
     [[nodiscard]] const std::vector<const Field*>& fields() const { return fields_; }
@@ -244,7 +291,7 @@ public:
     // static フィールド（書かれた順）。
     [[nodiscard]] const std::vector<const Field*>& static_fields() const { return static_fields_; }
 
-    // メソッド（static メソッド、演算子も含む。書かれた順）。
+    // メソッド（static メソッド、演算子、コンストラクタ、デストラクタも含む。書かれた順）。
     [[nodiscard]] const std::vector<std::unique_ptr<Function>>& methods() const { return methods_; }
 
     // 名前でメンバ（フィールドかメソッド）を引く。演算子は引けない。
@@ -262,6 +309,8 @@ private:
     std::vector<const Field*> static_fields_;
     std::vector<std::unique_ptr<Function>> methods_;
     std::unordered_map<std::string_view, Member> members_;
+    std::vector<const Function*> constructors_;
+    const Function* destructor_ = nullptr;
 };
 
 // 組み込み関数。
@@ -338,6 +387,17 @@ public:
     // 呼ぶメソッド。
     [[nodiscard]] const Function* operator_of(const ast::Expr& expr) const;
 
+    // class のオブジェクトを作る呼び出し `Node(1)`。
+    struct Construction {
+        const Struct* cls = nullptr;
+        // 呼ぶコンストラクタ。暗黙のコンストラクタなら nullptr。
+        const Function* constructor = nullptr;
+        // 暗黙のコンストラクタのとき、各引数（書かれた順）が入るフィールド。
+        std::vector<const Field*> fields;
+    };
+
+    [[nodiscard]] const Construction* construction_of(const ast::CallExpr& expr) const;
+
     // struct のリテラルの各値（書かれた順）が入るフィールド。
     [[nodiscard]] const std::vector<const Field*>*
     literal_fields_of(const ast::StructLiteralExpr& expr) const;
@@ -385,6 +445,7 @@ private:
     friend class Analyzer;
 
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
+    std::unordered_map<const ast::CallExpr*, Construction> constructions_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;

@@ -44,6 +44,8 @@ enum class TypeKind : std::uint8_t {
     Char,
     // ソースに書かれた struct。TypeNode::struct_decl が指す。
     Struct,
+    // ソースに書かれた class（参照型）。TypeNode::struct_decl が指す（sema::Struct で表す）。
+    Class,
     // 文字列（COW、UTF-8）。
     String,
     // リスト `List<T>`（COW）。要素の型は TypeNode::element。
@@ -88,6 +90,9 @@ public:
 
     [[nodiscard]] constexpr bool is_struct() const { return kind_ == TypeKind::Struct; }
 
+    // 参照型（class）なら true。
+    [[nodiscard]] constexpr bool is_class() const { return kind_ == TypeKind::Class; }
+
     [[nodiscard]] constexpr bool is_string() const { return kind_ == TypeKind::String; }
 
     [[nodiscard]] constexpr bool is_list() const { return kind_ == TypeKind::List; }
@@ -97,7 +102,7 @@ public:
     // リストの要素の型、`T?` の T。どちらでもなければ TypeKind::Error。
     [[nodiscard]] Type element() const;
 
-    // struct の型なら、その struct。そうでなければ nullptr。
+    // struct / class の型なら、その struct / class。そうでなければ nullptr。
     [[nodiscard]] const Struct* as_struct() const;
 
     // 整数型のビット数。整数型でなければ 0。
@@ -120,7 +125,7 @@ private:
 struct TypeNode {
     // 表示用の名前。
     std::string name;
-    // TypeKind::Struct のとき、その struct。
+    // TypeKind::Struct / Class のとき、その struct / class。
     const Struct* struct_decl = nullptr;
     // TypeKind::List のとき要素の型、TypeKind::Optional のとき中の型。
     Type element = TypeKind::Error;
@@ -133,7 +138,9 @@ inline Type Type::element() const {
 }
 
 inline const Struct* Type::as_struct() const {
-    return kind_ == TypeKind::Struct && node_ != nullptr ? node_->struct_decl : nullptr;
+    return (kind_ == TypeKind::Struct || kind_ == TypeKind::Class) && node_ != nullptr
+               ? node_->struct_decl
+               : nullptr;
 }
 
 // 型の名前（`int`, `i64`, `f64`, `bool`, `char`, `void` など）から組み込み型を引く。

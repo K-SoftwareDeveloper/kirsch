@@ -172,6 +172,7 @@ private:
         for (const auto& method : st.methods()) {
             Function* kfn = declare_function(*method);
             kfn->set_method(*kst, method->is_static(), method->is_const(), method->op());
+            kfn->set_kind(method->kind());
             methods.push_back(kfn);
         }
         kst->set_members(fields, static_fields, arena().copy(methods));
@@ -699,11 +700,20 @@ private:
                 const sema::Member m = member_of(*member);
                 const auto* const* field = std::get_if<const sema::Field*>(&m);
                 if (field != nullptr && !(*field)->is_static()) {
-                    return field_access(member->span(), lower_lvalue(*member->object()), **field);
+                    return field_access(member->span(), lower_receiver(*member->object()), **field);
                 }
             }
         }
         return lower_expr(expr);
+    }
+
+    // 書き換えるフィールドやメソッドを持つ値。class のオブジェクトは参照なので、変数そのものを
+    // 書き換えるわけではない（リストの要素なら、リストを書き換えるための添字アクセスにしない）。
+    Expr* lower_receiver(const ast::Expr& expr) {
+        if (type_of(expr).is_class()) {
+            return lower_expr(expr);
+        }
+        return lower_lvalue(expr);
     }
 
     Expr* lower_unary(const ast::UnaryExpr& expr) {
@@ -806,6 +816,26 @@ private:
         return {.args = arena().copy(args), .order = arena().copy(order)};
     }
 
+    Expr* lower_construction(const ast::CallExpr& expr, const sema::Analysis::Construction& c) {
+        if (c.constructor != nullptr) {
+            const CallArgs args = lower_call_args(expr, *c.constructor);
+            return make<NewExpr>(expr.span(), type_of(expr), &function_of(*c.constructor),
+                                 args.args, args.order, std::span<FieldValue>{});
+        }
+        if (c.fields.size() != expr.args().size()) {
+            bug("暗黙のコンストラクタの引数のフィールドが解決されていない");
+        }
+        std::vector<FieldValue> values;
+        values.reserve(c.fields.size());
+        std::size_t i = 0;
+        for (const ast::Expr* arg : expr.args()) {
+            values.push_back({.field = &field_of(*c.fields.at(i)), .value = lower_expr(*arg)});
+            ++i;
+        }
+        return make<NewExpr>(expr.span(), type_of(expr), nullptr, std::span<Expr*>{},
+                             std::span<std::uint32_t>{}, arena().copy(values));
+    }
+
     Expr* lower_call(const ast::CallExpr& expr) {
         if (const std::optional<Type> target = analysis_.conversion_of(expr)) {
             if (expr.args().size() != 1) {
@@ -813,6 +843,9 @@ private:
             }
             return make<ConvertExpr>(expr.span(), checked(*target, "型変換"),
                                      lower_expr(*expr.args().front()));
+        }
+        if (const sema::Analysis::Construction* c = analysis_.construction_of(expr)) {
+            return lower_construction(expr, *c);
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
             if (const std::optional<sema::BuiltinMember> builtin =
@@ -830,7 +863,7 @@ private:
             Expr* object = nullptr;
             if (!(*method)->is_static()) {
                 object = (*method)->is_const() ? lower_expr(*member->object())
-                                               : lower_lvalue(*member->object());
+                                               : lower_receiver(*member->object());
             }
             const CallArgs args = lower_call_args(expr, **method);
             return make<MethodCallExpr>(expr.span(), object, function_of(**method), args.args,

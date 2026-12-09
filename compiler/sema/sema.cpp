@@ -110,6 +110,8 @@ std::string quoted(Type type) {
 struct FlowState {
     // Variable::index() ごとに、代入済みなら true。範囲外は未代入として扱う。
     std::vector<bool> assigned;
+    // コンストラクタの中で、Field::index() ごとに、this のフィールドが代入済みなら true。
+    std::vector<bool> fields;
     // false なら、ここには到達できない（return などの後ろ）。
     bool reachable = true;
 
@@ -127,6 +129,20 @@ struct FlowState {
         assigned.at(index) = value;
     }
 
+    [[nodiscard]] bool is_field_assigned(std::uint32_t index) const {
+        if (!reachable) {
+            return true;
+        }
+        return index < fields.size() && fields.at(index);
+    }
+
+    void set_field_assigned(std::uint32_t index) {
+        if (index >= fields.size()) {
+            fields.resize(index + 1, false);
+        }
+        fields.at(index) = true;
+    }
+
     // 2 つの流れが合流した後の状態（どちらから来ても代入済みのものだけが代入済み）。
     [[nodiscard]] static FlowState join(const FlowState& a, const FlowState& b) {
         if (!a.reachable) {
@@ -139,6 +155,10 @@ struct FlowState {
         result.assigned.resize(std::min(a.assigned.size(), b.assigned.size()));
         for (std::size_t i = 0; i < result.assigned.size(); ++i) {
             result.assigned.at(i) = a.assigned.at(i) && b.assigned.at(i);
+        }
+        result.fields.resize(std::min(a.fields.size(), b.fields.size()));
+        for (std::size_t i = 0; i < result.fields.size(); ++i) {
+            result.fields.at(i) = a.fields.at(i) && b.fields.at(i);
         }
         return result;
     }
@@ -295,6 +315,11 @@ std::optional<Type> Analysis::conversion_of(const ast::CallExpr& expr) const {
         return std::nullopt;
     }
     return it->second;
+}
+
+const Analysis::Construction* Analysis::construction_of(const ast::CallExpr& expr) const {
+    const auto it = constructions_.find(&expr);
+    return it == constructions_.end() ? nullptr : &it->second;
 }
 
 // ---------------------------------------------------------------------------
@@ -692,6 +717,7 @@ private:
             auto& list = decl.is_static ? st.static_fields_ : st.fields_;
             auto& field = *st.field_storage_.emplace_back(
                 std::make_unique<Field>(decl, type, st, static_cast<std::uint32_t>(list.size())));
+            field.access_ = decl.access == ast::Access::Default ? st.default_access() : decl.access;
             list.push_back(&field);
             add_member(st, decl.name, &field);
             if (decl.is_static && decl.default_value == nullptr) {
@@ -706,7 +732,13 @@ private:
         for (const ast::FunctionDecl* decl : st.decl().methods()) {
             auto& method = *st.methods_.emplace_back(std::make_unique<Function>(*decl, &st));
             result_.function_decls_.emplace(decl, &method);
+            method.access_ =
+                decl->access() == ast::Access::Default ? st.default_access() : decl->access();
             resolve_signature(method);
+            if (method.kind() != ast::FunctionKind::Normal) {
+                declare_special_member(st, method);
+                continue;
+            }
             if (const auto op = method.op()) {
                 check_operator_decl(method, *op);
                 continue;
@@ -722,6 +754,54 @@ private:
             }
             add_member(st, decl->name(), &method);
         }
+    }
+
+    // コンストラクタ・デストラクタを class に登録する（名前では引けない）。
+    void declare_special_member(Struct& st, Function& method) {
+        const ast::FunctionDecl& decl = method.decl();
+        const bool is_ctor = method.is_constructor();
+        const std::string_view what = is_ctor ? "コンストラクタ" : "デストラクタ";
+        if (!st.is_class()) {
+            auto d = Diagnostic::error(Code::InvalidConstructor,
+                                       std::format("struct には{}を書けない", what));
+            d.primary(decl.name().span);
+            if (is_ctor) {
+                d.help(std::format("struct の値は `{}{{...}}` で作る", st.name()));
+            } else {
+                d.note("struct は値型なので、暗黙にコピーされる。デストラクタを持てるのは class "
+                       "だけ");
+            }
+            report(std::move(d));
+            method.is_duplicate_ = true;
+            return;
+        }
+        if (decl.is_const()) {
+            report(Diagnostic::error(Code::InvalidModifier,
+                                     std::format("{}に `const` は付けられない", what))
+                       .primary(decl.name().span));
+        }
+        if (is_ctor) {
+            if (st.constructors_.empty() ||
+                add_overload(*st.constructors_.front(), method, "コンストラクタ")) {
+                st.constructors_.push_back(&method);
+            } else {
+                method.is_duplicate_ = true;
+            }
+            return;
+        }
+        if (!method.params().empty()) {
+            report(Diagnostic::error(Code::InvalidConstructor, "デストラクタは引数を取れない")
+                       .primary(decl.name().span));
+        }
+        if (st.destructor_ != nullptr) {
+            report(Diagnostic::error(Code::DuplicateDefinition,
+                                     std::format("`{}` のデストラクタはすでにある", st.name()))
+                       .primary(decl.name().span, "デストラクタをもう一度宣言している")
+                       .secondary(st.destructor_->decl().name().span, "最初の宣言はここ"));
+            method.is_duplicate_ = true;
+            return;
+        }
+        st.destructor_ = &method;
     }
 
     // 演算子オーバーロードの形を検査する。
@@ -852,6 +932,14 @@ private:
         }
         if (const ast::BlockStmt* body = fn.decl().body()) {
             check_block_stmts(*body);
+            if (flow_.reachable && fn.is_constructor()) {
+                const Span end{
+                    .file = body->span().file,
+                    .begin = body->span().end - std::min(body->span().size(), 1U),
+                    .end = body->span().end,
+                };
+                check_constructor_fields(end);
+            }
             if (flow_.reachable && !fn.return_type_.is_void() && !fn.return_type_.is_error()) {
                 const Span end{
                     .file = body->span().file,
@@ -871,6 +959,97 @@ private:
             scopes_.pop_back();
         }
         function_ = nullptr;
+    }
+
+    // 値を必ず指定しなければならないフィールドなら true（デフォルト値がなく、`T?` でもない）。
+    // class のコンストラクタはこれらのフィールドに必ず代入する。
+    static bool needs_value(const Field& field) {
+        return !field.is_static() && field.default_value() == nullptr &&
+               !field.type().is_optional() && !field.type().is_error();
+    }
+
+    // コンストラクタの終わり（at）で、値の要るフィールドがすべて代入済みかを調べる。
+    void check_constructor_fields(Span at) {
+        std::string names;
+        for (const Field* field : function_->owner()->fields_) {
+            if (needs_value(*field) && !flow_.is_field_assigned(field->index())) {
+                names += names.empty() ? "" : ", ";
+                names += std::format("`{}`", field->name());
+            }
+        }
+        if (names.empty()) {
+            return;
+        }
+        report(Diagnostic::error(Code::UninitializedField,
+                                 std::format("コンストラクタがフィールド {} に代入せずに終わる"
+                                             "ことがある",
+                                             names))
+                   .primary(at, "ここに達するまでに代入していない")
+                   .note("デフォルト値がなく `T?` でもないフィールドには、コンストラクタで必ず"
+                         "代入する")
+                   .help("フィールドにデフォルト値を書くか、コンストラクタで代入する"));
+    }
+
+    // コンストラクタの中で、this のフィールドを読む。値の要るフィールドに代入する前なら報告する。
+    void check_field_read(Span at, const Field& field) {
+        if (function_ == nullptr || !function_->is_constructor() || !needs_value(field) ||
+            &field.owner() != function_->owner() || flow_.is_field_assigned(field.index())) {
+            return;
+        }
+        report(
+            Diagnostic::error(Code::UninitializedField,
+                              std::format("フィールド `{}` を代入する前に読んでいる", field.name()))
+                .primary(at, "コンストラクタのここでは、まだ値が入っていないことがある")
+                .secondary(field.decl().name.span, "デフォルト値なしで宣言している"));
+        flow_.set_field_assigned(field.index());
+    }
+
+    // メンバ（owner の、アクセス修飾子が access のもの）を今の場所から使えるか。
+    bool is_accessible(const Struct& owner, ast::Access access) const {
+        switch (access) {
+            case ast::Access::Default:
+            case ast::Access::Public:
+                return true;
+            case ast::Access::Private:
+            case ast::Access::Protected:
+                return function_ != nullptr && function_->owner() == &owner;
+        }
+        return true;
+    }
+
+    // メンバを今の場所から使えなければ報告して false。
+    bool check_access(const Struct& owner, ast::Access access, std::string_view what, Span at,
+                      Span declared) {
+        if (is_accessible(owner, access)) {
+            return true;
+        }
+        const bool is_private = access == ast::Access::Private;
+        report(Diagnostic::error(Code::InaccessibleMember,
+                                 std::format("{}{}は {} なので、`{}` の外からは使えない", what,
+                                             what.ends_with('`') ? " " : "",
+                                             is_private ? "private" : "protected", owner.name()))
+                   .primary(at)
+                   .secondary(declared, "ここで宣言している")
+                   .note(owner.is_class() ? "class のメンバは、何も書かなければ private"
+                                          : "struct のメンバは、何も書かなければ public"));
+        return false;
+    }
+
+    bool check_member_access(const Member& member, Span at) {
+        return std::visit(
+            [&](const auto* m) -> bool {
+                using T = std::remove_cvref_t<decltype(*m)>;
+                if constexpr (std::is_same_v<T, Field>) {
+                    return check_access(m->owner(), m->access(),
+                                        std::format("フィールド `{}`", m->name()), at,
+                                        m->decl().name.span);
+                } else {
+                    return check_access(*m->owner(), m->access(),
+                                        std::format("メソッド `{}`", m->name()), at,
+                                        m->decl().name().span);
+                }
+            },
+            member);
     }
 
     // -----------------------------------------------------------------------
@@ -1262,6 +1441,9 @@ private:
             const Type value = check_expr(stmt.value(), ret);
             require_type(stmt.value(), value, ret, ret_expr->span());
         }
+        if (function_->is_constructor() && flow_.reachable) {
+            check_constructor_fields(stmt.span());
+        }
         flow_ = FlowState::unreachable();
     }
 
@@ -1472,13 +1654,16 @@ private:
                                      **field)) {
                 return record(&expr, TypeKind::Error);
             }
+            check_field_read(expr.span(), **field);
             return record(&expr, (*field)->type());
         }
         if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
             report(Diagnostic::error(Code::TypeAsValue,
                                      std::format("型 `{}` は値として使えない", (*st)->name()))
                        .primary(expr.span(), "型を値として使っている")
-                       .help(std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
+                       .help((*st)->is_class()
+                                 ? std::format("値を作るなら `{}(...)` と書く", (*st)->name())
+                                 : std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
             return record(&expr, TypeKind::Error);
         }
         report(Diagnostic::error(Code::FunctionAsValue,
@@ -1684,6 +1869,9 @@ private:
                                                   name.name)));
                         return std::nullopt;
                     }
+                    if (!check_member_access(*member, name.span)) {
+                        return std::nullopt;
+                    }
                     result_.members_.insert_or_assign(&expr, *member);
                     return ResolvedMember{
                         .member = *member,
@@ -1730,6 +1918,9 @@ private:
                        .help(std::format("`{}.{}` と書く", st->name(), name.name)));
             return std::nullopt;
         }
+        if (!check_member_access(*member, name.span)) {
+            return std::nullopt;
+        }
         result_.members_.insert_or_assign(&expr, *member);
         return ResolvedMember{
             .member = *member,
@@ -1749,8 +1940,8 @@ private:
                    .primary(expr.member().span, "この名前のフィールド・メソッドはない"));
     }
 
-    // 値として使うメンバの参照（フィールドを読む）。
-    Type check_member(const ast::MemberExpr& expr) {
+    // 値として使うメンバの参照（フィールドを読む）。is_target なら代入先として使う（読まない）。
+    Type check_member(const ast::MemberExpr& expr, bool is_target = false) {
         const std::optional<ResolvedMember> resolved = resolve_member(expr);
         if (!resolved) {
             return record(&expr, TypeKind::Error);
@@ -1767,6 +1958,9 @@ private:
             return record(&expr, builtin_member_type(*resolved->builtin, resolved->object));
         }
         if (const auto* const* field = std::get_if<const Field*>(&resolved->member)) {
+            if (!is_target && ast::isa<ast::ThisExpr>(*strip_parens(expr.object()))) {
+                check_field_read(expr.span(), **field);
+            }
             return record(&expr, (*field)->type());
         }
         report(
@@ -1777,46 +1971,49 @@ private:
         return record(&expr, TypeKind::Error);
     }
 
-    // struct のリテラル `Vec2{...}`。
-    Type check_struct_literal(const ast::StructLiteralExpr& expr) {
-        const auto check_values_without_types = [&] {
-            for (const ast::FieldInit& init : expr.inits()) {
-                check_expr(init.value, std::nullopt);
-            }
-            return record(&expr, TypeKind::Error);
-        };
-        const std::string_view type_name = expr.type_name().name;
-        const Entry* entry = lookup(type_name);
-        const auto* const* found =
-            entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
-        if (found == nullptr) {
-            report(Diagnostic::error(Code::UnknownType,
-                                     std::format("struct `{}` が見つからない", type_name))
-                       .primary(expr.type_name().span, "この名前の struct はない"));
-            return check_values_without_types();
-        }
-        const Struct& st = **found;
+    // struct のリテラルや、class の暗黙のコンストラクタに渡す 1 つの値。
+    struct FieldArg {
+        // 名前付き（`y: 1.0`）なら、その名前。
+        const ast::Identifier* name = nullptr;
+        const ast::Expr* value = nullptr;
+    };
 
-        const bool any_named = std::ranges::any_of(
-            expr.inits(), [](const ast::FieldInit& i) { return !i.name.name.empty(); });
-        const bool any_positional = std::ranges::any_of(
-            expr.inits(), [](const ast::FieldInit& i) { return i.name.name.empty(); });
+    // 値を検査せずに済ませる（どのフィールドに入るかわからないとき）。
+    void check_field_args_without_types(std::span<const FieldArg> args) {
+        for (const FieldArg& arg : args) {
+            check_expr(arg.value, std::nullopt);
+        }
+    }
+
+    // struct のリテラル・class の暗黙のコンストラクタの値を、フィールドに割り当てて検査する。
+    // 値は位置か名前で指定し（混ぜられない）、値の要るフィールド（needs_value()）は必ず指定する。
+    // 割り当てられなければ報告して nullopt。example は `Vec2{x: 1}` のような書き方の例に使う。
+    // check_field_access なら、private / protected のフィールドには外から値を指定できない
+    // （class の暗黙のコンストラクタは class 自身のものなので、どのフィールドにも指定できる）。
+    std::optional<std::vector<const Field*>> bind_field_args(const Struct& st,
+                                                             std::span<const FieldArg> args,
+                                                             Span whole, std::string_view example,
+                                                             bool check_field_access) {
+        const bool any_named =
+            std::ranges::any_of(args, [](const FieldArg& a) { return a.name != nullptr; });
+        const bool any_positional =
+            std::ranges::any_of(args, [](const FieldArg& a) { return a.name == nullptr; });
         if (any_named && any_positional) {
             report(Diagnostic::error(Code::InvalidStructLiteral,
                                      "位置で指定する値と名前で指定する値は混ぜられない")
-                       .primary(expr.span())
-                       .help(std::format("すべて `{}{{x: 1, y: 2}}` のように名前で書くか、すべて"
-                                         "位置で書く",
-                                         st.name())));
-            return check_values_without_types();
+                       .primary(whole)
+                       .help(std::format("すべて `{}` のように名前で書くか、すべて位置で書く",
+                                         example)));
+            check_field_args_without_types(args);
+            return std::nullopt;
         }
 
         std::vector<const Field*> targets;
         bool ok = true;
         std::size_t index = 0;
-        for (const ast::FieldInit& init : expr.inits()) {
+        for (const FieldArg& arg : args) {
             const Field* field = nullptr;
-            if (init.name.name.empty()) {
+            if (arg.name == nullptr) {
                 if (index < st.fields_.size()) {
                     field = st.fields_.at(index);
                 } else if (index == st.fields_.size()) {
@@ -1824,31 +2021,37 @@ private:
                         Diagnostic::error(Code::InvalidStructLiteral,
                                           std::format("`{}` のフィールドは {} 個だが、値が多すぎる",
                                                       st.name(), st.fields_.size()))
-                            .primary(init.value->span(), "余分な値"));
+                            .primary(arg.value->span(), "余分な値"));
                 }
             } else {
-                const std::optional<Member> member = st.find_member(init.name.name);
+                const std::optional<Member> member = st.find_member(arg.name->name);
                 const auto* const* f = member ? std::get_if<const Field*>(&*member) : nullptr;
                 if (f == nullptr || (*f)->is_static()) {
                     report(Diagnostic::error(Code::NoSuchMember,
                                              std::format("`{}` にフィールド `{}` がない", st.name(),
-                                                         init.name.name))
-                               .primary(init.name.span));
+                                                         arg.name->name))
+                               .primary(arg.name->span));
                 } else if (std::ranges::find(targets, *f) != targets.end()) {
                     report(Diagnostic::error(
                                Code::InvalidStructLiteral,
-                               std::format("フィールド `{}` を 2 回指定している", init.name.name))
-                               .primary(init.name.span));
+                               std::format("フィールド `{}` を 2 回指定している", arg.name->name))
+                               .primary(arg.name->span));
                 } else {
                     field = *f;
                 }
             }
+            if (field != nullptr && check_field_access &&
+                !check_access(st, field->access(), std::format("フィールド `{}`", field->name()),
+                              arg.name != nullptr ? arg.name->span : arg.value->span(),
+                              field->decl().name.span)) {
+                field = nullptr;
+            }
             if (field == nullptr) {
                 ok = false;
-                check_expr(init.value, std::nullopt);
+                check_expr(arg.value, std::nullopt);
             } else {
-                const Type type = check_expr(init.value, field->type());
-                require_type(init.value, type, field->type(), field->decl().type->span());
+                const Type type = check_expr(arg.value, field->type());
+                require_type(arg.value, type, field->type(), field->decl().type->span());
             }
             targets.push_back(field);
             ++index;
@@ -1856,8 +2059,7 @@ private:
 
         std::vector<std::string_view> missing;
         for (const Field* field : st.fields_) {
-            if (field->default_value() == nullptr &&
-                std::ranges::find(targets, field) == targets.end()) {
+            if (needs_value(*field) && std::ranges::find(targets, field) == targets.end()) {
                 missing.push_back(field->name());
             }
         }
@@ -1869,15 +2071,97 @@ private:
             }
             report(Diagnostic::error(Code::InvalidStructLiteral,
                                      std::format("フィールド {} の値がない", names))
-                       .primary(expr.span())
-                       .note("デフォルト値のないフィールドは必ず値を指定する"));
+                       .primary(whole)
+                       .note("デフォルト値がなく `T?` でもないフィールドは、必ず値を指定する"));
             ok = false;
         }
         if (!ok) {
+            return std::nullopt;
+        }
+        return targets;
+    }
+
+    // struct のリテラル `Vec2{...}`。
+    Type check_struct_literal(const ast::StructLiteralExpr& expr) {
+        std::vector<FieldArg> args;
+        for (const ast::FieldInit& init : expr.inits()) {
+            args.push_back({
+                .name = init.name.name.empty() ? nullptr : &init.name,
+                .value = init.value,
+            });
+        }
+        const std::string_view type_name = expr.type_name().name;
+        const Entry* entry = lookup(type_name);
+        const auto* const* found =
+            entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
+        if (found == nullptr) {
+            report(Diagnostic::error(Code::UnknownType,
+                                     std::format("struct `{}` が見つからない", type_name))
+                       .primary(expr.type_name().span, "この名前の struct はない"));
+            check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
-        result_.literal_fields_.insert_or_assign(&expr, std::move(targets));
+        const Struct& st = **found;
+        if (st.is_class()) {
+            report(Diagnostic::error(Code::InvalidStructLiteral,
+                                     std::format("class `{}` は `{{...}}` では作れない", st.name()))
+                       .primary(expr.type_name().span)
+                       .help(std::format("class のオブジェクトは `{}(...)` で作る", st.name())));
+            check_field_args_without_types(args);
+            return record(&expr, TypeKind::Error);
+        }
+        std::optional<std::vector<const Field*>> targets = bind_field_args(
+            st, args, expr.span(), std::format("{}{{x: 1, y: 2}}", st.name()), true);
+        if (!targets) {
+            return record(&expr, TypeKind::Error);
+        }
+        result_.literal_fields_.insert_or_assign(&expr, std::move(*targets));
         return record(&expr, st.type());
+    }
+
+    // class のオブジェクトを作る呼び出し `Node(1)`。
+    Type check_construction(const ast::CallExpr& expr, const Struct& cls) {
+        if (cls.constructors_.empty()) {
+            // 暗黙のコンストラクタ: フィールドを順に（または名前で）受け取る
+            std::vector<FieldArg> args;
+            for (std::size_t i = 0; i < expr.args().size(); ++i) {
+                args.push_back({.name = expr.arg_name(i), .value = expr.arg(i)});
+            }
+            for (const FieldArg& arg : args) {
+                if (const auto* ref = ast::dyn_cast<ast::RefExpr>(arg.value)) {
+                    report(Diagnostic::error(Code::InvalidRefArgument,
+                                             "`ref` を付けられるのは ref 引数に渡す値だけ")
+                               .primary(ref->span()));
+                    check_args_without_types(expr);
+                    return record(&expr, TypeKind::Error);
+                }
+            }
+            std::optional<std::vector<const Field*>> targets =
+                bind_field_args(cls, args, expr.span(), std::format("{}(x: 1)", cls.name()), false);
+            if (!targets) {
+                return record(&expr, TypeKind::Error);
+            }
+            result_.constructions_.insert_or_assign(&expr, Analysis::Construction{
+                                                               .cls = &cls,
+                                                               .constructor = nullptr,
+                                                               .fields = std::move(*targets),
+                                                           });
+            return record(&expr, cls.type());
+        }
+        const Function* ctor = resolve_call(expr, *cls.constructors_.front());
+        if (ctor == nullptr) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (!check_access(cls, ctor->access(), "コンストラクタ", expr.callee()->span(),
+                          ctor->decl().name().span)) {
+            return record(&expr, TypeKind::Error);
+        }
+        result_.constructions_.insert_or_assign(&expr, Analysis::Construction{
+                                                           .cls = &cls,
+                                                           .constructor = ctor,
+                                                           .fields = {},
+                                                       });
+        return record(&expr, cls.type());
     }
 
     void report_undefined(const ast::NameExpr& expr) {
@@ -1910,6 +2194,9 @@ private:
         const Variable* var = nullptr;
         // 代入先の型を決めているところ（変数の宣言など）。
         std::optional<Span> declared;
+        // 代入先が this のフィールド（`x` / `this.x`）なら、そのフィールド（コンストラクタでの
+        // 初期化の検査に使う）。
+        const Field* this_field = nullptr;
     };
 
     // 書き換えられない値の大元（const 変数、引数、const メソッドの中の this）。
@@ -1973,10 +2260,29 @@ private:
             if (m && member_is_static(*m)) {
                 return std::nullopt;
             }
-            return read_only_root(member->object());
+            return read_only_receiver(member->object());
         }
         if (const auto* index = ast::dyn_cast<ast::IndexExpr>(e)) {
             return read_only_root(index->object());
+        }
+        return std::nullopt;
+    }
+
+    // e（検査済みの式）の指す値の中身（フィールド）を書き換えられないなら、その大元。
+    // class のオブジェクトは変数が const でも中身を書き換えられる（docs/spec.md §4.5）。
+    // 書き換えられないのは、const メソッドの中の this だけ。
+    std::optional<ReadOnly> read_only_receiver(const ast::Expr* e) const {
+        const std::optional<Type> type = result_.type_of(*e);
+        if (!type || !type->is_class()) {
+            return read_only_root(e);
+        }
+        if (ast::isa<ast::ThisExpr>(*strip_parens(e)) && function_ != nullptr &&
+            function_->is_const()) {
+            return ReadOnly{
+                .span = e->span(),
+                .what = "const メソッドの中の `this`",
+                .declared = std::nullopt,
+            };
         }
         return std::nullopt;
     }
@@ -2067,6 +2373,7 @@ private:
                 .type = (*field)->type(),
                 .var = nullptr,
                 .declared = (*field)->decl().type->span(),
+                .this_field = (*field)->is_static() ? nullptr : *field,
             };
         }
         const std::string_view what =
@@ -2078,7 +2385,7 @@ private:
     }
 
     std::optional<Place> place_of_member(const ast::MemberExpr& member) {
-        const Type type = check_member(member);
+        const Type type = check_member(member, true);
         if (type.is_error()) {
             return std::nullopt;
         }
@@ -2093,18 +2400,24 @@ private:
         if (field == nullptr) {
             return std::nullopt;
         }
-        // 一時的な値（関数の戻り値など）のフィールドには代入できない
-        if (!(*field)->is_static() && !is_place_expr(member.object())) {
+        // 一時的な値（関数の戻り値など）のフィールドには代入できない。class のオブジェクトは
+        // 参照なので、一時的な値から辿ってもオブジェクトそのものを書き換えられる
+        const std::optional<Type> object = result_.type_of(*member.object());
+        if (!(*field)->is_static() && !(object && object->is_class()) &&
+            !is_place_expr(member.object())) {
             report(Diagnostic::error(Code::InvalidAssignmentTarget,
                                      "一時的な値のフィールドには代入できない")
                        .primary(member.span())
                        .help("値をいったん変数に入れてから書き換える"));
             return std::nullopt;
         }
+        const bool via_this =
+            !(*field)->is_static() && ast::isa<ast::ThisExpr>(*strip_parens(member.object()));
         return Place{
             .type = type,
             .var = nullptr,
             .declared = (*field)->decl().type->span(),
+            .this_field = via_this ? *field : nullptr,
         };
     }
 
@@ -2138,6 +2451,11 @@ private:
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(e)) {
             const std::optional<Member> m = result_.member_of(*member);
             if (m && member_is_static(*m)) {
+                return true;
+            }
+            // class のオブジェクトのフィールドは、一時的な値から辿っても書き換えられる
+            const std::optional<Type> object = result_.type_of(*member->object());
+            if (object && object->is_class()) {
                 return true;
             }
             return is_place_expr(member->object());
@@ -2584,6 +2902,9 @@ private:
             if (place->var != nullptr) {
                 flow_.set_assigned(place->var->index(), true);
             }
+            if (place->this_field != nullptr) {
+                flow_.set_field_assigned(place->this_field->index());
+            }
             return record(&expr, place->type);
         }
 
@@ -2774,6 +3095,9 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+            if ((*st)->is_class()) {
+                return check_construction(expr, **st);
+            }
             report(Diagnostic::error(Code::NotCallable,
                                      std::format("struct `{}` は呼び出せない", (*st)->name()))
                        .primary(callee->span())
@@ -2853,7 +3177,7 @@ private:
         result_.members_.insert_or_assign(&callee, chosen);
         if (!resolved->via_type && !chosen->is_const()) {
             // 自身を書き換えるメソッドは、書き換えられる値に対してだけ呼べる
-            if (const std::optional<ReadOnly> ro = read_only_root(callee.object())) {
+            if (const std::optional<ReadOnly> ro = read_only_receiver(callee.object())) {
                 report_read_only(*ro, callee.object()->span(), &callee.member());
             }
         }

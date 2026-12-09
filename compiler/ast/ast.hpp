@@ -886,8 +886,27 @@ enum class OverloadableOp : std::uint8_t {
 
 [[nodiscard]] std::string_view op_spelling(OverloadableOp op);
 
+// メンバのアクセス修飾子。書かなければ Default（class では private、struct では public）。
+enum class Access : std::uint8_t {
+    Default,
+    Public,
+    Private,
+    Protected,
+};
+
+// 関数の種類。コンストラクタ・デストラクタは class のメンバにだけ書ける。
+enum class FunctionKind : std::uint8_t {
+    Normal,
+    // `Node(int v) { ... }`。名前は class の名前、戻り値の型は `void` として表す。
+    Constructor,
+    // `~Node() { ... }`。名前は class の名前、戻り値の型は `void` として表す。
+    Destructor,
+};
+
 // メソッドに付く修飾。トップレベルの関数ではすべて false / なし。
 struct FunctionModifiers {
+    FunctionKind kind = FunctionKind::Normal;
+    Access access = Access::Default;
     // `static`（struct の static メソッド）。
     bool is_static = false;
     // 引数の後ろの `const`（自身を書き換えないメソッド）。
@@ -913,6 +932,10 @@ public:
 
     [[nodiscard]] bool is_const() const { return modifiers_.is_const; }
 
+    [[nodiscard]] FunctionKind function_kind() const { return modifiers_.kind; }
+
+    [[nodiscard]] Access access() const { return modifiers_.access; }
+
     [[nodiscard]] TypeExpr* return_type() const { return return_type_; }
 
     [[nodiscard]] const Identifier& name() const { return name_; }
@@ -931,6 +954,7 @@ private:
 
 // struct のフィールド `float x = 0.0;` / `static int count = 0;`。
 struct FieldDecl {
+    Access access = Access::Default;
     bool is_static = false;
     TypeExpr* type = nullptr;
     // 構文エラーで名前を読めなかったときは name.name が空（エラーは報告済み）。
@@ -940,28 +964,40 @@ struct FieldDecl {
     source::Span span;
 };
 
-// struct の宣言 `struct Vec2 { ... };`。
+// struct と class のどちらか。
+enum class RecordKind : std::uint8_t {
+    Struct,
+    Class,
+};
+
+// struct の宣言 `struct Vec2 { ... };`。class の宣言 `class Node { ... };` もこれで表す。
 class StructDecl final : public Decl {
 public:
     static constexpr DeclKind kKind = DeclKind::Struct;
 
     // fields と methods は Arena に置いたものであること。
     StructDecl(source::Span span, Identifier name, std::span<FieldDecl> fields,
-               std::span<FunctionDecl*> methods)
-        : Decl(kKind, span), name_(name), fields_(fields), methods_(methods) {}
+               std::span<FunctionDecl*> methods, RecordKind record_kind = RecordKind::Struct)
+        : Decl(kKind, span), name_(name), fields_(fields), methods_(methods),
+          record_kind_(record_kind) {}
 
     [[nodiscard]] const Identifier& name() const { return name_; }
+
+    [[nodiscard]] RecordKind record_kind() const { return record_kind_; }
+
+    [[nodiscard]] bool is_class() const { return record_kind_ == RecordKind::Class; }
 
     // フィールド（static のものも含む。書かれた順）。
     [[nodiscard]] std::span<const FieldDecl> fields() const { return fields_; }
 
-    // メソッド（static のもの、演算子も含む。書かれた順）。
+    // メソッド（static のもの、演算子、コンストラクタ、デストラクタも含む。書かれた順）。
     [[nodiscard]] std::span<FunctionDecl* const> methods() const { return methods_; }
 
 private:
     Identifier name_;
     std::span<FieldDecl> fields_;
     std::span<FunctionDecl*> methods_;
+    RecordKind record_kind_;
 };
 
 // ---------------------------------------------------------------------------

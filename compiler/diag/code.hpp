@@ -88,6 +88,9 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidInterpolation,     // E0334
     CannotInferType,          // E0335
     InvalidDefer,             // E0336
+    InaccessibleMember,       // E0337
+    InvalidConstructor,       // E0338
+    UninitializedField,       // E0339
 };
 
 struct CodeInfo {

@@ -35,7 +35,7 @@ public:
     }
 
     void struct_decl(const Struct& st) {
-        out_ += "(struct ";
+        out_ += st.is_class() ? "(class " : "(struct ";
         out_ += st.name();
         indented([&] {
             const auto field = [&](const Field& f) {
@@ -64,7 +64,13 @@ public:
     }
 
     void function(const Function& fn) {
-        out_ += "(fn ";
+        if (fn.is_constructor()) {
+            out_ += "(constructor ";
+        } else if (fn.is_destructor()) {
+            out_ += "(destructor ";
+        } else {
+            out_ += "(fn ";
+        }
         if (fn.is_static()) {
             out_ += "static ";
         }
@@ -309,6 +315,28 @@ public:
                 const auto& lit = *cast<StructLiteralExpr>(&e);
                 open("new", e);
                 for (const FieldValue& v : lit.values()) {
+                    out_ += ' ';
+                    out_ += v.field->name();
+                    out_ += ':';
+                    operand(*v.value);
+                }
+                out_ += ')';
+                return;
+            }
+            case ExprKind::New: {
+                const auto& n = *cast<NewExpr>(&e);
+                open("make", e);
+                if (n.constructor() != nullptr) {
+                    out_ += " constructor";
+                    if (n.constructor()->overload_index() > 0) {
+                        out_ += std::format("#{}", n.constructor()->overload_index());
+                    }
+                    for (const Expr* arg : n.args()) {
+                        operand(*arg);
+                    }
+                    order(n.order());
+                }
+                for (const FieldValue& v : n.values()) {
                     out_ += ' ';
                     out_ += v.field->name();
                     out_ += ':';
