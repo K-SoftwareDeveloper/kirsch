@@ -75,3 +75,13 @@ TEST_CASE("文字列を区切る", "[runtime][list][string]") {
     CHECK(parts.get(3).view().empty());
     CHECK(kirsch::rt::contains(String{std::string_view{"hello"}}, String{std::string_view{"ell"}}));
 }
+
+TEST_CASE("文字列の文字のリスト", "[runtime][list][string]") {
+    const List<char32_t> cs = kirsch::rt::chars(String{std::string_view{"aé字😀"}});
+    REQUIRE(cs.size() == 4);
+    CHECK(cs.get(0) == U'a');
+    CHECK(cs.get(1) == U'é');
+    CHECK(cs.get(2) == U'字');
+    CHECK(cs.get(3) == U'😀');
+    CHECK(kirsch::rt::chars(String{}).size() == 0);
+}

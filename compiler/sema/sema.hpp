@@ -476,6 +476,8 @@ enum class BuiltinMember : std::uint8_t {
     StringSplit,
     // `s.contains(part)`: part を含むなら true。
     StringContains,
+    // `s.chars()`: 文字（Unicode スカラ値）のリスト（List<char>）。
+    StringChars,
     // `xs.len`: 要素の数（int）。読むだけ。
     ListLen,
     // `xs.push(v)`: 最後に v を加える（書き換える）。

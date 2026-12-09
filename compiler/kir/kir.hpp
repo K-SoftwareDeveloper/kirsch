@@ -476,6 +476,8 @@ enum class Builtin : std::uint8_t {
     StringLen,
     // `s.split(sep)`: 引数は文字列と区切り。List<string> を返す。
     StringSplit,
+    // `s.chars()`: 引数は文字列。List<char> を返す。
+    StringChars,
     // `s.contains(part)`: bool を返す。
     StringContains,
     // `xs.len`: 引数はリスト 1 つ。要素の数を i32 で返す。

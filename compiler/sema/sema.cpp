@@ -2766,6 +2766,13 @@ private:
             .mutates = false,
         },
         BuiltinMemberInfo{
+            .member = BuiltinMember::StringChars,
+            .object = TypeKind::String,
+            .name = "chars",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
             .member = BuiltinMember::StringSplit,
             .object = TypeKind::String,
             .name = "split",
@@ -3003,6 +3010,7 @@ private:
             case BuiltinMember::MapRemove:
                 return {object.key()};
             case BuiltinMember::StringLen:
+            case BuiltinMember::StringChars:
             case BuiltinMember::ListLen:
             case BuiltinMember::ListPop:
             case BuiltinMember::ListClear:
@@ -3038,6 +3046,8 @@ private:
                 return TypeKind::I32;
             case BuiltinMember::StringSplit:
                 return result_.list_type(TypeKind::String);
+            case BuiltinMember::StringChars:
+                return result_.list_type(TypeKind::Char);
             case BuiltinMember::StringContains:
             case BuiltinMember::ListContains:
             case BuiltinMember::MapContains:
