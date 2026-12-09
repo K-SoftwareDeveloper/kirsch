@@ -160,6 +160,8 @@ std::string_view Type::name() const {
             return node_ != nullptr ? std::string_view{node_->name} : "<set>";
         case TypeKind::Enum:
             return node_ != nullptr ? std::string_view{node_->name} : "<enum>";
+        case TypeKind::Result:
+            return node_ != nullptr ? std::string_view{node_->name} : "<result>";
     }
     return "<unknown>";
 }

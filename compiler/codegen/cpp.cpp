@@ -84,6 +84,9 @@ std::string cpp_type(Type type) {
                                cpp_type(type.element()));
         case TypeKind::Set:
             return std::format("::kirsch::rt::Set<{}>", cpp_type(type.element()));
+        case TypeKind::Result:
+            return std::format("std::expected<{}, {}>", cpp_type(type.element()),
+                               cpp_type(type.key()));
         case TypeKind::Struct:
         case TypeKind::Enum:
             return record_name(type);
@@ -470,6 +473,10 @@ void value_parts(Type type, std::vector<Type>& out) {
             return;
         case TypeKind::Optional:
             value_parts(type.element(), out);
+            return;
+        case TypeKind::Result:
+            value_parts(type.element(), out);
+            value_parts(type.key(), out);
             return;
         default:
             return;
@@ -872,6 +879,10 @@ private:
     // enum の値が、あるケースかどうか。parenthesize が false なら外側の括弧を付けない
     // （binary() と同じ）。
     std::string case_test(const kir::CaseTestExpr& e, bool parenthesize = true) {
+        if (e.value()->type().is_result()) {
+            return std::format("{}{}.has_value()", e.case_index() == 0 ? "" : "!",
+                               object(*e.value()));
+        }
         const kir::Enum& en = enum_of(e.value()->type());
         std::string text;
         if (en.is_simple()) {
@@ -886,6 +897,12 @@ private:
 
     // enum の値（そのケースであること）が持つ値。
     std::string case_field(const kir::CaseFieldExpr& e) {
+        if (e.value()->type().is_result()) {
+            if (e.case_index() == 0) {
+                return std::format("(*{})", object(*e.value()));
+            }
+            return std::format("{}.error()", object(*e.value()));
+        }
         const kir::Enum& en = enum_of(e.value()->type());
         const kir::EnumCase& c = en.cases().subspan(e.case_index(), 1).front();
         const kir::EnumField& field = c.fields.subspan(e.field_index(), 1).front();
@@ -899,6 +916,15 @@ private:
 
     // enum の値を作る。
     std::string enum_case(const kir::EnumCaseExpr& e) {
+        if (e.type().is_result()) {
+            const std::string type = cpp_type(e.type());
+            if (e.args().empty()) {
+                return std::format("{}{{}}", type);
+            }
+            return std::format("{}{{{}, {}}}", type,
+                               e.case_index() == 0 ? "std::in_place" : "std::unexpect",
+                               expr(*e.args().front()));
+        }
         const kir::Enum& en = enum_of(e.type());
         const kir::EnumCase& c = en.cases().subspan(e.case_index(), 1).front();
         const std::string type = record_name(e.type());
