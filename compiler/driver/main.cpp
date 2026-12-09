@@ -15,6 +15,7 @@
 
 #include "diag/diagnostic.hpp"
 #include "diag/render.hpp"
+#include "driver/cmake_build.hpp"
 #include "driver/compile.hpp"
 #include "driver/manifest.hpp"
 #include "driver/project.hpp"
@@ -199,8 +200,8 @@ struct Project {
 
     [[nodiscard]] std::filesystem::path main_source() const { return root / "src" / "main.ks"; }
 
-    [[nodiscard]] std::filesystem::path output(bool release) const {
-        return root / "target" / (release ? "release" : "debug") / manifest.name;
+    [[nodiscard]] kirsch::driver::ProjectBuild build(bool release) const {
+        return {.root = root, .name = manifest.name, .release = release};
     }
 };
 
@@ -228,13 +229,30 @@ std::optional<Project> find_project() {
     return Project{.root = *root, .manifest = std::move(*manifest)};
 }
 
-std::expected<void, Diagnostic> make_parent_dirs(const std::filesystem::path& file) {
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
-    if (ec) {
-        return std::unexpected{cannot_write(file.parent_path(), ec.message())};
+// プロジェクトをビルドする（src/ の .ks を C++ にして、CMake + Ninja でビルドする）。成功したら
+// 実行ファイルのパス。診断はすべて表示する。
+std::optional<std::filesystem::path> build_project(const Project& project, bool release) {
+    SourceManager sources;
+    DiagnosticEngine diagnostics;
+    const auto files = kirsch::driver::compile_program_files(
+        project.main_source(), project.root / "src", sources, diagnostics);
+    print_diagnostics(diagnostics, sources);
+    if (!files) {
+        return std::nullopt;
     }
-    return {};
+    const auto fail = [&](const Diagnostic& d) -> std::optional<std::filesystem::path> {
+        print_diagnostic(d, sources);
+        return std::nullopt;
+    };
+    const auto toolchain = kirsch::driver::find_toolchain();
+    if (!toolchain) {
+        return fail(toolchain.error());
+    }
+    const kirsch::driver::ProjectBuild build = project.build(release);
+    if (auto built = kirsch::driver::build_project(build, *files, *toolchain); !built) {
+        return fail(built.error());
+    }
+    return kirsch::driver::project_output(build);
 }
 
 int run_build(BuildRequest request) {
@@ -243,15 +261,15 @@ int run_build(BuildRequest request) {
         if (!project) {
             return kFailure;
         }
-        request.source = project->main_source().string();
-        if (request.output.empty()) {
-            request.output = project->output(request.release);
-        }
-        if (auto made = make_parent_dirs(request.output); !made) {
-            const SourceManager none;
-            print_diagnostic(made.error(), none);
+        if (!request.emit_cpp.empty() || !request.output.empty()) {
+            // 使い方の誤り（CLI11 の解析エラーと同じ扱いで、診断コードは付けない）
+            std::fputs(
+                "プロジェクトのビルドでは -o と --emit-cpp を使えない（実行ファイルは "
+                "target/debug/ か target/release/ に、生成した C++ は target/gen/ に置く）\n",
+                stderr);
             return kFailure;
         }
+        return build_project(*project, request.release) ? 0 : kFailure;
     }
     if (request.output.empty()) {
         request.output = default_output(request.source);
@@ -310,7 +328,11 @@ int run_run(std::string source, bool release, std::vector<std::string> args) {
         if (!project) {
             return kFailure;
         }
-        source = project->main_source().string();
+        const std::optional<std::filesystem::path> binary = build_project(*project, release);
+        if (!binary) {
+            return kFailure;
+        }
+        return run_program(*binary, args);
     }
     auto work_dir = make_work_dir();
     if (!work_dir) {

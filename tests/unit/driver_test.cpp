@@ -3,6 +3,7 @@
 
 #include "diag/code.hpp"
 #include "diag/diagnostic.hpp"
+#include "driver/cmake_build.hpp"
 #include "driver/compile.hpp"
 #include "driver/manifest.hpp"
 #include "driver/project.hpp"
@@ -146,4 +147,19 @@ TEST_CASE("driver: compile_program_files splits modules", "[driver]") {
     }
     CHECK(paths == std::vector<std::string>{"main.hpp", "main.cpp", "geometry/vec.hpp",
                                             "geometry/vec.cpp", "util/text.hpp", "util/text.cpp"});
+}
+
+TEST_CASE("driver: generate_cmake_lists", "[driver]") {
+    const std::string text = kirsch::driver::generate_cmake_lists({
+        .name = "test",
+        .sources = {"main.cpp", "geometry/vec.cpp"},
+        .runtime_include = "/opt/my \"kirsch\"/include",
+    });
+    CHECK(text.contains("project(kirsch_test LANGUAGES CXX)"));
+    // パッケージの名前が CMake の予約した名前（test など）でもよいように、ターゲットの名前は固定
+    CHECK(text.contains("add_executable(kirsch_program\n    \"gen/main.cpp\"\n    "
+                        "\"gen/geometry/vec.cpp\"\n)"));
+    CHECK(text.contains("OUTPUT_NAME \"test\""));
+    CHECK(text.contains(R"("/opt/my \"kirsch\"/include")"));
+    CHECK(text.contains("-fno-exceptions"));
 }

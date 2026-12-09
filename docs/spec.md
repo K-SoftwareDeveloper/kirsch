@@ -725,6 +725,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
   - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.ks`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
   - `kirsch build` / `kirsch run` に .ks ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
+  - プロジェクトのビルドでは、生成した C++ を `target/gen/` に置き、`target/CMakeLists.txt` を生成して CMake + Ninja でビルドする（CMake 3.25 以上と Ninja が必要。なければ E0015）。`-o` と `--emit-cpp` はプロジェクトのビルドでは使えない。`[cpp.dependencies]`（vcpkg）はまだ扱わない。
 
 ### 11.2 C/C++ ライブラリの管理（vcpkg）
 
