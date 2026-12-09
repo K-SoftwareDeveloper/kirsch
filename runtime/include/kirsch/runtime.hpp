@@ -12,6 +12,7 @@
 #include "kirsch/convert.hpp" // IWYU pragma: export
 #include "kirsch/defer.hpp"   // IWYU pragma: export
 #include "kirsch/format.hpp"  // IWYU pragma: export
+#include "kirsch/generic.hpp" // IWYU pragma: export
 #include "kirsch/int.hpp"     // IWYU pragma: export
 #include "kirsch/io.hpp"      // IWYU pragma: export
 #include "kirsch/list.hpp"    // IWYU pragma: export

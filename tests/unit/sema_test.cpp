@@ -1605,3 +1605,41 @@ TEST_CASE("ジェネリクス", "[sema][generics]") {
     CHECK(codes("T f<T>() => f();" + in_main("int x = f();")) == Codes{});
     CHECK(codes("T f<T>() => f();" + in_main("auto x = f();")) == Codes{Code::CannotInferType});
 }
+
+TEST_CASE("型引数の制約", "[sema][generics]") {
+    // 組み込みの制約で比べられるようになる
+    CHECK(codes("bool f<T: Equatable>(T a, T b) => a == b && a != b;" + in_main("")) == Codes{});
+    CHECK(codes("bool f<T: Comparable>(T a, T b) => a < b && a == b;" + in_main("")) == Codes{});
+    CHECK(codes("bool f<T: Equatable>(T a, T b) => a < b;" + in_main("")) ==
+          Codes{Code::InvalidOperandType, Code::InvalidOperandType});
+    // interface の制約で、そのメソッドを呼べる
+    const std::string shape = "interface Shape { f64 area() const; } "
+                              "struct Sq : Shape { f64 s; f64 area() const => s * s; } ";
+    CHECK(codes(shape + "f64 f<T: Shape>(T x) => x.area();" + in_main("f64 a = f(Sq{1.0});")) ==
+          Codes{});
+    CHECK(codes(shape + "f64 f<T>(T x) => x.area();" + in_main("")) == Codes{Code::NoSuchMember});
+    // 満たさない型引数
+    CHECK(codes(shape + "f64 f<T: Shape>(T x) => x.area();" + in_main("f64 a = f(1);")) ==
+          Codes{Code::UnsatisfiedConstraint});
+    CHECK(codes("T f<T: Comparable>(T a) => a;" + in_main("auto a = f(true); auto b = f(1);")) ==
+          Codes{Code::UnsatisfiedConstraint});
+    CHECK(codes("bool f<T: Equatable>(T a) => true;" + in_main("bool a = f(true);")) == Codes{});
+    CHECK(codes("struct P { int x; } T f<T: Equatable>(T a) => a;" +
+                in_main("auto a = f(P{1});")) == Codes{Code::UnsatisfiedConstraint});
+    CHECK(codes("struct P { int x; bool operator==(P o) const => x == o.x; } "
+                "T f<T: Equatable>(T a) => a;" +
+                in_main("auto a = f(P{1});")) == Codes{});
+    CHECK(codes("class S<T: Comparable> {}" + in_main("auto s = S<bool>();")) ==
+          Codes{Code::UnsatisfiedConstraint});
+    CHECK(codes("class S<T: Comparable> {}" + in_main("S<bool> s = S();")) ==
+          Codes{Code::UnsatisfiedConstraint});
+    // 制約に書けないもの
+    CHECK(codes("void f<T: Nope>(T x) {}" + in_main("")) == Codes{Code::InvalidGeneric});
+    CHECK(codes("struct P { int x; } void f<T: P>(T x) {}" + in_main("")) ==
+          Codes{Code::InvalidGeneric});
+    // 制約を持つ型引数の型の名前
+    auto a = analyze_ok("T f<T: Comparable>(T a) => a;" + in_main(""));
+    const sema::Function& f = *a->analysis.functions().front();
+    REQUIRE(f.type_params().size() == 1);
+    CHECK(f.type_params().front().is_param());
+}

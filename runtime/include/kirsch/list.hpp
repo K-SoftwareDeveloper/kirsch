@@ -6,6 +6,7 @@
 // - 今は std::vector を包むだけ（性能は後で改善する。docs/tech-stack.md）。
 #pragma once
 
+#include "kirsch/generic.hpp"
 #include "kirsch/int.hpp"
 #include "kirsch/panic.hpp"
 #include "kirsch/string.hpp"
@@ -69,7 +70,7 @@ public:
     void clear() noexcept { data_.reset(); }
 
     [[nodiscard]] bool contains(const T& value) const {
-        return data_ && std::ranges::find(*data_, value) != data_->end();
+        return data_ && std::ranges::any_of(*data_, [&](const T& item) { return eq(item, value); });
     }
 
     // 範囲 for で要素を読む（読む間に書き換えても、読んでいるバッファは変わらない）。

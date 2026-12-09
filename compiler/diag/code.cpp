@@ -389,6 +389,11 @@ constexpr std::array kCodes{
         .summary = "ジェネリクスの型引数の書き方・使い方が正しくない",
     },
     CodeInfo{
+        .code = Code::UnsatisfiedConstraint,
+        .id = "E0352",
+        .summary = "型引数の値が制約を満たさない",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

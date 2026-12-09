@@ -506,7 +506,12 @@ string f   = "pi = {pi:.2}";      // 書式指定
 ## 8. ジェネリクス
 
 ```cpp
-T max<T: Comparable>(T a, T b) => a > b ? a : b;
+T max<T: Comparable>(T a, T b) {
+    if (a > b) {
+        return a;
+    }
+    return b;
+}
 
 struct Pair<A, B> {
     A first;
@@ -526,6 +531,12 @@ class Stack<T> {
 - 型引数は書いてもよい: `max<i64>(1, 2)`、`Stack<int>()`、`Pair<int, string>{1, "a"}`。ジェネリックな型の値を作るときは、置かれた場所の型（`Stack<int> s = Stack();`）や、コンストラクタ・フィールドに渡す値（`Pair{1, "a"}`）からも決まる。決まらなければエラー。
 - 型を書くところでは型引数を省略できない（宣言の中でも `Stack<T>` と書く）。
 - 宣言の中で、型引数の値でできるのは、変数に入れる・引数に渡す・返す・`T?` やコレクションに入れることと、制約で許されたことだけ。`a + b` などは宣言の時点でエラーになる。
+- 制約は `T: A + B` のように `+` でつなげて書く。書けるのは次のもの:
+  - `Equatable`（組み込み）: `==` `!=` で比べられる。満たすのは数値型・`bool`・`char`・`string`・値を持たない enum・`operator==` を定義した struct・`Equatable` か `Comparable` を持つ型引数。
+  - `Comparable`（組み込み）: `<` `>` `<=` `>=` と `==` `!=` で比べられる。満たすのは数値型・`char`・`string`・`operator<` と `operator==` を両方定義した struct・`Comparable` を持つ型引数。
+  - interface: その interface のメソッドを型引数の値から呼べる。満たすのは、その interface を実装した struct / class と、その interface 自身（`List<Shape>` を渡せる）。呼び出しは単相化した型で静的に解決するので、struct の値を渡しても動的ディスパッチにならない。
+- 型引数の値が制約を満たすかは、型引数が決まった時点（呼び出し・値を作るとき・型を書いたとき）で調べ、満たさなければエラー。
+- class は（参照で比べることになるので）`Equatable` も `Comparable` も満たさない。`List<T>.contains` などコレクションのメソッドで要素を比べるときも同じ規則に従う。
 - 式の中の `名前<型, ...>` の後ろに `(` か `{` が続けば、型引数を書いたものとみなす（`a < b > (c)` は比較の式にならない）。
 - 今のところできないこと: ジェネリックな関数のオーバーロード、ジェネリックな interface・enum、ジェネリックな struct / class の継承・interface の実装・static メンバ・演算子オーバーロード、型引数を持つ virtual メソッド・コンストラクタ。
 
