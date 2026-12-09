@@ -328,6 +328,11 @@ constexpr std::array kCodes{
         .id = "E0339",
         .summary = "参照型のフィールドを初期化していない",
     },
+    CodeInfo{
+        .code = Code::InvalidWeak,
+        .id = "E0340",
+        .summary = "weak の使い方が正しくない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

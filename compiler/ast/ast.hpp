@@ -960,6 +960,8 @@ private:
 struct FieldDecl {
     Access access = Access::Default;
     bool is_static = false;
+    // `weak T? parent;`（弱い参照）なら true。
+    bool is_weak = false;
     TypeExpr* type = nullptr;
     // 構文エラーで名前を読めなかったときは name.name が空（エラーは報告済み）。
     Identifier name;

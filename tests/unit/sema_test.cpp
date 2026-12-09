@@ -1222,3 +1222,17 @@ TEST_CASE("参照型の null 安全と ?.", "[sema][optional][class]") {
           Codes{Code::AssignToReadOnly});
     CHECK(codes(decls + "void main() { List<int>? xs = [1]; int n = xs?.len ?? 0; }") == Codes{});
 }
+
+TEST_CASE("weak T?", "[sema][weak]") {
+    CHECK(codes("class N { public weak N? parent; public N? next; }\n"
+                "void main() { N a = N(); N b = N(a, a); b.parent = null; N? p = b.parent; "
+                "if (N q = b.parent) {} }") == Codes{});
+    CHECK(codes("class N { weak N p; } void main() {}") == Codes{Code::InvalidWeak});
+    CHECK(codes("class N { weak int? p; } void main() {}") == Codes{Code::InvalidWeak});
+    CHECK(codes("struct S { int x = 0; } class N { weak S? p; } void main() {}") ==
+          Codes{Code::InvalidWeak});
+    CHECK(codes("class N { public weak N? p; } void f(ref N? x) {}\n"
+                "void main() { N n = N(); f(ref n.p); }") == Codes{Code::InvalidWeak});
+    // class は参照で持つので、自分自身の型のフィールドを持てる
+    CHECK(codes("class N { N? next; } void main() {}") == Codes{});
+}

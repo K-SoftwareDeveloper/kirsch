@@ -225,6 +225,9 @@ public:
 
     [[nodiscard]] bool is_static() const { return decl_->is_static; }
 
+    // `weak T?`（弱い参照）なら true。type() は `T?`（読むと、対象が壊れていれば null）。
+    [[nodiscard]] bool is_weak() const { return decl_->is_weak; }
+
     // アクセス修飾子（書かなかったときは、持ち主の既定の値にしたもの）。
     [[nodiscard]] ast::Access access() const { return access_; }
 

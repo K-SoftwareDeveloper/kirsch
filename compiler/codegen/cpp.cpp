@@ -426,6 +426,14 @@ std::string function_name(const kir::Function& fn) {
     return std::format("f_{}", fn.name());
 }
 
+// フィールドの C++ の型。weak のフィールドは Weak<T>。
+std::string field_type(const kir::Field& field) {
+    if (field.is_weak()) {
+        return std::format("::kirsch::rt::Weak<{}>", record_name(field.type().element()));
+    }
+    return cpp_type(field.type());
+}
+
 std::string field_name(const kir::Field& field) {
     return std::format("m_{}", field.name());
 }
@@ -554,9 +562,8 @@ public:
                     bug("static フィールドに初期値がない");
                 }
                 line_directive(field->span());
-                line(std::format("{} {}::{} = {};", cpp_type(field->type()),
-                                 record_name(st->type()), field_name(*field),
-                                 expr(*field->default_value())));
+                line(std::format("{} {}::{} = {};", field_type(*field), record_name(st->type()),
+                                 field_name(*field), expr(*field->default_value())));
             }
         }
         for (const kir::Function* fn : module_.functions()) {
@@ -646,16 +653,16 @@ private:
                 // デフォルト値はコンストラクタの初期化子で入れる（ほかの class の定義が要ることが
                 // あるので）。デフォルト値のないフィールドには、コンストラクタで必ず代入することを
                 // 意味解析で確かめてある
-                line(std::format("{} {}{{}};", cpp_type(field->type()), field_name(*field)));
+                line(std::format("{} {}{{}};", field_type(*field), field_name(*field)));
             } else if (field->default_value() != nullptr) {
-                line(std::format("{} {} = {};", cpp_type(field->type()), field_name(*field),
+                line(std::format("{} {} = {};", field_type(*field), field_name(*field),
                                  expr(*field->default_value())));
             } else {
-                line(std::format("{} {};", cpp_type(field->type()), field_name(*field)));
+                line(std::format("{} {};", field_type(*field), field_name(*field)));
             }
         }
         for (const kir::Field* field : st.static_fields()) {
-            line(std::format("static {} {};", cpp_type(field->type()), field_name(*field)));
+            line(std::format("static {} {};", field_type(*field), field_name(*field)));
         }
         for (const kir::Function* method : st.methods()) {
             line(std::format("{}{}{};", method->is_static() ? "static " : "",
@@ -1356,6 +1363,7 @@ private:
                 case kir::Builtin::OptionalWrap:
                 case kir::Builtin::OptionalHasValue:
                 case kir::Builtin::OptionalValue:
+                case kir::Builtin::WeakLock:
                     return 1;
                 case kir::Builtin::StringSplit:
                 case kir::Builtin::StringContains:
@@ -1418,6 +1426,8 @@ private:
                 return member_call("has_value");
             case kir::Builtin::OptionalValue:
                 return std::format("(*{})", object(*args.front()));
+            case kir::Builtin::WeakLock:
+                return member_call("lock");
             case kir::Builtin::OptionalCoalesce:
                 // 右辺は左辺に値がないときだけ評価する
                 return std::format(
