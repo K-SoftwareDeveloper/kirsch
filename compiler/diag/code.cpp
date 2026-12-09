@@ -388,6 +388,11 @@ constexpr std::array kCodes{
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",
     },
+    CodeInfo{
+        .code = Code::UnusedResult,
+        .id = "W0002",
+        .summary = "`Result` の値を使っていない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

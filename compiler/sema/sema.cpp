@@ -1950,7 +1950,8 @@ private:
                         ast::dyn_cast<ast::MatchExpr>(ast::cast<ast::ExprStmt>(stmt)->expr())) {
                     check_match(*match, std::nullopt, true);
                 } else {
-                    check_expr(ast::cast<ast::ExprStmt>(stmt)->expr(), std::nullopt);
+                    const ast::Expr* e = ast::cast<ast::ExprStmt>(stmt)->expr();
+                    warn_unused_result(e, check_expr(e, std::nullopt));
                 }
                 return;
             case ast::StmtKind::VarDecl:
@@ -1979,6 +1980,17 @@ private:
                 check_defer(*ast::cast<ast::DeferStmt>(stmt));
                 return;
         }
+    }
+
+    // 値を捨てる式（式文など）の値が Result なら警告する（Err を見落とさないように）。
+    void warn_unused_result(const ast::Expr* expr, Type type) {
+        if (!type.is_result() || ast::isa<ast::AssignExpr>(*strip_parens(expr))) {
+            return;
+        }
+        report(Diagnostic::warning(Code::UnusedResult,
+                                   std::format("{} の値を使っていない", quoted(type)))
+                   .primary(expr->span(), "Err のときのエラーを見落とす")
+                   .help("`?` で呼び出し元に伝えるか、`match` で Err を扱う"));
     }
 
     // ブロックの中の文を、今のスコープのまま検査する。
@@ -3237,7 +3249,7 @@ private:
                                .help("値を求めるなら `パターン => 式` と書く"));
                 }
             } else if (is_stmt) {
-                check_expr(arm.value, std::nullopt);
+                warn_unused_result(arm.value, check_expr(arm.value, std::nullopt));
             } else {
                 const Type value = check_expr(arm.value, hint ? hint : type);
                 if (!hint && !type && !value.is_error()) {

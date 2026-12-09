@@ -105,6 +105,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
 
     // 警告
     UnreachablePattern, // W0001
+    UnusedResult,       // W0002
 };
 
 struct CodeInfo {
