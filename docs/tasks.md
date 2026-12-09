@@ -199,12 +199,12 @@ M0 基盤 ─▶ M1 最小の言語 ─▶ M2 値型 ─▶ M3 参照型 ─▶ 
 
 方針は [tech-stack.md §5](tech-stack.md#5-エディタ対応)。
 
-- [ ] `kirsch lsp` の土台: 標準入出力の JSON-RPC、`initialize` / `shutdown` / `exit`、ドキュメントの同期（全文）、位置の変換（UTF-8 / UTF-16）
-- [ ] 診断: 開いたファイル・変更したファイルを解析し（プロジェクトなら全モジュール）、`publishDiagnostics` で送る
-- [ ] 整形: `textDocument/formatting`（`kirsch fmt` の整形器を使う）
-- [ ] ホバー: カーソル位置の式の型と、名前の宣言の形を表示する
-- [ ] VS Code 拡張: `kirsch lsp` の起動、TextMate 文法による色付け、`.ks` の関連付け、`.vsix` の作成
-- [ ] ドキュメント: サイトとガイドにエディタの設定を書く、CHANGELOG
+- [ ] `kirsch lsp` の土台: 標準入出力の JSON-RPC、`initialize` / `shutdown` / `exit`、ドキュメントの同期（全文）、位置の変換（UTF-8 / UTF-16） (#145)
+- [ ] 診断: 開いたファイル・変更したファイルを解析し（プロジェクトなら全モジュール）、`publishDiagnostics` で送る (#146)
+- [ ] 整形: `textDocument/formatting`（`kirsch fmt` の整形器を使う） (#147)
+- [ ] ホバー: カーソル位置の式の型と、名前の宣言の形を表示する (#148)
+- [ ] VS Code 拡張: `kirsch lsp` の起動、TextMate 文法による色付け、`.ks` の関連付け、`.vsix` の作成 (#149)
+- [ ] ドキュメント: サイトとガイドにエディタの設定を書く、CHANGELOG (#150)
 
 **完了条件:** VS Code で `.ks` を開くと色が付き、書き間違いに波線が出て、整形とホバーが使える。`tests/cli/lsp.cmake` が通る。
 
