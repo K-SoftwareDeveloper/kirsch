@@ -1,0 +1,47 @@
+// ジェネリクスの書き方・使い方の誤り
+T add<T>(T a, T b) => a + b;     // expect-error: E0304
+T zero<T>() => 0;                // expect-error: E0303
+void show<T>(T x) {
+    println("{x}");              // expect-error: E0334
+}
+T dup<T, T>(T x) => x;           // expect-error: E0301
+
+int over<T>(T x) => 1;
+int over(string x) => 2;         // expect-error: E0351
+
+struct Box<T> {
+    T value;
+    static int count = 0;        // expect-error: E0316
+};
+struct Self<T> {
+    Self<T>? next;               // expect-error: E0326
+};
+struct Loop {
+    Box<Loop> b;                 // expect-error: E0326
+};
+interface Shape<T> {}            // expect-error: E0351
+class Wrapper<T> {
+    T v;
+    public Wrapper(T v) { this.v = v; }
+    public virtual U map<U>(U x) => x; // expect-error: E0351
+};
+
+void plain(Box b) {}             // expect-error: E0351
+void two(Box<int, int> b) {}     // expect-error: E0351
+void nested(List<int><int> x) {} // expect-error: E0200
+
+T id<T>(T x) => x;
+T make<T>() => make();
+
+void main() {
+    string s = id(3);            // expect-error: E0303
+    auto m = make();             // expect-error: E0335
+    int n = id<int, int>(1);     // expect-error: E0351
+    auto w = Wrapper(1);
+    Wrapper<string> v = Wrapper(2); // expect-error: E0303
+    auto b = Box{};              // expect-error: E0324
+    int k = 5;
+    auto z = k<int>(3);          // expect-error: E0351
+    int i = 1;
+    auto v2 = Vec<int>{};        // expect-error: E0302
+}

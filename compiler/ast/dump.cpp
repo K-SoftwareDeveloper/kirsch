@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <format>
+#include <span>
 #include <string_view>
 #include <utility>
 
@@ -72,6 +73,7 @@ public:
             out_ += st.is_class() ? "(class " : "(struct ";
         }
         out_ += st.name().name;
+        type_params(st.type_params());
         std::string_view separator = " : ";
         for (const Identifier& base : st.bases()) {
             out_ += separator;
@@ -145,6 +147,7 @@ public:
         type(*fn->return_type());
         out_ += ' ';
         out_ += fn->name().name;
+        type_params(fn->type_params());
         out_ += " (";
         bool first = true;
         for (const Param& p : fn->params()) {
@@ -330,6 +333,7 @@ public:
                 return;
             case ExprKind::Name:
                 out_ += cast<NameExpr>(&e)->name().name;
+                type_args(cast<NameExpr>(&e)->type_args());
                 return;
             case ExprKind::Member: {
                 const auto& m = *cast<MemberExpr>(&e);
@@ -413,6 +417,7 @@ public:
                 const auto& lit = *cast<StructLiteralExpr>(&e);
                 out_ += "(new ";
                 out_ += lit.type_name().name;
+                type_args(lit.type_args());
                 for (const FieldInit& init : lit.inits()) {
                     out_ += ' ';
                     if (!init.name.name.empty()) {
@@ -549,6 +554,46 @@ public:
                 return;
         }
         std::abort();
+    }
+
+    // `<T, U: Comparable + Drawable>`（なければ何も書かない）。
+    void type_params(std::span<const TypeParam> params) {
+        if (params.empty()) {
+            return;
+        }
+        out_ += '<';
+        bool first = true;
+        for (const TypeParam& p : params) {
+            if (!first) {
+                out_ += ", ";
+            }
+            first = false;
+            out_ += p.name.name;
+            std::string_view separator = ": ";
+            for (const Identifier& c : p.constraints) {
+                out_ += separator;
+                out_ += c.name;
+                separator = " + ";
+            }
+        }
+        out_ += '>';
+    }
+
+    // `<int, string>`（なければ何も書かない）。
+    void type_args(std::span<TypeExpr* const> args) {
+        if (args.empty()) {
+            return;
+        }
+        out_ += '<';
+        bool first = true;
+        for (const TypeExpr* arg : args) {
+            if (!first) {
+                out_ += ", ";
+            }
+            first = false;
+            type(*arg);
+        }
+        out_ += '>';
     }
 
     void type(const TypeExpr& t) {

@@ -436,3 +436,14 @@ TEST_CASE("match は if の連なりになり、式の途中の match は前に�
           "      (expr (=:f64 match#3 0.0:f64))))\n"
           "  (return (+:f64 tmp#4 match#3)))");
 }
+
+TEST_CASE("ジェネリックな関数の呼び出しは型引数を持つ", "[kir][generics]") {
+    auto l = lower("T id<T>(T x) => x; struct Box<T> { T v; T get() const => v; } "
+                   "i64 f(Box<i64> b) { return id(b.get()); }");
+    // 型引数の値と、ジェネリックな型のメンバの型（T を置き換えたもの）
+    CHECK(kir::dump(*l->function("f").body()) ==
+          "(block\n"
+          "  (return (call:i64 id<i64> (method:i64 Box.get b#0))))");
+    REQUIRE(l->function("id").type_params().size() == 1);
+    CHECK(l->function("id").type_params().front().is_param());
+}

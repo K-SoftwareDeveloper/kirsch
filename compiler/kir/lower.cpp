@@ -165,6 +165,7 @@ private:
         const Type ret = checked(fn.return_type(), "関数の戻り値");
         auto* kfn = arena().make<Function>(arena().copy(fn.name()), ret, fn.decl().span(),
                                            fn.overload_index());
+        kfn->set_type_params(arena().copy(fn.type_params()));
         functions_.emplace(&fn, kfn);
         return kfn;
     }
@@ -197,6 +198,11 @@ private:
             methods.push_back(kfn);
         }
         kst->set_members(fields, static_fields, arena().copy(methods));
+        std::vector<std::uint8_t> value_params;
+        for (const bool v : st.value_params()) {
+            value_params.push_back(v ? 1 : 0);
+        }
+        kst->set_value_params(arena().copy(value_params));
         module_.add_struct(kst);
     }
 
@@ -917,7 +923,7 @@ private:
         if (object == nullptr) {
             object = this_expr(span);
         }
-        return make<FieldExpr>(span, object, kf);
+        return make<FieldExpr>(span, object, kf, analysis_.member_type(kf.type(), object->type()));
     }
 
     // 値として読むフィールド。weak のフィールドは対象を取り出す（壊れていれば null）。
@@ -1334,9 +1340,10 @@ private:
                                                : lower_receiver(*member->object());
             }
             const CallArgs args = lower_call_args(expr, **method);
-            return finish_chain(expr.span(), type_of(expr), chain,
-                                make<MethodCallExpr>(expr.span(), object, function_of(**method),
-                                                     args.args, args.order));
+            auto* call = make<MethodCallExpr>(expr.span(), object, function_of(**method), args.args,
+                                              args.order, inner_type);
+            call->set_type_args(arena().copy(analysis_.type_args_of(expr)));
+            return finish_chain(expr.span(), type_of(expr), chain, call);
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
@@ -1363,15 +1370,19 @@ private:
             // メソッドの中で名前だけで呼んだメソッド
             Expr* object = (*fn)->is_static() ? nullptr : this_expr(callee->span());
             const CallArgs args = lower_call_args(expr, **fn);
-            return make<MethodCallExpr>(expr.span(), object, function_of(**fn), args.args,
-                                        args.order);
+            auto* call = make<MethodCallExpr>(expr.span(), object, function_of(**fn), args.args,
+                                              args.order, type_of(expr));
+            call->set_type_args(arena().copy(analysis_.type_args_of(expr)));
+            return call;
         }
         const auto it = functions_.find(*fn);
         if (it == functions_.end()) {
             bug("呼び出す関数が見つからない");
         }
         const CallArgs args = lower_call_args(expr, **fn);
-        return make<CallExpr>(expr.span(), *it->second, args.args, args.order);
+        auto* call = make<CallExpr>(expr.span(), *it->second, args.args, args.order, type_of(expr));
+        call->set_type_args(arena().copy(analysis_.type_args_of(expr)));
+        return call;
     }
 };
 

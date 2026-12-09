@@ -28,6 +28,15 @@ using diag::Diagnostic;
 using source::Span;
 
 // 括弧を外した中身。
+// items の i 番目。範囲外なら異常終了する（std::span::at() は C++26 から）。
+template <typename T>
+const T& nth(std::span<T> items, std::size_t i) {
+    if (i >= items.size()) {
+        std::abort(); // 前提条件の違反
+    }
+    return items.subspan(i, 1).front();
+}
+
 const ast::Expr* strip_parens(const ast::Expr* expr) {
     while (const auto* paren = ast::dyn_cast<ast::ParenExpr>(expr)) {
         expr = paren->inner();
@@ -541,6 +550,105 @@ Type Analysis::result_type(Type ok, Type err) const {
     return {TypeKind::Result, p};
 }
 
+Type Analysis::instance_type(const Struct& st, std::span<const Type> args) const {
+    if (std::ranges::equal(args, st.type_params())) {
+        return st.type();
+    }
+    std::vector<std::pair<TypeKind, const TypeNode*>> key_args;
+    key_args.reserve(args.size());
+    for (const Type arg : args) {
+        key_args.emplace_back(arg.kind(), arg.node());
+    }
+    auto id = std::pair{&st, std::move(key_args)};
+    if (const auto it = instance_types_.find(id); it != instance_types_.end()) {
+        return Type{st.kind(), it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = std::format("{}<", st.name());
+    bool first = true;
+    for (const Type arg : args) {
+        node->name += first ? "" : ", ";
+        node->name += arg.name();
+        first = false;
+    }
+    node->name += '>';
+    node->struct_decl = &st;
+    node->args.assign(args.begin(), args.end());
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    instance_types_.emplace(std::move(id), p);
+    return Type{st.kind(), p};
+}
+
+std::span<const Type> Analysis::receiver_params(Type receiver) {
+    const Struct* st = receiver.as_struct();
+    if (st == nullptr || st->type_params().size() != receiver.args().size()) {
+        return {};
+    }
+    return st->type_params();
+}
+
+Type Analysis::substitute(Type type, std::span<const Type> params,
+                          std::span<const Type> args) const {
+    if (params.empty()) {
+        return type;
+    }
+    const auto sub = [&](Type t) { return substitute(t, params, args); };
+    switch (type.kind()) {
+        case TypeKind::Param:
+            for (std::size_t i = 0; i < params.size() && i < args.size(); ++i) {
+                if (nth(params, i) == type) {
+                    return nth(args, i);
+                }
+            }
+            return type;
+        case TypeKind::List:
+        case TypeKind::Set:
+        case TypeKind::Optional: {
+            const Type element = sub(type.element());
+            if (element.is_error()) {
+                return TypeKind::Error;
+            }
+            if (type.is_list()) {
+                return list_type(element);
+            }
+            return type.is_set() ? set_type(element) : optional_type(element);
+        }
+        case TypeKind::Map:
+        case TypeKind::Result: {
+            const Type key = sub(type.key());
+            const Type element = sub(type.element());
+            if (key.is_error() || element.is_error()) {
+                return TypeKind::Error;
+            }
+            return type.is_map() ? map_type(key, element) : result_type(element, key);
+        }
+        case TypeKind::Struct:
+        case TypeKind::Class: {
+            if (type.args().empty()) {
+                return type;
+            }
+            std::vector<Type> new_args;
+            for (const Type arg : type.args()) {
+                new_args.push_back(sub(arg));
+                if (new_args.back().is_error()) {
+                    return TypeKind::Error;
+                }
+            }
+            return instance_type(*type.as_struct(), new_args);
+        }
+        default:
+            return type;
+    }
+}
+
+std::span<const Type> Analysis::type_args_of(const ast::CallExpr& expr) const {
+    const auto it = call_type_args_.find(&expr);
+    if (it == call_type_args_.end()) {
+        return {};
+    }
+    return it->second;
+}
+
 std::optional<std::uint32_t> Analysis::result_case_of(const ast::CallExpr& expr) const {
     const auto it = result_cases_.find(&expr);
     return it == result_cases_.end() ? std::nullopt : std::optional{it->second};
@@ -646,6 +754,7 @@ public:
         for (const auto& st : result_.structs_) {
             check_inheritance(*st);
         }
+        decide_value_params();
         check_recursive_structs();
         decide_enum_boxes();
         for (const auto& st : result_.structs_) {
@@ -710,6 +819,8 @@ private:
     std::vector<const Variable*> reported_uninitialized_;
     // オーバーロードした関数・メソッド。最初に宣言したもの → 同じ名前のすべて（宣言順）。
     std::unordered_map<const Function*, std::vector<const Function*>> overloads_;
+    // 今の宣言の中で使える型引数（struct の型引数、メソッド自身の型引数の順）。
+    std::vector<Type> type_params_in_scope_;
 
     void report(Diagnostic diagnostic) { diagnostics_.report(std::move(diagnostic)); }
 
@@ -772,11 +883,23 @@ private:
             return TypeKind::Error; // 構文エラー（報告済み）
         }
         const std::string_view name = named->name().name;
+        for (const Type param : type_params_in_scope_ | std::views::reverse) {
+            if (param.name() == name) {
+                return param;
+            }
+        }
         if (const std::optional<Type> builtin = builtin_type(name)) {
             return *builtin;
         }
         if (const Entry* entry = lookup(name)) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+                if ((*st)->is_generic()) {
+                    report(Diagnostic::error(Code::InvalidGeneric,
+                                             std::format("`{}` には型引数を書く", name))
+                               .primary(named->span())
+                               .help(std::format("`{}` のように書く", (*st)->type().name())));
+                    return TypeKind::Error;
+                }
                 return (*st)->type();
             }
             if (const auto* const* en = std::get_if<const Enum*>(&entry->symbol)) {
@@ -872,6 +995,55 @@ private:
         return result_.result_type(ok, err);
     }
 
+    // ジェネリックな struct / class に型引数を与えた型 `Stack<int>`。
+    Type resolve_instance(const ast::GenericTypeExpr& type, const Struct& st,
+                          const std::vector<Type>& args) {
+        if (!st.is_generic()) {
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     std::format("`{}` は型引数を取らない", st.name()))
+                       .primary(type.span())
+                       .help(std::format("`{}` とだけ書く", st.name())));
+            return TypeKind::Error;
+        }
+        return instance_of(st, args, type.span(), type.args());
+    }
+
+    // st に型引数 args を与えた型。数が合わない・制約を満たさないなら報告して TypeKind::Error。
+    // arg_spans は型引数を書いた所（書いていなければ空で、at を指す）。
+    Type instance_of(const Struct& st, std::span<const Type> args, Span at,
+                     std::span<const ast::TypeExpr* const> arg_spans = {}) {
+        if (args.size() != st.type_params().size()) {
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     std::format("`{}` の型引数は {} つだが、{} 個ある", st.name(),
+                                                 st.type_params().size(), args.size()))
+                       .primary(at)
+                       .secondary(st.decl().name().span, "ここで宣言している"));
+            return TypeKind::Error;
+        }
+        if (std::ranges::any_of(args, [](Type t) { return t.is_error(); })) {
+            return TypeKind::Error;
+        }
+        bool ok = true;
+        for (std::size_t i = 0; i < args.size(); ++i) {
+            const Span arg_at = i < arg_spans.size() ? nth(arg_spans, i)->span() : at;
+            ok = check_type_arg(nth(args, i), st.type_params().at(i), arg_at) && ok;
+        }
+        if (!ok) {
+            return TypeKind::Error;
+        }
+        return result_.instance_type(st, args);
+    }
+
+    // 型引数 param に arg を与えてよいか（void でなく、制約を満たす）。だめなら報告して false。
+    bool check_type_arg(Type arg, [[maybe_unused]] Type param, Span at) {
+        if (arg.is_void()) {
+            report(
+                Diagnostic::error(Code::InvalidVoidType, "型引数に `void` は使えない").primary(at));
+            return false;
+        }
+        return true;
+    }
+
     Type resolve_generic_type(const ast::GenericTypeExpr& type) {
         const std::string_view name = type.name().name;
         std::vector<Type> args;
@@ -883,6 +1055,11 @@ private:
         }
         if (name == "Result") {
             return resolve_result(type, args);
+        }
+        if (const Entry* entry = name == "List" ? nullptr : lookup(name)) {
+            if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+                return resolve_instance(type, **st, args);
+            }
         }
         if (name != "List") {
             if (is_unsupported_builtin_type_name(name)) {
@@ -920,6 +1097,186 @@ private:
     // -----------------------------------------------------------------------
     // 関数
     // -----------------------------------------------------------------------
+
+    // -----------------------------------------------------------------------
+    // 型引数の置き換え
+    // -----------------------------------------------------------------------
+
+    // 型引数（TypeKind::Param）に割り当てた型。値のない型引数は、呼び出しの引数などから
+    // 決める途中（unify() で決める）。
+    struct Subst {
+        std::vector<Type> params;
+        std::vector<std::optional<Type>> values;
+
+        [[nodiscard]] bool empty() const { return params.empty(); }
+
+        void add(Type param, std::optional<Type> value) {
+            params.push_back(param);
+            values.push_back(value);
+        }
+
+        [[nodiscard]] std::optional<Type>* find(Type param) {
+            const auto it = std::ranges::find(params, param);
+            return it == params.end() ? nullptr
+                                      : &values.at(static_cast<std::size_t>(it - params.begin()));
+        }
+
+        [[nodiscard]] const std::optional<Type>* find(Type param) const {
+            const auto it = std::ranges::find(params, param);
+            return it == params.end() ? nullptr
+                                      : &values.at(static_cast<std::size_t>(it - params.begin()));
+        }
+    };
+
+    // type の中の型引数を、s で値の決まったものに置き換える。
+    Type substitute(Type type, const Subst& s) const {
+        if (s.empty()) {
+            return type;
+        }
+        std::vector<Type> values;
+        values.reserve(s.params.size());
+        for (std::size_t i = 0; i < s.params.size(); ++i) {
+            values.push_back(s.values.at(i).value_or(s.params.at(i)));
+        }
+        return result_.substitute(type, s.params, values);
+    }
+
+    // type が、s で値のまだ決まっていない型引数を含めば true。
+    static bool has_unbound(Type type, const Subst& s) {
+        switch (type.kind()) {
+            case TypeKind::Param: {
+                const std::optional<Type>* v = s.find(type);
+                return v != nullptr && !*v;
+            }
+            case TypeKind::List:
+            case TypeKind::Set:
+            case TypeKind::Optional:
+                return has_unbound(type.element(), s);
+            case TypeKind::Map:
+            case TypeKind::Result:
+                return has_unbound(type.key(), s) || has_unbound(type.element(), s);
+            case TypeKind::Struct:
+            case TypeKind::Class:
+                return std::ranges::any_of(type.args(),
+                                           [&](Type arg) { return has_unbound(arg, s); });
+            default:
+                return false;
+        }
+    }
+
+    // 型引数を含む型 pattern と、実際の値の型 actual を突き合わせて、s で値のまだ決まって
+    // いない型引数の値を決める。形が合わないところは何もしない（後で型の検査が報告する）。
+    static void unify(Type pattern, Type actual, Subst& s) {
+        if (actual.is_error()) {
+            return;
+        }
+        if (pattern.is_param()) {
+            if (std::optional<Type>* v = s.find(pattern); v != nullptr && !*v) {
+                *v = actual;
+            }
+            return;
+        }
+        if (pattern.is_optional() && !actual.is_optional()) {
+            unify(pattern.element(), actual, s); // T の値を `T?` に渡す
+            return;
+        }
+        if (pattern.kind() != actual.kind()) {
+            return;
+        }
+        switch (pattern.kind()) {
+            case TypeKind::List:
+            case TypeKind::Set:
+            case TypeKind::Optional:
+                unify(pattern.element(), actual.element(), s);
+                return;
+            case TypeKind::Map:
+            case TypeKind::Result:
+                unify(pattern.key(), actual.key(), s);
+                unify(pattern.element(), actual.element(), s);
+                return;
+            case TypeKind::Struct:
+            case TypeKind::Class:
+                if (pattern.as_struct() == actual.as_struct() &&
+                    pattern.args().size() == actual.args().size()) {
+                    for (std::size_t i = 0; i < pattern.args().size(); ++i) {
+                        unify(nth(pattern.args(), i), nth(actual.args(), i), s);
+                    }
+                }
+                return;
+            default:
+                return;
+        }
+    }
+
+    // ジェネリックな struct / class の値 object のメンバの型を求めるための置き換え
+    // （`Stack<int>` なら T → int）。ジェネリックでなければ空。
+    static Subst receiver_subst(Type object) {
+        Subst s;
+        const Struct* st = object.as_struct();
+        if (st == nullptr || !st->is_generic() ||
+            object.args().size() != st->type_params().size()) {
+            return s;
+        }
+        for (std::size_t i = 0; i < object.args().size(); ++i) {
+            s.add(st->type_params().at(i), nth(object.args(), i));
+        }
+        return s;
+    }
+
+    // 関数 fn 自身の型引数を、値の決まっていない型引数として s に加える。explicit_args
+    // （`max<int>(...)` の型引数）があればその値にする。数が合わなければ報告して false。
+    bool add_fn_type_params(Subst& s, const Function& fn,
+                            std::span<const ast::TypeExpr* const> explicit_args, Span at) {
+        if (!explicit_args.empty() && explicit_args.size() != fn.type_params().size()) {
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     std::format("`{}` の型引数は {} つだが、{} 個ある", fn.name(),
+                                                 fn.type_params().size(), explicit_args.size()))
+                       .primary(at)
+                       .secondary(fn.decl().name().span, "ここで宣言している"));
+            return false;
+        }
+        bool ok = true;
+        for (std::size_t i = 0; i < fn.type_params().size(); ++i) {
+            std::optional<Type> value;
+            if (!explicit_args.empty()) {
+                value = resolve_type(nth(explicit_args, i));
+                ok =
+                    !value->is_error() &&
+                    check_type_arg(*value, fn.type_params().at(i), nth(explicit_args, i)->span()) &&
+                    ok;
+            }
+            s.add(fn.type_params().at(i), value);
+        }
+        return ok;
+    }
+
+    // ジェネリックな関数の呼び出しで、関数自身の型引数の値がすべて決まったか確かめて記録する。
+    // 決まらなければ報告して false。
+    bool finish_type_args(const ast::CallExpr& expr, const Function& fn, const Subst& s) {
+        if (!result_.call_args_.contains(&expr)) {
+            return false; // 引数を割り当てられなかった（報告済み）
+        }
+        std::vector<Type> values;
+        for (const Type param : fn.type_params()) {
+            const std::optional<Type>* v = s.find(param);
+            if (v == nullptr || !*v) {
+                report(Diagnostic::error(Code::CannotInferType,
+                                         std::format("`{}` の型引数 `{}` を決められない", fn.name(),
+                                                     param.name()))
+                           .primary(expr.span())
+                           .help(std::format("`{}<型>(...)` のように型引数を書く", fn.name())));
+                return false;
+            }
+            if (!check_type_arg(**v, param, expr.span())) {
+                return false;
+            }
+            values.push_back(**v);
+        }
+        if (!values.empty()) {
+            result_.call_type_args_.insert_or_assign(&expr, std::move(values));
+        }
+        return true;
+    }
 
     Variable& new_variable(Variable::Kind kind, const ast::Identifier& name, Type type) {
         const auto index = static_cast<std::uint32_t>(function_->variables_.size());
@@ -971,6 +1328,13 @@ private:
     // primary（最初に宣言した関数）と同じ名前の fn をオーバーロードとして加える。
     // 引数の型がすべて同じ関数がすでにあれば報告して false。
     bool add_overload(const Function& primary, Function& fn, std::string_view what) {
+        if (primary.is_generic() || fn.is_generic()) {
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     std::format("ジェネリックな{}はオーバーロードできない", what))
+                       .primary(fn.decl().name().span, "同じ名前をもう一度宣言している")
+                       .secondary(primary.decl().name().span, "最初の宣言はここ"));
+            return false;
+        }
         auto& set = overloads_[&primary];
         if (set.empty()) {
             set.push_back(&primary);
@@ -1004,6 +1368,12 @@ private:
     // デフォルト引数の値を検査する。デフォルト引数のある引数より後ろの引数には、すべて
     // デフォルト引数が必要。値はトップレベルのスコープで調べる（ほかの引数は使えない）。
     void check_param_defaults(const Function& fn) {
+        const std::size_t saved = push_type_params(fn.owner(), &fn);
+        check_param_defaults_in_scope(fn);
+        pop_type_params(saved);
+    }
+
+    void check_param_defaults_in_scope(const Function& fn) {
         const std::span<const ast::Param> params = fn.decl().params();
         const ast::Param* first_default = nullptr;
         std::size_t i = 0;
@@ -1046,6 +1416,9 @@ private:
     void resolve_signature(Function& fn) {
         const ast::FunctionDecl& decl = fn.decl();
         function_ = &fn;
+        fn.type_params_ = make_type_params(decl.type_params());
+        resolve_constraints(decl.type_params(), fn.type_params_);
+        const std::size_t saved = push_type_params(fn.owner(), &fn);
         fn.return_type_ = resolve_type(decl.return_type());
         for (const ast::Param& param : decl.params()) {
             Type type = resolve_type(param.type);
@@ -1058,6 +1431,7 @@ private:
             var.is_ref_ = param.is_ref;
             fn.params_.push_back(&var);
         }
+        pop_type_params(saved);
         function_ = nullptr;
     }
 
@@ -1070,6 +1444,84 @@ private:
         if (!decl.name().name.empty()) {
             declare(decl.name(), &st, "struct");
         }
+        if (decl.type_params().empty()) {
+            return;
+        }
+        st.node_.args = make_type_params(decl.type_params());
+        st.node_.name = std::format("{}<", decl.name().name);
+        bool first = true;
+        for (const Type param : st.node_.args) {
+            st.node_.name += first ? "" : ", ";
+            st.node_.name += param.name();
+            first = false;
+        }
+        st.node_.name += '>';
+        if (decl.is_interface()) {
+            report(Diagnostic::error(Code::InvalidGeneric, "interface はジェネリックにできない")
+                       .primary(decl.type_params().front().name.span)
+                       .note("今のところ、ジェネリックにできるのは関数・struct・class だけ"));
+        } else if (!decl.bases().empty()) {
+            report(Diagnostic::error(Code::UnsupportedFeature,
+                                     std::format("ジェネリックな {} はまだ継承・interface の実装が"
+                                                 "できない",
+                                                 decl.is_class() ? "class" : "struct"))
+                       .primary(decl.bases().front().span));
+        }
+    }
+
+    // 型引数の宣言 `<T, U>` から型引数の型（TypeKind::Param）を作る。制約は後で決める
+    // （resolve_constraints）。
+    std::vector<Type> make_type_params(std::span<const ast::TypeParam> decls) {
+        std::vector<Type> params;
+        for (const ast::TypeParam& decl : decls) {
+            for (std::size_t i = 0; i < params.size(); ++i) {
+                if (params.at(i).name() == decl.name.name) {
+                    report(Diagnostic::error(
+                               Code::DuplicateDefinition,
+                               std::format("型引数 `{}` はすでに宣言されている", decl.name.name))
+                               .primary(decl.name.span, "同じ名前をもう一度宣言している")
+                               .secondary(nth(decls, i).name.span, "最初の宣言はここ"));
+                }
+            }
+            auto node = std::make_unique<TypeNode>();
+            node->name = std::string{decl.name.name};
+            node->param_index = static_cast<std::uint32_t>(params.size());
+            params.emplace_back(TypeKind::Param,
+                                result_.list_nodes_.emplace_back(std::move(node)).get());
+        }
+        return params;
+    }
+
+    // 型引数の制約（`T: Comparable`）を決める。
+    void resolve_constraints(std::span<const ast::TypeParam> decls, std::span<const Type> params) {
+        for (std::size_t i = 0; i < decls.size() && i < params.size(); ++i) {
+            if (!nth(decls, i).constraints.empty()) {
+                report(Diagnostic::error(Code::UnsupportedFeature,
+                                         "型引数の制約にはまだ対応していない")
+                           .primary(nth(decls, i).constraints.front().span));
+            }
+        }
+    }
+
+    // 宣言の中で使える型引数に、owner（struct）と fn の型引数を加える。戻す位置を返す
+    // （pop_type_params に渡す）。
+    std::size_t push_type_params(const Struct* owner, const Function* fn) {
+        const std::size_t saved = type_params_in_scope_.size();
+        if (owner != nullptr) {
+            type_params_in_scope_.insert(type_params_in_scope_.end(), owner->type_params().begin(),
+                                         owner->type_params().end());
+        }
+        if (fn != nullptr) {
+            type_params_in_scope_.insert(type_params_in_scope_.end(), fn->type_params_.begin(),
+                                         fn->type_params_.end());
+        }
+        return saved;
+    }
+
+    void pop_type_params(std::size_t saved) {
+        type_params_in_scope_.erase(type_params_in_scope_.begin() +
+                                        static_cast<std::ptrdiff_t>(saved),
+                                    type_params_in_scope_.end());
     }
 
     // -----------------------------------------------------------------------
@@ -1122,6 +1574,17 @@ private:
     static void value_parts(Type type, std::vector<Type>& out) {
         switch (type.kind()) {
             case TypeKind::Struct:
+                out.push_back(type);
+                // `Pair<Vec2, int>` は、値として持つ型引数の値（Vec2）も値として含む
+                if (const Struct* st = type.as_struct(); st != nullptr && st->is_generic()) {
+                    const std::span<const Type> args = type.args();
+                    for (std::size_t i = 0; i < args.size() && i < st->value_params().size(); ++i) {
+                        if (st->value_params().at(i) && nth(args, i) != st->type_params().at(i)) {
+                            value_parts(nth(args, i), out);
+                        }
+                    }
+                }
+                return;
             case TypeKind::Enum:
                 out.push_back(type);
                 return;
@@ -1179,6 +1642,68 @@ private:
         }
     }
 
+    // ジェネリックな struct / class の型引数のうち、値をフィールドに値として持つものを決める
+    // （Struct::value_params()）。ほかのジェネリックな struct を通して持つこともあるので、
+    // 変わらなくなるまで繰り返す。
+    void decide_value_params() {
+        for (const auto& st : result_.structs_) {
+            st->value_params_.assign(st->type_params().size(), false);
+        }
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (const auto& st : result_.structs_) {
+                if (!st->is_generic()) {
+                    continue;
+                }
+                std::vector<Type> parts;
+                for (const Field* field : st->fields_) {
+                    param_value_parts(field->type(), parts);
+                }
+                for (const Type part : parts) {
+                    const auto& params = st->type_params();
+                    const auto it = std::ranges::find(params, part);
+                    if (it == params.end()) {
+                        continue;
+                    }
+                    const auto index = static_cast<std::size_t>(it - params.begin());
+                    if (!st->value_params_.at(index)) {
+                        st->value_params_.at(index) = true;
+                        changed = true;
+                    }
+                }
+            }
+        }
+    }
+
+    // value_parts() と同じだが、値として持つ型引数（TypeKind::Param）を集める。
+    static void param_value_parts(Type type, std::vector<Type>& out) {
+        switch (type.kind()) {
+            case TypeKind::Param:
+                out.push_back(type);
+                return;
+            case TypeKind::Struct:
+                if (const Struct* st = type.as_struct(); st != nullptr && st->is_generic()) {
+                    const std::span<const Type> args = type.args();
+                    for (std::size_t i = 0; i < args.size() && i < st->value_params().size(); ++i) {
+                        if (st->value_params().at(i)) {
+                            param_value_parts(nth(args, i), out);
+                        }
+                    }
+                }
+                return;
+            case TypeKind::Optional:
+                param_value_parts(type.element(), out);
+                return;
+            case TypeKind::Result:
+                param_value_parts(type.element(), out);
+                param_value_parts(type.key(), out);
+                return;
+            default:
+                return;
+        }
+    }
+
     // メンバの名前を struct に登録する。同じ名前のメンバが 2 つあればエラー。
     bool add_member(Struct& st, const ast::Identifier& name, Member member) {
         if (name.name.empty()) {
@@ -1207,7 +1732,13 @@ private:
 
     // フィールドの型とメソッドの型を決めて、struct に登録する。
     void declare_members(Struct& st) {
+        const std::size_t saved = push_type_params(&st, nullptr);
         for (const ast::FieldDecl& decl : st.decl().fields()) {
+            if (st.is_generic() && decl.is_static) {
+                report(Diagnostic::error(Code::UnsupportedFeature,
+                                         "ジェネリックな型にはまだ static フィールドを書けない")
+                           .primary(decl.name.span));
+            }
             Type type = resolve_type(decl.type);
             if (type.is_void()) {
                 report(
@@ -1248,6 +1779,7 @@ private:
             method.access_ =
                 decl->access() == ast::Access::Default ? st.default_access() : decl->access();
             resolve_signature(method);
+            check_generic_method(st, method);
             if (method.kind() != ast::FunctionKind::Normal) {
                 declare_special_member(st, method);
                 continue;
@@ -1266,6 +1798,39 @@ private:
                 }
             }
             add_member(st, decl->name(), &method);
+        }
+        pop_type_params(saved);
+    }
+
+    // ジェネリックな型のメソッドと、型引数を持つメソッドに書けないものを報告する。
+    void check_generic_method(const Struct& st, const Function& method) {
+        if (st.is_generic() && method.op()) {
+            report(Diagnostic::error(Code::UnsupportedFeature,
+                                     "ジェネリックな型にはまだ演算子オーバーロードを書けない")
+                       .primary(method.decl().name().span));
+        }
+        if (st.is_generic() && method.is_static() && !method.op()) {
+            report(Diagnostic::error(Code::UnsupportedFeature,
+                                     "ジェネリックな型にはまだ static メソッドを書けない")
+                       .primary(method.decl().name().span));
+        }
+        if (!method.is_generic()) {
+            return;
+        }
+        std::string_view what;
+        if (method.kind() != ast::FunctionKind::Normal) {
+            what = method.is_constructor() ? "コンストラクタ" : "デストラクタ";
+        } else if (method.op()) {
+            what = "演算子オーバーロード";
+        } else if (method.is_virtual()) {
+            what = "virtual / override のメソッド";
+        } else if (st.is_interface()) {
+            what = "interface のメソッド";
+        }
+        if (!what.empty()) {
+            report(
+                Diagnostic::error(Code::InvalidGeneric, std::format("{}は型引数を持てない", what))
+                    .primary(method.decl().type_params().front().name.span));
         }
     }
 
@@ -1703,25 +2268,27 @@ private:
                 // 値を箱に入れて持つので、enum を通した循環はよい（decide_enum_boxes）
                 std::vector<Type> parts;
                 value_parts(field->type(), parts);
-                const Struct* inner = !parts.empty() && parts.front().is_struct()
-                                          ? parts.front().as_struct()
-                                          : nullptr;
-                if (inner == nullptr) {
-                    continue;
-                }
-                const int s = state[inner];
-                if (s == 1) {
-                    report(
-                        Diagnostic::error(Code::RecursiveStruct,
-                                          std::format("struct `{}` が自分自身を値として含んでいる",
-                                                      inner->name()))
-                            .primary(field->decl().type->span(),
-                                     std::format("このフィールドの型は {}", quoted(field->type())))
-                            .note("struct は値型なので、自分自身を含むと大きさが決まらない"));
-                    continue;
-                }
-                if (s == 0) {
-                    self(self, inner);
+                for (const Type part : parts) {
+                    const Struct* inner = part.is_struct() ? part.as_struct() : nullptr;
+                    if (inner == nullptr) {
+                        continue;
+                    }
+                    const int s = state[inner];
+                    if (s == 1) {
+                        report(
+                            Diagnostic::error(
+                                Code::RecursiveStruct,
+                                std::format("struct `{}` が自分自身を値として含んでいる",
+                                            inner->name()))
+                                .primary(
+                                    field->decl().type->span(),
+                                    std::format("このフィールドの型は {}", quoted(field->type())))
+                                .note("struct は値型なので、自分自身を含むと大きさが決まらない"));
+                        break;
+                    }
+                    if (s == 0) {
+                        self(self, inner);
+                    }
                 }
             }
             path.pop_back();
@@ -1737,6 +2304,7 @@ private:
     // フィールドのデフォルト値と static フィールドの初期値を検査する。ローカル変数も
     // `this` もないところで検査する（ほかのフィールドは参照できない）。
     void check_field_defaults(const Struct& st) {
+        const std::size_t saved = push_type_params(&st, nullptr);
         for (const auto& field : st.field_storage_) {
             const ast::Expr* value = field->default_value();
             if (value == nullptr) {
@@ -1748,12 +2316,14 @@ private:
             no_match_context_ = {};
             require_type(value, type, field->type(), field->decl().type->span());
         }
+        pop_type_params(saved);
     }
 
     void check_function(Function& fn) {
         function_ = &fn;
         flow_ = FlowState{};
         loops_.clear();
+        const std::size_t saved_type_params = push_type_params(fn.owner(), &fn);
 
         // メソッドの中では、struct のメンバを名前だけで参照できる（引数とローカル変数が優先）
         // 基底 class のメンバも、使えるもの（private でないもの）は名前だけで参照できる
@@ -1834,6 +2404,7 @@ private:
         if (owner != nullptr) {
             scopes_.pop_back();
         }
+        pop_type_params(saved_type_params);
         function_ = nullptr;
     }
 
@@ -2593,7 +3164,8 @@ private:
                         .note("派生 class のコンストラクタの最初の文で、基底 class を初期化する"));
                 return record(expr, TypeKind::Error);
             case ast::ExprKind::StructLiteral:
-                return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr));
+                return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr),
+                                            original_hint);
             case ast::ExprKind::InterpolatedString:
                 return check_interpolated_string(*ast::cast<ast::InterpolatedStringExpr>(expr));
             case ast::ExprKind::Ref: {
@@ -2744,6 +3316,9 @@ private:
         std::optional<BuiltinMember> builtin;
         // 組み込みの型のメンバのとき、左辺の型。
         Type object = TypeKind::Error;
+        // struct / class のメンバのとき、左辺の型（`a?.b` なら a の中の型）。型から使う static
+        // メンバでは TypeKind::Error。
+        Type receiver = TypeKind::Error;
     };
 
     // 組み込みの型のメンバの性質。
@@ -3130,6 +3705,7 @@ private:
                         .via_type = true,
                         .builtin = std::nullopt,
                         .object = TypeKind::Error,
+                        .receiver = TypeKind::Error,
                     };
                 }
             }
@@ -3160,6 +3736,7 @@ private:
                 .via_type = false,
                 .builtin = builtin,
                 .object = object,
+                .receiver = TypeKind::Error,
             };
         }
         if (st == nullptr) {
@@ -3192,6 +3769,7 @@ private:
             .via_type = false,
             .builtin = std::nullopt,
             .object = TypeKind::Error,
+            .receiver = object,
         };
     }
 
@@ -3760,7 +4338,9 @@ private:
             if (!is_target && ast::isa<ast::ThisExpr>(*strip_parens(expr.object()))) {
                 check_field_read(expr.span(), **field);
             }
-            return record(&expr, chain_result(expr, (*field)->type()));
+            return record(&expr,
+                          chain_result(expr, substitute((*field)->type(),
+                                                        receiver_subst(resolved->receiver))));
         }
         report(
             Diagnostic::error(Code::FunctionAsValue,
@@ -3789,10 +4369,12 @@ private:
     // 割り当てられなければ報告して nullopt。example は `Vec2{x: 1}` のような書き方の例に使う。
     // check_field_access なら、private / protected のフィールドには外から値を指定できない
     // （class の暗黙のコンストラクタは class 自身のものなので、どのフィールドにも指定できる）。
-    std::optional<std::vector<const Field*>> bind_field_args(const Struct& st,
-                                                             std::span<const FieldArg> args,
-                                                             Span whole, std::string_view example,
-                                                             bool check_field_access) {
+    //
+    // subst があればフィールドの型の中の型引数を置き換え、値の決まっていない型引数は値から決める
+    // （型の決まる値を先に調べる）。
+    std::optional<std::vector<const Field*>>
+    bind_field_args(const Struct& st, std::span<const FieldArg> args, Span whole,
+                    std::string_view example, bool check_field_access, Subst* subst = nullptr) {
         const bool any_named =
             std::ranges::any_of(args, [](const FieldArg& a) { return a.name != nullptr; });
         const bool any_positional =
@@ -3810,6 +4392,8 @@ private:
         std::vector<const Field*> targets;
         bool ok = true;
         std::size_t index = 0;
+        // 値とフィールドの組（型を調べるのは割り当てた後）
+        std::vector<std::pair<const FieldArg*, const Field*>> pairs;
         for (const FieldArg& arg : args) {
             const Field* field = nullptr;
             if (arg.name == nullptr) {
@@ -3847,13 +4431,44 @@ private:
             }
             if (field == nullptr) {
                 ok = false;
-                check_expr(arg.value, std::nullopt);
-            } else {
-                const Type type = check_expr(arg.value, field->type());
-                require_type(arg.value, type, field->type(), field->decl().type->span());
             }
+            pairs.emplace_back(&arg, field);
             targets.push_back(field);
             ++index;
+        }
+        const auto check_value = [&](const FieldArg& arg, const Field* field) {
+            if (field == nullptr) {
+                check_expr(arg.value, std::nullopt);
+                return;
+            }
+            if (subst == nullptr) {
+                const Type type = check_expr(arg.value, field->type());
+                require_type(arg.value, type, field->type(), field->decl().type->span());
+                return;
+            }
+            Type expected = substitute(field->type(), *subst);
+            const bool open = has_unbound(expected, *subst);
+            const Type type = check_expr(arg.value, open ? std::nullopt : std::optional{expected});
+            if (open) {
+                unify(field->type(), type, *subst);
+                expected = substitute(field->type(), *subst);
+                if (has_unbound(expected, *subst)) {
+                    return; // 型引数を決められないことは呼び出し側が報告する
+                }
+            }
+            require_type(arg.value, type, expected, field->decl().type->span());
+        };
+        for (const auto& [arg, field] : pairs) {
+            if (subst == nullptr || !is_flexible_arg(arg->value)) {
+                check_value(*arg, field);
+            }
+        }
+        if (subst != nullptr) {
+            for (const auto& [arg, field] : pairs) {
+                if (is_flexible_arg(arg->value)) {
+                    check_value(*arg, field);
+                }
+            }
         }
 
         std::vector<std::string_view> missing;
@@ -3881,7 +4496,63 @@ private:
     }
 
     // struct のリテラル `Vec2{...}`。
-    Type check_struct_literal(const ast::StructLiteralExpr& expr) {
+    // ジェネリックな struct / class st の値を作るときの型引数の置き換えを用意する。型引数を
+    // 書いていれば（explicit_args）その値、置かれた場所の型 hint が st の型ならその型引数に
+    // する。どちらでもなければ、値の決まっていない型引数にする（渡した値から決める）。
+    // 書いた型引数が正しくなければ（報告して）nullopt。
+    std::optional<Subst> instance_subst(const Struct& st,
+                                        std::span<const ast::TypeExpr* const> explicit_args,
+                                        std::optional<Type> hint, Span at) {
+        Subst s;
+        if (!st.is_generic()) {
+            return s;
+        }
+        if (!explicit_args.empty()) {
+            std::vector<Type> args;
+            for (const ast::TypeExpr* arg : explicit_args) {
+                args.push_back(resolve_type(arg));
+            }
+            const Type type = instance_of(st, args, at, explicit_args);
+            if (type.is_error()) {
+                return std::nullopt;
+            }
+            return receiver_subst(type);
+        }
+        if (hint && hint->is_optional()) {
+            hint = hint->element();
+        }
+        if (hint && hint->as_struct() == &st && !hint->args().empty()) {
+            return receiver_subst(*hint);
+        }
+        for (const Type param : st.type_params()) {
+            s.add(param, std::nullopt);
+        }
+        return s;
+    }
+
+    // instance_subst() で用意した置き換えから、作った値の型を求める。型引数の値が決まって
+    // いなければ報告して TypeKind::Error。
+    Type finish_instance(const Struct& st, const Subst& s, Span at) {
+        if (!st.is_generic()) {
+            return st.type();
+        }
+        std::vector<Type> args;
+        for (const Type param : st.type_params()) {
+            const std::optional<Type>* v = s.find(param);
+            if (v == nullptr || !*v) {
+                report(Diagnostic::error(Code::CannotInferType,
+                                         std::format("`{}` の型引数 `{}` を決められない", st.name(),
+                                                     param.name()))
+                           .primary(at)
+                           .help(std::format("`{}<型>` のように型引数を書く", st.name())));
+                return TypeKind::Error;
+            }
+            args.push_back(**v);
+        }
+        return instance_of(st, args, at);
+    }
+
+    Type check_struct_literal(const ast::StructLiteralExpr& expr, std::optional<Type> hint) {
         std::vector<FieldArg> args;
         for (const ast::FieldInit& init : expr.inits()) {
             args.push_back({
@@ -3912,23 +4583,45 @@ private:
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
-        std::optional<std::vector<const Field*>> targets = bind_field_args(
-            st, args, expr.span(), std::format("{}{{x: 1, y: 2}}", st.name()), true);
+        if (!expr.type_args().empty() && !st.is_generic()) {
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     std::format("`{}` は型引数を取らない", st.name()))
+                       .primary(expr.type_name().span));
+            check_field_args_without_types(args);
+            return record(&expr, TypeKind::Error);
+        }
+        std::optional<Subst> subst = instance_subst(st, expr.type_args(), hint, expr.span());
+        if (!subst) {
+            check_field_args_without_types(args);
+            return record(&expr, TypeKind::Error);
+        }
+        std::optional<std::vector<const Field*>> targets =
+            bind_field_args(st, args, expr.span(), std::format("{}{{x: 1, y: 2}}", st.name()), true,
+                            subst->empty() ? nullptr : &*subst);
         if (!targets) {
             return record(&expr, TypeKind::Error);
         }
+        const Type type = finish_instance(st, *subst, expr.span());
         result_.literal_fields_.insert_or_assign(&expr, std::move(*targets));
-        return record(&expr, st.type());
+        return record(&expr, type);
     }
 
     // class のオブジェクトを作る呼び出し `Node(1)`。
-    Type check_construction(const ast::CallExpr& expr, const Struct& cls) {
-        std::optional<Analysis::Construction> c = bind_construction(expr, cls);
+    Type check_construction(const ast::CallExpr& expr, const Struct& cls,
+                            const ast::NameExpr& callee, std::optional<Type> hint) {
+        std::optional<Subst> subst = instance_subst(cls, callee.type_args(), hint, callee.span());
+        if (!subst) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        std::optional<Analysis::Construction> c =
+            bind_construction(expr, cls, subst->empty() ? nullptr : &*subst);
         if (!c) {
             return record(&expr, TypeKind::Error);
         }
+        const Type type = finish_instance(cls, *subst, callee.span());
         result_.constructions_.insert_or_assign(&expr, std::move(*c));
-        return record(&expr, cls.type());
+        return record(&expr, type);
     }
 
     // 派生 class のコンストラクタの最初の文 `super(...)`。
@@ -3954,8 +4647,8 @@ private:
     }
 
     // cls を作る呼び出しの引数を調べる。調べられなければ（報告して）nullopt。
-    std::optional<Analysis::Construction> bind_construction(const ast::CallExpr& expr,
-                                                            const Struct& cls) {
+    std::optional<Analysis::Construction>
+    bind_construction(const ast::CallExpr& expr, const Struct& cls, Subst* subst = nullptr) {
         if (cls.constructors_.empty()) {
             if (cls.base_ != nullptr && !is_default_constructible(*cls.base_)) {
                 report(Diagnostic::error(
@@ -3984,8 +4677,8 @@ private:
                     return std::nullopt;
                 }
             }
-            std::optional<std::vector<const Field*>> targets =
-                bind_field_args(cls, args, expr.span(), std::format("{}(x: 1)", cls.name()), false);
+            std::optional<std::vector<const Field*>> targets = bind_field_args(
+                cls, args, expr.span(), std::format("{}(x: 1)", cls.name()), false, subst);
             if (!targets) {
                 return std::nullopt;
             }
@@ -3995,7 +4688,7 @@ private:
                 .fields = std::move(*targets),
             };
         }
-        const Function* ctor = resolve_call(expr, *cls.constructors_.front());
+        const Function* ctor = resolve_call(expr, *cls.constructors_.front(), subst);
         if (ctor == nullptr) {
             return std::nullopt;
         }
@@ -4900,7 +5593,30 @@ private:
     }
 
     // 引数 1 つを、param に渡す値として調べる。
-    void check_arg(const ast::Expr* arg, const Variable& param, const ast::Param& decl) {
+    // subst があれば、引数の型の中の型引数を置き換える。値の決まっていない型引数は、渡した値の
+    // 型から決める（決められなければ報告する）。
+    void check_arg(const ast::Expr* arg, const Variable& param, const ast::Param& decl,
+                   Subst* subst = nullptr) {
+        Type expected = subst != nullptr ? substitute(param.type(), *subst) : param.type();
+        const bool open = subst != nullptr && has_unbound(expected, *subst);
+        // 渡した値の型 actual から型引数を決めて、引数の型を求め直す
+        const auto infer = [&](Type actual) {
+            if (!open) {
+                return true;
+            }
+            unify(param.type(), actual, *subst);
+            expected = substitute(param.type(), *subst);
+            if (has_unbound(expected, *subst)) {
+                if (!actual.is_error()) {
+                    report(Diagnostic::error(Code::CannotInferType,
+                                             std::format("引数 `{}` の型 {} の型引数を決められない",
+                                                         param.name().name, quoted(param.type())))
+                               .primary(arg->span()));
+                }
+                return false;
+            }
+            return true;
+        };
         const auto* ref = ast::dyn_cast<ast::RefExpr>(arg);
         if (param.is_ref() && ref == nullptr) {
             check_expr(arg, std::nullopt);
@@ -4913,25 +5629,49 @@ private:
             return;
         }
         if (ref != nullptr && !param.is_ref()) {
-            check_expr(arg, param.type()); // `ref` を付けられないことを報告する
+            check_expr(arg, open ? std::nullopt : std::optional{expected}); // `ref` を付けられない
             return;
         }
         if (ref != nullptr) {
             const Type type = check_ref_inner(*ref);
-            if (!type.is_error() && !param.type().is_error() && type != param.type()) {
+            if (!infer(type)) {
+                return;
+            }
+            if (!type.is_error() && !expected.is_error() && type != expected) {
                 report(
                     Diagnostic::error(
                         Code::TypeMismatch,
                         std::format("ref 引数 `{}` の型は {} だが、{} の値を渡している",
-                                    param.name().name, quoted(param.type()), quoted(type)))
+                                    param.name().name, quoted(expected), quoted(type)))
                         .primary(ref->inner()->span(), std::format("この式の型は {}", quoted(type)))
                         .secondary(decl.type->span(), "ここで型を決めている")
                         .note("ref 引数には同じ型の変数しか渡せない"));
             }
             return;
         }
-        const Type type = check_expr(arg, param.type());
-        require_type(arg, type, param.type(), decl.type->span());
+        const Type type = check_expr(arg, open ? std::nullopt : std::optional{expected});
+        if (!infer(type)) {
+            return;
+        }
+        require_type(arg, type, expected, decl.type->span());
+    }
+
+    // 置かれた場所の型で値の型が決まる引数（サフィックスのない数値リテラル、null、
+    // リストのリテラル、`Ok(...)` など）なら true。ジェネリックな関数の呼び出しでは、型引数を
+    // ほかの引数から先に決めるため、後で調べる。
+    static bool is_flexible_arg(const ast::Expr* arg) {
+        arg = strip_parens(arg);
+        if (literal_arg(arg)) {
+            return true;
+        }
+        if (ast::isa<ast::ListLiteralExpr>(*arg) || ast::isa<ast::MapLiteralExpr>(*arg)) {
+            return true;
+        }
+        if (const auto* call = ast::dyn_cast<ast::CallExpr>(arg)) {
+            const auto* name = ast::dyn_cast<ast::NameExpr>(strip_parens(call->callee()));
+            return name != nullptr && (name->name().name == "Ok" || name->name().name == "Err");
+        }
+        return false;
     }
 
     // `Ok(x)` / `Err(e)`。Result の型は置かれた場所から決める（hint）。
@@ -4987,7 +5727,7 @@ private:
             if (const Enum* en = enum_of_type_name(*member)) {
                 return check_enum_construction(expr, *member, *en);
             }
-            return check_method_call(expr, *member);
+            return check_method_call(expr, *member, hint);
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
@@ -5001,6 +5741,22 @@ private:
         }
 
         const Entry* entry = lookup(callee->name().name);
+        if (!callee->type_args().empty()) {
+            const auto* const* fn =
+                entry != nullptr ? std::get_if<const Function*>(&entry->symbol) : nullptr;
+            const auto* const* st =
+                entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
+            const bool generic =
+                (fn != nullptr && (*fn)->is_generic()) || (st != nullptr && (*st)->is_generic());
+            if (!generic) {
+                report(
+                    Diagnostic::error(Code::InvalidGeneric,
+                                      std::format("`{}` は型引数を取らない", callee->name().name))
+                        .primary(callee->span()));
+                check_args_without_types(expr);
+                return record(&expr, TypeKind::Error);
+            }
+        }
         if (entry == nullptr) {
             if (const std::optional<Type> target = builtin_type(callee->name().name)) {
                 return check_conversion(expr, *target);
@@ -5049,7 +5805,7 @@ private:
                 return record(&expr, TypeKind::Error);
             }
             if ((*st)->is_class()) {
-                return check_construction(expr, **st);
+                return check_construction(expr, **st, *callee, hint);
             }
             report(Diagnostic::error(Code::NotCallable,
                                      std::format("struct `{}` は呼び出せない", (*st)->name()))
@@ -5061,7 +5817,14 @@ private:
         if (std::holds_alternative<BuiltinFunction>(entry->symbol)) {
             return check_println(expr);
         }
-        const Function* fn = resolve_call(expr, *std::get<const Function*>(entry->symbol));
+        const Function& primary = *std::get<const Function*>(entry->symbol);
+        Subst subst;
+        if (primary.is_generic() &&
+            !add_fn_type_params(subst, primary, callee->type_args(), callee->span())) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const Function* fn = resolve_call(expr, primary, subst.empty() ? nullptr : &subst, hint);
         if (fn == nullptr) {
             return record(&expr, TypeKind::Error);
         }
@@ -5070,7 +5833,10 @@ private:
         if (fn->is_method() && !fn->is_static() && !check_implicit_this_call(callee->name(), *fn)) {
             return record(&expr, TypeKind::Error);
         }
-        return record(&expr, fn->return_type());
+        if (fn->is_generic() && !finish_type_args(expr, *fn, subst)) {
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, substitute(fn->return_type(), subst));
     }
 
     // メソッドの中で名前だけで呼んだメソッド（`this.f()` の意味）を呼べるか。
@@ -5096,7 +5862,8 @@ private:
     }
 
     // `値.メソッド(...)` / `型.static メソッド(...)`。
-    Type check_method_call(const ast::CallExpr& expr, const ast::MemberExpr& callee) {
+    Type check_method_call(const ast::CallExpr& expr, const ast::MemberExpr& callee,
+                           std::optional<Type> hint = std::nullopt) {
         const std::optional<ResolvedMember> resolved = resolve_member(callee);
         if (!resolved) {
             check_args_without_types(expr);
@@ -5123,8 +5890,16 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
-        const Function* chosen = resolve_call(expr, **method);
+        Subst subst = receiver_subst(resolved->receiver);
+        if ((*method)->is_generic()) {
+            add_fn_type_params(subst, **method, {}, callee.member().span);
+        }
+        const Function* chosen =
+            resolve_call(expr, **method, subst.empty() ? nullptr : &subst, hint);
         if (chosen == nullptr) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (chosen->is_generic() && !finish_type_args(expr, *chosen, subst)) {
             return record(&expr, TypeKind::Error);
         }
         result_.members_.insert_or_assign(&callee, chosen);
@@ -5136,7 +5911,7 @@ private:
                 report_read_only(*ro, callee.object()->span(), &callee.member());
             }
         }
-        return record(&expr, chain_result(callee, chosen->return_type()));
+        return record(&expr, chain_result(callee, substitute(chosen->return_type(), subst)));
     }
 
     // 組み込みのメソッドの呼び出し `xs.push(1)`。
@@ -5316,8 +6091,14 @@ private:
 
     // 割り当てた引数を、引数の型を期待される型として調べる（書かれた順に）。
     // binding がなければ（割り当てに失敗した）期待される型なしで調べる。
+    //
+    // subst があれば引数の型の中の型引数を置き換え、値の決まっていない型引数は引数から決める。
+    // そのときは、型の決まる引数を先に調べ、次に置かれた場所の型 hint を戻り値の型と突き合わせ、
+    // 最後に置かれた場所で型の決まる引数（is_flexible_arg）を調べる。
     void check_bound_args(const ast::CallExpr& expr, const Function& fn,
-                          const std::optional<Binding>& binding) {
+                          const std::optional<Binding>& binding, Subst* subst = nullptr,
+                          std::optional<Type> hint = std::nullopt,
+                          Type return_type = TypeKind::Error) {
         const auto args = expr.args();
         std::vector<std::optional<std::size_t>> param_of(args.size());
         if (binding) {
@@ -5327,12 +6108,34 @@ private:
                 }
             }
         }
-        for (std::size_t i = 0; i < args.size(); ++i) {
+        const bool infers = subst != nullptr &&
+                            std::ranges::any_of(subst->values, [](const auto& v) { return !v; });
+        const auto check_one = [&](std::size_t i) {
             const ast::Expr* arg = expr.arg(i);
             if (const auto j = param_of.at(i)) {
-                check_arg(arg, *fn.params().at(*j), fn.decl().params().subspan(*j, 1).front());
+                check_arg(arg, *fn.params().at(*j), fn.decl().params().subspan(*j, 1).front(),
+                          subst);
             } else {
                 check_arg_without_type(arg);
+            }
+        };
+        if (!infers) {
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                check_one(i);
+            }
+        } else {
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                if (!is_flexible_arg(expr.arg(i))) {
+                    check_one(i);
+                }
+            }
+            if (hint && has_unbound(return_type, *subst)) {
+                unify(return_type, *hint, *subst);
+            }
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                if (is_flexible_arg(expr.arg(i))) {
+                    check_one(i);
+                }
             }
         }
         if (binding) {
@@ -5417,16 +6220,25 @@ private:
     // 呼び出す関数を primary と同じ名前のオーバーロードから選び、引数を調べる。
     // 選べなければ（報告して）nullptr。オーバーロードしていなければ、引数が合わなくても
     // primary を返す（戻り値の型で検査を続けるため）。
-    const Function* resolve_call(const ast::CallExpr& expr, const Function& primary) {
+    //
+    // subst は引数の型の中の型引数の置き換え（ジェネリックな型のメソッド、ジェネリックな関数）。
+    // 値の決まっていない型引数は引数から決める（ジェネリックな関数はオーバーロードできないので、
+    // そのときの候補は primary だけ）。hint は置かれた場所の型（型引数を決めるのに使う）。
+    const Function* resolve_call(const ast::CallExpr& expr, const Function& primary,
+                                 Subst* subst = nullptr, std::optional<Type> hint = std::nullopt) {
         if (!check_named_arg_order(expr)) {
             check_args_without_types(expr);
             return nullptr;
         }
         const std::vector<const Function*> candidates = overloads_of(primary);
         if (candidates.size() == 1) {
-            check_bound_args(expr, primary, bind_args(expr, primary, true));
+            check_bound_args(expr, primary, bind_args(expr, primary, true), subst, hint,
+                             primary.return_type());
             return &primary;
         }
+        const auto param_type = [&](const Variable& param) {
+            return subst != nullptr ? substitute(param.type(), *subst) : param.type();
+        };
 
         std::vector<std::pair<const Function*, Binding>> viable;
         for (const Function* candidate : candidates) {
@@ -5449,7 +6261,7 @@ private:
             return nullptr;
         }
         if (viable.size() == 1) {
-            check_bound_args(expr, *viable.front().first, viable.front().second);
+            check_bound_args(expr, *viable.front().first, viable.front().second, subst);
             return viable.front().first;
         }
 
@@ -5493,7 +6305,7 @@ private:
                     continue;
                 }
                 const Variable& param_var = *candidate->params().at(j);
-                const Type param = param_var.type();
+                const Type param = param_type(param_var);
                 if (param_var.is_ref() != ast::isa<ast::RefExpr>(*expr.arg(*slot))) {
                     ok = false;
                 } else if (const auto& lit = literals.at(*slot)) {
@@ -5570,7 +6382,7 @@ private:
             if (!slot) {
                 continue;
             }
-            const Type param = chosen->params().at(j)->type();
+            const Type param = param_type(*chosen->params().at(j));
             if (literals.at(*slot)) {
                 require_type(expr.arg(*slot), check_expr(expr.arg(*slot), param), param,
                              std::nullopt);

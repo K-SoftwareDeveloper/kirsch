@@ -223,16 +223,18 @@ bool builtin_mutates(Builtin builtin) {
 }
 
 CallExpr::CallExpr(source::Span span, const Function& callee, std::span<Expr*> args,
-                   std::span<std::uint32_t> order)
-    : Expr(kKind, callee.return_type(), span), callee_(&callee), args_(args), order_(order) {}
-
-MethodCallExpr::MethodCallExpr(source::Span span, Expr* object, const Function& method,
-                               std::span<Expr*> args, std::span<std::uint32_t> order)
-    : Expr(kKind, method.return_type(), span), object_(object), method_(&method), args_(args),
+                   std::span<std::uint32_t> order, std::optional<Type> type)
+    : Expr(kKind, type.value_or(callee.return_type()), span), callee_(&callee), args_(args),
       order_(order) {}
 
-FieldExpr::FieldExpr(source::Span span, Expr* object, const Field& field)
-    : Expr(kKind, field.type(), span), object_(object), field_(&field) {}
+MethodCallExpr::MethodCallExpr(source::Span span, Expr* object, const Function& method,
+                               std::span<Expr*> args, std::span<std::uint32_t> order,
+                               std::optional<Type> type)
+    : Expr(kKind, type.value_or(method.return_type()), span), object_(object), method_(&method),
+      args_(args), order_(order) {}
+
+FieldExpr::FieldExpr(source::Span span, Expr* object, const Field& field, std::optional<Type> type)
+    : Expr(kKind, type.value_or(field.type()), span), object_(object), field_(&field) {}
 
 StaticFieldExpr::StaticFieldExpr(source::Span span, const Field& field)
     : Expr(kKind, field.type(), span), field_(&field) {}

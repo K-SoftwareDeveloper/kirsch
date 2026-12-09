@@ -282,6 +282,7 @@ public:
                 open("call", e);
                 out_ += ' ';
                 function_ref(c.callee());
+                type_args(c.type_args());
                 for (const Expr* arg : c.args()) {
                     operand(*arg);
                 }
@@ -329,6 +330,7 @@ public:
                     out_ += '.';
                 }
                 function_ref(c.method());
+                type_args(c.type_args());
                 if (c.object() != nullptr) {
                     operand(*c.object());
                 }
@@ -502,6 +504,21 @@ private:
     }
 
     // 呼ぶ関数の名前。オーバーロードした関数は `f#1` のように通し番号を付ける。
+    // 型引数 `<i32, string>`（なければ何も書かない）。
+    void type_args(std::span<const Type> args) {
+        if (args.empty()) {
+            return;
+        }
+        out_ += '<';
+        bool first = true;
+        for (const Type arg : args) {
+            out_ += first ? "" : ", ";
+            out_ += arg.name();
+            first = false;
+        }
+        out_ += '>';
+    }
+
     void function_ref(const Function& fn) {
         out_ += fn.name();
         if (fn.overload_index() > 0) {

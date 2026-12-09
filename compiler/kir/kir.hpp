@@ -418,8 +418,10 @@ public:
 
     // args と order は Module の Arena に置いたものであること。args は引数の順に並べる。
     // order は引数を評価する順（args の位置）で、空なら左から順に評価する。
+    // type は呼び出しの型（ジェネリックな関数なら、戻り値の型の型引数を置き換えたもの）。
+    // 省略すると callee の戻り値の型。
     CallExpr(source::Span span, const Function& callee, std::span<Expr*> args,
-             std::span<std::uint32_t> order = {});
+             std::span<std::uint32_t> order = {}, std::optional<Type> type = std::nullopt);
 
     [[nodiscard]] const Function& callee() const { return *callee_; }
 
@@ -429,6 +431,12 @@ public:
     // 違う順に書いたときに使う。
     [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
 
+    // ジェネリックな関数なら、型引数の値（Function::type_params() の順）。
+    [[nodiscard]] std::span<const Type> type_args() const { return type_args_; }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_type_args(std::span<const Type> type_args) { type_args_ = type_args; }
+
 private:
     // flatten() が子の式を置き換える。
     friend class Flattener;
@@ -436,6 +444,7 @@ private:
     const Function* callee_;
     std::span<Expr*> args_;
     std::span<std::uint32_t> order_;
+    std::span<const Type> type_args_;
 };
 
 // メソッドの呼び出し `obj.f(args)`。static メソッドなら object は nullptr（`Vec2.zero()`）。
@@ -445,8 +454,9 @@ public:
     static constexpr ExprKind kKind = ExprKind::MethodCall;
 
     // args と order は Module の Arena に置いたものであること（CallExpr と同じ）。
+    // type は CallExpr と同じ（ジェネリックな型のメソッドなら、型引数を置き換えた戻り値の型）。
     MethodCallExpr(source::Span span, Expr* object, const Function& method, std::span<Expr*> args,
-                   std::span<std::uint32_t> order = {});
+                   std::span<std::uint32_t> order = {}, std::optional<Type> type = std::nullopt);
 
     [[nodiscard]] Expr* object() const { return object_; }
 
@@ -457,6 +467,12 @@ public:
     // 引数を評価する順（CallExpr::order() と同じ）。呼ぶ値は引数より先に評価する。
     [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
 
+    // メソッド自身がジェネリックなら、その型引数の値（Function::type_params() の順）。
+    [[nodiscard]] std::span<const Type> type_args() const { return type_args_; }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_type_args(std::span<const Type> type_args) { type_args_ = type_args; }
+
 private:
     // flatten() が子の式を置き換える。
     friend class Flattener;
@@ -465,6 +481,7 @@ private:
     const Function* method_;
     std::span<Expr*> args_;
     std::span<std::uint32_t> order_;
+    std::span<const Type> type_args_;
 };
 
 // 組み込み関数。
@@ -600,7 +617,10 @@ class FieldExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Field;
 
-    FieldExpr(source::Span span, Expr* object, const Field& field);
+    // type はフィールドの値の型（ジェネリックな型のフィールドなら、型引数を置き換えたもの）。
+    // 省略するとフィールドの型。
+    FieldExpr(source::Span span, Expr* object, const Field& field,
+              std::optional<Type> type = std::nullopt);
 
     [[nodiscard]] Expr* object() const { return object_; }
 
@@ -1171,8 +1191,16 @@ public:
     // AST → KIR の変換で使う。
     void set_body(BlockStmt* body) { body_ = body; }
 
+    // 関数自身の型引数（TypeKind::Param）。ジェネリックでなければ空。ジェネリックな struct の
+    // 型引数は Struct::type_params()。
+    [[nodiscard]] std::span<const Type> type_params() const { return type_params_; }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_type_params(std::span<const Type> type_params) { type_params_ = type_params; }
+
 private:
     std::string_view name_;
+    std::span<const Type> type_params_;
     Type return_type_;
     source::Span span_;
     std::uint32_t overload_index_;
@@ -1245,6 +1273,20 @@ public:
 
     [[nodiscard]] Type type() const { return type_; }
 
+    // 型引数（TypeKind::Param）。ジェネリックでなければ空。type() は自分自身の型
+    // （`Stack<T>`）で、type().args() と同じもの。
+    [[nodiscard]] std::span<const Type> type_params() const { return type_.args(); }
+
+    [[nodiscard]] bool is_generic() const { return !type_params().empty(); }
+
+    // type_params() と同じ長さで、その型引数の値をフィールドに値として持つなら 0 でない
+    // （sema::Struct::value_params()）。`Pair<Vec2, int>` は Vec2 を値として含むので、Vec2 を
+    // 先に定義しなければならない。
+    [[nodiscard]] std::span<const std::uint8_t> value_params() const { return value_params_; }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_value_params(std::span<const std::uint8_t> flags) { value_params_ = flags; }
+
     // class なら true（interface は false）。
     [[nodiscard]] bool is_class() const { return type_.is_class() && !is_interface_; }
 
@@ -1292,6 +1334,7 @@ private:
     std::span<Field*> static_fields_;
     std::span<Function*> methods_;
     const Struct* base_ = nullptr;
+    std::span<const std::uint8_t> value_params_;
 };
 
 // enum のケースが持つ値 1 つ。

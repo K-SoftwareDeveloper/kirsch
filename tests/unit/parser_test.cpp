@@ -874,3 +874,35 @@ TEST_CASE("後置の ?", "[parser][try]") {
     CHECK(stmt("r?;") == "(expr (? r))");
     CHECK(stmt("int n = (r?).len;") == "(var int n (. (paren (? r)) len))");
 }
+
+TEST_CASE("ジェネリクスの宣言", "[parser][generics]") {
+    auto p = parse_ok("T max<T: Comparable>(T a, T b) => a; "
+                      "class Stack<T> { List<T> items; U map<U, V: A + B>(U x) => x; } "
+                      "struct Pair<A, B> { A first; }");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn T max<T: Comparable> ((T a) (T b))\n"
+                       "    (block\n"
+                       "      (return a)))\n"
+                       "  (class Stack<T>\n"
+                       "    (field List<T> items)\n"
+                       "    (fn U map<U, V: A + B> ((U x))\n"
+                       "      (block\n"
+                       "        (return x))))\n"
+                       "  (struct Pair<A, B>\n"
+                       "    (field A first)))");
+    // `>` がない、型引数の名前がない
+    CHECK(!parse("T f<T(T x) => x;")->codes().empty());
+    CHECK(!parse("struct S<> {}")->codes().empty());
+}
+
+TEST_CASE("型引数を書いた呼び出し・struct のリテラル", "[parser][generics]") {
+    CHECK(expr("max<int>(1, 2)") == "(call max<int> 1 2)");
+    CHECK(expr("Stack<List<int>>()") == "(call Stack<List<int>>)");
+    CHECK(stmt("auto p = Pair<int, string>{1, \"a\"};") ==
+          "(var auto p (new Pair<int, string> 1 \"a\"))");
+    // `(` か `{` が続かなければ比較の式
+    CHECK(expr("x = a < b > c") == "(= x (> (< a b) c))");
+    CHECK(expr("f(a < b, c)") == "(call f (< a b) c)");
+    // 変数の宣言
+    CHECK(stmt("Pair<int, Stack<T>> p;") == "(var Pair<int, Stack<T>> p)");
+}

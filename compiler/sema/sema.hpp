@@ -102,6 +102,16 @@
 //   - ケースの値は自分の enum を（ほかの型を通してでも）含んでよい。その値は箱に入れて持つ。
 //     struct は enum を通さずに自分自身を値として含めない（`T?` を通してもいけない）。
 //
+// ## 規則（M5: ジェネリクスとラムダ）
+//
+//   - 型引数は TypeKind::Param の型として、宣言（関数・struct・class）の中で一度だけ検査する。
+//     ジェネリックな struct / class に型引数を与えた型（`Stack<int>`）は、Struct と型引数の組で
+//     1 つの TypeNode にする（Analysis::instance_type）。メンバの型は、使う値の型の型引数で
+//     置き換えて求める（Analysis::member_type）。
+//   - ジェネリックな関数の呼び出しの型引数は、引数の型から決める（Analyzer::unify）。型の決まる
+//     引数 → 置かれた場所の型（戻り値の型と突き合わせる）→ 置かれた場所で型の決まる引数の順に
+//     調べる。決めた値は Analysis::type_args_of で引ける。
+//
 // `string` などのまだ使えない型は E0316 にする。
 
 #include "ast/ast.hpp"
@@ -233,11 +243,18 @@ public:
     // オーバーロードしていなければ 0。
     [[nodiscard]] std::uint32_t overload_index() const { return overload_index_; }
 
+    // 関数自身の型引数（`T max<T>(...)` の T。TypeKind::Param）。ジェネリックな struct の
+    // メソッドでは、struct の型引数は含まない（Struct::type_params()）。
+    [[nodiscard]] const std::vector<Type>& type_params() const { return type_params_; }
+
+    [[nodiscard]] bool is_generic() const { return !type_params_.empty(); }
+
 private:
     friend class Analyzer;
 
     const ast::FunctionDecl* decl_;
     const Struct* owner_;
+    std::vector<Type> type_params_;
     Type return_type_ = TypeKind::Error;
     std::vector<const Variable*> params_;
     std::vector<const Variable*> variables_;
@@ -312,10 +329,23 @@ public:
     [[nodiscard]] bool is_interface() const { return decl_->is_interface(); }
 
     // struct なら TypeKind::Struct、class と interface なら TypeKind::Class の型（interface の値も
-    // 参照で、オブジェクトを共有する）。
-    [[nodiscard]] Type type() const {
-        return Type{is_class() || is_interface() ? TypeKind::Class : TypeKind::Struct, &node_};
+    // 参照で、オブジェクトを共有する）。ジェネリックなら、宣言の中で使う自分自身の型
+    // （`Stack<T>`。型引数は type_params()）。
+    [[nodiscard]] Type type() const { return Type{kind(), &node_}; }
+
+    [[nodiscard]] TypeKind kind() const {
+        return is_class() || is_interface() ? TypeKind::Class : TypeKind::Struct;
     }
+
+    // 型引数（`class Stack<T>` の T。TypeKind::Param）。ジェネリックでなければ空。
+    [[nodiscard]] const std::vector<Type>& type_params() const { return node_.args; }
+
+    [[nodiscard]] bool is_generic() const { return !node_.args.empty(); }
+
+    // type_params() と同じ長さで、その型引数の値をフィールドに値として（ヒープを通さずに）
+    // 持つなら true（`struct Pair<A, B> { A first; List<B> rest; }` なら A だけ true）。
+    // `Pair<Vec2, int>` は Vec2 を値として含む。
+    [[nodiscard]] const std::vector<bool>& value_params() const { return value_params_; }
 
     // 実装すると書いた interface（`class Sprite : Drawable` の Drawable。書かれた順）。
     [[nodiscard]] const std::vector<const Struct*>& interfaces() const { return interfaces_; }
@@ -386,6 +416,7 @@ private:
     const Function* destructor_ = nullptr;
     const Struct* base_ = nullptr;
     std::vector<const Struct*> interfaces_;
+    std::vector<bool> value_params_;
 };
 
 class Enum;
@@ -644,6 +675,26 @@ public:
     // 成功の値の型が ok（void でもよい）、エラーの値の型が err の `Result<T, E>` の型。
     [[nodiscard]] Type result_type(Type ok, Type err) const;
 
+    // ジェネリックな struct / class st に型引数 args を与えた型（`Stack<int>`）。args が
+    // st の型引数そのものなら st.type()。
+    [[nodiscard]] Type instance_type(const Struct& st, std::span<const Type> args) const;
+
+    // type の中の型引数 params[i] を args[i] に置き換えた型。
+    [[nodiscard]] Type substitute(Type type, std::span<const Type> params,
+                                  std::span<const Type> args) const;
+
+    // ジェネリックな struct / class のメンバ（フィールドの型、メソッドの戻り値の型など）の型
+    // member を、値 receiver（`Stack<int>` の値）から見た型にする（T → int）。
+    [[nodiscard]] Type member_type(Type member, Type receiver) const {
+        const Struct* st = receiver.as_struct();
+        return st == nullptr ? member
+                             : substitute(member, receiver_params(receiver), receiver.args());
+    }
+
+    // ジェネリックな関数・メソッドの呼び出しなら、関数自身の型引数の値（Function::type_params()
+    // の順）。struct の型引数の値は、呼んだ値の型（Type::args()）からわかる。
+    [[nodiscard]] std::span<const Type> type_args_of(const ast::CallExpr& expr) const;
+
     // `Ok(x)` / `Err(e)` なら、そのケース（0 が Ok、1 が Err）。
     [[nodiscard]] std::optional<std::uint32_t> result_case_of(const ast::CallExpr& expr) const;
 
@@ -698,7 +749,15 @@ public:
 private:
     friend class Analyzer;
 
+    // receiver の型の struct / class の型引数（ジェネリックでなければ空）。
+    [[nodiscard]] static std::span<const Type> receiver_params(Type receiver);
+
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
+    std::unordered_map<const ast::CallExpr*, std::vector<Type>> call_type_args_;
+    // instance_type() が作った TypeNode（struct と型引数 → TypeNode）。
+    mutable std::map<std::pair<const Struct*, std::vector<std::pair<TypeKind, const TypeNode*>>>,
+                     const TypeNode*>
+        instance_types_;
     std::unordered_map<const ast::CallExpr*, Construction> constructions_;
     std::unordered_map<const ast::CallExpr*, Construction> super_calls_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;

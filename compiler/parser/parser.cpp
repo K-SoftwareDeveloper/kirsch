@@ -388,10 +388,63 @@ private:
         }
     }
 
-    // `型 名前 (` の並び（関数の宣言の始まり）。
+    // offset 番目のトークンから型引数の宣言（`<T>`, `<K, V: Comparable + Hashable>`）が
+    // 書かれているように見えれば、そのトークンの数。
+    [[nodiscard]] std::optional<std::size_t> type_params_length_at(std::size_t offset) const {
+        if (!peek(offset).is(TokenKind::Less)) {
+            return std::nullopt;
+        }
+        std::size_t i = offset + 1;
+        while (true) {
+            if (!peek(i).is(TokenKind::Identifier)) {
+                return std::nullopt;
+            }
+            ++i;
+            if (peek(i).is(TokenKind::Colon)) {
+                do {
+                    ++i;
+                    if (!peek(i).is(TokenKind::Identifier)) {
+                        return std::nullopt;
+                    }
+                    ++i;
+                } while (peek(i).is(TokenKind::Plus));
+            }
+            if (peek(i).is(TokenKind::Greater)) {
+                return i + 1 - offset;
+            }
+            if (!peek(i).is(TokenKind::Comma)) {
+                return std::nullopt;
+            }
+            ++i;
+        }
+    }
+
+    // `型 名前 (` / `型 名前<T> (` の並び（関数の宣言の始まり）。
     [[nodiscard]] bool looks_like_function_start() const {
         const std::optional<std::size_t> n = type_length_at(0);
-        return n && peek(*n).is(TokenKind::Identifier) && peek(*n + 1).is(TokenKind::LParen);
+        if (!n || !peek(*n).is(TokenKind::Identifier)) {
+            return false;
+        }
+        const std::size_t params = type_params_length_at(*n + 1).value_or(0);
+        return peek(*n + 1 + params).is(TokenKind::LParen);
+    }
+
+    // 式の中の `名前<型, ...>` の後ろに `(` か（struct のリテラルを書ける所なら）`{` が続けば、
+    // 型引数の付いた名前（`max<int>(...)`, `Stack<int>()`, `Pair<int, string>{...}`）とみなして、
+    // `名前<...>` のトークンの数を返す。`a < b > (c)` という式もこの形になるが、型引数とみなす。
+    [[nodiscard]] std::optional<std::size_t> generic_name_length() const {
+        if (!peek(1).is(TokenKind::Less)) {
+            return std::nullopt;
+        }
+        const std::optional<std::size_t> n = base_type_length_at(0);
+        if (!n || *n < 3) {
+            return std::nullopt;
+        }
+        const Token& next = peek(*n);
+        if (next.is(TokenKind::LParen) || (allow_struct_literal_ && next.is(TokenKind::LBrace))) {
+            return n;
+        }
+        return std::nullopt;
     }
 
     // `型 名前` の並び（変数の宣言の始まり）。`a < b > c` のような式も宣言とみなす。
@@ -627,13 +680,55 @@ private:
         const std::uint32_t begin = peek().span.begin;
         ast::TypeExpr* return_type = parse_type();
         const ast::Identifier name = identifier(advance());
-        return parse_function_rest(begin, return_type, name, {});
+        const std::span<ast::TypeParam> type_params = parse_type_params();
+        return parse_function_rest(begin, return_type, name, ast::FunctionModifiers(), type_params);
+    }
+
+    // 型引数の宣言 `<T, U: Comparable + Drawable>`。`<` がなければ空。
+    std::span<ast::TypeParam> parse_type_params() {
+        if (!at(TokenKind::Less)) {
+            return {};
+        }
+        const Span open = advance().span;
+        std::vector<ast::TypeParam> params;
+        do {
+            if (!at(TokenKind::Identifier)) {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedToken, expected_message("型引数の名前"))
+                               .primary(peek().span));
+                }
+                break;
+            }
+            const ast::Identifier name = identifier(advance());
+            std::vector<ast::Identifier> constraints;
+            if (eat(TokenKind::Colon)) {
+                do {
+                    if (!at(TokenKind::Identifier)) {
+                        if (can_report()) {
+                            report(Diagnostic::error(Code::ExpectedToken,
+                                                     expected_message("制約の interface の名前"))
+                                       .primary(peek().span));
+                        }
+                        break;
+                    }
+                    constraints.push_back(identifier(advance()));
+                } while (eat(TokenKind::Plus));
+            }
+            params.push_back({.name = name, .constraints = arena_.copy(constraints)});
+        } while (eat(TokenKind::Comma));
+        if (!eat(TokenKind::Greater) && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("`>`"))
+                       .primary(peek().span)
+                       .secondary(open, "この `<` を閉じる"));
+        }
+        return arena_.copy(params);
     }
 
     // 関数の名前の後ろ（`(` から本体の終わりまで）。今のトークンは `(`。
     // 引数の後ろの `const` も読む（メソッドでないのに書いたときのエラーは意味解析で報告する）。
     ast::FunctionDecl* parse_function_rest(std::uint32_t begin, ast::TypeExpr* return_type,
-                                           ast::Identifier name, ast::FunctionModifiers modifiers) {
+                                           ast::Identifier name, ast::FunctionModifiers modifiers,
+                                           std::span<ast::TypeParam> type_params = {}) {
         const Span open = peek().span;
         advance(); // `(`（呼び出し側で確認済み）
 
@@ -669,7 +764,7 @@ private:
             }
         }
         return arena_.make<ast::FunctionDecl>(span_from(begin), return_type, name,
-                                              arena_.copy(params), body, modifiers);
+                                              arena_.copy(params), body, modifiers, type_params);
     }
 
     // 型引数を閉じる `>` を読む。`List<List<int>>` の `>>` は 2 回に分けて読む。
@@ -727,6 +822,7 @@ private:
                                      expected_message(std::format("{} の名前", keyword)))
                        .primary(peek().span));
         }
+        const std::span<ast::TypeParam> type_params = parse_type_params();
 
         std::vector<ast::Identifier> bases;
         if (eat(TokenKind::Colon)) {
@@ -754,7 +850,8 @@ private:
             }
             skip_to_decl_boundary();
             return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
-                                                arena_.copy(methods), kind, arena_.copy(bases));
+                                                arena_.copy(methods), kind, arena_.copy(bases),
+                                                type_params);
         }
 
         in_struct_ = true;
@@ -773,7 +870,8 @@ private:
         expect_closing(TokenKind::RBrace, open);
         eat(TokenKind::Semicolon);
         return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
-                                            arena_.copy(methods), kind, arena_.copy(bases));
+                                            arena_.copy(methods), kind, arena_.copy(bases),
+                                            type_params);
     }
 
     // `enum 名前 { ケース, ... }`。ケースは `名前` か `名前(型 [名前], ...)`。最後の `,` と、
@@ -987,7 +1085,10 @@ private:
             report(Diagnostic::error(Code::UnsupportedSyntax, "`weak` はフィールドにだけ付けられる")
                        .primary(weak.span));
         }
-        if (at(TokenKind::LParen)) {
+        const std::optional<std::size_t> type_params_length = type_params_length_at(0);
+        if (at(TokenKind::LParen) ||
+            (type_params_length && peek(*type_params_length).is(TokenKind::LParen))) {
+            const std::span<ast::TypeParam> type_params = parse_type_params();
             methods.push_back(parse_function_rest(begin, type, name,
                                                   {
                                                       .access = access,
@@ -996,7 +1097,8 @@ private:
                                                       .is_virtual = is_virtual,
                                                       .is_override = is_override,
                                                       .op = std::nullopt,
-                                                  }));
+                                                  },
+                                                  type_params));
             return;
         }
         ast::Expr* default_value = nullptr;
@@ -1569,6 +1671,9 @@ private:
                 if (allow_struct_literal_ && peek(1).is(TokenKind::LBrace)) {
                     return parse_struct_literal();
                 }
+                if (generic_name_length()) {
+                    return parse_generic_name();
+                }
                 advance();
                 return arena_.make<ast::NameExpr>(identifier(t));
             case TokenKind::KwThis:
@@ -1771,8 +1876,25 @@ private:
     }
 
     // `型名 { 値, ... }` / `型名 { 名前: 値, ... }`。今のトークンは型名。最後の `,` は書いてよい。
+    // `名前<型, ...>` に続く `(...)` / `{...}`。generic_name_length() のときに呼ぶ。
+    ast::Expr* parse_generic_name() {
+        const std::uint32_t begin = peek().span.begin;
+        const auto* generic = ast::cast<ast::GenericTypeExpr>(parse_base_type());
+        const std::span<ast::TypeExpr* const> args = generic->args();
+        if (at(TokenKind::LBrace)) {
+            return parse_struct_literal_body(begin, generic->name(), args);
+        }
+        return arena_.make<ast::NameExpr>(generic->name(), args, span_from(begin));
+    }
+
     ast::Expr* parse_struct_literal() {
         const ast::Identifier type_name = identifier(advance());
+        return parse_struct_literal_body(type_name.span.begin, type_name, {});
+    }
+
+    // struct のリテラルの `{ 値, ... }`。今のトークンは `{`。
+    ast::Expr* parse_struct_literal_body(std::uint32_t begin, ast::Identifier type_name,
+                                         std::span<ast::TypeExpr* const> type_args) {
         const Span open = advance().span; // `{`
         const bool saved = std::exchange(allow_struct_literal_, true);
         std::vector<ast::FieldInit> inits;
@@ -1789,8 +1911,8 @@ private:
         }
         allow_struct_literal_ = saved;
         expect_closing(TokenKind::RBrace, open);
-        return arena_.make<ast::StructLiteralExpr>(span_from(type_name.span.begin), type_name,
-                                                   arena_.copy(inits));
+        return arena_.make<ast::StructLiteralExpr>(span_from(begin), type_name, arena_.copy(inits),
+                                                   type_args);
     }
 
     // `callee(args...)`。今のトークンは `(`。
