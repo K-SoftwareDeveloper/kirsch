@@ -91,6 +91,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InaccessibleMember,       // E0337
     InvalidConstructor,       // E0338
     UninitializedField,       // E0339
+    InvalidWeak,              // E0340
 };
 
 struct CodeInfo {

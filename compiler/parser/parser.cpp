@@ -227,7 +227,7 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwUnique:
         case TokenKind::KwUnsafe:
         case TokenKind::KwVirtual:
-        case TokenKind::KwWeak:
+        case TokenKind::KwWeak: // フィールドの先頭だけで読む（parse_member）
             return true;
         default:
             return false;
@@ -819,6 +819,8 @@ private:
             return;
         }
         const bool is_static = eat(TokenKind::KwStatic);
+        const Token& weak = peek();
+        const bool is_weak = eat(TokenKind::KwWeak);
         ast::TypeExpr* type = parse_type();
         if (ast::isa<ast::ErrorTypeExpr>(*type)) {
             skip_to_member_boundary();
@@ -854,6 +856,10 @@ private:
             return;
         }
         const ast::Identifier name = identifier(advance());
+        if (at(TokenKind::LParen) && is_weak && can_report()) {
+            report(Diagnostic::error(Code::UnsupportedSyntax, "`weak` はフィールドにだけ付けられる")
+                       .primary(weak.span));
+        }
         if (at(TokenKind::LParen)) {
             methods.push_back(parse_function_rest(begin, type, name,
                                                   {
@@ -874,6 +880,7 @@ private:
         fields.push_back({
             .access = access,
             .is_static = is_static,
+            .is_weak = is_weak,
             .type = type,
             .name = name,
             .default_value = default_value,

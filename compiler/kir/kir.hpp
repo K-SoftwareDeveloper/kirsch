@@ -467,6 +467,8 @@ enum class Builtin : std::uint8_t {
     OptionalValue,
     // `a ?? b`: a（`T?`）に値があれば中の値、なければ b。b は a に値がないときだけ評価する。
     OptionalCoalesce,
+    // `weak` のフィールドを値として読む（引数は FieldExpr / StaticFieldExpr）。型は `T?`。
+    WeakLock,
 };
 
 // 最初の引数（リスト）を書き換える組み込み関数なら true。
@@ -960,8 +962,13 @@ private:
 // struct のフィールド（static フィールドも含む）。
 class Field {
 public:
-    Field(std::string_view name, Type type, bool is_static, std::uint32_t index, source::Span span)
-        : name_(name), type_(type), is_static_(is_static), index_(index), span_(span) {}
+    Field(std::string_view name, Type type, bool is_static, std::uint32_t index, source::Span span,
+          bool is_weak = false)
+        : name_(name), type_(type), is_static_(is_static), is_weak_(is_weak), index_(index),
+          span_(span) {}
+
+    // `weak T?` なら true。type() は `T?`。値として読むときは Builtin::WeakLock を通す。
+    [[nodiscard]] bool is_weak() const { return is_weak_; }
 
     [[nodiscard]] std::string_view name() const { return name_; }
 
@@ -988,6 +995,7 @@ private:
     std::string_view name_;
     Type type_;
     bool is_static_;
+    bool is_weak_;
     std::uint32_t index_;
     source::Span span_;
     const Struct* owner_ = nullptr;

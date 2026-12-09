@@ -718,6 +718,18 @@ private:
             auto& field = *st.field_storage_.emplace_back(
                 std::make_unique<Field>(decl, type, st, static_cast<std::uint32_t>(list.size())));
             field.access_ = decl.access == ast::Access::Default ? st.default_access() : decl.access;
+            if (decl.is_weak && !type.is_error() &&
+                !(type.is_optional() && type.element().is_class())) {
+                report(
+                    Diagnostic::error(Code::InvalidWeak,
+                                      std::format("`weak` を付けられるのは参照型の `T?` だけだが、"
+                                                  "型が {} になっている",
+                                                  quoted(type)))
+                        .primary(decl.type->span())
+                        .note("weak の参照は、対象が壊れると null になるので必ず `T?`")
+                        .help(type.is_class() ? std::format("`weak {}?` と書く", type.name())
+                                              : std::string{"weak を外す"}));
+            }
             list.push_back(&field);
             add_member(st, decl.name, &field);
             if (decl.is_static && decl.default_value == nullptr) {
@@ -864,7 +876,9 @@ private:
             state[st] = 1;
             path.push_back(st);
             for (const Field* field : st->fields_) {
-                const Struct* inner = field->type().as_struct();
+                // class は参照で持つので、自分自身を含んでもよい
+                const Struct* inner =
+                    field->type().is_struct() ? field->type().as_struct() : nullptr;
                 if (inner == nullptr) {
                     continue;
                 }
@@ -2236,6 +2250,8 @@ private:
         // 代入先が this のフィールド（`x` / `this.x`）なら、そのフィールド（コンストラクタでの
         // 初期化の検査に使う）。
         const Field* this_field = nullptr;
+        // 代入先が `weak` のフィールドなら true。
+        bool is_weak = false;
     };
 
     // 書き換えられない値の大元（const 変数、引数、const メソッドの中の this）。
@@ -2413,6 +2429,7 @@ private:
                 .var = nullptr,
                 .declared = (*field)->decl().type->span(),
                 .this_field = (*field)->is_static() ? nullptr : *field,
+                .is_weak = (*field)->is_weak(),
             };
         }
         const std::string_view what =
@@ -2464,6 +2481,7 @@ private:
             .var = nullptr,
             .declared = (*field)->decl().type->span(),
             .this_field = via_this ? *field : nullptr,
+            .is_weak = (*field)->is_weak(),
         };
     }
 
@@ -3060,6 +3078,12 @@ private:
             return record(&ref, TypeKind::Error);
         }
         const std::optional<Place> place = check_place(ref.inner(), true);
+        if (place && place->is_weak) {
+            report(Diagnostic::error(Code::InvalidWeak, "`weak` のフィールドは ref で渡せない")
+                       .primary(ref.inner()->span())
+                       .help("値を変数に入れて ref で渡し、後でフィールドに書き戻す"));
+            return record(&ref, TypeKind::Error);
+        }
         return record(&ref, place ? place->type : Type{TypeKind::Error});
     }
 

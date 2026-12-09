@@ -46,6 +46,9 @@ public:
                 newline();
                 out_ += f.is_static ? "(static-field " : "(field ";
                 access(f.access);
+                if (f.is_weak) {
+                    out_ += "weak ";
+                }
                 type(*f.type);
                 out_ += ' ';
                 out_ += f.name.name;

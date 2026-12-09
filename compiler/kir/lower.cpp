@@ -159,9 +159,9 @@ private:
             std::vector<Field*> result;
             result.reserve(fields.size());
             for (const sema::Field* field : fields) {
-                auto* kf =
-                    make<Field>(arena().copy(field->name()), checked(field->type(), "フィールド"),
-                                field->is_static(), field->index(), field->decl().span);
+                auto* kf = make<Field>(arena().copy(field->name()),
+                                       checked(field->type(), "フィールド"), field->is_static(),
+                                       field->index(), field->decl().span, field->is_weak());
                 kf->set_owner(*kst);
                 fields_.emplace(field, kf);
                 result.push_back(kf);
@@ -575,7 +575,7 @@ private:
         const std::optional<sema::Symbol> symbol = analysis_.symbol_of(expr);
         if (symbol) {
             if (const auto* const* field = std::get_if<const sema::Field*>(&*symbol)) {
-                return field_access(expr.span(), nullptr, **field);
+                return read_field(field_access(expr.span(), nullptr, **field));
             }
         }
         return make<LocalRefExpr>(expr.span(), local_of(variable_of(expr)));
@@ -592,6 +592,22 @@ private:
             object = this_expr(span);
         }
         return make<FieldExpr>(span, object, kf);
+    }
+
+    // 値として読むフィールド。weak のフィールドは対象を取り出す（壊れていれば null）。
+    Expr* read_field(Expr* access) {
+        const Field* field = nullptr;
+        if (const auto* f = dyn_cast<FieldExpr>(access)) {
+            field = &f->field();
+        } else if (const auto* sf = dyn_cast<StaticFieldExpr>(access)) {
+            field = &sf->field();
+        }
+        if (field == nullptr || !field->is_weak()) {
+            return access;
+        }
+        const std::vector<Expr*> args{access};
+        return make<BuiltinCallExpr>(access->span(), field->type(), Builtin::WeakLock,
+                                     arena().copy(args));
     }
 
     Expr* this_expr(source::Span span) {
@@ -659,11 +675,12 @@ private:
             bug("メソッドを値として使っている");
         }
         if (chain) {
-            return finish_chain(expr.span(), type_of(expr), chain,
-                                field_access(expr.span(), chain_value(expr, *chain), **field));
+            return finish_chain(
+                expr.span(), type_of(expr), chain,
+                read_field(field_access(expr.span(), chain_value(expr, *chain), **field)));
         }
         Expr* object = (*field)->is_static() ? nullptr : lower_expr(*expr.object());
-        return field_access(expr.span(), object, **field);
+        return read_field(field_access(expr.span(), object, **field));
     }
 
     static Builtin kir_builtin(sema::BuiltinMember member) {
@@ -740,6 +757,14 @@ private:
     // （`xs[0].x = 1`、`xss[0].push(1)` の `xs[0]` / `xss[0]`）。
     Expr* lower_lvalue(const ast::Expr& expr) {
         const ast::Expr* inner = strip_parens(&expr);
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(inner)) {
+            // メソッドの中で名前だけで書いたフィールド（weak でも取り出さずに代入する）
+            const std::optional<sema::Symbol> symbol = analysis_.symbol_of(*name);
+            const auto* const* field = symbol ? std::get_if<const sema::Field*>(&*symbol) : nullptr;
+            if (field != nullptr) {
+                return field_access(name->span(), nullptr, **field);
+            }
+        }
         if (const auto* index = ast::dyn_cast<ast::IndexExpr>(inner)) {
             return make<IndexExpr>(index->span(), type_of(*index), lower_lvalue(*index->object()),
                                    lower_expr(*index->index()), true);

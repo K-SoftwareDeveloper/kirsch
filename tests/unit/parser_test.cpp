@@ -772,3 +772,11 @@ TEST_CASE("?. の構文", "[parser][optional]") {
     CHECK(expr("a?.f(1)?.g") == "(?. (call (?. a f) 1) g)");
     CHECK(expr("u?.name ?? \"x\"") == "(?? (?. u name) \"x\")");
 }
+
+TEST_CASE("weak のフィールド", "[parser][weak]") {
+    auto p = parse_ok("class N { public weak N? parent; }");
+    CHECK(p->dump() == "(file\n"
+                       "  (class N\n"
+                       "    (field public weak N? parent)))");
+    CHECK(parse("void f() { weak N? x = null; }")->codes().at(0) == Code::UnsupportedSyntax);
+}

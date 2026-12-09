@@ -155,6 +155,8 @@ std::string_view builtin_name(Builtin builtin) {
             return "optional.value";
         case Builtin::OptionalCoalesce:
             return "??";
+        case Builtin::WeakLock:
+            return "weak.lock";
     }
     std::abort();
 }
