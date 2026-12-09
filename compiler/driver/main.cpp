@@ -277,7 +277,17 @@ int run_build(BuildRequest request) {
                 stderr);
             return kFailure;
         }
-        return build_project(*project, request.release) ? 0 : kFailure;
+        const std::optional<std::filesystem::path> binary =
+            build_project(*project, request.release);
+        if (!binary) {
+            return kFailure;
+        }
+        // プログラムの出力と混ざらないよう、kirsch の報告は標準エラー出力に書く
+        std::error_code ec;
+        const std::filesystem::path cwd = std::filesystem::current_path(ec);
+        std::println(stderr, "{} をビルドした",
+                     (ec ? *binary : binary->lexically_relative(cwd)).string());
+        return 0;
     }
     if (request.output.empty()) {
         request.output = default_output(request.source);
@@ -389,7 +399,8 @@ int main(int argc, char** argv) {
     new_cmd->add_option("name", new_name, "The project (and package) name")->required();
 
     BuildRequest build_request;
-    CLI::App* build_cmd = app.add_subcommand("build", "Build an executable from a .ks file");
+    CLI::App* build_cmd =
+        app.add_subcommand("build", "Build the project in this directory, or a .ks file");
     build_cmd->add_option("file", build_request.source,
                           "The .ks file to build (default: the project in this directory)");
     std::string output;
@@ -403,7 +414,8 @@ int main(int argc, char** argv) {
     std::string run_source;
     bool run_release = false;
     std::vector<std::string> run_args;
-    CLI::App* run_cmd = app.add_subcommand("run", "Build a .ks file and run it");
+    CLI::App* run_cmd =
+        app.add_subcommand("run", "Build and run the project in this directory, or a .ks file");
     run_cmd->add_option("file", run_source,
                         "The .ks file to run (default: the project in this directory)");
     run_cmd->add_flag("--release", run_release,
