@@ -214,7 +214,6 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwExtern:
         case TokenKind::KwFn:
         case TokenKind::KwImport:
-        case TokenKind::KwMatch:
         case TokenKind::KwModule:
         case TokenKind::KwPanic:
         case TokenKind::KwRef:
@@ -1165,6 +1164,16 @@ private:
                 return parse_jump();
             case TokenKind::Semicolon:
                 return parse_empty_stmt();
+            case TokenKind::KwMatch: {
+                // 文として書いた match は、`}` の後ろの `;` を省略できる
+                const std::uint32_t begin = peek().span.begin;
+                ast::Expr* e = parse_expr();
+                const bool omitted = ast::isa<ast::MatchExpr>(*e) && !at(TokenKind::Semicolon);
+                if (!omitted && !expect_semicolon()) {
+                    skip_to_stmt_boundary();
+                }
+                return arena_.make<ast::ExprStmt>(span_from(begin), e);
+            }
             default:
                 break;
         }
@@ -1563,6 +1572,8 @@ private:
             case TokenKind::KwSuper:
                 advance();
                 return arena_.make<ast::SuperExpr>(t.span);
+            case TokenKind::KwMatch:
+                return parse_match();
             case TokenKind::LParen: {
                 advance();
                 const bool saved = std::exchange(allow_struct_literal_, true);
@@ -1588,6 +1599,174 @@ private:
         }
         // 読まずに残す（`)` や `;` なら、呼び出し側がそれを読んで続けられる）
         return arena_.make<ast::ErrorExpr>(after_prev());
+    }
+
+    // `match (値) { パターン => 式, パターン => { ... } ... }`。今のトークンは `match`。
+    // 式の腕の後ろには `,` が要る（最後の腕は省略できる）。ブロックの腕の後ろの `,` は省略できる。
+    ast::Expr* parse_match() {
+        const Token& kw = advance();
+        ast::Expr* subject = nullptr;
+        const Span paren = peek().span;
+        if (eat(TokenKind::LParen)) {
+            const bool saved = std::exchange(allow_struct_literal_, true);
+            subject = parse_expr();
+            allow_struct_literal_ = saved;
+            expect_closing(TokenKind::RParen, paren);
+        } else {
+            report_expected_token(TokenKind::LParen);
+            subject = arena_.make<ast::ErrorExpr>(after_prev());
+        }
+        std::vector<ast::MatchArm> arms;
+        const Span open = peek().span;
+        if (!eat(TokenKind::LBrace)) {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
+                           .primary(peek().span, "ここに match の腕 `{ ... }` が必要"));
+            }
+            return arena_.make<ast::MatchExpr>(span_from(kw.span.begin), subject,
+                                               arena_.copy(arms));
+        }
+        const bool saved = std::exchange(allow_struct_literal_, true);
+        while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
+            const std::size_t start = pos_;
+            const std::uint32_t arm_begin = peek().span.begin;
+            ast::MatchArm arm{
+                .pattern = parse_pattern(),
+                .value = nullptr,
+                .block = nullptr,
+                .span = {},
+            };
+            if (!expect(TokenKind::FatArrow)) {
+                skip_to_arm_boundary();
+                eat(TokenKind::Comma);
+                if (pos_ == start) {
+                    advance(); // 必ず先に進む
+                }
+                continue;
+            }
+            if (at(TokenKind::LBrace)) {
+                arm.block = parse_block();
+                arm.span = span_from(arm_begin);
+                arms.push_back(arm);
+                eat(TokenKind::Comma);
+                continue;
+            }
+            arm.value = parse_expr();
+            arm.span = span_from(arm_begin);
+            arms.push_back(arm);
+            if (!eat(TokenKind::Comma) && !at(TokenKind::RBrace)) {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedToken, expected_message("`,`"))
+                               .primary(after_prev(), "腕の後ろに `,` が必要"));
+                }
+                skip_to_arm_boundary();
+                eat(TokenKind::Comma);
+            }
+        }
+        allow_struct_literal_ = saved;
+        expect_closing(TokenKind::RBrace, open);
+        return arena_.make<ast::MatchExpr>(span_from(kw.span.begin), subject, arena_.copy(arms));
+    }
+
+    // match の腕 1 つ分の区切り（`,` `}`）まで読み飛ばす。区切りは読まない。
+    void skip_to_arm_boundary() {
+        std::size_t depth = 0;
+        while (!at(TokenKind::Eof)) {
+            if (depth == 0 && (at(TokenKind::Comma) || at(TokenKind::RBrace))) {
+                return;
+            }
+            if (at(TokenKind::LParen) || at(TokenKind::LBrace) || at(TokenKind::LBracket)) {
+                ++depth;
+            } else if ((at(TokenKind::RParen) || at(TokenKind::RBrace) ||
+                        at(TokenKind::RBracket)) &&
+                       depth > 0) {
+                --depth;
+            }
+            advance();
+        }
+    }
+
+    // パターン 1 つ。
+    //   `_`                         何にでも当てはまる
+    //   `x`                         値を取り出す（値を持たないケースの名前ならケース）
+    //   `Circle(p, ...)`            ケース（`Shape.Circle(p, ...)` / `Color.Red` とも書ける）
+    //   `1` `-1` `'a'` `"s"` `true` リテラル
+    ast::Pattern* parse_pattern() {
+        const Token& t = peek();
+        switch (t.kind) {
+            case TokenKind::Identifier: {
+                const ast::Identifier first = identifier(advance());
+                if (first.name == "_" && !at(TokenKind::LParen) && !at(TokenKind::Dot)) {
+                    return arena_.make<ast::WildcardPattern>(first.span);
+                }
+                std::optional<ast::Identifier> enum_name;
+                ast::Identifier name = first;
+                if (eat(TokenKind::Dot)) {
+                    if (!at(TokenKind::Identifier)) {
+                        if (can_report()) {
+                            report(Diagnostic::error(Code::ExpectedToken,
+                                                     expected_message("ケースの名前"))
+                                       .primary(peek().span));
+                        }
+                        return arena_.make<ast::ErrorPattern>(span_from(first.span.begin));
+                    }
+                    enum_name = first;
+                    name = identifier(advance());
+                }
+                if (at(TokenKind::LParen)) {
+                    const Span open = advance().span;
+                    std::vector<ast::Pattern*> args;
+                    if (!at(TokenKind::RParen)) {
+                        do {
+                            args.push_back(parse_pattern());
+                        } while (eat(TokenKind::Comma));
+                    }
+                    expect_closing(TokenKind::RParen, open);
+                    return arena_.make<ast::CasePattern>(span_from(first.span.begin), enum_name,
+                                                         name, arena_.copy(args), true);
+                }
+                if (enum_name) {
+                    return arena_.make<ast::CasePattern>(span_from(first.span.begin), enum_name,
+                                                         name, std::span<ast::Pattern*>{}, false);
+                }
+                return arena_.make<ast::NamePattern>(first);
+            }
+            case TokenKind::IntegerLiteral:
+            case TokenKind::FloatLiteral:
+            case TokenKind::CharLiteral:
+            case TokenKind::StringLiteral:
+            case TokenKind::KwTrue:
+            case TokenKind::KwFalse:
+            case TokenKind::KwNull: {
+                ast::Expr* value = parse_prefix();
+                return arena_.make<ast::LiteralPattern>(value->span(), value);
+            }
+            case TokenKind::Minus:
+                if (peek(1).is(TokenKind::IntegerLiteral) || peek(1).is(TokenKind::FloatLiteral)) {
+                    advance();
+                    ast::Expr* literal = parse_prefix();
+                    auto* value = arena_.make<ast::UnaryExpr>(span_from(t.span.begin),
+                                                              ast::UnaryOp::Neg, literal);
+                    return arena_.make<ast::LiteralPattern>(value->span(), value);
+                }
+                break;
+            case TokenKind::StringHead:
+                if (can_report()) {
+                    report(
+                        Diagnostic::error(Code::ExpectedToken, "パターンの文字列には補間を書けない")
+                            .primary(t.span));
+                }
+                parse_interpolated_string();
+                return arena_.make<ast::ErrorPattern>(span_from(t.span.begin));
+            default:
+                break;
+        }
+        if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("パターン"))
+                       .primary(t.span)
+                       .note("パターンは `_`、名前、ケース（`Circle(r)`）、リテラルのどれか"));
+        }
+        return arena_.make<ast::ErrorPattern>(after_prev());
     }
 
     // `型名 { 値, ... }` / `型名 { 名前: 値, ... }`。今のトークンは型名。最後の `,` は書いてよい。

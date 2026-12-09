@@ -363,6 +363,26 @@ constexpr std::array kCodes{
         .id = "E0346",
         .summary = "enum の書き方が正しくない",
     },
+    CodeInfo{
+        .code = Code::InvalidPattern,
+        .id = "E0347",
+        .summary = "パターンが照合する値の型に合わない",
+    },
+    CodeInfo{
+        .code = Code::NonExhaustiveMatch,
+        .id = "E0348",
+        .summary = "match がすべての場合を網羅していない",
+    },
+    CodeInfo{
+        .code = Code::InvalidMatchArm,
+        .id = "E0349",
+        .summary = "match の腕の書き方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::UnreachablePattern,
+        .id = "W0001",
+        .summary = "前の腕がすべて受け取るので、到達しない match の腕",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

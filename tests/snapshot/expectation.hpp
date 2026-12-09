@@ -11,12 +11,15 @@
 namespace kirsch::snapshot {
 
 // .ks ファイルのコメントに書かれた期待値。
-// output と error_codes のどちらか一方だけが空でない。
+// output と error_codes の両方が空でないことはない。
 struct Expectations {
     // `// expect: ...` の並び。プログラムの標準出力の各行と順に比べる。
     std::vector<std::string> output;
     // `// expect-error: ...` の並び。どれもコンパイラの標準エラー出力に現れなければならない。
     std::vector<std::string> error_codes;
+    // `// expect-warning: ...` の並び。どれもコンパイラの標準エラー出力に現れなければならない
+    // （output とも error_codes とも一緒に書ける）。
+    std::vector<std::string> warning_codes;
 };
 
 // `kirsch run <file>` を実行した結果。

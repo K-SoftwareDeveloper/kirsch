@@ -640,6 +640,22 @@ public:
 
     [[nodiscard]] const IfBinding* if_binding_of(const ast::IfStmt& stmt) const;
 
+    // `match` で使う変数。
+    struct Match {
+        // 照合する値を一度だけ評価して入れておく変数。
+        const Variable* holder = nullptr;
+        // match の値を入れておく変数。文として書いた match と、値が void の match では nullptr。
+        const Variable* result = nullptr;
+    };
+
+    [[nodiscard]] const Match* match_of(const ast::MatchExpr& expr) const;
+
+    // 値を変数に取り出すパターン（`x`）なら、その変数。
+    [[nodiscard]] const Variable* pattern_var_of(const ast::Pattern& pattern) const;
+
+    // enum のケースのパターン（`Circle(r)` / 値を持たないケースの名前 `Red`）なら、そのケース。
+    [[nodiscard]] const EnumCase* pattern_case_of(const ast::Pattern& pattern) const;
+
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
@@ -657,6 +673,9 @@ private:
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;
+    std::unordered_map<const ast::MatchExpr*, Match> matches_;
+    std::unordered_map<const ast::Pattern*, const Variable*> pattern_vars_;
+    std::unordered_map<const ast::Pattern*, const EnumCase*> pattern_cases_;
     std::unordered_map<const ast::Expr*, Type> optional_wraps_;
     std::unordered_map<const ast::Expr*, Type> boxes_;
     // list_type() / optional_type() が作った TypeNode

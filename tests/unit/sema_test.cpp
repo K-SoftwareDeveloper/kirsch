@@ -1416,3 +1416,79 @@ TEST_CASE("値を持つケースのある enum", "[sema][enum]") {
     auto r = analyze_ok("enum E { Leaf, Two(E, int), Wrap(S) } struct S { E e; E? e2; }");
     (void)r;
 }
+
+TEST_CASE("match", "[sema][match]") {
+    const std::string decls = "enum Color { Red, Green, Blue } "
+                              "enum Shape { Circle(f64 r), Rect(f64, f64), Empty } ";
+    // 腕の値の型。hint がなければ最初の腕の値の型、あればどの腕も同じならその型
+    auto a = analyze_ok(decls + in_main("Shape s = Shape.Empty; "
+                                        "auto x = match (s) { Circle(r) => r, _ => 0.0 }; "
+                                        "i64 y = match (s) { Empty => 1, _ => 2 }; "
+                                        "int? z = match (s) { Empty => null, _ => 1 };"));
+    CHECK(a->init_type(2, 1).name() == "f64");
+    CHECK(a->init_type(2, 2).name() == "i64");
+    CHECK(a->init_type(2, 3).name() == "i32?");
+    {
+        const auto* match =
+            ast::cast<ast::MatchExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(2, 1))->init());
+        const sema::Analysis::Match* m = a->analysis.match_of(*match);
+        REQUIRE(m != nullptr);
+        CHECK(m->holder->type().name() == "Shape");
+        REQUIRE(m->result != nullptr);
+        CHECK(m->result->type().name() == "f64");
+        // `Circle(r)` のケースと、取り出す変数 r
+        const ast::Pattern& circle = *match->arms().front().pattern;
+        REQUIRE(a->analysis.pattern_case_of(circle) != nullptr);
+        CHECK(a->analysis.pattern_case_of(circle)->name() == "Circle");
+        const ast::Pattern& r = *ast::cast<ast::CasePattern>(&circle)->args().front();
+        REQUIRE(a->analysis.pattern_var_of(r) != nullptr);
+        CHECK(a->analysis.pattern_var_of(r)->is_const());
+    }
+    // `??` の右辺の match は中の型（`T?` にしない）
+    CHECK(codes(decls + in_main("int? o = null; println(o ?? match (o) { _ => 1 });")) == Codes{});
+    // 値を持たないケースの名前はケース、それ以外の名前は変数
+    CHECK(codes(decls + in_main("Color c = Color.Red; "
+                                "int n = match (c) { Red => 1, Green => 2, other => 3 };")) ==
+          Codes{});
+    // 文として書いた match: 腕の値の型はそろわなくてよく、どの腕でも代入すれば代入済み
+    CHECK(codes(decls + in_main("Color c = Color.Red; int n; "
+                                "match (c) { Red => n = 1, _ => { n = 2; } } println(n);")) ==
+          Codes{});
+    CHECK(codes(decls + in_main("Color c = Color.Red; int n; "
+                                "match (c) { Red => n = 1, _ => {} } println(n);")) ==
+          Codes{Code::UninitializedVariable});
+    // 網羅性
+    CHECK(codes(decls + in_main("Color c = Color.Red; int n = match (c) { Red => 1 };")) ==
+          Codes{Code::NonExhaustiveMatch});
+    CHECK(codes(in_main("bool b = true; int n = match (b) { true => 1, false => 0 };")) == Codes{});
+    CHECK(codes(in_main("bool b = true; int n = match (b) { true => 1 };")) ==
+          Codes{Code::NonExhaustiveMatch});
+    CHECK(codes(in_main("int n = match (1) { 1 => 1 };")) == Codes{Code::NonExhaustiveMatch});
+    CHECK(codes(decls + in_main("Shape s = Shape.Empty; "
+                                "int n = match (s) { Circle(_) => 1, Rect(_, _) => 2 };")) ==
+          Codes{Code::NonExhaustiveMatch});
+    // 到達しない腕は警告
+    CHECK(codes(decls + in_main("Color c = Color.Red; "
+                                "int n = match (c) { _ => 1, Red => 2 };")) ==
+          Codes{Code::UnreachablePattern});
+    CHECK(
+        codes(decls + in_main("Color c = Color.Red; "
+                              "int n = match (c) { Red => 1, Green => 2, Blue => 3, _ => 4 };")) ==
+        Codes{Code::UnreachablePattern});
+    // 網羅性のエラーには、漏れている値の例を書く
+    {
+        auto e = analyze(decls + in_main("Shape s = Shape.Empty; "
+                                         "int n = match (s) { Circle(_) => 1, Empty => 2 };"));
+        REQUIRE(e->codes() == Codes{Code::NonExhaustiveMatch});
+        CHECK(e->rendered().find("`Shape.Rect(_, _)`") != std::string::npos);
+    }
+    // ブロックの腕
+    CHECK(codes(decls + in_main("Color c = Color.Red; "
+                                "int n = match (c) { Red => { return; } _ => 1 };")) == Codes{});
+    CHECK(codes(decls + in_main("Color c = Color.Red; "
+                                "int n = match (c) { Red => {} _ => 1 };")) ==
+          Codes{Code::InvalidMatchArm});
+    // 書けない所
+    CHECK(codes("struct S { int x = match (1) { _ => 1 }; }") == Codes{Code::InvalidMatchArm});
+    CHECK(codes("void f(int x = match (1) { _ => 1 }) {}") == Codes{Code::InvalidMatchArm});
+}

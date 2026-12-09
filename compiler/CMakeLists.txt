@@ -129,6 +129,7 @@ target_link_libraries(kirsch_sema
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 add_library(kirsch_kir STATIC
     kir/dump.cpp
+    kir/flatten.cpp
     kir/kir.cpp
     kir/lower.cpp
 )

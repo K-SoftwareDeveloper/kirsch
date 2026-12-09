@@ -11,6 +11,9 @@
 //   - 形をそろえる。if の枝とループの本体は必ず BlockStmt。while と C スタイルの for は
 //     LoopStmt 1 つで表す（for の初期化部は、LoopStmt を囲む BlockStmt の中に置く）。
 //   - 代入と複合代入、前置・後置の ++ / -- を別の種類に分ける。
+//   - match は if の連なりにする。式として書いた match は、変換の途中では SeqExpr（文を
+//     実行してから値を求める式）で表し、lower() の最後に flatten()（kir/flatten.hpp）で
+//     式の外の文に展開する。lower() の返す Module の式には文が入っていない。
 //
 // 制御の流れは構造のまま（if / ループ / break / continue）で持ち、基本ブロックには分けない。
 // C++ 生成ではこの方が読みやすいコードになるため。制御フローグラフが必要になったら
@@ -52,6 +55,8 @@ using sema::TypeKind;
 class Function;
 class Struct;
 class Field;
+class Stmt;
+class Flattener;
 
 // ---------------------------------------------------------------------------
 // ローカル変数
@@ -127,6 +132,9 @@ enum class ExprKind : std::uint8_t {
     ListLiteral,
     Index,
     EnumCase,
+    CaseTest,
+    CaseField,
+    Seq,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -298,6 +306,9 @@ public:
     [[nodiscard]] Expr* operand() const { return operand_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     UnaryOp op_;
     Expr* operand_;
 };
@@ -317,6 +328,9 @@ public:
     [[nodiscard]] Expr* rhs() const { return rhs_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     BinaryOp op_;
     Expr* lhs_;
     Expr* rhs_;
@@ -341,6 +355,9 @@ public:
     [[nodiscard]] Expr* target() const { return target_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     bool increment_;
     bool prefix_;
     Expr* target_;
@@ -360,6 +377,9 @@ public:
     [[nodiscard]] Expr* value() const { return value_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     Expr* target_;
     Expr* value_;
 };
@@ -383,6 +403,9 @@ public:
     [[nodiscard]] Expr* value() const { return value_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     BinaryOp op_;
     Expr* target_;
     Expr* value_;
@@ -407,6 +430,9 @@ public:
     [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     const Function* callee_;
     std::span<Expr*> args_;
     std::span<std::uint32_t> order_;
@@ -432,6 +458,9 @@ public:
     [[nodiscard]] std::span<const std::uint32_t> order() const { return order_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     Expr* object_;
     const Function* method_;
     std::span<Expr*> args_;
@@ -524,6 +553,9 @@ public:
     [[nodiscard]] std::span<Expr* const> args() const { return args_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     Builtin builtin_;
     std::span<Expr*> args_;
 };
@@ -539,6 +571,9 @@ public:
     [[nodiscard]] Expr* operand() const { return operand_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     Expr* operand_;
 };
 
@@ -554,6 +589,9 @@ public:
     [[nodiscard]] const Field& field() const { return *field_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     Expr* object_;
     const Field* field_;
 };
@@ -598,6 +636,9 @@ public:
     [[nodiscard]] std::span<const FieldValue> values() const { return values_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     std::span<FieldValue> values_;
 };
 
@@ -623,6 +664,9 @@ public:
     [[nodiscard]] std::span<const FieldValue> values() const { return values_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     const Function* constructor_;
     std::span<Expr*> args_;
     std::span<std::uint32_t> order_;
@@ -647,6 +691,9 @@ public:
     [[nodiscard]] Expr* inner() const { return inner_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     std::uint32_t id_;
     Expr* object_;
     Expr* inner_;
@@ -679,6 +726,9 @@ public:
     [[nodiscard]] std::span<Expr* const> elements() const { return elements_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     std::span<Expr*> elements_;
 };
 
@@ -698,6 +748,9 @@ public:
     [[nodiscard]] bool is_write() const { return is_write_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     Expr* object_;
     Expr* index_;
     bool is_write_;
@@ -718,8 +771,76 @@ public:
     [[nodiscard]] std::span<Expr* const> args() const { return args_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     std::uint32_t case_index_;
     std::span<Expr*> args_;
+};
+
+// enum の値 value が case_index のケースなら true（match の照合に使う）。型は bool。
+class CaseTestExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::CaseTest;
+
+    CaseTestExpr(source::Span span, Expr* value, std::uint32_t case_index)
+        : Expr(kKind, TypeKind::Bool, span), value_(value), case_index_(case_index) {}
+
+    [[nodiscard]] Expr* value() const { return value_; }
+
+    [[nodiscard]] std::uint32_t case_index() const { return case_index_; }
+
+private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
+    Expr* value_;
+    std::uint32_t case_index_;
+};
+
+// enum の値 value（case_index のケースであること）が持つ field_index 番目の値。
+class CaseFieldExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::CaseField;
+
+    CaseFieldExpr(source::Span span, Type type, Expr* value, std::uint32_t case_index,
+                  std::uint32_t field_index)
+        : Expr(kKind, type, span), value_(value), case_index_(case_index),
+          field_index_(field_index) {}
+
+    // 照合する値（LocalRefExpr か、それに CaseFieldExpr を重ねたもの）。
+    [[nodiscard]] Expr* value() const { return value_; }
+
+    [[nodiscard]] std::uint32_t case_index() const { return case_index_; }
+
+    [[nodiscard]] std::uint32_t field_index() const { return field_index_; }
+
+private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
+    Expr* value_;
+    std::uint32_t case_index_;
+    std::uint32_t field_index_;
+};
+
+// stmts を順に実行してから result を評価した値（match を式として書いたもの）。result が
+// nullptr なら値はなく、型は void。flatten() で文に展開するので、コード生成には現れない。
+class SeqExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Seq;
+
+    // stmts は Module の Arena に置いたものであること。
+    SeqExpr(source::Span span, Type type, std::span<Stmt*> stmts, Expr* result)
+        : Expr(kKind, type, span), stmts_(stmts), result_(result) {}
+
+    [[nodiscard]] std::span<Stmt* const> stmts() const { return stmts_; }
+
+    [[nodiscard]] Expr* result() const { return result_; }
+
+private:
+    std::span<Stmt*> stmts_;
+    Expr* result_;
 };
 
 // 文字列補間の値 1 つ。
@@ -745,6 +866,9 @@ public:
     [[nodiscard]] std::span<const InterpolatedValue> values() const { return values_; }
 
 private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
     std::span<std::string_view> texts_;
     std::span<InterpolatedValue> values_;
 };

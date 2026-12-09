@@ -477,7 +477,69 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::Match: {
+                const auto& m = *cast<MatchExpr>(&e);
+                out_ += "(match ";
+                expr(*m.subject());
+                indented([&] {
+                    for (const MatchArm& arm : m.arms()) {
+                        newline();
+                        out_ += "(arm ";
+                        pattern(*arm.pattern);
+                        if (arm.value != nullptr) {
+                            out_ += ' ';
+                            expr(*arm.value);
+                        } else {
+                            child_stmt(arm.block);
+                        }
+                        out_ += ')';
+                    }
+                });
+                out_ += ')';
+                return;
+            }
             case ExprKind::Error:
+                out_ += "<error>";
+                return;
+        }
+        std::abort();
+    }
+
+    void pattern(const Pattern& p) {
+        switch (p.kind()) {
+            case PatternKind::Wildcard:
+                out_ += '_';
+                return;
+            case PatternKind::Name:
+                out_ += cast<NamePattern>(&p)->name().name;
+                return;
+            case PatternKind::Literal:
+                expr(*cast<LiteralPattern>(&p)->value());
+                return;
+            case PatternKind::Case: {
+                const auto& c = *cast<CasePattern>(&p);
+                out_ += "(case ";
+                if (c.enum_name()) {
+                    out_ += c.enum_name()->name;
+                    out_ += '.';
+                }
+                out_ += c.name().name;
+                if (c.has_parens()) {
+                    out_ += " (";
+                    bool first = true;
+                    for (const Pattern* arg : c.args()) {
+                        if (!first) {
+                            out_ += ' ';
+                        }
+                        first = false;
+                        pattern(*arg);
+                    }
+                    out_ += ')';
+                }
+                out_ += ')';
+                return;
+            }
+            case PatternKind::Error:
                 out_ += "<error>";
                 return;
         }

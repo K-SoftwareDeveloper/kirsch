@@ -39,6 +39,25 @@ TEST_CASE("// expect-error: を読み取る", "[snapshot]") {
     CHECK(result->output.empty());
 }
 
+TEST_CASE("// expect-warning: を読み取る", "[snapshot]") {
+    const auto result = parse_expectations("println(1); // expect: 1\n"
+                                           "// expect-warning: W0001\n");
+    REQUIRE(result.has_value());
+    CHECK(result->output == std::vector<std::string>{"1"});
+    CHECK(result->warning_codes == std::vector<std::string>{"W0001"});
+    // 警告だけを期待してもよい（出力がないことを期待する）
+    CHECK(parse_expectations("// expect-warning: W0001\n").has_value());
+    CHECK_FALSE(parse_expectations("// expect-warning:\n").has_value());
+    CHECK_FALSE(parse_expectations("// expect-warning W0001\n").has_value());
+}
+
+TEST_CASE("check: 警告の比較", "[snapshot]") {
+    const Expectations expected{.output = {"1"}, .error_codes = {}, .warning_codes = {"W0001"}};
+    CHECK(check(expected, RunResult{.exit_code = 0, .out = "1\n", .err = "warning[W0001]: x\n"})
+              .has_value());
+    CHECK_FALSE(check(expected, RunResult{.exit_code = 0, .out = "1\n", .err = ""}).has_value());
+}
+
 TEST_CASE("期待値の書き方の誤りはエラーになる", "[snapshot]") {
     SECTION("期待値がない") {
         const auto result = parse_expectations("// ただのコメント\nvoid main() {}\n");
@@ -67,7 +86,7 @@ TEST_CASE("期待値の書き方の誤りはエラーになる", "[snapshot]") {
 }
 
 TEST_CASE("check: 出力の比較", "[snapshot]") {
-    const Expectations expected{.output = {"1", "2"}, .error_codes = {}};
+    const Expectations expected{.output = {"1", "2"}, .error_codes = {}, .warning_codes = {}};
 
     CHECK(check(expected, RunResult{.exit_code = 0, .out = "1\n2\n", .err = ""}).has_value());
     CHECK(check(expected, RunResult{.exit_code = 0, .out = "1\n2", .err = ""}).has_value());
@@ -83,7 +102,7 @@ TEST_CASE("check: 出力の比較", "[snapshot]") {
 }
 
 TEST_CASE("check: エラーコードの比較", "[snapshot]") {
-    const Expectations expected{.output = {}, .error_codes = {"E0123"}};
+    const Expectations expected{.output = {}, .error_codes = {"E0123"}, .warning_codes = {}};
 
     CHECK(check(expected, RunResult{.exit_code = 1, .out = "", .err = "error[E0123]: x\n"})
               .has_value());
