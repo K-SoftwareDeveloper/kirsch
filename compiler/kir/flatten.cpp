@@ -236,12 +236,19 @@ private:
     // 子の式（評価する順）
     // -----------------------------------------------------------------------
 
-    // order の順（空なら左から順）に args を並べる。ref 引数（params の is_ref()）は場所。
+    // order の順（空なら左から順）に args を並べる。ref 引数（params の is_ref()）は場所、
+    // const ref 引数は借りる値。
     static void call_slots(std::span<Expr*> args, std::span<std::uint32_t> order,
                            std::span<const Local* const> params, std::vector<Slot>& out) {
         const auto add = [&](std::size_t i) {
-            const bool is_ref = i < params.size() && nth(params, i)->is_ref();
-            out.push_back({.expr = &nth(args, i), .role = is_ref ? Role::Place : Role::Value});
+            const Local* param = i < params.size() ? nth(params, i) : nullptr;
+            Role role = Role::Value;
+            if (param != nullptr && param->is_ref()) {
+                role = Role::Place;
+            } else if (param != nullptr && param->is_const_ref()) {
+                role = Role::Borrow;
+            }
+            out.push_back({.expr = &nth(args, i), .role = role});
         };
         if (order.empty()) {
             for (std::size_t i = 0; i < args.size(); ++i) {

@@ -10,6 +10,10 @@ void two(int fd, Handle h) {}
 void edit(ref Handle h) {
     Handle g = h;                               // expect-error: E0357
 }
+void look(const ref Handle h) {
+    take(h);                                    // expect-error: E0357
+    h.fd = 2;                                   // expect-error: E0309
+}
 
 void main() {
     Handle h = Handle{1};

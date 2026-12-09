@@ -263,9 +263,10 @@ private:
             if (var->name().name.empty()) {
                 bug("名前のない変数がある");
             }
-            locals_.push_back(make<Local>(
-                arena().copy(var->name().name), checked(var->type(), "変数"), var->is_param(),
-                var->index(), var->name().span, var->is_const(), var->is_ref()));
+            locals_.push_back(make<Local>(arena().copy(var->name().name),
+                                          checked(var->type(), "変数"), var->is_param(),
+                                          var->index(), var->name().span, var->is_const(),
+                                          var->is_ref(), var->is_const_ref()));
         }
         kfn.set_locals(arena().copy(locals_), fn.params().size());
 

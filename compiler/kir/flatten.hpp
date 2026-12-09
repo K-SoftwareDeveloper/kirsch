@@ -20,6 +20,8 @@ enum class SlotRole : std::uint8_t {
     Value,
     // 書き換える場所（代入先・ref 引数・メソッドを呼ぶ値など）。
     Place,
+    // 値として評価するが、受け取る側は値を借りるだけ（const ref 引数）。
+    Borrow,
     // 条件付きで評価する（`&&` / `||` の右辺、`??` の右辺、`?.` の右側）。
     Lazy,
 };

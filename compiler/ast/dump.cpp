@@ -69,8 +69,10 @@ public:
     void struct_decl(const StructDecl& st) {
         if (st.is_interface()) {
             out_ += "(interface ";
+        } else if (st.is_class()) {
+            out_ += "(class ";
         } else {
-            out_ += st.is_class() ? "(class " : (st.is_unique() ? "(unique struct " : "(struct ");
+            out_ += st.is_unique() ? "(unique struct " : "(struct ";
         }
         out_ += st.name().name;
         type_params(st.type_params());
@@ -158,6 +160,9 @@ public:
             out_ += '(';
             if (p.is_ref) {
                 out_ += "ref ";
+            }
+            if (p.is_const_ref) {
+                out_ += "const ref ";
             }
             if (p.is_escaping) {
                 out_ += "escaping ";
