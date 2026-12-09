@@ -210,7 +210,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
-        case TokenKind::KwEscaping:
         case TokenKind::KwExtern:
         case TokenKind::KwImport:
         case TokenKind::KwModule:
@@ -465,6 +464,28 @@ private:
         const Token& next = peek(i + 1);
         return next.is(TokenKind::FatArrow) ||
                (allow_struct_literal_ && next.is(TokenKind::LBrace));
+    }
+
+    // offset 番目のトークンからラムダのキャプチャ `[ref x, ref y]` が書かれているように見えれば、
+    // そのトークンの数。
+    [[nodiscard]] std::optional<std::size_t> captures_length_at(std::size_t offset) const {
+        if (!peek(offset).is(TokenKind::LBracket)) {
+            return std::nullopt;
+        }
+        std::size_t i = offset + 1;
+        while (true) {
+            if (!peek(i).is(TokenKind::KwRef) || !peek(i + 1).is(TokenKind::Identifier)) {
+                return std::nullopt;
+            }
+            i += 2;
+            if (peek(i).is(TokenKind::RBracket)) {
+                return i + 1 - offset;
+            }
+            if (!peek(i).is(TokenKind::Comma)) {
+                return std::nullopt;
+            }
+            ++i;
+        }
     }
 
     // offset 番目のトークンから型引数の宣言（`<T>`, `<K, V: Comparable + Hashable>`）が
@@ -1229,6 +1250,7 @@ private:
     ast::Param parse_param() {
         const std::uint32_t begin = peek().span.begin;
         const bool is_ref = eat(TokenKind::KwRef);
+        const bool is_escaping = !is_ref && eat(TokenKind::KwEscaping);
         ast::TypeExpr* type = parse_type();
         if (ast::isa<ast::ErrorTypeExpr>(*type)) {
             skip_to_param_boundary();
@@ -1249,6 +1271,7 @@ private:
                 .name = name,
                 .default_value = default_value,
                 .is_ref = is_ref,
+                .is_escaping = is_escaping,
                 .span = span_from(begin),
             };
         }
@@ -1730,6 +1753,10 @@ private:
             case TokenKind::StringHead:
                 return parse_interpolated_string();
             case TokenKind::LBracket: {
+                if (const std::optional<std::size_t> n = captures_length_at(0);
+                    n && looks_like_lambda(*n)) {
+                    return parse_lambda_with_captures();
+                }
                 const Span open = advance().span;
                 const bool saved = std::exchange(allow_struct_literal_, true);
                 std::vector<ast::Expr*> elements;
@@ -1861,6 +1888,19 @@ private:
         }
         return arena_.make<ast::LambdaExpr>(span_from(begin), captures, arena_.copy(params),
                                             body_expr, body_block);
+    }
+
+    // キャプチャを書いたラムダ `[ref x, ref y](引数, ...) ...`。今のトークンは `[`。
+    ast::Expr* parse_lambda_with_captures() {
+        const std::uint32_t begin = advance().span.begin; // `[`
+        std::vector<ast::LambdaCapture> captures;
+        do {
+            const std::uint32_t capture_begin = advance().span.begin; // `ref`
+            const ast::Identifier name = identifier(advance());
+            captures.push_back({.name = name, .span = span_from(capture_begin)});
+        } while (eat(TokenKind::Comma));
+        advance(); // `]`
+        return parse_lambda(begin, arena_.copy(captures));
     }
 
     // `match (値) { パターン => 式, パターン => { ... } ... }`。今のトークンは `match`。

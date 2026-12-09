@@ -885,7 +885,15 @@ private:
         std::optional<Type> return_type;
         // 戻り値の型を決めたところ（置かれた場所の関数型から決めたときは nullopt）。
         std::optional<Span> return_declared;
+        // 関数の外に持ち出せない（`[ref x]` でキャプチャした・escaping でない関数型の引数を
+        // キャプチャした）なら、その理由と場所。
+        std::optional<std::string> scoped_reason;
+        Span scoped_at;
     };
+
+    // 関数の外に持ち出せないラムダ・関数型の引数を置いてよい式（escaping でない関数型の引数に
+    // 渡す式、呼び出す式）。
+    const ast::Expr* scoped_ok_ = nullptr;
 
     // 検査中のラムダ（外側から順）。中のラムダを検査している間も外側の要素への参照が
     // 無効にならないよう、deque にする。
@@ -1572,8 +1580,14 @@ private:
                            .primary(param.type->span()));
                 type = TypeKind::Error;
             }
+            if (param.is_escaping && !type.is_function() && !type.is_error()) {
+                report(Diagnostic::error(Code::EscapingValue,
+                                         "`escaping` は関数型の引数にだけ付けられる")
+                           .primary(param.span));
+            }
             Variable& var = new_variable(Variable::Kind::Param, param.name, type);
             var.is_ref_ = param.is_ref;
+            var.non_escaping_ = type.is_function() && !param.is_escaping;
             fn.params_.push_back(&var);
         }
         pop_type_params(saved);
@@ -3468,6 +3482,9 @@ private:
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
             check_read(expr, **var);
             note_variable_use(**var);
+            if ((*var)->is_non_escaping()) {
+                check_non_escaping_use(expr, **var);
+            }
             return record(&expr, (*var)->type());
         }
         if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
@@ -3538,6 +3555,35 @@ private:
                 captures.push_back({.var = &var, .by_ref = false});
             }
         }
+    }
+
+    // escaping でない関数型の引数 var を使った。呼ぶか、escaping でない関数型の引数に渡すこと
+    // しかできない。ラムダの中で使えば、そのラムダも関数の外に持ち出せなくなる。
+    void check_non_escaping_use(const ast::NameExpr& expr, const Variable& var) {
+        for (LambdaContext& ctx : lambda_stack_ | std::views::reverse) {
+            if (var.index() >= ctx.first_var) {
+                break;
+            }
+            if (!ctx.scoped_reason) {
+                ctx.scoped_reason =
+                    std::format("escaping でない引数 `{}` を使っている", var.name().name);
+                ctx.scoped_at = expr.span();
+            }
+        }
+        if (&expr == scoped_ok_) {
+            return;
+        }
+        report(Diagnostic::error(Code::EscapingValue,
+                                 std::format("escaping でない引数 `{}` は、呼ぶか、escaping でない"
+                                             "関数型の引数に渡すことしかできない",
+                                             var.name().name))
+                   .primary(expr.span(), "関数の外に持ち出しうる")
+                   .secondary(var.name().span, "ここで引数として宣言している")
+                   .note("関数型の引数は、関数の中でだけ使うものとみなす（ref でキャプチャした"
+                         "ラムダを渡せるように）")
+                   .help(std::format("フィールドに入れる・返すなど関数の外に持ち出すなら、"
+                                     "`escaping fn(...) {}` と書く",
+                                     var.name().name)));
     }
 
     // 検査中のラムダの中で自身（this）を使った。
@@ -4408,8 +4454,11 @@ private:
                        .primary(expr.span()));
             return record(&expr, TypeKind::Error);
         }
+        const bool scoped_ok = &expr == scoped_ok_;
+        const ast::Expr* saved_scoped_ok = std::exchange(scoped_ok_, nullptr);
         Analysis::Lambda& info = result_.lambdas_[&expr];
         info = Analysis::Lambda();
+        check_ref_captures(expr, info);
         const FlowState saved_flow = flow_;
         std::vector<Loop> saved_loops = std::exchange(loops_, {});
         const int saved_defer_depth = std::exchange(defer_depth_, 0);
@@ -4418,6 +4467,8 @@ private:
             .first_var = static_cast<std::uint32_t>(function_->variables_.size()),
             .return_type = std::nullopt,
             .return_declared = std::nullopt,
+            .scoped_reason = std::nullopt,
+            .scoped_at = expr.span(),
         };
         if (expected && !expected->return_type().is_error()) {
             ctx.return_type = expected->return_type();
@@ -4468,6 +4519,10 @@ private:
             param_types.push_back(type);
         }
 
+        if (!expr.captures().empty()) {
+            ctx.scoped_reason = "`[ref ...]` でキャプチャしている";
+            ctx.scoped_at = expr.captures().front().span;
+        }
         lambda_stack_.push_back(ctx);
         if (const ast::Expr* body = expr.body_expr()) {
             LambdaContext& c = lambda_stack_.back();
@@ -4499,6 +4554,16 @@ private:
             }
         }
         const Type ret = lambda_stack_.back().return_type.value_or(TypeKind::Error);
+        if (const auto& reason = lambda_stack_.back().scoped_reason; reason && !scoped_ok) {
+            report(
+                Diagnostic::error(Code::EscapingValue, "このラムダは関数の外に持ち出せない")
+                    .primary(lambda_stack_.back().scoped_at, *reason)
+                    .note("このラムダは、escaping でない関数型の引数に直接渡すか、その場で"
+                          "呼ぶことしかできない（変数に入れる・返す・escaping な引数に渡すと、"
+                          "キャプチャした変数より長生きしうる）")
+                    .help("状態を共有したまま持ち出すなら、状態を class に入れてキャプチャする"));
+        }
+        scoped_ok_ = saved_scoped_ok;
         lambda_stack_.pop_back();
         scopes_.pop_back();
         flow_ = saved_flow;
@@ -4508,6 +4573,50 @@ private:
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, result_.function_type(param_types, ret));
+    }
+
+    // ラムダの `[ref x, ...]`。外側のローカル変数・引数を、ラムダの中で共有して書き換えられる
+    // ようにキャプチャする。
+    void check_ref_captures(const ast::LambdaExpr& expr, Analysis::Lambda& info) {
+        for (const ast::LambdaCapture& capture : expr.captures()) {
+            const Entry* entry = lookup(capture.name.name);
+            const auto* const* found =
+                entry != nullptr ? std::get_if<const Variable*>(&entry->symbol) : nullptr;
+            if (found == nullptr || &(*found)->owner() != function_) {
+                report(Diagnostic::error(
+                           Code::InvalidCapture,
+                           entry == nullptr
+                               ? std::format("変数 `{}` が見つからない", capture.name.name)
+                               : std::format("`{}` はローカル変数でも引数でもないので ref で"
+                                             "キャプチャできない",
+                                             capture.name.name))
+                           .primary(capture.name.span)
+                           .note("ref でキャプチャできるのは、外側の関数のローカル変数と引数だけ"));
+                continue;
+            }
+            const Variable& var = **found;
+            if (std::ranges::any_of(info.captures, [&](const auto& c) { return c.var == &var; })) {
+                report(Diagnostic::error(
+                           Code::InvalidCapture,
+                           std::format("`{}` を 2 回キャプチャしている", capture.name.name))
+                           .primary(capture.span));
+                continue;
+            }
+            // 外側のラムダがコピーした値は、ref で共有できない
+            if (!lambda_stack_.empty() && var.index() < lambda_stack_.back().first_var &&
+                std::ranges::none_of(lambda_stack_.back().info->captures,
+                                     [&](const auto& c) { return c.var == &var && c.by_ref; })) {
+                report(Diagnostic::error(Code::InvalidCapture,
+                                         std::format("外側のラムダがコピーしてキャプチャした変数 "
+                                                     "`{}` は ref でキャプチャできない",
+                                                     capture.name.name))
+                           .primary(capture.span)
+                           .help(std::format("外側のラムダでも `[ref {}]` と書く",
+                                             capture.name.name)));
+                continue;
+            }
+            info.captures.push_back({.var = &var, .by_ref = true});
+        }
     }
 
     // 関数型の値 callee（の型）を呼ぶ `f(1)`。
@@ -6211,7 +6320,11 @@ private:
                        ? std::optional{partial_function_hint(expected, *subst)}
                        : std::nullopt;
         }
+        // escaping でない関数型の引数には、持ち出せないラムダ・引数を渡せる
+        const ast::Expr* saved =
+            std::exchange(scoped_ok_, param.is_non_escaping() ? strip_parens(arg) : nullptr);
         const Type type = check_expr(arg, hint);
+        scoped_ok_ = saved;
         if (!infer(type)) {
             return;
         }
@@ -6310,7 +6423,10 @@ private:
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
+            // その場で呼ぶラムダ `[ref x]() { ... }()` は持ち出さない
+            const ast::Expr* saved = std::exchange(scoped_ok_, strip_parens(expr.callee()));
             const Type type = check_expr(expr.callee(), std::nullopt);
+            scoped_ok_ = saved;
             if (type.is_function()) {
                 return check_value_call(expr, type);
             }
@@ -6354,7 +6470,10 @@ private:
 
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
             if ((*var)->type().is_function() && callee->type_args().empty()) {
-                return check_value_call(expr, check_expr(expr.callee(), std::nullopt));
+                const ast::Expr* saved = std::exchange(scoped_ok_, callee);
+                const Type type = check_expr(expr.callee(), std::nullopt);
+                scoped_ok_ = saved;
+                return check_value_call(expr, type);
             }
             if ((*var)->type().is_error()) {
                 check_args_without_types(expr);
