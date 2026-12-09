@@ -2,27 +2,49 @@
 
 C++ の良いところを残し、悪いところを解消することを目指すプログラミング言語。kirsch のソースは C++23 に変換してからネイティブコンパイルする。
 
-> 現在は開発の初期段階（M1: 関数・整数・制御構文・`println` だけが使える）。
+> v0.1（最初の公開版）。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタが使える。C++ ライブラリの呼び出し（M8）と並列処理（M9）は v0.1 の後に入る。
+
+```cpp
+import std.math;
+
+enum Shape {
+    Circle(f64 radius),
+    Rect(f64 w, f64 h),
+};
+
+f64 area(Shape s) => match (s) {
+    Circle(r) => math.pi() * r * r,
+    Rect(w, h) => w * h,
+};
+
+void main() {
+    List<Shape> shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
+    for (auto s in shapes) {
+        println("{area(s):.2}");
+    }
+}
+```
 
 ## 使い方
 
 ```sh
-kirsch run hello.ks            # ビルドして実行する
-kirsch build hello.ks          # 実行ファイル ./hello を作る（-o で出力先を指定）
-kirsch build --release a.ks    # 最適化する（整数のオーバーフローは panic せずラップアラウンド）
-kirsch build --emit-cpp a.cpp a.ks  # 生成した C++ も書き出す
+kirsch new myapp          # プロジェクトを作る
+cd myapp
+kirsch run                # ビルドして実行する（target/debug/myapp）
+kirsch build --release    # 最適化してビルドする（target/release/myapp）
+kirsch test               # テストを走らせる
+kirsch fmt                # 整形する
+
+kirsch run hello.ks       # ファイル 1 つでもビルド・実行できる
 ```
 
-```
-void main() {
-    println("Hello, kirsch!");
-}
-```
-
-C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `g++` → `c++`）で、生成した C++ をコンパイルする。
+C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `g++` → `c++`）で、生成した C++ をコンパイルする。プロジェクトのビルドには CMake と Ninja を使う。
 
 ## ドキュメント
 
+- [入門ガイド](docs/guide/getting-started.md)
+- [言語リファレンス](docs/reference.md)
+- [デバッガで調べる](docs/debugging.md)
 - [言語仕様](docs/spec.md)
 - [技術スタック](docs/tech-stack.md)
 - [実装タスク](docs/tasks.md)
