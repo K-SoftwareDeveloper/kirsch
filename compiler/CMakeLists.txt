@@ -230,6 +230,7 @@ target_compile_definitions(kirsch_driver PRIVATE
 find_package(nlohmann_json CONFIG REQUIRED)
 add_library(kirsch_lsp STATIC
     lsp/analysis.cpp
+    lsp/hover.cpp
     lsp/json_rpc.cpp
     lsp/position.cpp
     lsp/server.cpp
@@ -246,8 +247,10 @@ target_link_libraries(kirsch_lsp
         kirsch::source
         nlohmann_json::nlohmann_json
     PRIVATE
+        kirsch::ast
         kirsch::diag
         kirsch::format
+        kirsch::sema
         kirsch::version
         kirsch::warnings
 )

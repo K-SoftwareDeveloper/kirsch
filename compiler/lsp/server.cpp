@@ -2,6 +2,7 @@
 
 #include "diag/diagnostic.hpp"
 #include "format/format.hpp"
+#include "lsp/hover.hpp"
 #include "lsp/json_rpc.hpp"
 #include "lsp/position.hpp"
 #include "lsp/uri.hpp"
@@ -163,6 +164,10 @@ void Server::handle_request(const Json& id, std::string_view method, const Json&
         out.push_back(response(id, nullptr));
         return;
     }
+    if (method == "textDocument/hover") {
+        out.push_back(hover(id, params));
+        return;
+    }
     if (method == "textDocument/formatting") {
         out.push_back(formatting(id, params));
         return;
@@ -219,6 +224,7 @@ Json Server::initialize(const Json& params) {
         {"positionEncoding", encoding_ == PositionEncoding::Utf8 ? "utf-8" : "utf-16"},
         {"textDocumentSync", sync},
         {"documentFormattingProvider", true},
+        {"hoverProvider", true},
     });
     const Json server_info = Json::object({
         {"name", "kirsch"},
@@ -381,6 +387,50 @@ Json Server::formatting(const Json& id, const Json& params) {
         {"end", Json::object({{"line", end.line}, {"character", end.character}})},
     });
     return response(id, Json::array({Json::object({{"range", range}, {"newText", *formatted}})}));
+}
+
+Json Server::hover(const Json& id, const Json& params) {
+    const Json* doc = member(params, "textDocument");
+    const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
+    const auto position = position_member(params, "position");
+    if (!uri || !position) {
+        return error_response(id, ErrorCode::InvalidParams, "textDocument.uri か position がない");
+    }
+    const auto path = uri_to_path(*uri);
+    if (!path) {
+        return response(id, nullptr);
+    }
+    const std::string wanted = std::filesystem::path{*path}.lexically_normal().string();
+    // そのファイルを含む最後の解析の結果から探す
+    for (const auto& [key, snapshot] : snapshots_) {
+        if (!snapshot.program || !snapshot.sources) {
+            continue;
+        }
+        for (const auto& module : snapshot.program->modules) {
+            if (module.file == nullptr) {
+                continue;
+            }
+            const source::SourceFile& file = snapshot.sources->file(module.file->file);
+            if (std::filesystem::path{file.path()}.lexically_normal().string() != wanted) {
+                continue;
+            }
+            const LineIndex index{file.text()};
+            const auto info =
+                lsp::hover(*snapshot.program, file.id(), index.offset(*position, encoding_));
+            if (!info) {
+                return response(id, nullptr);
+            }
+            const Position start = index.position(info->span.begin, encoding_);
+            const Position end = index.position(info->span.end, encoding_);
+            const Json range = Json::object({
+                {"start", Json::object({{"line", start.line}, {"character", start.character}})},
+                {"end", Json::object({{"line", end.line}, {"character", end.character}})},
+            });
+            const Json contents = Json::object({{"kind", "markdown"}, {"value", info->markdown}});
+            return response(id, Json::object({{"contents", contents}, {"range", range}}));
+        }
+    }
+    return response(id, nullptr);
 }
 
 int run(std::istream& in, std::ostream& out) {

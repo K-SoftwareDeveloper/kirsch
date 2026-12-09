@@ -527,3 +527,105 @@ TEST_CASE("lsp: initialize で整形できることを伝える", "[lsp]") {
     REQUIRE(out.size() == 1);
     CHECK(out.front().at("result").at("capabilities").at("documentFormattingProvider") == true);
 }
+
+// --- ホバー ---------------------------------------------------------------------------------
+
+namespace {
+
+constexpr const char* kHoverSource = R"(struct Vec2 {
+    f64 x = 0.0;
+    f64 length() const => x;
+};
+
+int add(int a, int b) => a + b;
+
+enum Shape { Circle(f64 radius), Rect(f64 w, f64 h) };
+
+void main() {
+    int count = add(1, 2);
+    Vec2 v = Vec2{x: 3.0};
+    println(v.length());
+    auto list = [1, 2, 3];
+    println(list.len);
+    Shape s = Shape.Circle(1.0);
+    println(count + 1);
+}
+)";
+
+Json hover_request(std::int64_t id, const std::string& uri, int line, int character) {
+    return request(id, "textDocument/hover",
+                   Json::object({
+                       {"textDocument", Json::object({{"uri", uri}})},
+                       {"position", Json::object({{"line", line}, {"character", character}})},
+                   }));
+}
+
+// ホバーの結果（null か {contents, range}）。
+Json hover_at(Server& server, const std::string& uri, int line, int character) {
+    const auto out = server.handle(hover_request(7, uri, line, character));
+    REQUIRE(out.size() == 1);
+    REQUIRE(out.front().contains("result"));
+    return out.front().at("result");
+}
+
+std::string hover_text(Server& server, const std::string& uri, int line, int character) {
+    const Json result = hover_at(server, uri, line, character);
+    REQUIRE(result.is_object());
+    CHECK(result.at("contents").at("kind") == "markdown");
+    return result.at("contents").at("value").get<std::string>();
+}
+
+std::string code(const std::string& signature, const std::string& kind) {
+    return "```kirsch\n" + signature + "\n```\n\n" + kind;
+}
+
+} // namespace
+
+TEST_CASE("lsp: ホバーで名前の型や宣言を見せる", "[lsp]") {
+    const TempDir dir{"hover"};
+    const std::string uri = dir.uri("a.ks");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(uri, kHoverSource)));
+
+    CHECK(hover_text(server, uri, 10, 9) == code("i32 count", "変数"));
+    CHECK(hover_text(server, uri, 16, 13) == code("i32 count", "変数"));
+    CHECK(hover_text(server, uri, 5, 12) == code("i32 a", "引数"));
+    CHECK(hover_text(server, uri, 10, 17) == code("i32 add(i32 a, i32 b)", "関数"));
+    CHECK(hover_text(server, uri, 1, 8) == code("f64 Vec2.x", "フィールド"));
+    CHECK(hover_text(server, uri, 2, 26) == code("f64 Vec2.x", "フィールド"));
+    CHECK(hover_text(server, uri, 11, 18) == code("f64 Vec2.x", "フィールド"));
+    CHECK(hover_text(server, uri, 12, 15) == code("f64 Vec2.length() const", "メソッド"));
+    CHECK(hover_text(server, uri, 15, 22) == code("Shape.Circle(f64 radius)", "enum のケース"));
+    CHECK(hover_text(server, uri, 7, 14) == code("Shape.Circle(f64 radius)", "enum のケース"));
+    CHECK(hover_text(server, uri, 0, 8).starts_with("```kirsch\nstruct Vec2"));
+    CHECK(hover_text(server, uri, 12, 5).contains("println"));
+
+    // 範囲は名前そのもの
+    const Json count = hover_at(server, uri, 10, 9);
+    CHECK(count.at("range").at("start") == Json::object({{"line", 10}, {"character", 8}}));
+    CHECK(count.at("range").at("end") == Json::object({{"line", 10}, {"character", 13}}));
+
+    // 名前のない式は型を見せる
+    CHECK(hover_text(server, uri, 16, 18) == "```kirsch\ni32\n```");
+
+    // 空白やキーワードの上では何も出さない
+    CHECK(hover_at(server, uri, 3, 0).is_null());
+    CHECK(hover_at(server, uri, 9, 0).is_null());
+}
+
+TEST_CASE("lsp: 開いていないファイルのホバーは null", "[lsp]") {
+    Server server;
+    initialize(server);
+    CHECK(hover_at(server, "file:///nowhere/a.ks", 0, 0).is_null());
+    const auto out = server.handle(request(8, "textDocument/hover", Json::object()));
+    REQUIRE(out.size() == 1);
+    CHECK(error_code(out.front()) == -32602);
+}
+
+TEST_CASE("lsp: initialize でホバーできることを伝える", "[lsp]") {
+    Server server;
+    const auto out = server.handle(request(1, "initialize", Json::parse(R"({"capabilities":{}})")));
+    REQUIRE(out.size() == 1);
+    CHECK(out.front().at("result").at("capabilities").at("hoverProvider") == true);
+}
