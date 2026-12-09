@@ -1,0 +1,113 @@
+#include "sema/stdlib.hpp"
+
+#include <array>
+#include <span>
+#include <string_view>
+
+namespace kirsch::sema {
+
+namespace {
+
+constexpr NativeFunction method(std::string_view receiver, std::string_view name,
+                                std::string_view signature, std::string_view runtime) {
+    return {
+        .module = {},
+        .receiver = receiver,
+        .name = name,
+        .signature = signature,
+        .runtime = runtime,
+    };
+}
+
+constexpr NativeFunction function(std::string_view module, std::string_view name,
+                                  std::string_view signature, std::string_view runtime) {
+    return {
+        .module = module,
+        .receiver = {},
+        .name = name,
+        .signature = signature,
+        .runtime = runtime,
+    };
+}
+
+constexpr std::array kFunctions{
+    // ---- std.string: 文字列 -------------------------------------------------------------
+    // 前後の空白（スペース・タブ・改行）を取り除く
+    method("string", "trim", "string()", "str_trim"),
+    method("string", "trim_start", "string()", "str_trim_start"),
+    method("string", "trim_end", "string()", "str_trim_end"),
+    method("string", "starts_with", "bool(string)", "str_starts_with"),
+    method("string", "ends_with", "bool(string)", "str_ends_with"),
+    // 最初に現れる位置（バイト単位）。なければ null
+    method("string", "find", "int?(string)", "str_find"),
+    // すべて置き換える
+    method("string", "replace", "string(string, string)", "str_replace"),
+    // ASCII の英字だけを変える
+    method("string", "to_upper", "string()", "str_to_upper"),
+    method("string", "to_lower", "string()", "str_to_lower"),
+    method("string", "repeat", "string(int)", "str_repeat"),
+    // [start, end) のバイトの部分。範囲外や文字の途中なら panic
+    method("string", "slice", "string(int, int)", "str_slice"),
+    // 改行（\n、\r\n）で区切る。最後の改行の後ろは空の行にしない
+    method("string", "lines", "List<string>()", "str_lines"),
+    method("string", "is_empty", "bool()", "str_is_empty"),
+    // 10 進の整数・小数として読む。読めなければ null
+    method("string", "parse_int", "int?()", "str_parse_int"),
+    method("string", "parse_float", "f64?()", "str_parse_float"),
+    method("List<string>", "join", "string(string)", "str_join"),
+
+    // ---- std.string: 文字 ---------------------------------------------------------------
+    method("char", "is_digit", "bool()", "char_is_digit"),
+    method("char", "is_alpha", "bool()", "char_is_alpha"),
+    method("char", "is_whitespace", "bool()", "char_is_whitespace"),
+    method("char", "to_upper", "char()", "char_to_upper"),
+    method("char", "to_lower", "char()", "char_to_lower"),
+    method("char", "to_string", "string()", "char_to_string"),
+
+    // ---- std.math -----------------------------------------------------------------------
+    function("math", "sqrt", "f64(f64)", "math_sqrt"),
+    function("math", "pow", "f64(f64, f64)", "math_pow"),
+    function("math", "exp", "f64(f64)", "math_exp"),
+    function("math", "log", "f64(f64)", "math_log"),
+    function("math", "log10", "f64(f64)", "math_log10"),
+    function("math", "sin", "f64(f64)", "math_sin"),
+    function("math", "cos", "f64(f64)", "math_cos"),
+    function("math", "tan", "f64(f64)", "math_tan"),
+    function("math", "atan2", "f64(f64, f64)", "math_atan2"),
+    function("math", "floor", "f64(f64)", "math_floor"),
+    function("math", "ceil", "f64(f64)", "math_ceil"),
+    function("math", "round", "f64(f64)", "math_round"),
+    function("math", "abs", "int(int)", "math_abs"),
+    function("math", "abs", "i64(i64)", "math_abs"),
+    function("math", "abs", "f64(f64)", "math_abs"),
+    function("math", "min", "int(int, int)", "math_min"),
+    function("math", "min", "i64(i64, i64)", "math_min"),
+    function("math", "min", "f64(f64, f64)", "math_min"),
+    function("math", "max", "int(int, int)", "math_max"),
+    function("math", "max", "i64(i64, i64)", "math_max"),
+    function("math", "max", "f64(f64, f64)", "math_max"),
+    function("math", "pi", "f64()", "math_pi"),
+
+    // ---- std.io -------------------------------------------------------------------------
+    // 失敗したときの Err はエラーの説明（パスを含む）
+    function("io", "read_file", "Result<string, string>(string)", "io_read_file"),
+    function("io", "write_file", "Result<void, string>(string, string)", "io_write_file"),
+    function("io", "append_file", "Result<void, string>(string, string)", "io_append_file"),
+    function("io", "file_exists", "bool(string)", "io_file_exists"),
+    // 標準入力から 1 行（改行を除く）。終わりなら null
+    function("io", "read_line", "string?()", "io_read_line"),
+    // 標準エラー出力に改行付きで書く
+    function("io", "eprintln", "void(string)", "io_eprintln"),
+};
+
+} // namespace
+
+std::span<const NativeFunction> native_functions() {
+    return kFunctions;
+}
+
+bool is_native_module(std::string_view name) {
+    return name == "math" || name == "io" || name == "string";
+}
+
+} // namespace kirsch::sema

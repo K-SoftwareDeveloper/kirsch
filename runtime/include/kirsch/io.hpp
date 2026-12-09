@@ -1,6 +1,6 @@
 // 標準出力への書き出し（docs/spec.md §12 の std.io の一部）。
 //
-// 今は組み込み関数 println だけ。整数・浮動小数・bool・char・文字列を受け取る。
+// 組み込み関数 print / println。整数・浮動小数・bool・char・文字列を受け取る。
 #pragma once
 
 #include "kirsch/convert.hpp"
@@ -18,8 +18,12 @@ namespace kirsch::rt {
 
 namespace detail {
 
-inline void write_line(std::string_view text) noexcept {
+inline void write(std::string_view text) noexcept {
     std::fwrite(text.data(), 1, text.size(), stdout);
+}
+
+inline void write_line(std::string_view text) noexcept {
+    write(text);
     std::fputc('\n', stdout);
 }
 
@@ -61,6 +65,39 @@ inline void println(char32_t value) noexcept {
     std::array<char, 4> buffer{};
     const std::size_t size = detail::encode_utf8(value, buffer.data());
     detail::write_line(std::string_view{buffer.data(), size});
+}
+
+// print は println と同じ値を受け取り、改行を付けずに書く。
+inline void print(std::string_view text) noexcept {
+    detail::write(text);
+}
+
+inline void print(const String& text) noexcept {
+    detail::write(text.view());
+}
+
+template <Integer T>
+void print(T value) noexcept {
+    std::array<char, 24> buffer{};
+    const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
+    detail::write(
+        std::string_view{buffer.data(), static_cast<std::size_t>(result.ptr - buffer.data())});
+}
+
+template <Float T>
+void print(T value) noexcept {
+    std::array<char, detail::kFloatBufferSize> buffer{};
+    detail::write(detail::float_text(value, buffer));
+}
+
+inline void print(bool value) noexcept {
+    detail::write(value ? "true" : "false");
+}
+
+inline void print(char32_t value) noexcept {
+    std::array<char, 4> buffer{};
+    const std::size_t size = detail::encode_utf8(value, buffer.data());
+    detail::write(std::string_view{buffer.data(), size});
 }
 
 } // namespace kirsch::rt

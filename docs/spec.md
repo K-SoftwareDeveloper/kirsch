@@ -751,6 +751,48 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 | `std.math` | 数学関数 |
 | `std.test` | テストフレームワーク |
 
+### 12.1 使い方
+
+- 標準ライブラリのモジュールは `import std.<名前>;` で取り込む。ファイルはなく、コンパイラが直接知っている。依存するパッケージに `std` という名前は使えない（`std.` で始まる import は常に標準ライブラリ）。
+- `import std.math;` の後は `math.sqrt(2.0)` のようにモジュール名を付けて呼ぶ。`import std.math { sqrt, max };` なら名前だけで呼べる。
+- 文字列・文字のメソッド（`s.trim()`、`c.is_digit()` など）は import しなくても使える。`import std.string;` は書いてもよいが何も足さない（名前は取り込めない）。
+- 同じ名前の関数が型ごとにあるもの（`math.abs`・`min`・`max`）は、引数の型がちょうど合うものを選ぶ。数の型は変換しない（`math.min(1, 2.0)` はエラー。`math.min(f64(1), 2.0)` と書く）。
+- `print(x)` は `println` と同じ値を受け取り、改行を付けずに書く。`print` / `println` は import なしで使える組み込み関数。
+
+### 12.2 std.string
+
+| メソッド | 内容 |
+|---|---|
+| `trim()` / `trim_start()` / `trim_end()` | 前後の ASCII の空白（スペース・タブ・改行など）を取り除く |
+| `starts_with(s)` / `ends_with(s)` / `contains(s)` | 前・後ろ・どこかにあるか |
+| `find(s)` → `int?` | 最初に現れるバイトの位置。なければ null |
+| `replace(from, to)` | すべて置き換える。from が空なら panic |
+| `split(sep)` → `List<string>` / `lines()` → `List<string>` | 区切る。`lines` は `\n` と `\r\n` で区切り、最後の改行の後ろは行にしない |
+| `to_upper()` / `to_lower()` | ASCII の英字だけを変える |
+| `repeat(n)` | n 回つなげる。n が負なら panic |
+| `slice(start, end)` | `[start, end)` のバイトの部分。範囲外か文字の途中なら panic |
+| `is_empty()`、`len`、`chars()` | 空か、バイト数、文字のリスト |
+| `parse_int()` → `int?` / `parse_float()` → `f64?` | 全体が 10 進の数として読めれば値、読めなければ null（前後の空白も許さない） |
+| `List<string>` の `join(sep)` | 要素を sep でつなげる |
+
+文字（`char`）: `is_digit()`、`is_alpha()`（ASCII の英字）、`is_whitespace()`（Unicode の White_Space）、`to_upper()` / `to_lower()`（ASCII だけ）、`to_string()`。
+
+### 12.3 std.math
+
+`sqrt`、`pow`、`exp`、`log`、`log10`、`sin`、`cos`、`tan`、`atan2`、`floor`、`ceil`、`round`（0.5 は 0 から遠い方へ）は `f64` を受け取って `f64` を返す。`abs`・`min`・`max` は `int`・`i64`・`f64` のどれか（整数の `abs` の最小値はオーバーフロー）。`pi()` は円周率。
+
+### 12.4 std.io
+
+| 関数 | 内容 |
+|---|---|
+| `read_file(path)` → `Result<string, string>` | ファイルの中身 |
+| `write_file(path, text)` / `append_file(path, text)` → `Result<void, string>` | 置き換える・最後に足す（なければ作る） |
+| `file_exists(path)` → `bool` | ファイルを開けるか |
+| `read_line()` → `string?` | 標準入力から 1 行（改行を除く）。入力の終わりなら null |
+| `eprintln(text)` | 標準エラー出力に改行付きで書く |
+
+- 失敗したときの `Err` はエラーの説明の文字列（パスと OS のエラーを含む）。エラーの種類を表す型（`IoError`）は v0.1 では作らない。
+
 ---
 
 ## 13. エラー処理

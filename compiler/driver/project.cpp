@@ -38,7 +38,8 @@ std::expected<void, Diagnostic> create_project(const std::filesystem::path& dir,
     if (!is_valid_package_name(name)) {
         return std::unexpected{
             cannot_create(dir, std::format("パッケージの名前 `{}` は使えない", name))
-                .help("英小文字・数字・`_` だけで書き、英小文字で始める（予約語は使えない）")};
+                .help("英小文字・数字・`_` だけで書き、英小文字で始める（予約語と `std` "
+                      "は使えない）")};
     }
     std::error_code ec;
     if (std::filesystem::exists(dir, ec)) {

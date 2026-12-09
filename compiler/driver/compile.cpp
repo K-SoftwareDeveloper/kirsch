@@ -112,6 +112,11 @@ auto compile_with(std::span<const Package> packages, const std::filesystem::path
                 targets.push_back({.module = std::nullopt, .expected_file = {}});
                 continue;
             }
+            // `std.*` は標準ライブラリ。ファイルはなく、意味解析が直接解決する
+            if (import.path.front().name == "std") {
+                targets.push_back({.module = std::nullopt, .expected_file = {}});
+                continue;
+            }
             std::vector<std::string> written;
             for (const ast::Identifier& part : import.path) {
                 written.emplace_back(part.name);

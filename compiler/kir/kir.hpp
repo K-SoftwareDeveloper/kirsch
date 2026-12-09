@@ -505,6 +505,11 @@ enum class Builtin : std::uint8_t {
     // `println(x)`: 引数は 1 つで、数値・bool・char・文字列。改行を付けて標準出力に書く。型は
     // void。
     Println,
+    // `print(x)`: println と同じだが、改行を付けない。
+    Print,
+    // 標準ライブラリの関数（BuiltinCallExpr::native() がランタイムの関数の名前）。メソッドなら
+    // 受け手が最初の引数。
+    Native,
     // `s.len`: 引数は文字列 1 つ。バイト数を i32 で返す。
     StringLen,
     // `s.split(sep)`: 引数は文字列と区切り。List<string> を返す。
@@ -621,7 +626,15 @@ public:
     BuiltinCallExpr(source::Span span, Type type, Builtin builtin, std::span<Expr*> args)
         : Expr(kKind, type, span), builtin_(builtin), args_(args) {}
 
+    // 標準ライブラリの関数（Builtin::Native）。native はランタイムの関数の名前（kirsch::rt の
+    // 中。プログラムの終わりまで残る文字列）。
+    BuiltinCallExpr(source::Span span, Type type, std::string_view native, std::span<Expr*> args)
+        : Expr(kKind, type, span), builtin_(Builtin::Native), native_(native), args_(args) {}
+
     [[nodiscard]] Builtin builtin() const { return builtin_; }
+
+    // Builtin::Native のときの、ランタイムの関数の名前。
+    [[nodiscard]] std::string_view native() const { return native_; }
 
     [[nodiscard]] std::span<Expr* const> args() const { return args_; }
 
@@ -630,6 +643,7 @@ private:
     friend class Flattener;
 
     Builtin builtin_;
+    std::string_view native_;
     std::span<Expr*> args_;
 };
 

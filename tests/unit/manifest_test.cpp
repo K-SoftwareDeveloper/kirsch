@@ -90,6 +90,7 @@ TEST_CASE("kirsch.toml の誤り", "[manifest]") {
     CHECK(codes("[package]\nname = 1\nversion = \"1\"\n") == invalid); // 型
     CHECK(codes("[package]\nname = \"My-App\"\nversion = \"1\"\n") == invalid);
     CHECK(codes("[package]\nname = \"struct\"\nversion = \"1\"\n") == invalid); // 予約語
+    CHECK(codes("[package]\nname = \"std\"\nversion = \"1\"\n") == invalid);    // 標準ライブラリ
     CHECK(codes("[package]\nname = \"a\"\nversion = \"1\"\nedition = 1\n") == invalid);
     CHECK(codes("[package]\nname = \"a\"\nversion = \"1\"\n[deps]\n") == invalid);
     const std::string head = "[package]\nname = \"a\"\nversion = \"1\"\n[dependencies]\n";

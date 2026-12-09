@@ -109,6 +109,7 @@ target_link_libraries(kirsch_parser
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 add_library(kirsch_sema STATIC
     sema/sema.cpp
+    sema/stdlib.cpp
     sema/type.cpp
 )
 add_library(kirsch::sema ALIAS kirsch_sema)

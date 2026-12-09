@@ -2274,6 +2274,9 @@ private:
             switch (e.builtin()) {
                 case kir::Builtin::OptionalNone:
                     return 0;
+                case kir::Builtin::Native:
+                    return args.size();
+                case kir::Builtin::Print:
                 case kir::Builtin::Println:
                 case kir::Builtin::StringLen:
                 case kir::Builtin::StringChars:
@@ -2360,6 +2363,10 @@ private:
         switch (e.builtin()) {
             case kir::Builtin::Println:
                 return free_call("println");
+            case kir::Builtin::Print:
+                return free_call("print");
+            case kir::Builtin::Native:
+                return free_call(e.native());
             case kir::Builtin::StringLen:
             case kir::Builtin::ListLen:
             case kir::Builtin::MapLen:

@@ -52,6 +52,18 @@ int run(std::string_view scenario) {
     if (scenario == "mul-overflow-i8") {
         static_cast<void>(rt::mul(opaque(std::int8_t{64}), std::int8_t{2}));
     }
+    if (scenario == "str-slice-range") {
+        static_cast<void>(rt::str_slice(rt::String{"abc"}, 1, opaque(4)));
+    }
+    if (scenario == "str-slice-boundary") {
+        static_cast<void>(rt::str_slice(rt::String{"あ"}, 0, opaque(1)));
+    }
+    if (scenario == "str-repeat-negative") {
+        static_cast<void>(rt::str_repeat(rt::String{"a"}, opaque(-1)));
+    }
+    if (scenario == "math-abs-overflow") {
+        static_cast<void>(rt::math_abs(opaque(std::numeric_limits<std::int32_t>::min())));
+    }
     if (scenario == "neg-overflow") {
         static_cast<void>(rt::neg(opaque(std::numeric_limits<std::int64_t>::min())));
     }

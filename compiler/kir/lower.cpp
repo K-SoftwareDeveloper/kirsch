@@ -1414,7 +1414,29 @@ private:
         return make<InvokeExpr>(expr.span(), callee, lower_args(expr));
     }
 
+    // 標準ライブラリの関数・メソッドの呼び出し（メソッドなら受け手が最初の引数）。
+    Expr* lower_native_call(const ast::CallExpr& expr, const sema::NativeFunction& native) {
+        const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()));
+        if (member == nullptr || !native.module.empty()) {
+            return make<BuiltinCallExpr>(expr.span(), type_of(expr), native.runtime,
+                                         lower_args(expr));
+        }
+        const std::optional<PendingChain> chain = begin_chain(*member);
+        const Type inner_type = chain ? type_of(expr).element() : type_of(expr);
+        std::vector<Expr*> args;
+        args.push_back(chain ? chain_value(*member, *chain) : lower_expr(*member->object()));
+        for (const ast::Expr* arg : expr.args()) {
+            args.push_back(lower_expr(*arg));
+        }
+        return finish_chain(
+            expr.span(), type_of(expr), chain,
+            make<BuiltinCallExpr>(expr.span(), inner_type, native.runtime, arena().copy(args)));
+    }
+
     Expr* lower_call(const ast::CallExpr& expr) {
+        if (const sema::NativeFunction* native = analysis_.native_call_of(expr)) {
+            return lower_native_call(expr, *native);
+        }
         if (analysis_.is_value_call(expr)) {
             return lower_invoke(expr);
         }
@@ -1479,10 +1501,15 @@ private:
         }
         if (const auto* builtin = std::get_if<sema::BuiltinFunction>(&*symbol)) {
             // BuiltinFunction が増えたときに書き漏れを警告させるため、switch で書く
-            switch (*builtin) { // NOLINT(readability-trivial-switch)
+            switch (*builtin) {
                 case sema::BuiltinFunction::Println:
                     return make<BuiltinCallExpr>(expr.span(), type_of(expr), Builtin::Println,
                                                  lower_args(expr));
+                case sema::BuiltinFunction::Print:
+                    return make<BuiltinCallExpr>(expr.span(), type_of(expr), Builtin::Print,
+                                                 lower_args(expr));
+                case sema::BuiltinFunction::Native:
+                    bug("標準ライブラリの関数の呼び出しが記録されていない");
             }
             std::abort();
         }
