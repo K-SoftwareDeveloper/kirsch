@@ -1864,5 +1864,16 @@ TEST_CASE("unique struct の所有権の移動", "[sema][unique]") {
     CHECK(codes(h + "enum E { A(H h) }" + in_main("")) == Codes{Code::NotCopyable});
     // まだほかの型の一部にできない
     CHECK(codes(h + in_main("H? x = null;")) == Codes{Code::NotCopyable});
-    CHECK(codes(h + in_main("H a = H{1}; auto f = () => a.fd;")) == Codes{Code::NotCopyable});
+    // ラムダにキャプチャすると、所有権がラムダに移る
+    CHECK(codes(h + in_main("H a = H{1}; auto f = () => a.fd + a.fd; int x = f();")) == Codes{});
+    CHECK(codes(h + in_main("H a = H{1}; auto f = () => a.fd; int x = a.fd;")) ==
+          Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("H a = H{1}; auto f = () => take(a);")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("H a = H{1}; int x = a.fd + (() => a.fd)();")) ==
+          Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("H a = H{1}; auto f = () => () => a.fd;")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + "void f(ref H h) { auto g = () => h.fd; }" + in_main("")) ==
+          Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("H a = H{1}; while (true) { auto f = () => a.fd; }")) ==
+          Codes{Code::MovedValue});
 }

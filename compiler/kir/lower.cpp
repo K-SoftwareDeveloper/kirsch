@@ -1370,7 +1370,7 @@ private:
         std::vector<Capture> captures;
         captures.reserve(info->captures.size());
         for (const sema::Analysis::Lambda::Capture& c : info->captures) {
-            captures.push_back({.local = &local_of(*c.var), .by_ref = c.by_ref});
+            captures.push_back({.local = &local_of(*c.var), .by_ref = c.by_ref, .owns = c.owns});
         }
         lambda_returns_.push_back(type.return_type());
         BlockStmt* body = nullptr;

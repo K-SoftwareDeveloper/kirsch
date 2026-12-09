@@ -960,6 +960,14 @@ private:
         // キャプチャした）なら、その理由と場所。
         std::optional<std::string> scoped_reason;
         Span scoped_at;
+
+        // 所有権をラムダに移してキャプチャした（コピーできない値の）変数と、最初に使った所。
+        struct OwnedCapture {
+            const Variable* var;
+            Span at;
+        };
+
+        std::vector<OwnedCapture> owned_captures;
     };
 
     // 関数の外に持ち出せないラムダ・関数型の引数を置いてよい式（escaping でない関数型の引数に
@@ -3825,24 +3833,44 @@ private:
 
     // 外側の変数 var を、検査中のラムダの中で使った。そのラムダ（と、その外側のラムダ）の
     // キャプチャとして記録する。
+    //
+    // コピーできない値の変数は、所有権をラムダに移してキャプチャする（ラムダを作ったところで
+    // 移す。move_into_lambda）。ラムダの中のラムダが、外側のラムダの外の変数をキャプチャする
+    // 場合はまだできない。
     void note_variable_use(const ast::NameExpr& expr, const Variable& var) {
-        for (const LambdaContext& ctx : lambda_stack_ | std::views::reverse) {
+        // var をキャプチャするラムダ（内側から順）
+        std::vector<LambdaContext*> chain;
+        for (LambdaContext& ctx : lambda_stack_ | std::views::reverse) {
             if (&var.owner() != function_ || var.index() >= ctx.first_var) {
                 break;
             }
-            auto& captures = ctx.info->captures;
-            if (std::ranges::none_of(captures, [&](const auto& c) { return c.var == &var; })) {
-                captures.push_back({.var = &var, .by_ref = false});
-                if (!Analysis::is_copyable(var.type())) {
-                    report(Diagnostic::error(
-                               Code::NotCopyable,
-                               std::format("{} の値はコピーできないので、ラムダにキャプチャ"
-                                           "できない（今のところ）",
-                                           quoted(var.type())))
-                               .primary(expr.span()));
-                }
-            }
+            chain.push_back(&ctx);
         }
+        const bool copyable = Analysis::is_copyable(var.type());
+        bool first = false;
+        for (const LambdaContext* ctx : chain) {
+            auto& captures = ctx->info->captures;
+            if (std::ranges::any_of(captures, [&](const auto& c) { return c.var == &var; })) {
+                continue;
+            }
+            first = true;
+            captures.push_back({.var = &var, .by_ref = false, .owns = !copyable});
+        }
+        if (copyable || !first) {
+            return;
+        }
+        if (chain.size() > 1) {
+            report(
+                Diagnostic::error(Code::NotCopyable,
+                                  std::format("{} の値はコピーできないので、ラムダの中のラムダには"
+                                              "キャプチャできない（今のところ）",
+                                              quoted(var.type())))
+                    .primary(expr.span())
+                    .note("外側のラムダがキャプチャした値は、ラムダを呼ぶたびに使うので"
+                          "移せない"));
+            return;
+        }
+        chain.front()->owned_captures.push_back({.var = &var, .at = expr.span()});
     }
 
     // escaping でない関数型の引数 var を使った。呼ぶか、escaping でない関数型の引数に渡すこと
@@ -4867,6 +4895,8 @@ private:
         const FlowState saved_flow = flow_;
         std::vector<Loop> saved_loops = std::exchange(loops_, {});
         const int saved_defer_depth = std::exchange(defer_depth_, 0);
+        // 本体の中での変数の使用は、ラムダを書いた文での使用に数えない
+        auto saved_uses = stmt_uses_;
         LambdaContext ctx{
             .info = &info,
             .first_var = static_cast<std::uint32_t>(function_->variables_.size()),
@@ -4874,6 +4904,7 @@ private:
             .return_declared = std::nullopt,
             .scoped_reason = std::nullopt,
             .scoped_at = expr.span(),
+            .owned_captures = {},
         };
         if (expected && !expected->return_type().is_error()) {
             ctx.return_type = expected->return_type();
@@ -4970,11 +5001,17 @@ private:
                     .help("状態を共有したまま持ち出すなら、状態を class に入れてキャプチャする"));
         }
         scoped_ok_ = saved_scoped_ok;
+        const std::vector<LambdaContext::OwnedCapture> owned =
+            std::move(lambda_stack_.back().owned_captures);
         lambda_stack_.pop_back();
         scopes_.pop_back();
         flow_ = saved_flow;
         loops_ = std::move(saved_loops);
         defer_depth_ = saved_defer_depth;
+        stmt_uses_ = std::move(saved_uses);
+        for (const LambdaContext::OwnedCapture& capture : owned) {
+            move_into_lambda(capture);
+        }
         if (!ok || ret.is_error()) {
             return record(&expr, TypeKind::Error);
         }
@@ -5812,39 +5849,84 @@ private:
             return;
         }
         const Variable& v = **var;
-        if (&v.owner() != function_ || captured_by_copy(v)) {
-            cannot("ラムダがキャプチャした変数", std::nullopt);
+        if (const std::optional<MoveBlocker> blocker = move_blocker(v)) {
+            cannot(blocker->what, blocker->help);
             return;
+        }
+        if (move_variable(v, name.span())) {
+            result_.moves_.insert(&name);
+        }
+    }
+
+    // 変数から所有権を移せない理由（「〜からは所有権を移せない」の「〜」と、直し方）。
+    struct MoveBlocker {
+        std::string what;
+        std::optional<std::string> help;
+    };
+
+    // 変数 v から所有権を移せないなら、その理由。
+    [[nodiscard]] std::optional<MoveBlocker> move_blocker(const Variable& v) const {
+        if (&v.owner() != function_ || captured_by_copy(v)) {
+            return MoveBlocker{.what = "ラムダがキャプチャした変数", .help = std::nullopt};
         }
         if (v.is_const_ref()) {
-            cannot(std::format("const ref 引数 `{}` ", v.name().name),
-                   "所有権ごと受け取るなら、`const ref` を付けずに値で受け取る");
-            return;
+            return MoveBlocker{
+                .what = std::format("const ref 引数 `{}` ", v.name().name),
+                .help = "所有権ごと受け取るなら、`const ref` を付けずに値で受け取る",
+            };
         }
         if (v.is_ref()) {
-            cannot(std::format("ref 引数 `{}` ", v.name().name),
-                   "呼び出し元の変数を書き換えるだけにする（新しい値の代入はできる）");
-            return;
+            return MoveBlocker{
+                .what = std::format("ref 引数 `{}` ", v.name().name),
+                .help = "呼び出し元の変数を書き換えるだけにする（新しい値の代入はできる）",
+            };
         }
         if (v.is_const()) {
-            cannot(std::format("const 変数 `{}` ", v.name().name),
-                   "所有権を移す変数には const を付けない");
-            return;
+            return MoveBlocker{
+                .what = std::format("const 変数 `{}` ", v.name().name),
+                .help = "所有権を移す変数には const を付けない",
+            };
         }
+        return std::nullopt;
+    }
+
+    // 変数 v の所有権を at で移す（「移した」状態にする）。同じ文の中でほかにも使っていれば
+    // 報告して false。
+    bool move_variable(const Variable& v, Span at) {
         if (const auto it = stmt_uses_.find(v.index()); it != stmt_uses_.end() && it->second > 1) {
             report(Diagnostic::error(
                        Code::MovedValue,
                        std::format("変数 `{}` を同じ文の中で使ってから所有権を移している",
                                    v.name().name))
-                       .primary(name.span(), "ここで所有権を移している")
+                       .primary(at, "ここで所有権を移している")
                        .note("所有権を移す変数は、同じ文の中でほかに使えない（評価の順によっては"
                              "移した後に使うことになる）")
                        .help("先に使う部分を別の文にして、変数に入れておく"));
-            return;
+            return false;
         }
         flow_.set_moved(v.index(), true);
-        moved_at_.insert_or_assign(v.index(), name.span());
-        result_.moves_.insert(&name);
+        moved_at_.insert_or_assign(v.index(), at);
+        return true;
+    }
+
+    // ラムダ（の本体を検査し終えて、外側の流れに戻ったところ）が、コピーできない値の変数を
+    // キャプチャした。変数の所有権をラムダに移す。
+    void move_into_lambda(const LambdaContext::OwnedCapture& capture) {
+        const Variable& v = *capture.var;
+        if (const std::optional<MoveBlocker> blocker = move_blocker(v)) {
+            auto d = Diagnostic::error(
+                         Code::NotCopyable,
+                         std::format("{} の値はコピーできないので、{}からは所有権を移せない",
+                                     quoted(v.type()), blocker->what))
+                         .primary(capture.at, "ラムダにキャプチャして所有権を移している");
+            if (blocker->help) {
+                d.help(*blocker->help);
+            }
+            report(std::move(d));
+            return;
+        }
+        ++stmt_uses_[v.index()]; // ラムダを作るところでの使用（本体の中の使用は数えない）
+        move_variable(v, capture.at);
     }
 
     void check_read(const ast::NameExpr& expr, const Variable& var) {
