@@ -171,6 +171,7 @@ find_package(tomlplusplus CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
     driver/compile.cpp
     driver/manifest.cpp
+    driver/cmake_build.cpp
     driver/project.cpp
     driver/toolchain.cpp
 )
@@ -180,12 +181,13 @@ target_include_directories(kirsch_driver PUBLIC
 )
 target_link_libraries(kirsch_driver
     PUBLIC
+        # compile.hpp が codegen/cpp.hpp（CppFile）を含む
+        kirsch::codegen
         kirsch::diag
+        kirsch::kir
         kirsch::sema
         kirsch::source
     PRIVATE
-        kirsch::codegen
-        kirsch::kir
         kirsch::lexer
         kirsch::parser
         kirsch::warnings

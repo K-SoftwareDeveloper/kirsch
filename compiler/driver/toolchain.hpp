@@ -2,7 +2,8 @@
 
 // 生成した C++ をコンパイルするための道具立て（docs/tech-stack.md §4）。
 //
-// M1 では単一の .ks ファイルを C++ コンパイラで直接コンパイルする（CMake を使うビルドは M7）。
+// .ks ファイルを直接ビルドするときは、C++ コンパイラを直接呼ぶ（compile_cpp）。プロジェクトの
+// ビルドは CMake + Ninja を使う（cmake_build.hpp）。どちらも同じコンパイラとオプションを使う。
 //
 // ## C++ コンパイラの探し方
 //
@@ -30,6 +31,7 @@
 
 #include <expected>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -46,6 +48,12 @@ struct Toolchain {
 struct CompileOptions {
     bool release = false;
 };
+
+// name のプログラムを PATH から探す（name に / が含まれていれば、そのパスを調べる）。
+[[nodiscard]] std::optional<std::filesystem::path> find_in_path(const std::string& name);
+
+// 環境変数の値。設定されていないか空なら nullopt。
+[[nodiscard]] std::optional<std::string> env_value(const char* name);
 
 // text を空白で区切る（引用符やエスケープは扱わない）。
 [[nodiscard]] std::vector<std::string> split_words(std::string_view text);

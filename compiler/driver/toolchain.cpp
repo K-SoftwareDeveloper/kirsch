@@ -136,6 +136,14 @@ std::expected<std::filesystem::path, diag::Diagnostic> find_runtime_include() {
 
 } // namespace
 
+std::optional<std::filesystem::path> find_in_path(const std::string& name) {
+    return find_program(name);
+}
+
+std::optional<std::string> env_value(const char* name) {
+    return env(name);
+}
+
 std::vector<std::string> split_words(std::string_view text) {
     constexpr std::string_view kSpaces = " \t\n";
     std::vector<std::string> words;
