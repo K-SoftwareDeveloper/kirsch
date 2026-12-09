@@ -1539,7 +1539,10 @@ private:
             bug("入口の main がない（ドライバで検査していない）");
         }
         line("");
+        // デバッガで C++ の main が kirsch の main の行に見えるように（`#line` がなければ、
+        // 直前の関数の行の続きになり、.ks にない行を指してしまう）
         line("int main() {");
+        line_directive(main->span());
         ++indent_;
         if (main->return_type().is_void()) {
             line(std::format("{}::{}();", kNamespace, function_name(*main)));
@@ -1590,6 +1593,9 @@ private:
             line(std::format("}} // namespace {}", kNamespace));
         }
         line("");
+        if (!tests.empty()) {
+            line_directive(tests.front().second->span());
+        }
         line("int main(int argc, char** argv) {");
         ++indent_;
         line("const std::string_view command = argc >= 2 ? argv[1] : \"\";");
