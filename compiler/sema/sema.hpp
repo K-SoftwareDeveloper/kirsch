@@ -287,11 +287,19 @@ public:
 
     [[nodiscard]] bool is_generic() const { return !type_params_.empty(); }
 
+    // 宣言したモジュール（Analysis::module_path() の添字。0 が入口のモジュール）。メソッドは
+    // 持ち主の struct のモジュール。
+    [[nodiscard]] std::uint32_t module() const;
+
+    // `public` を付けたトップレベルの関数なら true。
+    [[nodiscard]] bool is_public() const { return decl_->is_public(); }
+
 private:
     friend class Analyzer;
 
     const ast::FunctionDecl* decl_;
     const Struct* owner_;
+    std::uint32_t module_ = 0;
     std::vector<Type> type_params_;
     Type return_type_ = TypeKind::Error;
     std::vector<const Variable*> params_;
@@ -368,6 +376,12 @@ public:
     [[nodiscard]] bool is_unique() const { return decl_->is_unique(); }
 
     [[nodiscard]] bool is_interface() const { return decl_->is_interface(); }
+
+    // 宣言したモジュール（Analysis::module_path() の添字）。
+    [[nodiscard]] std::uint32_t module() const { return module_; }
+
+    // `public` を付けて宣言したなら true（ほかのモジュールから使える）。
+    [[nodiscard]] bool is_public() const { return decl_->is_public(); }
 
     // struct なら TypeKind::Struct、class と interface なら TypeKind::Class の型（interface の値も
     // 参照で、オブジェクトを共有する）。ジェネリックなら、宣言の中で使う自分自身の型
@@ -448,6 +462,7 @@ private:
 
     const ast::StructDecl* decl_;
     TypeNode node_;
+    std::uint32_t module_ = 0;
     std::vector<std::unique_ptr<Field>> field_storage_;
     std::vector<const Field*> fields_;
     std::vector<const Field*> static_fields_;
@@ -514,6 +529,12 @@ public:
 
     [[nodiscard]] Type type() const { return Type{TypeKind::Enum, &node_}; }
 
+    // 宣言したモジュール（Analysis::module_path() の添字）。
+    [[nodiscard]] std::uint32_t module() const { return module_; }
+
+    // `public` を付けて宣言したなら true。
+    [[nodiscard]] bool is_public() const { return decl_->is_public(); }
+
     // ケース（書かれた順）。
     [[nodiscard]] const std::vector<std::unique_ptr<EnumCase>>& cases() const { return cases_; }
 
@@ -537,6 +558,7 @@ private:
 
     const ast::EnumDecl* decl_;
     TypeNode node_;
+    std::uint32_t module_ = 0;
     std::vector<std::unique_ptr<EnumCase>> cases_;
 };
 
@@ -661,8 +683,19 @@ public:
     // ケース。
     [[nodiscard]] const EnumCase* enum_case_of(const ast::Expr& expr) const;
 
-    // 名前で関数を探す（is_duplicate() のものは見つからない）。
+    // 入口のモジュールのトップレベルの関数を名前で探す（is_duplicate() のものは見つからない）。
     [[nodiscard]] const Function* find_function(std::string_view name) const;
+
+    // モジュールの数と、i 番目のモジュールのパス（0 は入口のモジュールで、空）。
+    [[nodiscard]] std::size_t module_count() const { return module_paths_.size(); }
+
+    [[nodiscard]] const std::vector<std::string>& module_path(std::uint32_t i) const {
+        return module_paths_.at(i);
+    }
+
+    // i 番目のモジュールで宣言したものの C++ の名前の前に付ける文字列。入口のモジュールは空、
+    // ほかは `8geometry3vec_` のように、パスの各部分の長さと名前を並べたもの（ほかと重ならない）。
+    [[nodiscard]] static std::string module_prefix(const std::vector<std::string>& path);
 
     [[nodiscard]] const Function* function_of(const ast::FunctionDecl& decl) const;
 
@@ -924,10 +957,28 @@ private:
     std::unordered_map<const ast::MemberExpr*, Member> members_;
     std::unordered_map<const ast::Expr*, const Function*> operators_;
     std::unordered_map<const ast::StructLiteralExpr*, std::vector<const Field*>> literal_fields_;
+    std::vector<std::vector<std::string>> module_paths_;
 };
 
-// file を意味解析する。エラーがあっても、調べられたところまでの結果を返す
-// （エラーの有無は diagnostics で確かめる）。
+// プログラムを作るモジュール 1 つ（1 つのソースファイル。docs/spec.md §10）。
+struct ModuleInput {
+    const ast::File* file = nullptr;
+    // モジュールのパス（`geometry.vec` なら {"geometry", "vec"}）。入口のモジュールは空。
+    std::vector<std::string> path;
+};
+
+// プログラム（modules。先頭が入口のモジュール）を意味解析する。エラーがあっても、調べられた
+// ところまでの結果を返す（エラーの有無は diagnostics で確かめる）。
+//
+// モジュールの規則（docs/spec.md §10）:
+//   - トップレベルの宣言は、`public` を付けたものだけがほかのモジュールから見える。
+//   - `import a.b;` の後は `b.Name` で a.b の公開された名前を使える（構文解析が `b.Name` を
+//     1 つの名前にまとめてある）。`import a.b { X, Y };` は X, Y をそのまま使えるようにする。
+//   - import したモジュールが modules になければ E0013。
+[[nodiscard]] Analysis analyze(std::span<const ModuleInput> modules,
+                               diag::DiagnosticEngine& diagnostics);
+
+// file だけのプログラム（入口のモジュール 1 つ）を意味解析する。
 [[nodiscard]] Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics);
 
 } // namespace kirsch::sema

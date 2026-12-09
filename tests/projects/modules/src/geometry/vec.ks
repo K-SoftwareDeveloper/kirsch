@@ -1,0 +1,16 @@
+// モジュール geometry.vec（src/geometry/vec.ks）。public を付けたものだけが外から見える
+public struct Vec2 {
+    int x;
+    int y;
+
+    Vec2 operator+(Vec2 o) const => Vec2{x + o.x, y + o.y};
+}
+
+public int dot(Vec2 a, Vec2 b) => a.x * b.x + a.y * b.y;
+
+public enum Dir { Up, Down }
+
+// 外からは見えない
+int scale() => 10;
+
+public Vec2 scaled(Vec2 v) => Vec2{v.x * scale(), v.y * scale()};

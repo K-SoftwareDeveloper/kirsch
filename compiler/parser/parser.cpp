@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -211,7 +212,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
         case TokenKind::KwExtern:
-        case TokenKind::KwImport:
         case TokenKind::KwModule:
         case TokenKind::KwPanic:
         case TokenKind::KwRef:
@@ -261,19 +261,50 @@ public:
     }
 
     ast::File parse_file() {
+        std::vector<ast::ImportDecl> imports;
+        while (at(TokenKind::KwImport)) {
+            imports.push_back(parse_import());
+        }
+        merge_qualified_names(imports);
         std::vector<ast::Decl*> decls;
         while (!at(TokenKind::Eof)) {
+            if (at(TokenKind::KwImport)) {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedDeclaration,
+                                             "import はファイルの先頭（宣言より前）に書く")
+                               .primary(peek().span));
+                }
+                parse_import();
+                continue;
+            }
+            std::optional<Span> public_at;
+            if (at(TokenKind::KwPublic)) {
+                public_at = advance().span;
+            }
+            ast::Decl* decl = nullptr;
             if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) || at(TokenKind::KwInterface) ||
                 at(TokenKind::KwUnique)) {
-                decls.push_back(parse_struct());
+                decl = parse_struct();
+            } else if (at(TokenKind::KwEnum)) {
+                decl = parse_enum();
+            } else if (looks_like_function_start()) {
+                decl = parse_function();
+            }
+            if (decl != nullptr) {
+                if (public_at) {
+                    decl->set_public();
+                }
+                decls.push_back(decl);
                 continue;
             }
-            if (at(TokenKind::KwEnum)) {
-                decls.push_back(parse_enum());
-                continue;
-            }
-            if (looks_like_function_start()) {
-                decls.push_back(parse_function());
+            if (public_at) {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedDeclaration,
+                                             expected_message("`public` の後に宣言"))
+                               .primary(peek().span)
+                               .secondary(*public_at, "ここで `public` を付けている"));
+                }
+                skip_to_decl_boundary();
                 continue;
             }
             if (can_report()) {
@@ -289,10 +320,124 @@ public:
             advance();
             skip_to_decl_boundary();
         }
-        return {.file = file_.id(), .decls = arena_.copy(decls)};
+        return {.file = file_.id(), .imports = arena_.copy(imports), .decls = arena_.copy(decls)};
     }
 
 private:
+    // `import a.b;` / `import a.b { X, Y };`。今のトークンは `import`。
+    ast::ImportDecl parse_import() {
+        const std::uint32_t begin = advance().span.begin; // `import`
+        std::vector<ast::Identifier> path;
+        std::vector<ast::Identifier> names;
+        bool has_names = false;
+        const auto fail = [&] {
+            // 文の終わり（`;`）か、次の宣言まで読み飛ばす
+            while (!at(TokenKind::Eof) && !at(TokenKind::Semicolon) && !at(TokenKind::KwImport) &&
+                   !looks_like_function_start() && !at(TokenKind::KwStruct) &&
+                   !at(TokenKind::KwClass) && !at(TokenKind::KwEnum) && !at(TokenKind::KwPublic)) {
+                advance();
+            }
+            eat(TokenKind::Semicolon);
+        };
+        if (!at(TokenKind::Identifier)) {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("モジュールのパス"))
+                           .primary(peek().span)
+                           .help("`import geometry.vec;` のように書く"));
+            }
+            fail();
+            return {
+                .path = {},
+                .names = {},
+                .has_names = false,
+                .span = span_from(begin),
+                .path_span = span_from(begin),
+            };
+        }
+        const std::uint32_t path_begin = peek().span.begin;
+        path.push_back(identifier(advance()));
+        while (eat(TokenKind::Dot)) {
+            if (!at(TokenKind::Identifier)) {
+                if (can_report()) {
+                    report(
+                        Diagnostic::error(Code::ExpectedToken, expected_message("モジュールの名前"))
+                            .primary(peek().span));
+                }
+                fail();
+                return {
+                    .path = {},
+                    .names = {},
+                    .has_names = false,
+                    .span = span_from(begin),
+                    .path_span = span_from(path_begin),
+                };
+            }
+            path.push_back(identifier(advance()));
+        }
+        const Span path_span = span_from(path_begin);
+        if (at(TokenKind::LBrace)) {
+            const Span open = advance().span;
+            has_names = true;
+            while (at(TokenKind::Identifier)) {
+                names.push_back(identifier(advance()));
+                if (!eat(TokenKind::Comma)) {
+                    break;
+                }
+            }
+            expect_closing(TokenKind::RBrace, open);
+        }
+        if (!eat(TokenKind::Semicolon) && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("`;`"))
+                       .primary(peek().span));
+            fail();
+        }
+        return {
+            .path = arena_.copy(path),
+            .names = arena_.copy(names),
+            .has_names = has_names,
+            .span = span_from(begin),
+            .path_span = path_span,
+        };
+    }
+
+    // `{ ... }` のない import のパスの最後の名前（`vec`）に続く `vec . Name` を、1 つの名前
+    // `vec.Name` のトークンにまとめる（今の位置から後ろだけ）。`a.vec.x` のように `.` の後ろに
+    // ある `vec` はまとめない。
+    void merge_qualified_names(const std::vector<ast::ImportDecl>& imports) {
+        std::vector<std::string_view> aliases;
+        for (const ast::ImportDecl& import : imports) {
+            if (!import.has_names && !import.path.empty()) {
+                aliases.push_back(import.path.back().name);
+            }
+        }
+        if (aliases.empty()) {
+            return;
+        }
+        merged_.assign(tokens_.begin(), tokens_.end());
+        std::vector<Token> out(merged_.begin(),
+                               merged_.begin() + static_cast<std::ptrdiff_t>(pos_));
+        for (std::size_t i = pos_; i < merged_.size(); ++i) {
+            const Token& t = merged_.at(i);
+            const bool after_dot = i > 0 && merged_.at(i - 1).is(TokenKind::Dot);
+            if (t.is(TokenKind::Identifier) && !after_dot && i + 2 < merged_.size() &&
+                merged_.at(i + 1).is(TokenKind::Dot) &&
+                merged_.at(i + 2).is(TokenKind::Identifier) &&
+                std::ranges::find(aliases, text(t)) != aliases.end()) {
+                const Token& member = merged_.at(i + 2);
+                Token joined = t;
+                joined.span.end = member.span.end;
+                qualified_.emplace(joined.span.begin,
+                                   arena_.copy(std::format("{}.{}", text(t), text(member))));
+                out.push_back(joined);
+                i += 2;
+                continue;
+            }
+            out.push_back(t);
+        }
+        merged_ = std::move(out);
+        tokens_ = merged_;
+    }
+
     // -----------------------------------------------------------------------
     // トークンの読み出し
     // -----------------------------------------------------------------------
@@ -337,6 +482,11 @@ private:
     [[nodiscard]] Span after_prev() const { return span(prev_end(), prev_end()); }
 
     [[nodiscard]] std::string_view text(const Token& t) const {
+        if (!qualified_.empty() && t.is(TokenKind::Identifier)) {
+            if (const auto it = qualified_.find(t.span.begin); it != qualified_.end()) {
+                return it->second; // `vec.Name`（merge_qualified_names）
+            }
+        }
         return file_.text().substr(t.span.begin, t.span.size());
     }
 
@@ -773,7 +923,8 @@ private:
         while (!at(TokenKind::Eof)) {
             if (depth == 0 &&
                 (looks_like_function_start() || at(TokenKind::KwStruct) || at(TokenKind::KwClass) ||
-                 at(TokenKind::KwInterface) || at(TokenKind::KwEnum) || at(TokenKind::KwUnique))) {
+                 at(TokenKind::KwInterface) || at(TokenKind::KwEnum) || at(TokenKind::KwUnique) ||
+                 at(TokenKind::KwPublic) || at(TokenKind::KwImport))) {
                 return;
             }
             if (at(TokenKind::LBrace)) {
@@ -2368,6 +2519,10 @@ private:
     diag::DiagnosticEngine& diagnostics_;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
     std::size_t pos_ = 0;
+    // import の名前をまとめた後のトークンの列（merge_qualified_names。tokens_ はこれを指す）。
+    std::vector<Token> merged_;
+    // まとめた名前 `vec.Name` のトークンの位置（span.begin）と、その名前。
+    std::unordered_map<std::uint32_t, std::string_view> qualified_;
     // struct の本体を読んでいる間 true（エラーから回復するときの読み飛ばし方を変える）。
     bool in_struct_ = false;
     // 読んでいる struct / class の名前（コンストラクタを見分けるのに使う）。

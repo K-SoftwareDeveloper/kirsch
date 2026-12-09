@@ -117,6 +117,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     EscapingValue,            // E0355
     MovedValue,               // E0356
     NotCopyable,              // E0357
+    NotPublic,                // E0358
 
     // 警告
     UnreachablePattern, // W0001

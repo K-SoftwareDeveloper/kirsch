@@ -13,6 +13,7 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -414,6 +415,21 @@ std::string space_text(const Space& space, Type type) {
 // Analysis
 // ---------------------------------------------------------------------------
 
+std::uint32_t Function::module() const {
+    return owner_ != nullptr ? owner_->module() : module_;
+}
+
+std::string Analysis::module_prefix(const std::vector<std::string>& path) {
+    if (path.empty()) {
+        return {};
+    }
+    std::string prefix;
+    for (const std::string& part : path) {
+        prefix += std::format("{}{}", part.size(), part);
+    }
+    return prefix + '_';
+}
+
 const Function* Analysis::find_function(std::string_view name) const {
     const auto it = functions_by_name_.find(name);
     return it == functions_by_name_.end() ? nullptr : it->second;
@@ -664,6 +680,7 @@ Type Analysis::instance_type(const Struct& st, std::span<const Type> args) const
     }
     node->name += '>';
     node->struct_decl = &st;
+    node->cpp_prefix = st.type().node()->cpp_prefix;
     node->args.assign(args.begin(), args.end());
     const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
     instance_types_.emplace(std::move(id), p);
@@ -837,56 +854,79 @@ public:
     Analyzer(Analysis& result, diag::DiagnosticEngine& diagnostics)
         : result_(result), diagnostics_(diagnostics) {}
 
-    void run(const ast::File& file) {
+    void run(std::span<const ModuleInput> modules) {
         scopes_.emplace_back(); // 組み込み関数
         scopes_.back().emplace("println", Entry{.symbol = BuiltinFunction::Println, .span = {}});
-        scopes_.emplace_back(); // トップレベル
+        scopes_.emplace_back(); // トップレベル（検査中のモジュールのもの。enter_module）
+        module_scopes_.resize(modules.size());
+        modules_.resize(modules.size());
+        for (const ModuleInput& m : modules) {
+            result_.module_paths_.push_back(m.path);
+        }
+        resolve_imports(modules);
 
         // struct の名前を先に登録する（関数の引数やフィールドの型に使えるように）
-        for (const ast::Decl* decl : file.decls) {
-            if (const auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
-                declare_struct(*st);
-            } else if (const auto* en = ast::dyn_cast<ast::EnumDecl>(decl)) {
-                declare_enum(*en);
+        for (std::uint32_t m = 0; m < modules.size(); ++m) {
+            enter_module(m);
+            for (const ast::Decl* decl : modules.subspan(m, 1).front().file->decls) {
+                if (const auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
+                    declare_struct(*st);
+                } else if (const auto* en = ast::dyn_cast<ast::EnumDecl>(decl)) {
+                    declare_enum(*en);
+                }
             }
         }
+        import_names(/*functions=*/false);
         for (const auto& st : result_.structs_) {
+            enter_module(st->module());
             resolve_constraints(st->decl().type_params(), st->type_params());
         }
-        for (const ast::Decl* decl : file.decls) {
-            if (const auto* fn = ast::dyn_cast<ast::FunctionDecl>(decl)) {
-                declare_function(*fn);
+        for (std::uint32_t m = 0; m < modules.size(); ++m) {
+            enter_module(m);
+            for (const ast::Decl* decl : modules.subspan(m, 1).front().file->decls) {
+                if (const auto* fn = ast::dyn_cast<ast::FunctionDecl>(decl)) {
+                    declare_function(*fn);
+                }
             }
         }
+        import_names(/*functions=*/true);
         for (const auto& st : result_.structs_) {
+            enter_module(st->module());
             resolve_bases(*st);
         }
         check_inheritance_cycles();
         // 基底 class のメンバを先に登録する（派生 class のメンバと名前を比べるため）
         for (Struct* st : structs_by_depth()) {
+            enter_module(st->module());
             declare_members(*st);
         }
         for (const auto& en : result_.enums_) {
+            enter_module(en->module());
             declare_enum_cases(*en);
         }
         for (const auto& st : result_.structs_) {
+            enter_module(st->module());
             check_inheritance(*st);
         }
         decide_value_params();
         check_recursive_structs();
         decide_enum_boxes();
         for (const auto& st : result_.structs_) {
+            enter_module(st->module());
             check_field_defaults(*st);
         }
         for (const auto& fn : result_.functions_) {
+            enter_module(fn->module());
             check_param_defaults(*fn);
         }
         for (const auto& st : result_.structs_) {
+            enter_module(st->module());
             for (const auto& method : st->methods_) {
                 check_param_defaults(*method);
             }
         }
         for (const auto& fn : result_.functions_) {
+            enter_module(fn->module());
             check_function(*fn);
         }
         for (const auto& st : result_.structs_) {
@@ -894,10 +934,12 @@ public:
                 continue; // interface のメソッドは宣言だけ（本体は check_interface_decl
                           // で報告する）
             }
+            enter_module(st->module());
             for (const auto& method : st->methods_) {
                 check_function(*method);
             }
         }
+        enter_module(0);
     }
 
 private:
@@ -922,6 +964,32 @@ private:
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
 
     std::vector<Scope> scopes_;
+    // モジュールごとのトップレベルのスコープ。検査中のモジュールのものは scopes_[1] に入れて
+    // あり、ここの同じ位置は空（enter_module）。
+    std::vector<Scope> module_scopes_;
+    // 検査中のモジュール。
+    std::uint32_t current_module_ = 0;
+
+    // モジュールの import。
+    struct ModuleImports {
+        // `import a.b;` の b → モジュール
+        std::unordered_map<std::string_view, std::uint32_t> aliases;
+
+        // `import a.b { X };` の X と、そのモジュール
+        struct Named {
+            ast::Identifier name;
+            std::uint32_t module;
+            source::Span path_span;
+        };
+
+        std::vector<Named> names;
+    };
+
+    std::vector<ModuleImports> modules_;
+    // public でない名前を使ったと報告した `vec.Name`（名前の文字列の先頭）。
+    std::set<const char*> reported_private_;
+    // 引いている名前を書いた所（lookup_qualified の報告に使う）。
+    std::optional<Span> qualified_use_span_;
     // 検査中の関数。
     Function* function_ = nullptr;
     FlowState flow_;
@@ -984,7 +1052,204 @@ private:
     // スコープ
     // -----------------------------------------------------------------------
 
-    const Entry* lookup(std::string_view name) const {
+    // -----------------------------------------------------------------------
+    // モジュール
+    // -----------------------------------------------------------------------
+
+    // モジュール m を検査する（トップレベルのスコープを m のものにする）。
+    void enter_module(std::uint32_t m) {
+        if (m == current_module_) {
+            return;
+        }
+        std::swap(scopes_.at(1), module_scopes_.at(current_module_));
+        std::swap(scopes_.at(1), module_scopes_.at(m));
+        current_module_ = m;
+    }
+
+    static std::string join_path(std::span<const ast::Identifier> path) {
+        std::string s;
+        for (const ast::Identifier& part : path) {
+            s += s.empty() ? "" : ".";
+            s += part.name;
+        }
+        return s;
+    }
+
+    static std::string join_path(const std::vector<std::string>& path) {
+        std::string s;
+        for (const std::string& part : path) {
+            s += s.empty() ? "" : ".";
+            s += part;
+        }
+        return s;
+    }
+
+    // 各モジュールの import を、modules の中のモジュールに結び付ける。
+    void resolve_imports(std::span<const ModuleInput> modules) {
+        std::unordered_map<std::string, std::uint32_t> by_path;
+        for (std::uint32_t i = 0; i < modules.size(); ++i) {
+            if (const ModuleInput& input = modules.subspan(i, 1).front(); !input.path.empty()) {
+                by_path.emplace(join_path(input.path), i);
+            }
+        }
+        for (std::uint32_t m = 0; m < modules.size(); ++m) {
+            ModuleImports& imports = modules_.at(m);
+            for (const ast::ImportDecl& import : modules.subspan(m, 1).front().file->imports) {
+                if (import.path.empty()) {
+                    continue; // 構文エラー（報告済み）
+                }
+                const std::string path = join_path(import.path);
+                const auto it = by_path.find(path);
+                if (it == by_path.end()) {
+                    std::string file;
+                    for (const ast::Identifier& part : import.path) {
+                        file += file.empty() ? "" : "/";
+                        file += part.name;
+                    }
+                    report(
+                        Diagnostic::error(Code::ModuleNotFound,
+                                          std::format("モジュール `{}` が見つからない", path))
+                            .primary(import.path_span)
+                            .note(std::format("モジュール `{}` は src/{}.ks に書く", path, file)));
+                    continue;
+                }
+                const std::uint32_t target = it->second;
+                if (target == m) {
+                    report(Diagnostic::error(Code::ImportCycle,
+                                             std::format("モジュール `{}` が自分自身を import "
+                                                         "している",
+                                                         path))
+                               .primary(import.path_span));
+                    continue;
+                }
+                if (import.has_names) {
+                    for (const ast::Identifier& name : import.names) {
+                        imports.names.push_back(
+                            {.name = name, .module = target, .path_span = import.path_span});
+                    }
+                    continue;
+                }
+                const ast::Identifier& alias = import.path.back();
+                const auto [found, inserted] = imports.aliases.emplace(alias.name, target);
+                if (!inserted && found->second != target) {
+                    report(
+                        Diagnostic::error(
+                            Code::DuplicateDefinition,
+                            std::format("`{}` という名前のモジュールを 2 つ import している",
+                                        alias.name))
+                            .primary(import.path_span)
+                            .help(std::format("片方を `import {} {{ ... }};` のように、使う名前を"
+                                              "書く形にする",
+                                              path)));
+                }
+            }
+        }
+    }
+
+    // 名前の記号を宣言したモジュール（トップレベルの struct / enum / 関数でなければ nullopt）と、
+    // それが公開されているか。
+    struct SymbolOwner {
+        std::uint32_t module;
+        bool is_public;
+    };
+
+    static std::optional<SymbolOwner> owner_of(const Symbol& symbol) {
+        if (const auto* const* st = std::get_if<const Struct*>(&symbol)) {
+            return SymbolOwner{.module = (*st)->module(), .is_public = (*st)->is_public()};
+        }
+        if (const auto* const* en = std::get_if<const Enum*>(&symbol)) {
+            return SymbolOwner{.module = (*en)->module(), .is_public = (*en)->is_public()};
+        }
+        if (const auto* const* fn = std::get_if<const Function*>(&symbol);
+            fn != nullptr && !(*fn)->is_method()) {
+            return SymbolOwner{.module = (*fn)->module(), .is_public = (*fn)->is_public()};
+        }
+        return std::nullopt;
+    }
+
+    // `import a.b { X, Y };` の名前を、import したモジュールのスコープに入れる。functions が
+    // false なら struct / enum の名前だけ、true なら関数の名前（と、見つからない名前の報告）。
+    void import_names(bool functions) {
+        for (std::uint32_t m = 0; m < modules_.size(); ++m) {
+            enter_module(m);
+            for (const ModuleImports::Named& named : modules_.at(m).names) {
+                const Scope& scope = module_scopes_.at(named.module);
+                const auto it = scope.find(named.name.name);
+                const std::optional<SymbolOwner> owner =
+                    it == scope.end() ? std::nullopt : owner_of(it->second.symbol);
+                const std::string path = join_path(result_.module_paths_.at(named.module));
+                if (!owner || owner->module != named.module) {
+                    if (functions) {
+                        report(Diagnostic::error(Code::UndefinedName,
+                                                 std::format("モジュール `{}` に `{}` がない", path,
+                                                             named.name.name))
+                                   .primary(named.name.span));
+                    }
+                    continue;
+                }
+                const bool is_function = std::holds_alternative<const Function*>(it->second.symbol);
+                if (is_function != functions) {
+                    continue;
+                }
+                if (!owner->is_public) {
+                    report(not_public(named.name.span, path, named.name.name, it->second.span));
+                    continue;
+                }
+                declare(named.name, it->second.symbol, "名前");
+            }
+        }
+    }
+
+    static Diagnostic not_public(Span at, std::string_view module, std::string_view name,
+                                 Span declared) {
+        return Diagnostic::error(Code::NotPublic,
+                                 std::format("モジュール `{}` の `{}` は public でないので、ほかの"
+                                             "モジュールからは使えない",
+                                             module, name))
+            .primary(at)
+            .secondary(declared, "ここで宣言している")
+            .help("ほかのモジュールから使うなら、宣言に `public` を付ける");
+    }
+
+    // `vec.Name`（import したモジュール vec の公開された名前 Name）を引く。なければ nullptr。
+    // public でない名前なら E0358 を報告して（同じ所では 1 回だけ）、その名前を返す。
+    const Entry* lookup_qualified(std::string_view alias, std::string_view name) {
+        const auto& aliases = modules_.at(current_module_).aliases;
+        const auto it = aliases.find(alias);
+        if (it == aliases.end()) {
+            return nullptr;
+        }
+        const Scope& scope = module_scopes_.at(it->second);
+        const auto found = scope.find(name);
+        if (found == scope.end()) {
+            return nullptr;
+        }
+        const std::optional<SymbolOwner> owner = owner_of(found->second.symbol);
+        if (!owner || owner->module != it->second) {
+            return nullptr;
+        }
+        if (!owner->is_public && reported_private_.insert(alias.data()).second) {
+            // alias は `vec.Name` の名前（Arena の文字列）の一部なので、使った所ごとに違う
+            const Span at{.file = found->second.span.file, .begin = 0, .end = 0};
+            report(not_public(qualified_use_span_.value_or(at),
+                              join_path(result_.module_paths_.at(it->second)), name,
+                              found->second.span));
+        }
+        return &found->second;
+    }
+
+    // name を引く（内側のスコープから順に。`vec.Name` なら import したモジュールから）。
+    const Entry* lookup(const ast::Identifier& name) {
+        qualified_use_span_ = name.span;
+        const Entry* entry = lookup(name.name);
+        qualified_use_span_.reset();
+        return entry;
+    }
+
+    const Entry* lookup(std::string_view name) {
+        if (const std::size_t dot = name.find('.'); dot != std::string_view::npos) {
+            return lookup_qualified(name.substr(0, dot), name.substr(dot + 1));
+        }
         for (const Scope& scope : scopes_ | std::views::reverse) {
             if (const auto found = scope.find(name); found != scope.end()) {
                 return &found->second;
@@ -995,6 +1260,14 @@ private:
 
     // 一番内側のスコープに name を登録する。同じスコープにすでにあれば報告して false。
     bool declare(const ast::Identifier& name, Symbol symbol, std::string_view what) {
+        if (!modules_.empty() && modules_.at(current_module_).aliases.contains(name.name)) {
+            report(Diagnostic::error(Code::DuplicateDefinition,
+                                     std::format("`{}` は import したモジュールの名前なので、{}の"
+                                                 "名前には使えない",
+                                                 name.name, what))
+                       .primary(name.span));
+            return false;
+        }
         auto& scope = scopes_.back();
         if (const auto found = scope.find(name.name); found != scope.end()) {
             report(Diagnostic::error(Code::DuplicateDefinition,
@@ -1054,7 +1327,7 @@ private:
         if (const std::optional<Type> builtin = builtin_type(name)) {
             return *builtin;
         }
-        if (const Entry* entry = lookup(name)) {
+        if (const Entry* entry = lookup(named->name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                 if ((*st)->is_generic()) {
                     report(Diagnostic::error(Code::InvalidGeneric,
@@ -1317,7 +1590,7 @@ private:
         if (name == "Result") {
             return resolve_result(type, args);
         }
-        if (const Entry* entry = name == "List" ? nullptr : lookup(name)) {
+        if (const Entry* entry = name == "List" ? nullptr : lookup(type.name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                 return resolve_instance(type, **st, args);
             }
@@ -1606,6 +1879,7 @@ private:
     // 戻り値と引数の型を決めて、トップレベルのスコープに登録する。
     void declare_function(const ast::FunctionDecl& decl) {
         auto& fn = *result_.functions_.emplace_back(std::make_unique<Function>(decl));
+        fn.module_ = current_module_;
         result_.function_decls_.emplace(&decl, &fn);
         if (decl.is_const() || decl.is_static()) {
             report(Diagnostic::error(Code::InvalidModifier,
@@ -1636,7 +1910,9 @@ private:
             }
         }
         if (declare(decl.name(), &fn, "関数")) {
-            result_.functions_by_name_.emplace(decl.name().name, &fn);
+            if (current_module_ == 0) {
+                result_.functions_by_name_.emplace(decl.name().name, &fn);
+            }
         } else {
             fn.is_duplicate_ = true;
         }
@@ -1765,6 +2041,8 @@ private:
 
     void declare_struct(const ast::StructDecl& decl) {
         auto& st = *result_.structs_.emplace_back(std::make_unique<Struct>(decl));
+        st.module_ = current_module_;
+        st.node_.cpp_prefix = Analysis::module_prefix(result_.module_paths_.at(current_module_));
         if (!decl.name().name.empty()) {
             declare(decl.name(), &st, "struct");
         }
@@ -1823,7 +2101,7 @@ private:
         for (std::size_t i = 0; i < decls.size() && i < params.size(); ++i) {
             TypeNode& node = *param_nodes_.at(nth(params, i).node());
             for (const ast::Identifier& name : nth(decls, i).constraints) {
-                const Entry* entry = lookup(name.name);
+                const Entry* entry = lookup(name);
                 const auto* const* st =
                     entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
                 if (st != nullptr && (*st)->is_interface()) {
@@ -1883,6 +2161,8 @@ private:
 
     void declare_enum(const ast::EnumDecl& decl) {
         auto& en = *result_.enums_.emplace_back(std::make_unique<Enum>(decl));
+        en.module_ = current_module_;
+        en.node_.cpp_prefix = Analysis::module_prefix(result_.module_paths_.at(current_module_));
         if (!decl.name().name.empty()) {
             declare(decl.name(), &en, "enum");
         }
@@ -2215,7 +2495,7 @@ private:
     // `class D : B` の B を解決する。
     void resolve_bases(Struct& st) {
         for (const ast::Identifier& name : st.decl().bases()) {
-            const Entry* entry = lookup(name.name);
+            const Entry* entry = lookup(name);
             const auto* const* found =
                 entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
             if (found == nullptr) {
@@ -3760,7 +4040,7 @@ private:
     }
 
     Type check_name(const ast::NameExpr& expr) {
-        const Entry* entry = lookup(expr.name().name);
+        const Entry* entry = lookup(expr.name());
         if (entry == nullptr) {
             report_undefined(expr);
             return record(&expr, TypeKind::Error);
@@ -4430,7 +4710,7 @@ private:
                                     ? nullptr
                                     : ast::dyn_cast<ast::NameExpr>(strip_parens(expr.object()));
         if (type_name != nullptr) {
-            const Entry* entry = lookup(type_name->name().name);
+            const Entry* entry = lookup(type_name->name());
             if (entry != nullptr) {
                 if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                     result_.symbols_.insert_or_assign(type_name, entry->symbol);
@@ -4591,7 +4871,7 @@ private:
         if (name == nullptr || expr.is_optional()) {
             return nullptr;
         }
-        const Entry* entry = lookup(name->name().name);
+        const Entry* entry = lookup(name->name());
         const auto* const* en =
             entry != nullptr ? std::get_if<const Enum*>(&entry->symbol) : nullptr;
         if (en == nullptr) {
@@ -5022,7 +5302,7 @@ private:
     // ようにキャプチャする。
     void check_ref_captures(const ast::LambdaExpr& expr, Analysis::Lambda& info) {
         for (const ast::LambdaCapture& capture : expr.captures()) {
-            const Entry* entry = lookup(capture.name.name);
+            const Entry* entry = lookup(capture.name);
             const auto* const* found =
                 entry != nullptr ? std::get_if<const Variable*>(&entry->symbol) : nullptr;
             if (found == nullptr || &(*found)->owner() != function_) {
@@ -5240,7 +5520,7 @@ private:
         }
         const Enum* en = type.is_enum() ? type.as_enum() : nullptr;
         if (const std::optional<ast::Identifier>& name = pattern.enum_name()) {
-            const Entry* entry = lookup(name->name);
+            const Entry* entry = lookup(*name);
             const auto* const* named =
                 entry != nullptr ? std::get_if<const Enum*>(&entry->symbol) : nullptr;
             if (named == nullptr) {
@@ -5613,7 +5893,7 @@ private:
             });
         }
         const std::string_view type_name = expr.type_name().name;
-        const Entry* entry = lookup(type_name);
+        const Entry* entry = lookup(expr.type_name());
         const auto* const* found =
             entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
         if (found == nullptr) {
@@ -6161,7 +6441,7 @@ private:
     }
 
     std::optional<Place> place_of_name(const ast::NameExpr& name, bool reads) {
-        const Entry* entry = lookup(name.name().name);
+        const Entry* entry = lookup(name.name());
         if (entry == nullptr) {
             report_undefined(name);
             return std::nullopt;
@@ -6799,12 +7079,12 @@ private:
     }
 
     // 代入先が変数の名前なら、その型（報告はしない。整数リテラルの型を決めるためだけに使う）。
-    std::optional<Type> peek_place_type(const ast::Expr* target) const {
+    std::optional<Type> peek_place_type(const ast::Expr* target) {
         const auto* name = ast::dyn_cast<ast::NameExpr>(strip_parens(target));
         if (name == nullptr) {
             return std::nullopt;
         }
-        const Entry* entry = lookup(name->name().name);
+        const Entry* entry = lookup(name->name());
         if (entry == nullptr) {
             return std::nullopt;
         }
@@ -7047,7 +7327,7 @@ private:
             return record(&expr, TypeKind::Error);
         }
 
-        const Entry* entry = lookup(callee->name().name);
+        const Entry* entry = lookup(callee->name());
         if (!callee->type_args().empty()) {
             const auto* const* fn =
                 entry != nullptr ? std::get_if<const Function*>(&entry->symbol) : nullptr;
@@ -8278,10 +8558,15 @@ private:
     }
 };
 
-Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics) {
+Analysis analyze(std::span<const ModuleInput> modules, diag::DiagnosticEngine& diagnostics) {
     Analysis result;
-    Analyzer{result, diagnostics}.run(file);
+    Analyzer{result, diagnostics}.run(modules);
     return result;
+}
+
+Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics) {
+    const std::array modules{ModuleInput{.file = &file, .path = {}}};
+    return analyze(modules, diagnostics);
 }
 
 } // namespace kirsch::sema

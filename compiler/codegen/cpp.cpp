@@ -42,9 +42,12 @@ std::string cpp_type(Type type);
 
 // struct / class / enum の C++ の名前（型引数を付けない名前。ジェネリックな型のテンプレートの
 // 名前、コンストラクタ・デストラクタの名前）。
+// ほかのモジュールで宣言した型には、モジュールを表す文字列（TypeNode::cpp_prefix）を付ける。
 std::string base_record_name(Type type) {
     const std::string_view name = type.name();
-    return std::format("t_{}", name.substr(0, name.find('<')));
+    const std::string_view prefix =
+        type.node() != nullptr ? std::string_view{type.node()->cpp_prefix} : std::string_view{};
+    return std::format("t_{}{}", prefix, name.substr(0, name.find('<')));
 }
 
 // struct / class の C++ の型の名前（class なら Rc で包む前の名前）。ジェネリックな型なら
@@ -1158,7 +1161,9 @@ private:
         return nullptr;
     }
 
-    static std::string box_name(const kir::Struct& st) { return std::format("b_{}", st.name()); }
+    static std::string box_name(const kir::Struct& st) {
+        return std::format("b_{}{}", st.type().node()->cpp_prefix, st.name());
+    }
 
     // st（とその基底 class）が iface を実装していれば true。
     static bool implements(const kir::Struct& st, const kir::Struct& iface) {

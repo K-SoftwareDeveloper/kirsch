@@ -166,8 +166,14 @@ private:
 
     Function* declare_function(const sema::Function& fn) {
         const Type ret = checked(fn.return_type(), "関数の戻り値");
-        auto* kfn = arena().make<Function>(arena().copy(fn.name()), ret, fn.decl().span(),
-                                           fn.overload_index());
+        // トップレベルの関数の名前には、モジュールを表す文字列を付ける（ほかのモジュールの同じ
+        // 名前の関数と重ならないように。メソッドは struct の中なので付けない）
+        const std::string name =
+            fn.is_method() ? std::string{fn.name()}
+                           : sema::Analysis::module_prefix(analysis_.module_path(fn.module())) +
+                                 std::string{fn.name()};
+        auto* kfn =
+            arena().make<Function>(arena().copy(name), ret, fn.decl().span(), fn.overload_index());
         kfn->set_type_params(arena().copy(fn.type_params()));
         functions_.emplace(&fn, kfn);
         return kfn;

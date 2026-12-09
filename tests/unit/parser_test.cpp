@@ -999,3 +999,26 @@ TEST_CASE("unique struct", "[parser][unique]") {
     CHECK(!parse("unique class C {}")->codes().empty());
     CHECK(!parse("unique int x;")->codes().empty());
 }
+
+TEST_CASE("import と public", "[parser][module]") {
+    auto p = parse_ok("import geometry.vec;\n"
+                      "import util { Pair, swap };\n"
+                      "public struct S { vec.Vec2 v; }\n"
+                      "public int f(vec.Vec2 a) => vec.dot(a, vec.Vec2{1, 2}) + p.vec.x;\n");
+    CHECK(p->dump() == "(file\n"
+                       "  (import geometry.vec)\n"
+                       "  (import util {Pair swap})\n"
+                       "  public (struct S\n"
+                       "    (field vec.Vec2 v))\n"
+                       "  public (fn int f ((vec.Vec2 a))\n"
+                       "    (block\n"
+                       "      (return (+ (call vec.dot a (new vec.Vec2 1 2)) (. (. p vec) x))))))");
+    // 名前の範囲は `vec` から `Vec2` まで
+    const auto* st = ast::cast<ast::StructDecl>(nth(p->file.decls, 0));
+    CHECK(p->spelling(nth(st->fields(), 0).type->span()) == "vec.Vec2");
+    // import は先頭にだけ書ける。public の後には宣言が要る
+    CHECK(parse("void f() {} import a;")->codes() == std::vector{Code::ExpectedDeclaration});
+    CHECK(parse("public import a;")->codes() == std::vector{Code::ExpectedDeclaration});
+    CHECK(parse("import ;")->codes() == std::vector{Code::ExpectedToken});
+    CHECK(parse("import a.b")->codes() == std::vector{Code::ExpectedToken});
+}
