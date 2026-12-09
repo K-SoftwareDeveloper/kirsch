@@ -864,6 +864,7 @@ public:
             result_.module_paths_.push_back(m.path);
         }
         resolve_imports(modules);
+        check_import_cycles();
 
         // struct の名前を先に登録する（関数の引数やフィールドの型に使えるように）
         for (std::uint32_t m = 0; m < modules.size(); ++m) {
@@ -983,6 +984,8 @@ private:
         };
 
         std::vector<Named> names;
+        // import したモジュールと、パスを書いた所（書いた順。循環の検出に使う）
+        std::vector<std::pair<std::uint32_t, source::Span>> edges;
     };
 
     std::vector<ModuleImports> modules_;
@@ -1114,6 +1117,9 @@ private:
                     continue;
                 }
                 const std::uint32_t target = it->second;
+                if (target != m) {
+                    imports.edges.emplace_back(target, import.path_span);
+                }
                 if (target == m) {
                     report(Diagnostic::error(Code::ImportCycle,
                                              std::format("モジュール `{}` が自分自身を import "
@@ -1142,6 +1148,50 @@ private:
                                               "書く形にする",
                                               path)));
                 }
+            }
+        }
+    }
+
+    // モジュールの表示用の名前（入口のモジュールは `main`）。
+    std::string module_display_name(std::uint32_t m) const {
+        const std::vector<std::string>& path = result_.module_paths_.at(m);
+        return path.empty() ? std::string{"main"} : join_path(path);
+    }
+
+    // import の循環を探して報告する（docs/spec.md §10。循環 import は許可しない）。
+    void check_import_cycles() {
+        enum class Mark : std::uint8_t { Unvisited, Active, Done };
+        std::vector<Mark> marks(modules_.size(), Mark::Unvisited);
+        std::vector<std::uint32_t> stack;
+        const auto visit = [&](this const auto& self, std::uint32_t m) -> void {
+            marks.at(m) = Mark::Active;
+            stack.push_back(m);
+            for (const auto& [target, at] : modules_.at(m).edges) {
+                if (marks.at(target) == Mark::Active) {
+                    // stack の target から m までと、m → target が循環
+                    const auto from = std::ranges::find(stack, target);
+                    std::string chain;
+                    for (auto it = from; it != stack.end(); ++it) {
+                        chain += module_display_name(*it) + " → ";
+                    }
+                    chain += module_display_name(target);
+                    report(Diagnostic::error(
+                               Code::ImportCycle,
+                               std::format("モジュールの import が循環している: {}", chain))
+                               .primary(at, std::format("ここで `{}` を import して循環になる",
+                                                        module_display_name(target)))
+                               .help("共通に使う宣言を別のモジュールに移して、両方からそれを "
+                                     "import する"));
+                } else if (marks.at(target) == Mark::Unvisited) {
+                    self(target);
+                }
+            }
+            stack.pop_back();
+            marks.at(m) = Mark::Done;
+        };
+        for (std::uint32_t m = 0; m < modules_.size(); ++m) {
+            if (marks.at(m) == Mark::Unvisited) {
+                visit(m);
             }
         }
     }

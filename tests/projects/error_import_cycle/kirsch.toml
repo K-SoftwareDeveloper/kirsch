@@ -1,0 +1,3 @@
+[package]
+name = "error_import_cycle"
+version = "0.1.0"

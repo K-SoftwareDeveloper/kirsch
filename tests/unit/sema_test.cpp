@@ -1949,3 +1949,22 @@ TEST_CASE("モジュール", "[sema][module]") {
     const auto main_analysis = module_codes({{"", "void main() {}"}, {"a", "void main() {}"}});
     CHECK(main_analysis == Codes{});
 }
+
+TEST_CASE("import の循環", "[sema][module]") {
+    CHECK(module_codes({{"", "import a; void main() {}"},
+                        {"a", "import b; public int f() => 1;"},
+                        {"b", "import a; public int g() => 2;"}}) == Codes{Code::ImportCycle});
+    CHECK(module_codes({{"", "import a; void main() {}"}, {"a", "import a;"}}) ==
+          Codes{Code::ImportCycle});
+    // 3 つで循環
+    CHECK(module_codes({{"", "import a; void main() {}"},
+                        {"a", "import b;"},
+                        {"b", "import c;"},
+                        {"c", "import a;"}}) == Codes{Code::ImportCycle});
+    // ひし形（a → b → d, a → c → d）は循環ではない
+    CHECK(module_codes({{"", "import a; void main() {}"},
+                        {"a", "import b; import c;"},
+                        {"b", "import d;"},
+                        {"c", "import d;"},
+                        {"d", ""}}) == Codes{});
+}

@@ -670,7 +670,7 @@ import geometry.vec { Vec2, dot };   // 特定のものだけ取り込む
 public struct Vec2 { ... }           // public を付けたものだけがモジュール外から見える
 ```
 
-- 循環 import は許可しない。【未決】
+- 循環 import は許可しない（決定）。`a → b → a` のように import が循環していれば E0014 にして、循環の道筋を表示する。共通に使う宣言は別のモジュールに分ける。
 
 今の実装の規則（仮決め）:
 
@@ -876,4 +876,4 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 | 10 | C++ パッケージ管理 | 決定 | vcpkg | §11.2 |
 | 11 | C++ 例外の境界での扱い | 決定 | 境界で捕まえて `panic` | §9.2 |
 | 12 | unsafe と生ポインタ | 決定 | `unsafe` ブロック / 関数、`*T` / `*const T` | §5.8 |
-| 13 | 循環 import | 未決 | 許可しない方向 | §10 |
+| 13 | 循環 import | 決定 | 許可しない（E0014） | §10 |
