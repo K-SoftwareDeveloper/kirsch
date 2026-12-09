@@ -167,8 +167,10 @@ target_link_libraries(kirsch_codegen
 # ドライバ: .ks → C++ の一連の処理と、C++ コンパイラの呼び出し。
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 find_package(reproc++ CONFIG REQUIRED)
+find_package(tomlplusplus CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
     driver/compile.cpp
+    driver/manifest.cpp
     driver/toolchain.cpp
 )
 add_library(kirsch::driver ALIAS kirsch_driver)
@@ -183,9 +185,11 @@ target_link_libraries(kirsch_driver
     PRIVATE
         kirsch::codegen
         kirsch::kir
+        kirsch::lexer
         kirsch::parser
         kirsch::warnings
         reproc++
+        tomlplusplus::tomlplusplus
 )
 # 開発中（インストールしていないとき）にランタイムのヘッダを見つけるため
 target_compile_definitions(kirsch_driver PRIVATE
