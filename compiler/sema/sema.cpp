@@ -2496,7 +2496,8 @@ private:
                    .note("フィールドは基底 class のものと同じ名前にできない"));
     }
 
-    // コンストラクタ・デストラクタを class に登録する（名前では引けない）。
+    // コンストラクタ・デストラクタを class に登録する（名前では引けない）。unique struct は
+    // デストラクタだけ持てる。
     void declare_special_member(Struct& st, Function& method) {
         const ast::FunctionDecl& decl = method.decl();
         const bool is_ctor = method.is_constructor();
@@ -2505,7 +2506,7 @@ private:
             method.is_duplicate_ = true; // check_interface_decl で報告する
             return;
         }
-        if (!st.is_class()) {
+        if (!st.is_class() && (is_ctor || !st.is_unique())) {
             auto d = Diagnostic::error(Code::InvalidConstructor,
                                        std::format("struct には{}を書けない", what));
             d.primary(decl.name().span);
@@ -2513,7 +2514,9 @@ private:
                 d.help(std::format("struct の値は `{}{{...}}` で作る", st.name()));
             } else {
                 d.note("struct は値型なので、暗黙にコピーされる。デストラクタを持てるのは class "
-                       "だけ");
+                       "と unique struct だけ");
+                d.help(std::format("コピーできない値にするなら `unique struct {}` と宣言する",
+                                   st.name()));
             }
             report(std::move(d));
             method.is_duplicate_ = true;

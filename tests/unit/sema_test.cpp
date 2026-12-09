@@ -1149,6 +1149,10 @@ TEST_CASE("コンストラクタとデストラクタ", "[sema][class]") {
     CHECK(codes("class N { public N() const {} } void main() {}") == Codes{Code::InvalidModifier});
     CHECK(codes("struct S { S() {} } void main() {}") == Codes{Code::InvalidConstructor});
     CHECK(codes("struct S { ~S() {} } void main() {}") == Codes{Code::InvalidConstructor});
+    CHECK(codes("unique struct S { ~S() {} } void main() {}") == Codes{});
+    CHECK(codes("unique struct S { S() {} } void main() {}") == Codes{Code::InvalidConstructor});
+    CHECK(codes("unique struct S { ~S() {} ~S() {} } void main() {}") ==
+          Codes{Code::DuplicateDefinition});
     CHECK(codes("class N { public N() { return 1; } } void main() {}") ==
           Codes{Code::InvalidReturn});
 }
