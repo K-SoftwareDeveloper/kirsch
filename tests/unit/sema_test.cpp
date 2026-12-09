@@ -321,7 +321,8 @@ TEST_CASE("型の名前", "[sema][type]") {
     CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
     CHECK(codes("void f(Bar b) {}") == Codes{Code::UnknownType});
     analyze_ok(in_main("f32 a = 1.0; f64 b = 1.0; float c = a; double d = b; char e = 'x';"));
-    CHECK(codes_in_main("Map s;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("Mutex s;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("Map s;") == Codes{Code::UnknownType});
     CHECK(codes_in_main("void x;") == Codes{Code::InvalidVoidType});
     CHECK(codes("void f(void x) {}") == Codes{Code::InvalidVoidType});
 }
@@ -1331,4 +1332,40 @@ TEST_CASE("interface", "[sema][interface]") {
     // interface の値から struct / class の値には戻せない
     CHECK(codes(shape + "class C : Shape { public int area() const => 1; }\n"
                         "void main() { Shape s = C(); C c = s; }") == Codes{Code::TypeMismatch});
+}
+
+TEST_CASE("辞書と集合", "[sema][map]") {
+    // 型・リテラル・メソッド
+    CHECK(codes(in_main(
+              "Map<string, int> m = [\"a\": 1]; m[\"b\"] = 2; m[\"a\"] += 1; "
+              "int n = m[\"a\"] + m.len; int? g = m.get(\"c\"); bool c = m.contains(\"a\"); "
+              "bool r = m.remove(\"a\"); List<string> ks = m.keys(); "
+              "List<int> vs = m.values(); m.clear();")) == Codes{});
+    CHECK(codes(in_main("Set<char> s = ['a']; bool i = s.insert('b'); bool c = s.contains('a'); "
+                        "bool r = s.remove('a'); int n = s.len; List<char> xs = s.items();")) ==
+          Codes{});
+    CHECK(codes(in_main("auto m = [1: \"one\"]; string s = m[1];")) == Codes{});
+    CHECK(codes(in_main("Map<int, int> m = []; Set<int> s = [];")) == Codes{});
+    // 範囲 for
+    CHECK(codes(in_main("Map<string, int> m = []; int t = 0; for (auto (k, v) in m) { t += v; "
+                        "string s = k; } Set<int> s = []; for (auto x in s) { t += x; }")) ==
+          Codes{});
+    CHECK(codes(in_main("Map<string, int> m = []; for (auto k in m) {}")) ==
+          Codes{Code::InvalidOperandType});
+    CHECK(codes(in_main("List<int> xs = []; for (auto (a, b) in xs) {}")) ==
+          Codes{Code::InvalidOperandType});
+    // キーの型
+    CHECK(codes(in_main("Map<double, int> m = [];")) == Codes{Code::InvalidKeyType});
+    CHECK(codes(in_main("Set<List<int>> s = [];")) == Codes{Code::InvalidKeyType});
+    CHECK(codes(in_main("auto m = [1.5: 1];")) == Codes{Code::InvalidKeyType});
+    CHECK(codes(in_main("Map<int> m = [];")) == Codes{Code::UnknownType});
+    // 型の不一致
+    CHECK(codes(in_main("Map<string, int> m = [\"a\": \"b\"];")) == Codes{Code::TypeMismatch});
+    CHECK(codes(in_main("Map<string, int> m = []; int x = m[1];")) == Codes{Code::TypeMismatch});
+    CHECK(codes(in_main("auto m = [\"a\": 1, \"b\": true];")) == Codes{Code::TypeMismatch});
+    CHECK(codes(in_main("Map<string, int> m = [1, 2];")) == Codes{Code::TypeMismatch});
+    CHECK(codes(in_main("Set<int> s = []; int x = s[0];")) == Codes{Code::InvalidOperandType});
+    // const の辞書・集合は書き換えられない
+    CHECK(codes(in_main("const Map<int, int> m = []; m[1] = 2;")) == Codes{Code::AssignToReadOnly});
+    CHECK(codes(in_main("const Set<int> s = []; s.insert(1);")) == Codes{Code::AssignToReadOnly});
 }

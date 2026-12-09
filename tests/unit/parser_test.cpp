@@ -808,3 +808,15 @@ TEST_CASE("interface の宣言", "[parser][interface]") {
     // interface の外では、本体のないメソッドは書けない
     CHECK(!parse("class C { void f(); }")->codes().empty());
 }
+
+TEST_CASE("辞書リテラルと分割代入の範囲 for", "[parser][map]") {
+    auto p = parse_ok("void f() { auto m = [\"a\": 1, \"b\": 2]; for (auto (k, v) in m) {} }");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn void f ()\n"
+                       "    (block\n"
+                       "      (var auto m (map (\"a\" 1) (\"b\" 2)))\n"
+                       "      (for-in auto (k v) m\n"
+                       "        (block)))))");
+    // 辞書リテラルの途中で `:` を書き忘れた
+    CHECK(!parse("void f() { auto m = [\"a\": 1, \"b\"]; }")->codes().empty());
+}

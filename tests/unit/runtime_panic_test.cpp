@@ -110,6 +110,11 @@ TEST_CASE("runtime list access panics when out of range", "[runtime]") {
     check_panics("list-pop-empty", "空のリストから pop しようとした");
 }
 
+TEST_CASE("runtime map access panics when the key is missing", "[runtime]") {
+    check_panics("map-missing-key", "辞書にキーがない");
+    check_panics("map-missing-key-mut", "辞書にキーがない");
+}
+
 TEST_CASE("runtime division by zero panics", "[runtime]") {
     check_panics("div-zero", "0 で割った");
     check_panics("rem-zero", "0 で割った余りを求めた");

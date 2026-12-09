@@ -96,6 +96,14 @@ int run(std::string_view scenario) {
         rt::List<int> xs;
         static_cast<void>(xs.pop());
     }
+    if (scenario == "map-missing-key") {
+        const rt::Map<int, int> m{{1, 10}};
+        static_cast<void>(m.get(opaque(2)));
+    }
+    if (scenario == "map-missing-key-mut") {
+        rt::Map<int, int> m;
+        m.at_mut(opaque(2)) = 1;
+    }
     std::fputs("unknown scenario\n", stderr);
     return 2;
 }

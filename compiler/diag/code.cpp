@@ -353,6 +353,11 @@ constexpr std::array kCodes{
         .id = "E0344",
         .summary = "interface のメソッドを実装していない",
     },
+    CodeInfo{
+        .code = Code::InvalidKeyType,
+        .id = "E0345",
+        .summary = "辞書のキー・集合の要素にできない型",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）

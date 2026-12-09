@@ -145,6 +145,34 @@ std::string_view builtin_name(Builtin builtin) {
             return "list.clear";
         case Builtin::ListContains:
             return "list.contains";
+        case Builtin::MapLen:
+            return "map.len";
+        case Builtin::MapGet:
+            return "map.get";
+        case Builtin::MapContains:
+            return "map.contains";
+        case Builtin::MapRemove:
+            return "map.remove";
+        case Builtin::MapClear:
+            return "map.clear";
+        case Builtin::MapKeys:
+            return "map.keys";
+        case Builtin::MapValues:
+            return "map.values";
+        case Builtin::MapSet:
+            return "map.set";
+        case Builtin::SetLen:
+            return "set.len";
+        case Builtin::SetContains:
+            return "set.contains";
+        case Builtin::SetInsert:
+            return "set.insert";
+        case Builtin::SetRemove:
+            return "set.remove";
+        case Builtin::SetClear:
+            return "set.clear";
+        case Builtin::SetItems:
+            return "set.items";
         case Builtin::OptionalNone:
             return "null";
         case Builtin::OptionalWrap:
@@ -165,7 +193,10 @@ std::string_view builtin_name(Builtin builtin) {
 
 bool builtin_mutates(Builtin builtin) {
     return builtin == Builtin::ListPush || builtin == Builtin::ListPop ||
-           builtin == Builtin::ListClear;
+           builtin == Builtin::ListClear || builtin == Builtin::MapRemove ||
+           builtin == Builtin::MapClear || builtin == Builtin::MapSet ||
+           builtin == Builtin::SetInsert || builtin == Builtin::SetRemove ||
+           builtin == Builtin::SetClear;
 }
 
 CallExpr::CallExpr(source::Span span, const Function& callee, std::span<Expr*> args,

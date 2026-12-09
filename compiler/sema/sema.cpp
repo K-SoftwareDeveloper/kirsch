@@ -273,6 +273,24 @@ Type Analysis::optional_type(Type inner) const {
     return compound_type(TypeKind::Optional, inner);
 }
 
+Type Analysis::set_type(Type element) const {
+    return compound_type(TypeKind::Set, element);
+}
+
+Type Analysis::map_type(Type key, Type value) const {
+    const auto id = std::tuple{key.kind(), key.node(), value.kind(), value.node()};
+    if (const auto it = map_types_.find(id); it != map_types_.end()) {
+        return {TypeKind::Map, it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = std::format("Map<{}, {}>", key.name(), value.name());
+    node->key = key;
+    node->element = value;
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    map_types_.emplace(id, p);
+    return {TypeKind::Map, p};
+}
+
 Type Analysis::compound_type(TypeKind kind, Type element) const {
     auto& by_kind = list_types_[element.node()];
     const auto key = static_cast<std::uint16_t>((static_cast<unsigned>(kind) << 8U) |
@@ -281,8 +299,13 @@ Type Analysis::compound_type(TypeKind kind, Type element) const {
         return {kind, it->second};
     }
     auto node = std::make_unique<TypeNode>();
-    node->name = kind == TypeKind::List ? std::format("List<{}>", element.name())
-                                        : std::format("{}?", element.name());
+    if (kind == TypeKind::List) {
+        node->name = std::format("List<{}>", element.name());
+    } else if (kind == TypeKind::Set) {
+        node->name = std::format("Set<{}>", element.name());
+    } else {
+        node->name = std::format("{}?", element.name());
+    }
     node->element = element;
     const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
     by_kind.emplace(key, p);
@@ -510,17 +533,67 @@ private:
                        .note("今使えるのは数値型・`bool`・`char`・`string`・`void` と struct"));
             return TypeKind::Error;
         }
+        if (name == "List" || name == "Map" || name == "Set") {
+            report(Diagnostic::error(Code::UnknownType, std::format("`{}` には型引数を書く", name))
+                       .primary(named->span())
+                       .help(name == "Map" ? "`Map<string, int>` のように書く"
+                                           : std::format("`{}<int>` のように書く", name)));
+            return TypeKind::Error;
+        }
         report(Diagnostic::error(Code::UnknownType, std::format("型 `{}` が見つからない", name))
                    .primary(named->span(), "この名前の型はない"));
         return TypeKind::Error;
     }
 
-    // `List<T>`。
+    // 辞書のキー・集合の要素にできる型（整数・char・bool・string）。
+    static bool is_key_type(Type type) {
+        return type.is_integer() || type.is_char() || type.is_bool() || type.is_string();
+    }
+
+    // `Map<K, V>` / `Set<T>`。
+    Type resolve_map_or_set(const ast::GenericTypeExpr& type, const std::vector<Type>& args) {
+        const std::string_view name = type.name().name;
+        const std::size_t count = name == "Map" ? 2 : 1;
+        if (args.size() != count) {
+            report(Diagnostic::error(Code::UnknownType,
+                                     std::format("`{}` の型引数は {} つだが、{} 個ある", name,
+                                                 count, args.size()))
+                       .primary(type.span()));
+            return TypeKind::Error;
+        }
+        if (std::ranges::any_of(args, [](Type t) { return t.is_error(); })) {
+            return TypeKind::Error;
+        }
+        const Type key = args.front();
+        if (!is_key_type(key)) {
+            report(Diagnostic::error(Code::InvalidKeyType,
+                                     std::format("{} は{}にできない", quoted(key),
+                                                 name == "Map" ? "辞書のキー" : "集合の要素"))
+                       .primary(type.args().front()->span())
+                       .note("使えるのは整数・`char`・`bool`・`string`"));
+            return TypeKind::Error;
+        }
+        if (name == "Set") {
+            return result_.set_type(key);
+        }
+        const Type value = args.back();
+        if (value.is_void()) {
+            report(Diagnostic::error(Code::InvalidVoidType, "辞書の値の型に `void` は使えない")
+                       .primary(type.args().back()->span()));
+            return TypeKind::Error;
+        }
+        return result_.map_type(key, value);
+    }
+
+    // `List<T>` / `Map<K, V>` / `Set<T>`。
     Type resolve_generic_type(const ast::GenericTypeExpr& type) {
         const std::string_view name = type.name().name;
         std::vector<Type> args;
         for (const ast::TypeExpr* arg : type.args()) {
             args.push_back(resolve_type(arg));
+        }
+        if (name == "Map" || name == "Set") {
+            return resolve_map_or_set(type, args);
         }
         if (name != "List") {
             if (is_unsupported_builtin_type_name(name)) {
@@ -531,7 +604,7 @@ private:
                 report(Diagnostic::error(Code::UnknownType,
                                          std::format("型引数を取る型 `{}` はない", name))
                            .primary(type.name().span)
-                           .note("今使えるのは `List<T>` だけ"));
+                           .note("今使えるのは `List<T>`・`Map<K, V>`・`Set<T>` だけ"));
             }
             return TypeKind::Error;
         }
@@ -1705,6 +1778,9 @@ private:
         Type element = TypeKind::Error;
         Type first_type = TypeKind::Error;
         Type second_type = TypeKind::Error;
+        // 辞書の値の型（分割代入のときだけ使う）
+        Type value_type = TypeKind::Error;
+        bool pair_ok = !stmt.value_name().has_value();
         if (stmt.range_end() != nullptr) {
             const std::optional<Type> hint =
                 declared && declared->is_integer() ? declared : std::nullopt;
@@ -1743,14 +1819,39 @@ private:
                 element = iterable.element();
                 first_type = iterable;
                 second_type = TypeKind::I32;
+            } else if (iterable.is_set()) {
+                element = iterable.element();
+                first_type = result_.list_type(element);
+                second_type = TypeKind::I32;
+            } else if (iterable.is_map()) {
+                if (!stmt.value_name()) {
+                    report(
+                        Diagnostic::error(Code::InvalidOperandType, "辞書はキーと値の組で取り出す")
+                            .primary(stmt.name().span)
+                            .help(std::format("`for (auto ({}, value) in ...)` と書く",
+                                              stmt.name().name)));
+                }
+                element = iterable.key();
+                value_type = iterable.element();
+                first_type = result_.list_type(element);
+                second_type = TypeKind::I32;
+                pair_ok = true;
             } else if (!iterable.is_error()) {
                 report(Diagnostic::error(
                            Code::InvalidOperandType,
                            std::format("{} の値からは要素を順に取り出せない", quoted(iterable)))
                            .primary(stmt.iterable()->span(),
                                     std::format("この式の型は {}", quoted(iterable)))
-                           .note("`for (... in ...)` に使えるのは、リストと範囲 `始まり..終わり`"));
+                           .note("`for (... in ...)` に使えるのは、リスト・集合・辞書と範囲 "
+                                 "`始まり..終わり`"));
+            } else {
+                pair_ok = true; // エラーは報告済み
             }
+        }
+        if (!pair_ok) {
+            report(Diagnostic::error(Code::InvalidOperandType,
+                                     "`auto (k, v)` で取り出せるのは辞書だけ")
+                       .primary(stmt.value_name()->span));
         }
         if (declared && !declared->is_error() && !element.is_error() && *declared != element) {
             report(Diagnostic::error(Code::TypeMismatch,
@@ -1778,8 +1879,25 @@ private:
         if (!stmt.name().name.empty()) {
             declare(stmt.name(), &var, "変数");
         }
-        result_.for_ins_.insert_or_assign(
-            &stmt, Analysis::ForInVariables{.var = &var, .first = &first, .second = &second});
+        Analysis::ForInVariables vars{.var = &var, .first = &first, .second = &second};
+        if (stmt.value_name() && value_type.kind() != TypeKind::Error) {
+            const Variable& map =
+                new_variable(Variable::Kind::Local, {.name = "map", .span = hidden.span},
+                             result_.map_type(element, value_type));
+            const Variable& values =
+                new_variable(Variable::Kind::Local, {.name = "values", .span = hidden.span},
+                             result_.list_type(value_type));
+            Variable& value = new_variable(Variable::Kind::Local, *stmt.value_name(), value_type);
+            value.is_const_ = true;
+            flow_.set_assigned(map.index(), true);
+            flow_.set_assigned(values.index(), true);
+            flow_.set_assigned(value.index(), true);
+            declare(*stmt.value_name(), &value, "変数");
+            vars.value_var = &value;
+            vars.values = &values;
+            vars.map = &map;
+        }
+        result_.for_ins_.insert_or_assign(&stmt, vars);
 
         const FlowState after_cond = flow_;
         const Loop loop = check_loop_body(stmt.body(), true);
@@ -1986,7 +2104,11 @@ private:
             hint = null_hint->element();
         }
         // リストの型はリストリテラルの要素の型を決めるために、数値型はリテラルの型を決めるために使う
-        const std::optional<Type> list_hint = hint && hint->is_list() ? hint : std::nullopt;
+        // 型を決められなかった（エラーを報告済みの）宣言の型も渡して、エラーを重ねないようにする
+        const std::optional<Type> list_hint =
+            hint && (hint->is_list() || hint->is_map() || hint->is_set() || hint->is_error())
+                ? hint
+                : std::nullopt;
         if (hint && !hint->is_numeric()) {
             hint.reset();
         }
@@ -2018,6 +2140,8 @@ private:
                                                hint ? hint : list_hint));
             case ast::ExprKind::ListLiteral:
                 return check_list_literal(*ast::cast<ast::ListLiteralExpr>(expr), list_hint);
+            case ast::ExprKind::MapLiteral:
+                return check_map_literal(*ast::cast<ast::MapLiteralExpr>(expr), list_hint);
             case ast::ExprKind::Index:
                 return check_index(*ast::cast<ast::IndexExpr>(expr));
             case ast::ExprKind::Unary:
@@ -2252,6 +2376,97 @@ private:
             .is_method = true,
             .mutates = false,
         },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapLen,
+            .object = TypeKind::Map,
+            .name = "len",
+            .is_method = false,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapGet,
+            .object = TypeKind::Map,
+            .name = "get",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapContains,
+            .object = TypeKind::Map,
+            .name = "contains",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapRemove,
+            .object = TypeKind::Map,
+            .name = "remove",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapClear,
+            .object = TypeKind::Map,
+            .name = "clear",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapKeys,
+            .object = TypeKind::Map,
+            .name = "keys",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MapValues,
+            .object = TypeKind::Map,
+            .name = "values",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::SetLen,
+            .object = TypeKind::Set,
+            .name = "len",
+            .is_method = false,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::SetContains,
+            .object = TypeKind::Set,
+            .name = "contains",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::SetInsert,
+            .object = TypeKind::Set,
+            .name = "insert",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::SetRemove,
+            .object = TypeKind::Set,
+            .name = "remove",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::SetClear,
+            .object = TypeKind::Set,
+            .name = "clear",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::SetItems,
+            .object = TypeKind::Set,
+            .name = "items",
+            .is_method = true,
+            .mutates = false,
+        },
     };
 
     static const BuiltinMemberInfo& builtin_info(BuiltinMember member) {
@@ -2281,11 +2496,25 @@ private:
                 return {TypeKind::String};
             case BuiltinMember::ListPush:
             case BuiltinMember::ListContains:
+            case BuiltinMember::SetContains:
+            case BuiltinMember::SetInsert:
+            case BuiltinMember::SetRemove:
                 return {object.element()};
+            case BuiltinMember::MapGet:
+            case BuiltinMember::MapContains:
+            case BuiltinMember::MapRemove:
+                return {object.key()};
             case BuiltinMember::StringLen:
             case BuiltinMember::ListLen:
             case BuiltinMember::ListPop:
             case BuiltinMember::ListClear:
+            case BuiltinMember::MapLen:
+            case BuiltinMember::MapClear:
+            case BuiltinMember::MapKeys:
+            case BuiltinMember::MapValues:
+            case BuiltinMember::SetLen:
+            case BuiltinMember::SetClear:
+            case BuiltinMember::SetItems:
                 return {};
         }
         return {};
@@ -2296,17 +2525,33 @@ private:
         switch (member) {
             case BuiltinMember::StringLen:
             case BuiltinMember::ListLen:
+            case BuiltinMember::MapLen:
+            case BuiltinMember::SetLen:
                 return TypeKind::I32;
             case BuiltinMember::StringSplit:
                 return result_.list_type(TypeKind::String);
             case BuiltinMember::StringContains:
             case BuiltinMember::ListContains:
+            case BuiltinMember::MapContains:
+            case BuiltinMember::MapRemove:
+            case BuiltinMember::SetContains:
+            case BuiltinMember::SetInsert:
+            case BuiltinMember::SetRemove:
                 return TypeKind::Bool;
             case BuiltinMember::ListPush:
             case BuiltinMember::ListClear:
+            case BuiltinMember::MapClear:
+            case BuiltinMember::SetClear:
                 return TypeKind::Void;
             case BuiltinMember::ListPop:
                 return object.element();
+            case BuiltinMember::MapGet:
+                return result_.optional_type(object.element());
+            case BuiltinMember::MapKeys:
+                return result_.list_type(object.key());
+            case BuiltinMember::MapValues:
+            case BuiltinMember::SetItems:
+                return result_.list_type(object.element());
         }
         return TypeKind::Error;
     }
@@ -4265,8 +4510,36 @@ private:
     }
 
     // リストリテラル。要素の型は、期待される型（`List<i64> xs = [1, 2]`）か、最初の要素の型。
+    // `[]` / `[1, 2]`。hint が辞書なら空の辞書（`[]` だけ）、集合なら集合のリテラルにする。
     Type check_list_literal(const ast::ListLiteralExpr& expr, std::optional<Type> hint) {
         const auto elements = expr.elements();
+        if (hint && hint->is_error()) {
+            for (const ast::Expr* e : elements) {
+                check_expr(e, std::nullopt);
+            }
+            return record(&expr, TypeKind::Error);
+        }
+        if (hint && hint->is_map()) {
+            if (elements.empty()) {
+                return record(&expr, *hint);
+            }
+            report(Diagnostic::error(
+                       Code::TypeMismatch,
+                       std::format("{} が必要だが、リストのリテラルを書いている", quoted(*hint)))
+                       .primary(expr.span())
+                       .help("辞書のリテラルは `[\"a\": 1, \"b\": 2]` のように書く"));
+            for (const ast::Expr* e : elements) {
+                check_expr(e, std::nullopt);
+            }
+            return record(&expr, TypeKind::Error);
+        }
+        if (hint && hint->is_set()) {
+            for (const ast::Expr* e : elements) {
+                const Type type = check_expr(e, hint->element());
+                require_type(e, type, hint->element(), std::nullopt);
+            }
+            return record(&expr, *hint);
+        }
         std::optional<Type> element = hint ? std::optional<Type>{hint->element()} : std::nullopt;
         if (elements.empty()) {
             if (!element) {
@@ -4300,9 +4573,62 @@ private:
         return record(&expr, result_.list_type(*element));
     }
 
-    // 添字アクセス `xs[i]`。添字はどの整数型でもよい。
+    // 辞書リテラル `["a": 1]`。hint（辞書の型）がなければ、最初の組からキーと値の型を決める。
+    Type check_map_literal(const ast::MapLiteralExpr& expr, std::optional<Type> hint) {
+        const auto entries = expr.entries();
+        if (hint && hint->is_error()) {
+            for (const ast::MapEntry& entry : entries) {
+                check_expr(entry.key, std::nullopt);
+                check_expr(entry.value, std::nullopt);
+            }
+            return record(&expr, TypeKind::Error);
+        }
+        if (hint && hint->is_map()) {
+            for (const ast::MapEntry& entry : entries) {
+                require_type(entry.key, check_expr(entry.key, hint->key()), hint->key(),
+                             std::nullopt);
+                require_type(entry.value, check_expr(entry.value, hint->element()), hint->element(),
+                             std::nullopt);
+            }
+            return record(&expr, *hint);
+        }
+        const Type key = check_expr(entries.front().key, std::nullopt);
+        const Type value = check_expr(entries.front().value, std::nullopt);
+        bool ok = !key.is_error() && !value.is_error();
+        if (ok && !is_key_type(key)) {
+            report(Diagnostic::error(Code::InvalidKeyType,
+                                     std::format("{} は辞書のキーにできない", quoted(key)))
+                       .primary(entries.front().key->span())
+                       .note("使えるのは整数・`char`・`bool`・`string`"));
+            ok = false;
+        }
+        if (ok && value.is_void()) {
+            report(Diagnostic::error(Code::InvalidVoidType, "辞書の値の型に `void` は使えない")
+                       .primary(entries.front().value->span()));
+            ok = false;
+        }
+        for (const ast::MapEntry& entry : entries.subspan(1)) {
+            const Type k = check_expr(entry.key, ok ? std::optional{key} : std::nullopt);
+            const Type v = check_expr(entry.value, ok ? std::optional{value} : std::nullopt);
+            if (ok) {
+                require_type(entry.key, k, key, entries.front().key->span());
+                require_type(entry.value, v, value, entries.front().value->span());
+            }
+        }
+        return record(&expr, ok ? result_.map_type(key, value) : Type{TypeKind::Error});
+    }
+
+    // 添字アクセス `xs[i]` / `m[k]`。リストの添字はどの整数型でもよい。辞書はキーの型の値。
     Type check_index(const ast::IndexExpr& expr) {
         const Type object = check_expr(expr.object(), std::nullopt);
+        if (object.is_map()) {
+            const Type key = check_expr(expr.index(), object.key());
+            if (key.is_error()) {
+                return record(&expr, TypeKind::Error);
+            }
+            require_type(expr.index(), key, object.key(), std::nullopt);
+            return record(&expr, object.element());
+        }
         const Type index = check_expr(expr.index(), std::nullopt);
         if (object.is_error() || index.is_error()) {
             return record(&expr, TypeKind::Error);
