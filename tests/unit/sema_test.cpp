@@ -1827,6 +1827,20 @@ TEST_CASE("unique struct の所有権の移動", "[sema][unique]") {
     // 一時的な値はそのまま渡せる。return で移せる
     CHECK(codes(h + "H make() => H{1}; H pass(H h) => h;" + in_main("take(pass(make()));")) ==
           Codes{});
+    // const ref 引数は借りるだけ（所有権は移らない。書き換えも、所有権を移すこともできない）
+    const std::string borrow = h + "int peek(const ref H h) => h.fd; ";
+    CHECK(codes(borrow + in_main("H a = H{1}; int x = peek(a); int y = peek(a); take(a);")) ==
+          Codes{});
+    CHECK(codes(borrow + in_main("H a = H{1}; int x = a.fd + peek(a);")) == Codes{});
+    CHECK(codes(borrow + in_main("int x = peek(H{1});")) == Codes{});
+    CHECK(codes(h + "void f(const ref H h) { take(h); }" + in_main("")) ==
+          Codes{Code::NotCopyable});
+    CHECK(codes(h + "void f(const ref H h) { h.fd = 1; }" + in_main("")) ==
+          Codes{Code::AssignToReadOnly});
+    CHECK(codes(borrow + in_main("H a = H{1}; int x = peek(ref a);")) ==
+          Codes{Code::InvalidRefArgument});
+    CHECK(codes("struct V { int x; V operator+(const ref V o) const => V{x + o.x}; }" +
+                in_main("V a = V{1}; V b = a + a;")) == Codes{});
     // まだほかの型の一部にできない
     CHECK(codes(h + in_main("List<H> xs = [];")) == Codes{Code::NotCopyable});
     CHECK(codes(h + in_main("H? x = null;")) == Codes{Code::NotCopyable});

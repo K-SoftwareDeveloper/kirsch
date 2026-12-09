@@ -1218,7 +1218,8 @@ private:
     static bool same_params(const kir::Function& a, const kir::Function& b) {
         return std::ranges::equal(a.params(), b.params(),
                                   [](const kir::Local* x, const kir::Local* y) {
-                                      return x->type() == y->type() && x->is_ref() == y->is_ref();
+                                      return x->type() == y->type() && x->is_ref() == y->is_ref() &&
+                                             x->is_const_ref() == y->is_const_ref();
                                   });
     }
 
@@ -1284,6 +1285,10 @@ private:
             if (param->is_ref()) {
                 // ref 引数は呼び出し元の変数を指す参照
                 s += std::format("{}{}& {}", definition ? "[[maybe_unused]] " : "",
+                                 cpp_type(param->type()), local_name(*param));
+            } else if (param->is_const_ref()) {
+                // const ref 引数は呼び出し元の値を指す読み取り専用の参照
+                s += std::format("{}const {}& {}", definition ? "[[maybe_unused]] " : "",
                                  cpp_type(param->type()), local_name(*param));
             } else if (definition) {
                 // 引数は読み取り専用（docs/spec.md §4.5）。ただし最後の使用で値を移せるように、
@@ -1764,17 +1769,25 @@ private:
         }
         std::string prelude;
         for (const std::uint32_t i : indices) {
-            // ref 引数は値をコピーせず、変数を参照で受ける
-            const bool is_ref = callee.params().subspan(i, 1).front()->is_ref();
-            prelude += std::format("{} a{} = {}; ", is_ref ? "auto&" : "auto", i,
-                                   expr(*args.subspan(i, 1).front()));
+            // ref 引数は値をコピーせず、変数を参照で受ける。const ref 引数は読み取り専用の参照で
+            // 受ける（一時的な値なら寿命が延びる）
+            const kir::Local& param = *callee.params().subspan(i, 1).front();
+            const char* decl = "auto";
+            if (param.is_ref()) {
+                decl = "auto&";
+            } else if (param.is_const_ref()) {
+                decl = "const auto&";
+            }
+            prelude += std::format("{} a{} = {}; ", decl, i, expr(*args.subspan(i, 1).front()));
         }
         std::vector<std::string> names;
         names.reserve(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
             // 一時変数の値は、引数に渡した後で使わないので移す（コピーできない値も渡せる）
-            const bool is_ref = callee.params().subspan(i, 1).front()->is_ref();
-            names.push_back(is_ref ? std::format("a{}", i) : std::format("std::move(a{})", i));
+            const kir::Local& param = *callee.params().subspan(i, 1).front();
+            names.push_back(param.is_ref() || param.is_const_ref()
+                                ? std::format("a{}", i)
+                                : std::format("std::move(a{})", i));
         }
         return {prelude, join(names)};
     }

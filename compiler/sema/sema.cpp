@@ -1737,6 +1737,7 @@ private:
             }
             Variable& var = new_variable(Variable::Kind::Param, param.name, type);
             var.is_ref_ = param.is_ref;
+            var.is_const_ref_ = param.is_const_ref;
             var.non_escaping_ = type.is_function() && !param.is_escaping;
             fn.params_.push_back(&var);
         }
@@ -3774,7 +3775,7 @@ private:
         }
         std::vector<Type> params;
         for (const Variable* param : fn.params()) {
-            if (param->is_ref() || param->type().is_error()) {
+            if (param->is_ref() || param->is_const_ref() || param->type().is_error()) {
                 return std::nullopt;
             }
             params.push_back(param->type());
@@ -5750,6 +5751,11 @@ private:
             cannot("ラムダがキャプチャした変数", std::nullopt);
             return;
         }
+        if (v.is_const_ref()) {
+            cannot(std::format("const ref 引数 `{}` ", v.name().name),
+                   "所有権ごと受け取るなら、`const ref` を付けずに値で受け取る");
+            return;
+        }
         if (v.is_ref()) {
             cannot(std::format("ref 引数 `{}` ", v.name().name),
                    "呼び出し元の変数を書き換えるだけにする（新しい値の代入はできる）");
@@ -6780,6 +6786,9 @@ private:
         scoped_ok_ = saved;
         if (!infer(type)) {
             return;
+        }
+        if (param.is_const_ref() && type == expected) {
+            return; // const ref 引数は値を借りるだけなので、所有権は移さない
         }
         require_type(arg, type, expected, decl.type->span());
     }

@@ -67,15 +67,18 @@ class Flattener;
 class Local {
 public:
     Local(std::string_view name, Type type, bool is_param, std::uint32_t index, source::Span span,
-          bool is_const = false, bool is_ref = false)
+          bool is_const = false, bool is_ref = false, bool is_const_ref = false)
         : name_(name), type_(type), is_param_(is_param), is_const_(is_const), is_ref_(is_ref),
-          index_(index), span_(span) {}
+          is_const_ref_(is_const_ref), index_(index), span_(span) {}
 
     // `const` の変数なら true。
     [[nodiscard]] bool is_const() const { return is_const_; }
 
     // ref 引数（呼び出し元の変数を指す）なら true。
     [[nodiscard]] bool is_ref() const { return is_ref_; }
+
+    // const ref 引数（呼び出し元の値を借りて読むだけ）なら true。
+    [[nodiscard]] bool is_const_ref() const { return is_const_ref_; }
 
     // ソースに書かれた名前。同じ関数の中に同じ名前の Local がいくつもありうる（内側の
     // スコープで隠した場合）ので、バックエンドで名前を付けるときは index() で区別すること。
@@ -98,6 +101,7 @@ private:
     bool is_param_;
     bool is_const_;
     bool is_ref_;
+    bool is_const_ref_;
     std::uint32_t index_;
     source::Span span_;
 };

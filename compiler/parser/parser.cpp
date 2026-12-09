@@ -1303,8 +1303,13 @@ private:
     // 関数の引数 `型 名前`。名前を読めなければ name.name は空にする（エラーは報告済み）。
     ast::Param parse_param() {
         const std::uint32_t begin = peek().span.begin;
-        const bool is_ref = eat(TokenKind::KwRef);
-        const bool is_escaping = !is_ref && eat(TokenKind::KwEscaping);
+        const bool is_const_ref = at(TokenKind::KwConst) && peek(1).kind == TokenKind::KwRef;
+        if (is_const_ref) {
+            advance();
+            advance();
+        }
+        const bool is_ref = !is_const_ref && eat(TokenKind::KwRef);
+        const bool is_escaping = !is_ref && !is_const_ref && eat(TokenKind::KwEscaping);
         ast::TypeExpr* type = parse_type();
         if (ast::isa<ast::ErrorTypeExpr>(*type)) {
             skip_to_param_boundary();
@@ -1325,6 +1330,7 @@ private:
                 .name = name,
                 .default_value = default_value,
                 .is_ref = is_ref,
+                .is_const_ref = is_const_ref,
                 .is_escaping = is_escaping,
                 .span = span_from(begin),
             };

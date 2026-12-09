@@ -717,6 +717,10 @@ TEST_CASE("ref 引数", "[parser][ref]") {
     CHECK(p->dump() == "(file\n"
                        "  (fn void f ((ref int x) (int y))\n"
                        "    (block)))");
+    auto c = parse_ok("void f(const ref H h) {}");
+    CHECK(c->dump() == "(file\n"
+                       "  (fn void f ((const ref H h))\n"
+                       "    (block)))");
     CHECK(expr("f(ref a, ref b.c, d: ref e)") == "(call f (ref a) (ref (. b c)) d: (ref e))");
 }
 

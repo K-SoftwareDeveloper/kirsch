@@ -184,6 +184,10 @@ public:
     // `ref` を付けた引数なら true（呼び出し元の変数を指し、書き換えられる）。
     [[nodiscard]] bool is_ref() const { return is_ref_; }
 
+    // `const ref` を付けた引数なら true（呼び出し元の値を借りて読むだけ。書き換えも、
+    // 所有権を移すこともできない）。
+    [[nodiscard]] bool is_const_ref() const { return is_const_ref_; }
+
     // `escaping` を付けていない関数型の引数なら true（関数の中でだけ使える。呼ぶ・ほかの関数の
     // escaping でない引数に渡す・ラムダでキャプチャすることしかできない）。ラムダの引数は false。
     [[nodiscard]] bool is_non_escaping() const { return non_escaping_; }
@@ -209,6 +213,7 @@ private:
     std::uint32_t index_;
     bool is_const_ = false;
     bool is_ref_ = false;
+    bool is_const_ref_ = false;
     bool non_escaping_ = false;
 
     friend class Analyzer;

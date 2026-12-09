@@ -114,6 +114,9 @@ public:
             if (p->is_ref()) {
                 out_ += "ref ";
             }
+            if (p->is_const_ref()) {
+                out_ += "const ref ";
+            }
             out_ += p->type().name();
             out_ += ' ';
             local(*p);
