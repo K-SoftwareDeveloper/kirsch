@@ -541,3 +541,27 @@ void main() {
     CHECK(r.exit_code == 101);
     CHECK(contains(r.err, "panic: 0 で割った\n  --> test.ks:3\n"));
 }
+
+TEST_CASE("codegen: 最後の使用では値を移す", "[codegen][last-use]") {
+    const std::string cpp = generate_plain(R"(
+List<string> with(List<string> xs, string x) {
+    List<string> out = xs;
+    out.push(x);
+    return out;
+}
+void main() {
+    List<string> a = [];
+    a = with(a, "x");
+    List<string> b = a;
+    a.push("y");
+}
+)");
+    // 移すとコピーが減る型の引数は const にしない
+    CHECK(contains(cpp, "f_with([[maybe_unused]] ::kirsch::rt::List<::kirsch::rt::String> v0_xs, "
+                        "[[maybe_unused]] ::kirsch::rt::String v1_x) {"));
+    CHECK(contains(cpp, "v2_out = std::move(v0_xs);"));
+    CHECK(contains(cpp, "v2_out.push(std::move(v1_x));"));
+    CHECK(contains(cpp, "(v0_a = ks::f_with(std::move(v0_a), "));
+    // 後で使う変数はコピーする
+    CHECK(contains(cpp, "v1_b = v0_a;"));
+}
