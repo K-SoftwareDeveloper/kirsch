@@ -583,6 +583,10 @@ bool contains_defer(const kir::Stmt& stmt) {
 // 文として書くとき、値を捨てることを明示しないと C++ コンパイラが「値を使っていない」と
 // 警告する式なら true。
 bool needs_void_cast(const kir::Expr& expr) {
+    // std::expected は [[nodiscard]]
+    if (expr.type().is_result()) {
+        return true;
+    }
     switch (expr.kind()) {
         case ExprKind::Call:
         case ExprKind::BuiltinCall:

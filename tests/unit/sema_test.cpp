@@ -1541,3 +1541,14 @@ TEST_CASE("後置の ?", "[sema][try]") {
                 "int n = r?.len; return Ok(n); }" +
                 in_main("")) == Codes{Code::InvalidOperandType});
 }
+
+TEST_CASE("Result の値を使わないと警告する", "[sema][result]") {
+    const std::string parse = "Result<int, string> parse() { return Ok(1); } ";
+    CHECK(codes(parse + in_main("parse();")) == Codes{Code::UnusedResult});
+    CHECK(codes(parse + in_main("(parse());")) == Codes{Code::UnusedResult});
+    CHECK(codes(parse + in_main("auto r = parse(); r = parse();")) == Codes{});
+    CHECK(codes(parse + "Result<int, string> f() { parse()?; return Ok(1); }" + in_main("")) ==
+          Codes{});
+    CHECK(codes(parse + in_main("match (1) { 1 => parse(), _ => {} }")) ==
+          Codes{Code::UnusedResult});
+}
