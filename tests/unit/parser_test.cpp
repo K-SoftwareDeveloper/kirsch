@@ -951,3 +951,18 @@ TEST_CASE("関数型", "[parser][lambda]") {
     CHECK(stmt("fn(fn(int) -> int) -> fn() h;") == "(var fn(fn(int) -> int) -> fn() h)");
     CHECK(!parse("fn int f() => 1;")->codes().empty());
 }
+
+TEST_CASE("ラムダの ref キャプチャと escaping な引数", "[parser][lambda]") {
+    CHECK(expr("[ref total](int x) { total += x; }") == "(lambda [ref total] ((int x))\n"
+                                                        "  (block\n"
+                                                        "    (expr (+= total x))))");
+    CHECK(expr("[ref a, ref b](x) => a") == "(lambda [ref a, ref b] ((x)) a)");
+    CHECK(expr("[ref a]() {}()") == "(call (lambda [ref a] ()\n"
+                                    "  (block)))");
+    // リストのリテラルは今までどおり
+    CHECK(expr("[a, b]") == "(list a b)");
+    auto p = parse_ok("void on(escaping fn(string) h) {}");
+    CHECK(p->dump() == "(file\n"
+                       "  (fn void on ((escaping fn(string) h))\n"
+                       "    (block)))");
+}

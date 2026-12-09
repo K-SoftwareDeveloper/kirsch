@@ -121,6 +121,10 @@
 //     の引数では、値の決まっていない型引数の部分を TypeKind::Error にした型を hint にし、ラムダの
 //     型から残りの型引数を決める。ラムダの引数・本体の変数は、ラムダを書いた関数の Variable。
 //     ラムダの中で使った外側の変数は、そのラムダのキャプチャ（Analysis::lambda_of）。
+//     コピーしてキャプチャした変数（struct の this も）はラムダの中で読み取り専用。
+//   - `[ref x]` でキャプチャしたラムダと、escaping でない関数型の引数（Variable::is_non_escaping）
+//     は「持ち出せない」値。escaping でない関数型の引数に渡す式・呼び出す式（Analyzer::scoped_ok_）
+//     にだけ置ける（E0355）。
 //
 // `string` などのまだ使えない型は E0316 にする。
 
@@ -169,6 +173,10 @@ public:
     // `ref` を付けた引数なら true（呼び出し元の変数を指し、書き換えられる）。
     [[nodiscard]] bool is_ref() const { return is_ref_; }
 
+    // `escaping` を付けていない関数型の引数なら true（関数の中でだけ使える。呼ぶ・ほかの関数の
+    // escaping でない引数に渡す・ラムダでキャプチャすることしかできない）。ラムダの引数は false。
+    [[nodiscard]] bool is_non_escaping() const { return non_escaping_; }
+
     // 宣言したところの名前。
     [[nodiscard]] const ast::Identifier& name() const { return name_; }
 
@@ -190,6 +198,7 @@ private:
     std::uint32_t index_;
     bool is_const_ = false;
     bool is_ref_ = false;
+    bool non_escaping_ = false;
 
     friend class Analyzer;
 };

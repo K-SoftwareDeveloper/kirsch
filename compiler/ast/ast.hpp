@@ -1137,6 +1137,8 @@ struct Param {
     Expr* default_value = nullptr;
     // `ref int x`（呼び出し元の変数を書き換える引数）なら true。
     bool is_ref = false;
+    // `escaping fn(int) f`（関数の外に持ち出してよい関数型の引数）なら true。
+    bool is_escaping = false;
     // 型から名前まで（デフォルト引数があればその値まで）の範囲。
     source::Span span;
 };

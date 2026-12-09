@@ -399,6 +399,16 @@ constexpr std::array kCodes{
         .summary = "ラムダ・関数型の値の使い方が正しくない",
     },
     CodeInfo{
+        .code = Code::InvalidCapture,
+        .id = "E0354",
+        .summary = "ラムダの `[ref x]` のキャプチャが正しくない",
+    },
+    CodeInfo{
+        .code = Code::EscapingValue,
+        .id = "E0355",
+        .summary = "関数の外に持ち出せないラムダ・関数型の引数を持ち出している",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

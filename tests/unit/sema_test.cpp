@@ -1717,3 +1717,29 @@ TEST_CASE("自動キャプチャは読み取り専用", "[sema][lambda]") {
     REQUIRE(a->analysis.lambda_of(*ast::cast<ast::LambdaExpr>(body->value())) != nullptr);
     CHECK(a->analysis.lambda_of(*ast::cast<ast::LambdaExpr>(body->value()))->captures_this);
 }
+
+TEST_CASE("ref キャプチャと escaping な引数", "[sema][lambda]") {
+    const std::string each = "void each(fn(int) f) { f(1); } void later(escaping fn(int) f) {} ";
+    auto a = analyze_ok(each + in_main("int t = 0; each([ref t](x) { t += x; });"));
+    const auto* call = ast::cast<ast::CallExpr>(ast::cast<ast::ExprStmt>(&a->stmt(2, 1))->expr());
+    const auto* lambda = ast::cast<ast::LambdaExpr>(call->arg(0));
+    REQUIRE(a->analysis.lambda_of(*lambda)->captures.size() == 1);
+    CHECK(a->analysis.lambda_of(*lambda)->captures.front().by_ref);
+    // ref でキャプチャしたラムダは持ち出せない
+    CHECK(codes(each + in_main("int t = 0; later([ref t](x) { t += x; });")) ==
+          Codes{Code::EscapingValue});
+    CHECK(codes(each + in_main("int t = 0; auto f = [ref t]() {};")) == Codes{Code::EscapingValue});
+    CHECK(codes(each + in_main("int t = 0; [ref t]() { t = 1; }();")) == Codes{});
+    // escaping でない引数
+    CHECK(codes(each + "void g(fn(int) f) { each(f); f(2); each((x) => f(x)); }" + in_main("")) ==
+          Codes{});
+    CHECK(codes(each + "void g(fn(int) f) { later(f); }" + in_main("")) ==
+          Codes{Code::EscapingValue});
+    CHECK(codes(each + "void g(escaping fn(int) f) { later(f); auto h = f; }" + in_main("")) ==
+          Codes{});
+    CHECK(codes("void g(escaping int x) {}" + in_main("")) == Codes{Code::EscapingValue});
+    // キャプチャできないもの
+    CHECK(codes(each + in_main("each([ref nope](x) {});")) == Codes{Code::InvalidCapture});
+    CHECK(codes(each + in_main("int t = 0; auto f = () { each([ref t](x) {}); };")) ==
+          Codes{Code::InvalidCapture});
+}

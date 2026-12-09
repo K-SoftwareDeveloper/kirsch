@@ -52,7 +52,8 @@ class Button {
     string label;
     List<fn(string)> handlers = [];
     public Button(string label) { this.label = label; }
-    public void on_click(fn(string) h) { handlers.push(h); }
+    // 引数のラムダをフィールドに入れるので escaping を付ける
+    public void on_click(escaping fn(string) h) { handlers.push(h); }
     public void click() {
         for (auto h in handlers) {
             h(label);

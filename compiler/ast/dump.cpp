@@ -159,6 +159,9 @@ public:
             if (p.is_ref) {
                 out_ += "ref ";
             }
+            if (p.is_escaping) {
+                out_ += "escaping ";
+            }
             type(*p.type);
             out_ += ' ';
             out_ += p.name.name;
