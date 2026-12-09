@@ -443,6 +443,33 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::CaseTest: {
+                const auto& t = *cast<CaseTestExpr>(&e);
+                open(std::format("is-case {}", t.case_index()), e);
+                operand(*t.value());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::CaseField: {
+                const auto& f = *cast<CaseFieldExpr>(&e);
+                open(std::format("case-field {} {}", f.case_index(), f.field_index()), e);
+                operand(*f.value());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::Seq: {
+                const auto& s = *cast<SeqExpr>(&e);
+                open("seq", e);
+                for (const Stmt* child : s.stmts()) {
+                    child_stmt(child);
+                }
+                indented([&] {
+                    newline();
+                    optional_expr(s.result());
+                });
+                out_ += ')';
+                return;
+            }
         }
         std::abort();
     }

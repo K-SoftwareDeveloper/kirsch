@@ -34,6 +34,8 @@
 
 namespace kirsch::ast {
 
+class BlockStmt;
+
 // 名前と、それが書かれた位置。name は SourceFile::text() の一部を指す。
 struct Identifier {
     std::string_view name;
@@ -191,6 +193,7 @@ enum class ExprKind : std::uint8_t {
     ListLiteral,
     MapLiteral,
     Index,
+    Match,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -638,6 +641,137 @@ public:
     static constexpr ExprKind kKind = ExprKind::Error;
 
     explicit ErrorExpr(source::Span span) : Expr(kKind, span) {}
+};
+
+// ---------------------------------------------------------------------------
+// パターン（match の腕）
+// ---------------------------------------------------------------------------
+
+enum class PatternKind : std::uint8_t {
+    // `_`（何にでも当てはまり、値を捨てる）。
+    Wildcard,
+    // 名前 1 つ `x`。値を変数に取り出すか、値を持たないケース（`Red`）か。どちらかは意味解析で
+    // 決める（照合する値の型の enum に、その名前の値を持たないケースがあればケース）。
+    Name,
+    // リテラル `1` / `-1` / `'a'` / `"text"` / `true`。
+    Literal,
+    // ケース `Circle(r)` / `Shape.Circle(r)` / `Color.Red`。
+    Case,
+    // 構文エラーで読めなかったところ（エラーは報告済み）。
+    Error,
+};
+
+class Pattern {
+public:
+    [[nodiscard]] PatternKind kind() const { return kind_; }
+
+    [[nodiscard]] source::Span span() const { return span_; }
+
+protected:
+    Pattern(PatternKind kind, source::Span span) : kind_(kind), span_(span) {}
+
+private:
+    PatternKind kind_;
+    source::Span span_;
+};
+
+class WildcardPattern final : public Pattern {
+public:
+    static constexpr PatternKind kKind = PatternKind::Wildcard;
+
+    explicit WildcardPattern(source::Span span) : Pattern(kKind, span) {}
+};
+
+class NamePattern final : public Pattern {
+public:
+    static constexpr PatternKind kKind = PatternKind::Name;
+
+    explicit NamePattern(Identifier name) : Pattern(kKind, name.span), name_(name) {}
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+private:
+    Identifier name_;
+};
+
+class LiteralPattern final : public Pattern {
+public:
+    static constexpr PatternKind kKind = PatternKind::Literal;
+
+    // value は IntegerLiteralExpr / FloatLiteralExpr / CharLiteralExpr / StringLiteralExpr /
+    // BoolLiteralExpr か、数値リテラルに `-` を付けた UnaryExpr。
+    LiteralPattern(source::Span span, Expr* value) : Pattern(kKind, span), value_(value) {}
+
+    [[nodiscard]] Expr* value() const { return value_; }
+
+private:
+    Expr* value_;
+};
+
+class CasePattern final : public Pattern {
+public:
+    static constexpr PatternKind kKind = PatternKind::Case;
+
+    // args は Arena に置いたものであること。
+    CasePattern(source::Span span, std::optional<Identifier> enum_name, Identifier name,
+                std::span<Pattern*> args, bool has_parens)
+        : Pattern(kKind, span), enum_name_(enum_name), name_(name), args_(args),
+          has_parens_(has_parens) {}
+
+    // `Shape.Circle(r)` の Shape。書かなければ std::nullopt。
+    [[nodiscard]] const std::optional<Identifier>& enum_name() const { return enum_name_; }
+
+    [[nodiscard]] const Identifier& name() const { return name_; }
+
+    // 括弧の中のパターン（書かれた順）。
+    [[nodiscard]] std::span<Pattern* const> args() const { return args_; }
+
+    // `(...)` を書いたなら true（`Color.Red` なら false）。
+    [[nodiscard]] bool has_parens() const { return has_parens_; }
+
+private:
+    std::optional<Identifier> enum_name_;
+    Identifier name_;
+    std::span<Pattern*> args_;
+    bool has_parens_;
+};
+
+class ErrorPattern final : public Pattern {
+public:
+    static constexpr PatternKind kKind = PatternKind::Error;
+
+    explicit ErrorPattern(source::Span span) : Pattern(kKind, span) {}
+};
+
+// match の腕 1 つ `パターン => 式` / `パターン => { ... }`。
+struct MatchArm {
+    Pattern* pattern = nullptr;
+    // 腕の値の式。ブロックを書いたときは nullptr。
+    Expr* value = nullptr;
+    // 腕のブロック。式を書いたときは nullptr。
+    BlockStmt* block = nullptr;
+    // パターンから腕の終わりまで。
+    source::Span span;
+};
+
+// `match (値) { パターン => 式, ... }`。
+class MatchExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Match;
+
+    // arms は Arena に置いたものであること。
+    MatchExpr(source::Span span, Expr* subject, std::span<MatchArm> arms)
+        : Expr(kKind, span), subject_(subject), arms_(arms) {}
+
+    // 照合する値。
+    [[nodiscard]] Expr* subject() const { return subject_; }
+
+    // 腕（書かれた順。上から順に照合する）。
+    [[nodiscard]] std::span<const MatchArm> arms() const { return arms_; }
+
+private:
+    Expr* subject_;
+    std::span<MatchArm> arms_;
 };
 
 // ---------------------------------------------------------------------------

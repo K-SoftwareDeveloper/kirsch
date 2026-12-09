@@ -417,3 +417,22 @@ TEST_CASE("ノードはソース上の範囲を持つ", "[kir]") {
 
     CHECK(l->text_of(l->function("main").span()).starts_with("void main()"));
 }
+
+TEST_CASE("match は if の連なりになり、式の途中の match は前に展開する", "[kir][match]") {
+    auto l = lower("enum Shape { Circle(f64 r), Empty } "
+                   "f64 g(f64 x) { return x; } "
+                   "f64 area(Shape s) { return g(1.0) + match (s) { Circle(r) => r, _ => 0.0 }; }");
+    // g(1.0) は match より先に評価するので、一時変数に入れておく。最後の腕は調べない
+    CHECK(kir::dump(*l->function("area").body()) ==
+          "(block\n"
+          "  (let f64 tmp#4 (call:f64 g 1.0:f64))\n"
+          "  (let Shape match#1 s#0)\n"
+          "  (let f64 match#3)\n"
+          "  (if (is-case 0:bool match#1)\n"
+          "    (block\n"
+          "      (let const f64 r#2 (case-field 0 0:f64 match#1))\n"
+          "      (expr (=:f64 match#3 r#2)))\n"
+          "    (block\n"
+          "      (expr (=:f64 match#3 0.0:f64))))\n"
+          "  (return (+:f64 tmp#4 match#3)))");
+}

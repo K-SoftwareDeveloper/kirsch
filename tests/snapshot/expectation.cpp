@@ -15,6 +15,7 @@ namespace {
 
 constexpr std::string_view kExpectPrefix = "expect:";
 constexpr std::string_view kExpectErrorPrefix = "expect-error:";
+constexpr std::string_view kExpectWarningPrefix = "expect-warning:";
 
 bool is_blank(char c) {
     return c == ' ' || c == '\t';
@@ -66,11 +67,11 @@ bool is_misspelled_directive(std::string_view rest) {
     if (after.starts_with(':')) {
         return true;
     }
-    return (word == "expect" || word == "expect-error") &&
+    return (word == "expect" || word == "expect-error" || word == "expect-warning") &&
            (after.empty() || is_blank(after.front()));
 }
 
-enum class DirectiveKind : std::uint8_t { Expect, ExpectError };
+enum class DirectiveKind : std::uint8_t { Expect, ExpectError, ExpectWarning };
 
 struct Directive {
     DirectiveKind kind;
@@ -86,16 +87,21 @@ std::expected<std::optional<Directive>, std::string> parse_line(std::string_view
             rest.remove_prefix(1);
         }
 
-        if (rest.starts_with(kExpectErrorPrefix)) {
-            const std::string_view code = trim(rest.substr(kExpectErrorPrefix.size()));
+        const bool is_error = rest.starts_with(kExpectErrorPrefix);
+        if (is_error || rest.starts_with(kExpectWarningPrefix)) {
+            const std::string_view prefix = is_error ? kExpectErrorPrefix : kExpectWarningPrefix;
+            const std::string_view code = trim(rest.substr(prefix.size()));
             if (code.empty()) {
-                return std::unexpected{std::string{"expect-error: のあとにエラーコードがない"}};
+                return std::unexpected{std::format("{} のあとにコードがない", prefix)};
             }
             if (std::ranges::any_of(code, is_blank)) {
-                return std::unexpected{std::format(
-                    "expect-error: に書けるエラーコードは1行に1つだけ（\"{}\"）", code)};
+                return std::unexpected{
+                    std::format("{} に書けるコードは1行に1つだけ（\"{}\"）", prefix, code)};
             }
-            return Directive{.kind = DirectiveKind::ExpectError, .value = std::string{code}};
+            return Directive{
+                .kind = is_error ? DirectiveKind::ExpectError : DirectiveKind::ExpectWarning,
+                .value = std::string{code},
+            };
         }
 
         if (rest.starts_with(kExpectPrefix)) {
@@ -113,9 +119,9 @@ std::expected<std::optional<Directive>, std::string> parse_line(std::string_view
 
         // `// expect 42` や `// expect-eror: ...` のような書き損じを見逃さない
         if (is_misspelled_directive(rest)) {
-            return std::unexpected{std::format(
-                "未知の指示 \"{}\"（使えるのは \"// expect:\" と \"// expect-error:\"）",
-                trim(rest))};
+            return std::unexpected{std::format("未知の指示 \"{}\"（使えるのは \"// expect:\"、"
+                                               "\"// expect-error:\"、\"// expect-warning:\"）",
+                                               trim(rest))};
         }
 
         pos = line.find("//", pos + 2);
@@ -180,10 +186,16 @@ std::expected<Expectations, std::string> parse_expectations(std::string_view sou
             continue;
         }
         Directive& d = **directive;
-        if (d.kind == DirectiveKind::Expect) {
-            result.output.push_back(std::move(d.value));
-        } else {
-            result.error_codes.push_back(std::move(d.value));
+        switch (d.kind) {
+            case DirectiveKind::Expect:
+                result.output.push_back(std::move(d.value));
+                break;
+            case DirectiveKind::ExpectError:
+                result.error_codes.push_back(std::move(d.value));
+                break;
+            case DirectiveKind::ExpectWarning:
+                result.warning_codes.push_back(std::move(d.value));
+                break;
         }
     }
 
@@ -191,35 +203,55 @@ std::expected<Expectations, std::string> parse_expectations(std::string_view sou
         return std::unexpected{
             std::string{"\"// expect:\" と \"// expect-error:\" は同じファイルに混ぜられない"}};
     }
-    if (result.output.empty() && result.error_codes.empty()) {
+    if (result.output.empty() && result.error_codes.empty() && result.warning_codes.empty()) {
         return std::unexpected{
             std::string{"期待値がない（\"// expect:\" か \"// expect-error:\" を1つ以上書く）"}};
     }
     return result;
 }
 
+namespace {
+
+// codes のうち、標準エラー出力に現れないもの。
+std::vector<std::string_view> missing_codes(const std::vector<std::string>& codes,
+                                            std::string_view err) {
+    std::vector<std::string_view> missing;
+    for (const std::string& code : codes) {
+        if (!contains_word(err, code)) {
+            missing.emplace_back(code);
+        }
+    }
+    return missing;
+}
+
+std::string join_codes(const std::vector<std::string_view>& codes) {
+    std::string list;
+    for (const std::string_view code : codes) {
+        list += list.empty() ? "" : ", ";
+        list += code;
+    }
+    return list;
+}
+
+} // namespace
+
 std::expected<void, std::string> check(const Expectations& expected, const RunResult& actual) {
+    if (const auto missing = missing_codes(expected.warning_codes, actual.err); !missing.empty()) {
+        return std::unexpected{std::format(
+            "期待した警告が標準エラー出力にない: {}\n標準エラー出力（終了コード {}）:\n{}",
+            join_codes(missing), actual.exit_code, indent(actual.err))};
+    }
     if (!expected.error_codes.empty()) {
         if (actual.exit_code == 0) {
             return std::unexpected{
                 std::format("コンパイルエラーを期待したが、成功した（終了コード 0）\n標準出力:\n{}",
                             indent(actual.out))};
         }
-        std::vector<std::string_view> missing;
-        for (const std::string& code : expected.error_codes) {
-            if (!contains_word(actual.err, code)) {
-                missing.emplace_back(code);
-            }
-        }
-        if (!missing.empty()) {
-            std::string list;
-            for (const std::string_view code : missing) {
-                list += list.empty() ? "" : ", ";
-                list += code;
-            }
+        if (const auto missing = missing_codes(expected.error_codes, actual.err);
+            !missing.empty()) {
             return std::unexpected{std::format(
                 "期待したエラーが標準エラー出力にない: {}\n標準エラー出力（終了コード {}）:\n{}",
-                list, actual.exit_code, indent(actual.err))};
+                join_codes(missing), actual.exit_code, indent(actual.err))};
         }
         return {};
     }

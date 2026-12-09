@@ -249,6 +249,12 @@ Effects effects_of(const kir::Expr& expr) {
             }
             return result;
         }
+        case ExprKind::CaseTest:
+            return effects_of(*kir::cast<kir::CaseTestExpr>(&expr)->value());
+        case ExprKind::CaseField:
+            return effects_of(*kir::cast<kir::CaseFieldExpr>(&expr)->value());
+        case ExprKind::Seq:
+            bug("SeqExpr が展開されていない");
         case ExprKind::Field:
             return effects_of(*kir::cast<kir::FieldExpr>(&expr)->object());
         case ExprKind::StaticField:
@@ -863,6 +869,34 @@ private:
         return *en;
     }
 
+    // enum の値が、あるケースかどうか。parenthesize が false なら外側の括弧を付けない
+    // （binary() と同じ）。
+    std::string case_test(const kir::CaseTestExpr& e, bool parenthesize = true) {
+        const kir::Enum& en = enum_of(e.value()->type());
+        std::string text;
+        if (en.is_simple()) {
+            const kir::EnumCase& c = en.cases().subspan(e.case_index(), 1).front();
+            text = std::format("{} == {}::{}", expr(*e.value()), record_name(en.type()),
+                               case_name(c.name));
+        } else {
+            text = std::format("{}value.index() == {}", member_prefix(*e.value()), e.case_index());
+        }
+        return parenthesize ? std::format("({})", text) : text;
+    }
+
+    // enum の値（そのケースであること）が持つ値。
+    std::string case_field(const kir::CaseFieldExpr& e) {
+        const kir::Enum& en = enum_of(e.value()->type());
+        const kir::EnumCase& c = en.cases().subspan(e.case_index(), 1).front();
+        const kir::EnumField& field = c.fields.subspan(e.field_index(), 1).front();
+        std::string text = std::format("std::get<{}>({}value).{}", e.case_index(),
+                                       member_prefix(*e.value()), enum_field_name(e.field_index()));
+        if (field.boxed) {
+            text += ".get()";
+        }
+        return text;
+    }
+
     // enum の値を作る。
     std::string enum_case(const kir::EnumCaseExpr& e) {
         const kir::Enum& en = enum_of(e.type());
@@ -1309,6 +1343,9 @@ private:
         if (const auto* b = kir::dyn_cast<kir::BinaryExpr>(&e)) {
             return binary(*b, false);
         }
+        if (const auto* t = kir::dyn_cast<kir::CaseTestExpr>(&e)) {
+            return case_test(*t, false);
+        }
         return expr(e);
     }
 
@@ -1405,6 +1442,12 @@ private:
             }
             case ExprKind::EnumCase:
                 return enum_case(*kir::cast<kir::EnumCaseExpr>(&e));
+            case ExprKind::CaseTest:
+                return case_test(*kir::cast<kir::CaseTestExpr>(&e));
+            case ExprKind::CaseField:
+                return case_field(*kir::cast<kir::CaseFieldExpr>(&e));
+            case ExprKind::Seq:
+                bug("SeqExpr が展開されていない");
         }
         bug("知らない種類の式");
     }
@@ -1568,6 +1611,7 @@ private:
             case ExprKind::Index:
             case ExprKind::BuiltinCall:
             case ExprKind::EnumCase:
+            case ExprKind::CaseField:
                 return expr(e);
             default:
                 return std::format("({})", expr(e));

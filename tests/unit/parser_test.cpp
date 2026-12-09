@@ -837,3 +837,33 @@ TEST_CASE("enum の宣言", "[parser][enum]") {
     // `{` がない
     CHECK(!parse("enum E;")->codes().empty());
 }
+
+TEST_CASE("match", "[parser][match]") {
+    CHECK(stmt("auto x = match (s) { Circle(r) => r, Shape.Rect(_, h) => h, Empty => 0, };") ==
+          "(var auto x (match s\n"
+          "  (arm (case Circle (r)) r)\n"
+          "  (arm (case Shape.Rect (_ h)) h)\n"
+          "  (arm Empty 0)))");
+    // 腕のブロック、リテラルのパターン、文としての match（`;` はなくてよい）
+    CHECK(stmt("match (n) { -1 => { f(); } 'a' => g(), \"s\" => {} true => h() }") ==
+          "(expr (match n\n"
+          "  (arm (- 1)\n"
+          "    (block\n"
+          "      (expr (call f))))\n"
+          "  (arm (char U+0061) (call g))\n"
+          "  (arm \"s\"\n"
+          "    (block))\n"
+          "  (arm true (call h))))");
+    // 入れ子のパターン、enum の名前を付けたケース
+    CHECK(stmt("match (e) { Add(Num(0), x) => x, Color.Red => 1 }") ==
+          "(expr (match e\n"
+          "  (arm (case Add ((case Num (0)) x)) x)\n"
+          "  (arm (case Color.Red) 1)))");
+    // 腕の間の `,` がない
+    CHECK(!parse("void f() { match (x) { 1 => a 2 => b } }")->codes().empty());
+    // パターンに書けないもの
+    CHECK(!parse("void f() { match (x) { a + b => 1 } }")->codes().empty());
+    CHECK(!parse("void f() { match (x) { \"{y}\" => 1 } }")->codes().empty());
+    // `=>` がない
+    CHECK(!parse("void f() { match (x) { 1 2 } }")->codes().empty());
+}

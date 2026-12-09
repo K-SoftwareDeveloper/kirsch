@@ -177,6 +177,180 @@ struct FlowJoin {
     void add(const FlowState& s) { state = FlowState::join(state, s); }
 };
 
+// ---------------------------------------------------------------------------
+// match の網羅性
+// ---------------------------------------------------------------------------
+
+// 網羅性を調べるためのパターン。ctor が負なら何にでも当てはまる（`_` と変数）。そうでなければ
+// 構築子の番号（enum ではケースの位置、bool では 0 = false / 1 = true、そのほかの型ではリテラル
+// ごとに振った番号）で、args はケースの値のパターン。
+struct Space {
+    int ctor = -1;
+    std::vector<Space> args;
+};
+
+using SpaceRow = std::vector<Space>;
+
+// 型の構築子の数。リテラルで照合する整数・文字・文字列のように数えきれなければ -1。
+int ctor_count(Type type) {
+    if (type.is_bool()) {
+        return 2;
+    }
+    if (type.is_enum()) {
+        return static_cast<int>(type.as_enum()->cases().size());
+    }
+    return -1;
+}
+
+// 構築子 ctor が持つ値の型。
+std::vector<Type> ctor_fields(Type type, int ctor) {
+    if (type.is_enum()) {
+        return type.as_enum()->cases().at(static_cast<std::size_t>(ctor))->fields();
+    }
+    return {};
+}
+
+// types の先頭を ctor の値の型に置き換えたもの。
+std::vector<Type> specialize_types(std::span<const Type> types, int ctor) {
+    std::vector<Type> result = ctor_fields(types.front(), ctor);
+    result.insert(result.end(), types.begin() + 1, types.end());
+    return result;
+}
+
+// 先頭が ctor に当てはまる行だけを残し、先頭をその値のパターンに置き換える。
+std::vector<SpaceRow> specialize(const std::vector<SpaceRow>& rows, int ctor, std::size_t arity) {
+    std::vector<SpaceRow> result;
+    for (const SpaceRow& row : rows) {
+        const Space& head = row.front();
+        if (head.ctor >= 0 && head.ctor != ctor) {
+            continue;
+        }
+        SpaceRow next = head.ctor < 0 ? SpaceRow(arity) : head.args;
+        next.insert(next.end(), row.begin() + 1, row.end());
+        result.push_back(std::move(next));
+    }
+    return result;
+}
+
+// 先頭が何にでも当てはまる行だけを残し、先頭を除く。
+std::vector<SpaceRow> default_rows(const std::vector<SpaceRow>& rows) {
+    std::vector<SpaceRow> result;
+    for (const SpaceRow& row : rows) {
+        if (row.front().ctor < 0) {
+            result.emplace_back(row.begin() + 1, row.end());
+        }
+    }
+    return result;
+}
+
+// 行の先頭に現れる構築子（構築子の番号ごとに、現れたら true）。
+std::vector<bool> used_ctors(const std::vector<SpaceRow>& rows, int count) {
+    std::vector<bool> used(static_cast<std::size_t>(std::max(count, 0)), false);
+    for (const SpaceRow& row : rows) {
+        const int ctor = row.front().ctor;
+        if (ctor >= 0 && ctor < count) {
+            used.at(static_cast<std::size_t>(ctor)) = true;
+        }
+    }
+    return used;
+}
+
+bool is_complete(const std::vector<bool>& used, int count) {
+    return count >= 0 && std::ranges::all_of(used, [](bool u) { return u; });
+}
+
+// rows のどれにも当てはまらない値のうち、q に当てはまるものがあれば true（q の腕に意味がある）。
+bool is_useful(const std::vector<SpaceRow>& rows, const SpaceRow& q, std::span<const Type> types) {
+    if (q.empty()) {
+        return rows.empty();
+    }
+    const Space& head = q.front();
+    const auto with_head = [&](std::vector<Space> args) {
+        args.insert(args.end(), q.begin() + 1, q.end());
+        return args;
+    };
+    if (head.ctor >= 0) {
+        return is_useful(specialize(rows, head.ctor, head.args.size()), with_head(head.args),
+                         specialize_types(types, head.ctor));
+    }
+    const int count = ctor_count(types.front());
+    if (is_complete(used_ctors(rows, count), count)) {
+        for (int ctor = 0; ctor < count; ++ctor) {
+            const std::size_t arity = ctor_fields(types.front(), ctor).size();
+            if (is_useful(specialize(rows, ctor, arity), with_head(SpaceRow(arity)),
+                          specialize_types(types, ctor))) {
+                return true;
+            }
+        }
+        return false;
+    }
+    return is_useful(default_rows(rows), SpaceRow(q.begin() + 1, q.end()), types.subspan(1));
+}
+
+// rows のどれにも当てはまらない値があれば、その例（types と同じ長さ）。
+std::optional<SpaceRow> missing_space(const std::vector<SpaceRow>& rows,
+                                      std::span<const Type> types) {
+    if (types.empty()) {
+        return rows.empty() ? std::optional<SpaceRow>{SpaceRow{}} : std::nullopt;
+    }
+    const int count = ctor_count(types.front());
+    const std::vector<bool> used = used_ctors(rows, count);
+    if (is_complete(used, count)) {
+        for (int ctor = 0; ctor < count; ++ctor) {
+            const std::size_t arity = ctor_fields(types.front(), ctor).size();
+            std::optional<SpaceRow> sub =
+                missing_space(specialize(rows, ctor, arity), specialize_types(types, ctor));
+            if (sub) {
+                const auto split = sub->begin() + static_cast<std::ptrdiff_t>(arity);
+                SpaceRow result{Space{.ctor = ctor, .args = {sub->begin(), split}}};
+                result.insert(result.end(), split, sub->end());
+                return result;
+            }
+        }
+        return std::nullopt;
+    }
+    std::optional<SpaceRow> sub = missing_space(default_rows(rows), types.subspan(1));
+    if (!sub) {
+        return std::nullopt;
+    }
+    // 現れていない構築子があればそれを、どの構築子も現れていなければ `_` を例にする
+    Space head;
+    if (count > 0 && std::ranges::any_of(used, [](bool u) { return u; })) {
+        const auto it = std::ranges::find(used, false);
+        head.ctor = static_cast<int>(it - used.begin());
+        head.args.resize(ctor_fields(types.front(), head.ctor).size());
+    }
+    sub->insert(sub->begin(), std::move(head));
+    return sub;
+}
+
+// パターンの例をソースの書き方で表す（`Shape.Circle(_)` など）。
+std::string space_text(const Space& space, Type type) {
+    if (space.ctor < 0) {
+        return "_";
+    }
+    if (type.is_bool()) {
+        return space.ctor != 0 ? "true" : "false";
+    }
+    if (!type.is_enum()) {
+        return "_";
+    }
+    const Enum& en = *type.as_enum();
+    const EnumCase& c = *en.cases().at(static_cast<std::size_t>(space.ctor));
+    std::string text = std::format("{}.{}", en.name(), c.name());
+    if (!c.fields().empty()) {
+        text += '(';
+        for (std::size_t i = 0; i < space.args.size(); ++i) {
+            if (i > 0) {
+                text += ", ";
+            }
+            text += space_text(space.args.at(i), c.fields().at(i));
+        }
+        text += ')';
+    }
+    return text;
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -330,6 +504,21 @@ const Analysis::IfBinding* Analysis::if_binding_of(const ast::IfStmt& stmt) cons
     return it == if_bindings_.end() ? nullptr : &it->second;
 }
 
+const Analysis::Match* Analysis::match_of(const ast::MatchExpr& expr) const {
+    const auto it = matches_.find(&expr);
+    return it == matches_.end() ? nullptr : &it->second;
+}
+
+const Variable* Analysis::pattern_var_of(const ast::Pattern& pattern) const {
+    const auto it = pattern_vars_.find(&pattern);
+    return it == pattern_vars_.end() ? nullptr : it->second;
+}
+
+const EnumCase* Analysis::pattern_case_of(const ast::Pattern& pattern) const {
+    const auto it = pattern_cases_.find(&pattern);
+    return it == pattern_cases_.end() ? nullptr : it->second;
+}
+
 std::optional<BuiltinMember> Analysis::builtin_member_of(const ast::MemberExpr& expr) const {
     const auto it = builtin_members_.find(&expr);
     if (it == builtin_members_.end()) {
@@ -463,6 +652,8 @@ private:
     // 検査中のコンストラクタの最初の文の `super(...)`（なければ nullptr）。
     const ast::CallExpr* allowed_super_call_ = nullptr;
     const ast::CallExpr* super_call_ = nullptr;
+    // match を書けない所（フィールドのデフォルト値など）を検査している間、その所の名前。
+    std::string_view no_match_context_;
     // 未初期化のエラーを報告済みの変数（同じ変数について何度も報告しない）。
     std::vector<const Variable*> reported_uninitialized_;
     // オーバーロードした関数・メソッド。最初に宣言したもの → 同じ名前のすべて（宣言順）。
@@ -764,7 +955,9 @@ private:
                            .primary(param.default_value->span()));
             }
             flow_ = FlowState{};
+            no_match_context_ = "デフォルト引数";
             const Type value = check_expr(param.default_value, type);
+            no_match_context_ = {};
             require_type(param.default_value, value, type, param.type->span());
         }
     }
@@ -1466,7 +1659,9 @@ private:
                 continue;
             }
             flow_ = FlowState{};
+            no_match_context_ = "フィールドのデフォルト値";
             const Type type = check_expr(value, field->type());
+            no_match_context_ = {};
             require_type(value, type, field->type(), field->decl().type->span());
         }
     }
@@ -1667,7 +1862,12 @@ private:
                 scopes_.pop_back();
                 return;
             case ast::StmtKind::Expr:
-                check_expr(ast::cast<ast::ExprStmt>(stmt)->expr(), std::nullopt);
+                if (const auto* match =
+                        ast::dyn_cast<ast::MatchExpr>(ast::cast<ast::ExprStmt>(stmt)->expr())) {
+                    check_match(*match, std::nullopt, true);
+                } else {
+                    check_expr(ast::cast<ast::ExprStmt>(stmt)->expr(), std::nullopt);
+                }
                 return;
             case ast::StmtKind::VarDecl:
                 check_var_decl(*ast::cast<ast::VarDeclStmt>(stmt));
@@ -1881,7 +2081,9 @@ private:
         const FlowState after_cond = flow_;
         const Loop loop = check_loop_body(stmt.body(), true);
         if (stmt.step() != nullptr) {
+            no_match_context_ = "for の更新式";
             check_expr(stmt.step(), std::nullopt);
+            no_match_context_ = {};
         }
         finish_loop(after_cond, loop, stmt.cond() == nullptr || is_true_literal(stmt.cond()));
         scopes_.pop_back();
@@ -2224,6 +2426,7 @@ private:
         if (expr == nullptr) {
             return TypeKind::Error;
         }
+        const std::optional<Type> original_hint = hint;
         // `T?` の型は null の型を決めるために使う。それ以外の式には中の型 T を hint にする
         const std::optional<Type> null_hint = hint && hint->is_optional() ? hint : std::nullopt;
         if (null_hint) {
@@ -2270,6 +2473,8 @@ private:
                 return check_map_literal(*ast::cast<ast::MapLiteralExpr>(expr), list_hint);
             case ast::ExprKind::Index:
                 return check_index(*ast::cast<ast::IndexExpr>(expr));
+            case ast::ExprKind::Match:
+                return check_match(*ast::cast<ast::MatchExpr>(expr), original_hint, false);
             case ast::ExprKind::Unary:
                 return check_unary(*ast::cast<ast::UnaryExpr>(expr), hint);
             case ast::ExprKind::Binary:
@@ -2864,6 +3069,316 @@ private:
         return record(&expr, en.type());
     }
 
+    // -----------------------------------------------------------------------
+    // match
+    // -----------------------------------------------------------------------
+
+    // パターンのリテラルに振る番号（網羅性の検査で、同じリテラルを同じ構築子として扱う）。
+    struct LiteralIds {
+        std::unordered_map<std::string, int> ids;
+
+        int id(const std::string& key) {
+            return ids.try_emplace(key, static_cast<int>(ids.size())).first->second;
+        }
+    };
+
+    // `match (値) { ... }`。is_stmt なら文として書いた match（値を使わない）。hint は値の
+    // 置かれた場所から期待される型で、あればどの腕の値もその型にする。なければ最初の腕の値の型。
+    Type check_match(const ast::MatchExpr& expr, std::optional<Type> hint, bool is_stmt) {
+        if (!no_match_context_.empty()) {
+            report(Diagnostic::error(Code::InvalidMatchArm,
+                                     std::format("{}には `match` を書けない", no_match_context_))
+                       .primary(expr.span())
+                       .help("関数の本体で値を求めて、変数に入れておく"));
+            return record(&expr, TypeKind::Error);
+        }
+        Type subject = check_expr(expr.subject(), std::nullopt);
+        if (subject.is_void()) {
+            report(Diagnostic::error(Code::InvalidVoidType, "`void` の値は照合できない")
+                       .primary(expr.subject()->span()));
+            subject = TypeKind::Error;
+        }
+        const Variable& holder = new_variable(
+            Variable::Kind::Local, {.name = "match", .span = expr.subject()->span()}, subject);
+        flow_.set_assigned(holder.index(), true);
+        const FlowState after_subject = flow_;
+
+        FlowJoin after;
+        // hint がなければ、最初の腕の値の型（それより後の腕の値の hint にする）
+        std::optional<Type> type;
+        if (is_stmt) {
+            type = TypeKind::Void;
+        }
+        std::optional<Span> type_from;
+        // 腕の値の式とその型
+        std::vector<std::pair<const ast::Expr*, Type>> values;
+        const std::array<Type, 1> types{subject};
+        std::vector<SpaceRow> rows;
+        LiteralIds ids;
+        // 誤りのあるパターンがあれば、網羅性は調べない（エラーを重ねない）
+        bool pattern_error = subject.is_error();
+        for (const ast::MatchArm& arm : expr.arms()) {
+            flow_ = after_subject;
+            scopes_.emplace_back();
+            const std::size_t errors = diagnostics_.error_count();
+            SpaceRow row{check_pattern(arm.pattern, subject, ids)};
+            if (diagnostics_.error_count() != errors) {
+                pattern_error = true;
+            } else if (!pattern_error) {
+                if (!is_useful(rows, row, types)) {
+                    report(Diagnostic::warning(Code::UnreachablePattern, "この腕には到達しない")
+                               .primary(arm.pattern->span(), "前の腕がこの値をすべて受け取る")
+                               .help("腕を消すか、前の腕より上に移す"));
+                }
+                rows.push_back(std::move(row));
+            }
+            if (arm.block != nullptr) {
+                check_block_stmts(*arm.block);
+                if (!is_stmt && flow_.reachable) {
+                    const Span end{
+                        .file = arm.block->span().file,
+                        .begin = arm.block->span().end - std::min(arm.block->span().size(), 1U),
+                        .end = arm.block->span().end,
+                    };
+                    report(Diagnostic::error(Code::InvalidMatchArm,
+                                             "値を求める match の腕のブロックが、値を求めずに"
+                                             "終わることがある")
+                               .primary(end, "ここに達する")
+                               .note("ブロックの腕は値を持たない。`return` / `break` / "
+                                     "`continue` で抜ける必要がある")
+                               .help("値を求めるなら `パターン => 式` と書く"));
+                }
+            } else if (is_stmt) {
+                check_expr(arm.value, std::nullopt);
+            } else {
+                const Type value = check_expr(arm.value, hint ? hint : type);
+                if (!hint && !type && !value.is_error()) {
+                    type = value;
+                    type_from = arm.value->span();
+                }
+                values.emplace_back(arm.value, value);
+            }
+            scopes_.pop_back();
+            after.add(flow_);
+        }
+        flow_ = after.state;
+
+        // hint があるとき、どの腕の値も同じ型ならその型、そうでなければ hint の型にする
+        // （`int? x = match ... { A => null, B => 1 }` は `int?`、`opt ?? match ...` は中の型）
+        if (hint && !is_stmt) {
+            std::optional<Type> common;
+            bool same = true;
+            for (const auto& [value, value_type] : values) {
+                if (value_type.is_error()) {
+                    continue;
+                }
+                if (!common) {
+                    common = value_type;
+                } else if (*common != value_type) {
+                    same = false;
+                }
+            }
+            type = same && common ? *common : *hint;
+        }
+        if (type && !is_stmt) {
+            for (const auto& [value, value_type] : values) {
+                require_type(value, value_type, *type, type_from);
+            }
+        }
+
+        if (!pattern_error) {
+            if (const std::optional<SpaceRow> missing = missing_space(rows, types)) {
+                const std::string example = space_text(missing->front(), subject);
+                report(
+                    Diagnostic::error(Code::NonExhaustiveMatch,
+                                      std::format("match が `{}` の場合を網羅していない", example))
+                        .primary(expr.subject()->span(),
+                                 std::format("値が `{}` のときに当てはまる腕がない", example))
+                        .help(example == "_" ? "残りの場合を受け取る `_ => ...` の腕を加える"
+                                             : "その場合の腕を書くか、`_ => ...` の腕を加える"));
+            }
+        }
+
+        // どの腕も値を求めずに抜けるときは void にする
+        const Type result_type = type.value_or(TypeKind::Void);
+        const Variable* result = nullptr;
+        if (!result_type.is_void() && !result_type.is_error()) {
+            const Variable& var = new_variable(Variable::Kind::Local,
+                                               {.name = "match", .span = expr.span()}, result_type);
+            flow_.set_assigned(var.index(), true);
+            result = &var;
+        }
+        result_.matches_.insert_or_assign(&expr,
+                                          Analysis::Match{.holder = &holder, .result = result});
+        return record(&expr, result_type);
+    }
+
+    // パターンを type の値と照合できるか調べ、変数を今のスコープに登録する。
+    Space check_pattern(const ast::Pattern* pattern, Type type, LiteralIds& ids) {
+        switch (pattern->kind()) {
+            case ast::PatternKind::Wildcard:
+            case ast::PatternKind::Error:
+                return {};
+            case ast::PatternKind::Name:
+                return check_name_pattern(*ast::cast<ast::NamePattern>(pattern), type);
+            case ast::PatternKind::Literal:
+                return check_literal_pattern(*ast::cast<ast::LiteralPattern>(pattern), type, ids);
+            case ast::PatternKind::Case:
+                return check_case_pattern(*ast::cast<ast::CasePattern>(pattern), type, ids);
+        }
+        return {};
+    }
+
+    // `x`（値を変数に取り出す）か、値を持たないケースの名前 `Red`。
+    Space check_name_pattern(const ast::NamePattern& pattern, Type type) {
+        if (type.is_enum()) {
+            if (const EnumCase* c = type.as_enum()->find_case(pattern.name().name)) {
+                if (!c->fields().empty()) {
+                    report(Diagnostic::error(Code::InvalidPattern,
+                                             std::format("ケース `{}` は値を持つ", c->name()))
+                               .primary(pattern.span())
+                               .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
+                                                 c->name())));
+                    return {};
+                }
+                result_.pattern_cases_.insert_or_assign(&pattern, c);
+                return Space{.ctor = static_cast<int>(c->index()), .args = {}};
+            }
+        }
+        // 取り出した値は読み取り専用
+        Variable& var = new_variable(Variable::Kind::Local, pattern.name(), type);
+        var.is_const_ = true;
+        flow_.set_assigned(var.index(), true);
+        declare(pattern.name(), &var, "変数");
+        result_.pattern_vars_.insert_or_assign(&pattern, &var);
+        return {};
+    }
+
+    // リテラルのパターン。照合する値と同じ型の、整数・文字・文字列・bool のリテラル。
+    Space check_literal_pattern(const ast::LiteralPattern& pattern, Type type, LiteralIds& ids) {
+        const ast::Expr* value = pattern.value();
+        const auto* neg = ast::dyn_cast<ast::UnaryExpr>(value);
+        const ast::Expr* literal = neg != nullptr ? neg->operand() : value;
+        if (ast::isa<ast::FloatLiteralExpr>(*literal)) {
+            report(Diagnostic::error(Code::InvalidPattern, "浮動小数はパターンに書けない")
+                       .primary(pattern.span())
+                       .help("`if` で範囲を比べる"));
+            return {};
+        }
+        if (ast::isa<ast::NullLiteralExpr>(*literal)) {
+            report(Diagnostic::error(Code::InvalidPattern, "`null` はパターンに書けない")
+                       .primary(pattern.span())
+                       .help("`T?` の値は `if (T x = opt)` で取り出す"));
+            return {};
+        }
+        const Type actual = check_expr(value, type);
+        if (type.is_error() || actual.is_error()) {
+            return {};
+        }
+        if (actual != type) {
+            report(
+                Diagnostic::error(Code::InvalidPattern,
+                                  std::format("{} の値を {} のパターンと照合できない", quoted(type),
+                                              quoted(actual)))
+                    .primary(pattern.span(), std::format("このパターンの型は {}", quoted(actual))));
+            return {};
+        }
+        if (const auto* b = ast::dyn_cast<ast::BoolLiteralExpr>(literal)) {
+            return Space{.ctor = b->value() ? 1 : 0, .args = {}};
+        }
+        std::string key;
+        if (const auto* i = ast::dyn_cast<ast::IntegerLiteralExpr>(literal)) {
+            key = std::format("{}{}", neg != nullptr ? "-" : "", i->value());
+        } else if (const auto* c = ast::dyn_cast<ast::CharLiteralExpr>(literal)) {
+            key = std::format("c{}", static_cast<std::uint32_t>(c->value()));
+        } else if (const auto* s = ast::dyn_cast<ast::StringLiteralExpr>(literal)) {
+            key = std::format("s{}", s->value());
+        }
+        return Space{.ctor = ids.id(key), .args = {}};
+    }
+
+    // ケースのパターン `Circle(r)` / `Shape.Circle(r)` / `Color.Red`。
+    Space check_case_pattern(const ast::CasePattern& pattern, Type type, LiteralIds& ids) {
+        // パターンの中の変数は、エラーのときも登録しておく（腕の中で使ってもエラーを重ねない）
+        const auto skip_args = [&] {
+            for (const ast::Pattern* arg : pattern.args()) {
+                check_pattern(arg, TypeKind::Error, ids);
+            }
+            return Space{};
+        };
+        const Enum* en = type.is_enum() ? type.as_enum() : nullptr;
+        if (const std::optional<ast::Identifier>& name = pattern.enum_name()) {
+            const Entry* entry = lookup(name->name);
+            const auto* const* named =
+                entry != nullptr ? std::get_if<const Enum*>(&entry->symbol) : nullptr;
+            if (named == nullptr) {
+                report(Diagnostic::error(Code::UndefinedName,
+                                         std::format("enum `{}` が見つからない", name->name))
+                           .primary(name->span));
+                return skip_args();
+            }
+            if (type.is_error()) {
+                return skip_args();
+            }
+            if (*named != en) {
+                report(Diagnostic::error(Code::InvalidPattern,
+                                         std::format("{} の値を enum `{}` のケースと照合できない",
+                                                     quoted(type), (*named)->name()))
+                           .primary(pattern.span()));
+                return skip_args();
+            }
+        }
+        if (en == nullptr) {
+            if (!type.is_error()) {
+                report(Diagnostic::error(
+                           Code::InvalidPattern,
+                           std::format("{} の値をケースのパターンと照合できない", quoted(type)))
+                           .primary(pattern.span())
+                           .note("ケースのパターンは enum の値にだけ書ける"));
+            }
+            return skip_args();
+        }
+        const EnumCase* c = en->find_case(pattern.name().name);
+        if (c == nullptr) {
+            report(
+                Diagnostic::error(Code::NoSuchMember, std::format("enum `{}` にケース `{}` はない",
+                                                                  en->name(), pattern.name().name))
+                    .primary(pattern.name().span, "この名前のケースはない"));
+            return skip_args();
+        }
+        if (c->fields().empty() && pattern.has_parens()) {
+            report(Diagnostic::error(
+                       Code::InvalidPattern,
+                       std::format("ケース `{}` は値を持たないので、`()` は付けない", c->name()))
+                       .primary(pattern.span()));
+            return skip_args();
+        }
+        if (!c->fields().empty() && !pattern.has_parens()) {
+            report(Diagnostic::error(Code::InvalidPattern,
+                                     std::format("ケース `{}` は値を持つ", c->name()))
+                       .primary(pattern.span())
+                       .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
+                                         c->name())));
+            return {};
+        }
+        if (pattern.args().size() != c->fields().size()) {
+            report(
+                Diagnostic::error(Code::ArgumentCountMismatch,
+                                  std::format("ケース `{}` は {} 個の値を持つが、パターンは {} 個",
+                                              c->name(), c->fields().size(), pattern.args().size()))
+                    .primary(pattern.span())
+                    .secondary(c->decl().span, "ケースはここで宣言している"));
+            return skip_args();
+        }
+        result_.pattern_cases_.insert_or_assign(&pattern, c);
+        Space space{.ctor = static_cast<int>(c->index()), .args = {}};
+        for (std::size_t i = 0; i < c->fields().size(); ++i) {
+            space.args.push_back(
+                check_pattern(pattern.args().subspan(i, 1).front(), c->fields().at(i), ids));
+        }
+        return space;
+    }
+
     // `a?.b` の型。b の型が `T?` か void ならそのまま、そうでなければ `T?` にする。
     // `.` のメンバの参照なら inner のまま。
     Type chain_result(const ast::MemberExpr& expr, Type inner) const {
@@ -3117,8 +3632,10 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
+        no_match_context_ = "`super(...)` の引数";
         std::optional<Analysis::Construction> c =
             bind_construction(expr, *function_->owner()->base_);
+        no_match_context_ = {};
         if (!c) {
             return record(&expr, TypeKind::Error);
         }

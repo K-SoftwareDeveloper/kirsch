@@ -98,6 +98,12 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     MissingInterfaceMethod,   // E0344
     InvalidKeyType,           // E0345
     InvalidEnum,              // E0346
+    InvalidPattern,           // E0347
+    NonExhaustiveMatch,       // E0348
+    InvalidMatchArm,          // E0349
+
+    // 警告
+    UnreachablePattern, // W0001
 };
 
 struct CodeInfo {

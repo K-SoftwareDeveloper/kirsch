@@ -1,10 +1,13 @@
 #include "kir/lower.hpp"
 
+#include "kir/flatten.hpp"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <string>
 #include <string_view>
@@ -342,9 +345,15 @@ private:
         switch (stmt.kind()) {
             case ast::StmtKind::Block:
                 return lower_block(*ast::cast<ast::BlockStmt>(&stmt));
-            case ast::StmtKind::Expr:
-                return make<ExprStmt>(stmt.span(),
-                                      lower_expr(*ast::cast<ast::ExprStmt>(&stmt)->expr()));
+            case ast::StmtKind::Expr: {
+                const ast::Expr& e = *ast::cast<ast::ExprStmt>(&stmt)->expr();
+                if (const auto* match = ast::dyn_cast<ast::MatchExpr>(&e)) {
+                    const Local* result = nullptr;
+                    const std::vector<Stmt*> stmts = lower_match_stmts(*match, result);
+                    return make<BlockStmt>(stmt.span(), arena().copy(stmts));
+                }
+                return make<ExprStmt>(stmt.span(), lower_expr(e));
+            }
             case ast::StmtKind::VarDecl:
                 return lower_var_decl(*ast::cast<ast::VarDeclStmt>(&stmt));
             case ast::StmtKind::If: {
@@ -381,6 +390,142 @@ private:
                                        lower_as_block(ast::cast<ast::DeferStmt>(&stmt)->body()));
         }
         std::abort();
+    }
+
+    // -----------------------------------------------------------------------
+    // match
+    // -----------------------------------------------------------------------
+
+    // 照合する値の中の位置（ケースの値を順にたどる道筋）。
+    struct PathStep {
+        std::uint32_t case_index;
+        std::uint32_t field_index;
+        Type type;
+    };
+
+    // holder から steps をたどった値の式（使う所ごとに新しく作る）。
+    Expr* path_expr(source::Span span, const Local& holder, std::span<const PathStep> steps) {
+        Expr* value = make<LocalRefExpr>(span, holder);
+        for (const PathStep& step : steps) {
+            value = make<CaseFieldExpr>(span, step.type, value, step.case_index, step.field_index);
+        }
+        return value;
+    }
+
+    // パターンに当てはまるかを調べる式。何にでも当てはまるなら nullptr。
+    Expr* pattern_test(const ast::Pattern& pattern, const Local& holder,
+                       std::vector<PathStep>& steps) {
+        const source::Span span = pattern.span();
+        if (const auto* literal = ast::dyn_cast<ast::LiteralPattern>(&pattern)) {
+            return make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::Eq,
+                                    path_expr(span, holder, steps), lower_expr(*literal->value()));
+        }
+        const sema::EnumCase* c = analysis_.pattern_case_of(pattern);
+        if (c == nullptr) {
+            return nullptr; // `_` と変数
+        }
+        Expr* test = make<CaseTestExpr>(span, path_expr(span, holder, steps), c->index());
+        if (const auto* case_pattern = ast::dyn_cast<ast::CasePattern>(&pattern)) {
+            std::uint32_t i = 0;
+            for (const ast::Pattern* arg : case_pattern->args()) {
+                steps.push_back({
+                    .case_index = c->index(),
+                    .field_index = i,
+                    .type = checked(c->fields().at(i), "ケースの値"),
+                });
+                if (Expr* inner = pattern_test(*arg, holder, steps)) {
+                    test = make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::LogicalAnd, test,
+                                            inner);
+                }
+                steps.pop_back();
+                ++i;
+            }
+        }
+        return test;
+    }
+
+    // パターンが取り出す変数を宣言する文を stmts に加える。
+    void pattern_bindings(const ast::Pattern& pattern, const Local& holder,
+                          std::vector<PathStep>& steps, std::vector<Stmt*>& stmts) {
+        const source::Span span = pattern.span();
+        if (const sema::Variable* var = analysis_.pattern_var_of(pattern)) {
+            stmts.push_back(make<LetStmt>(span, local_of(*var), path_expr(span, holder, steps)));
+            return;
+        }
+        const auto* case_pattern = ast::dyn_cast<ast::CasePattern>(&pattern);
+        const sema::EnumCase* c = analysis_.pattern_case_of(pattern);
+        if (case_pattern == nullptr || c == nullptr) {
+            return;
+        }
+        std::uint32_t i = 0;
+        for (const ast::Pattern* arg : case_pattern->args()) {
+            steps.push_back({
+                .case_index = c->index(),
+                .field_index = i,
+                .type = checked(c->fields().at(i), "ケースの値"),
+            });
+            pattern_bindings(*arg, holder, steps, stmts);
+            steps.pop_back();
+            ++i;
+        }
+    }
+
+    // `match (v) { p1 => a, p2 => b, _ => c }`
+    //   → `{ let holder = v; let result; if (p1 に当てはまる) { result = a } else if (...) ... }`
+    // 最後の腕は調べない（意味解析で、どれかの腕に当てはまることを確かめている）。
+    // 文として書いた match は文の並び、式として書いた match は SeqExpr にする。
+    std::vector<Stmt*> lower_match_stmts(const ast::MatchExpr& expr, const Local*& result) {
+        const sema::Analysis::Match* match = analysis_.match_of(expr);
+        if (match == nullptr) {
+            bug("match に変数が対応していない");
+        }
+        const source::Span span = expr.span();
+        const Local& holder = local_of(*match->holder);
+        result = match->result != nullptr ? &local_of(*match->result) : nullptr;
+        std::vector<Stmt*> stmts{make<LetStmt>(span, holder, lower_expr(*expr.subject()))};
+        if (result != nullptr) {
+            stmts.push_back(make<LetStmt>(span, *result, nullptr));
+        }
+        BlockStmt* rest = nullptr;
+        bool last = true;
+        for (const ast::MatchArm& arm : expr.arms() | std::views::reverse) {
+            std::vector<PathStep> steps;
+            std::vector<Stmt*> body;
+            pattern_bindings(*arm.pattern, holder, steps, body);
+            if (arm.block != nullptr) {
+                const BlockStmt* block = lower_block(*arm.block);
+                body.insert(body.end(), block->stmts().begin(), block->stmts().end());
+            } else if (result != nullptr) {
+                body.push_back(
+                    make<ExprStmt>(arm.value->span(),
+                                   make<AssignExpr>(arm.value->span(),
+                                                    make<LocalRefExpr>(arm.value->span(), *result),
+                                                    lower_expr(*arm.value))));
+            } else {
+                body.push_back(make<ExprStmt>(arm.value->span(), lower_expr(*arm.value)));
+            }
+            auto* block = make<BlockStmt>(arm.span, arena().copy(body));
+            Expr* test = last ? nullptr : pattern_test(*arm.pattern, holder, steps);
+            last = false;
+            if (test == nullptr) {
+                rest = block;
+                continue;
+            }
+            const std::vector<Stmt*> chain{make<IfStmt>(arm.span, test, block, rest)};
+            rest = make<BlockStmt>(arm.span, arena().copy(chain));
+        }
+        if (rest != nullptr) {
+            stmts.insert(stmts.end(), rest->stmts().begin(), rest->stmts().end());
+        }
+        return stmts;
+    }
+
+    Expr* lower_match(const ast::MatchExpr& expr) {
+        const Local* result = nullptr;
+        const std::vector<Stmt*> stmts = lower_match_stmts(expr, result);
+        return make<SeqExpr>(expr.span(), type_of(expr), arena().copy(stmts),
+                             result != nullptr ? make<LocalRefExpr>(expr.span(), *result)
+                                               : nullptr);
     }
 
     Stmt* lower_var_decl(const ast::VarDeclStmt& stmt) {
@@ -634,6 +779,8 @@ private:
                 }
                 return make<ListLiteralExpr>(expr.span(), type_of(expr), arena().copy(elements));
             }
+            case ast::ExprKind::Match:
+                return lower_match(*ast::cast<ast::MatchExpr>(&expr));
             case ast::ExprKind::Index: {
                 const auto& index = *ast::cast<ast::IndexExpr>(&expr);
                 return make<IndexExpr>(expr.span(), type_of(expr), lower_expr(*index.object()),
@@ -1143,6 +1290,7 @@ private:
 Module lower(const sema::Analysis& analysis) {
     Module module;
     Lowerer{module, analysis}.run();
+    flatten(module);
     return module;
 }
 
