@@ -218,15 +218,14 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwInterface:
         case TokenKind::KwMatch:
         case TokenKind::KwModule:
-        case TokenKind::KwOverride:
         case TokenKind::KwPanic:
         case TokenKind::KwRef:
         case TokenKind::KwSelf:
         case TokenKind::KwShared:
-        case TokenKind::KwSuper:
         case TokenKind::KwUnique:
         case TokenKind::KwUnsafe:
-        case TokenKind::KwVirtual:
+        case TokenKind::KwVirtual: // メンバの先頭だけで読む（parse_member）
+        case TokenKind::KwOverride:
         case TokenKind::KwWeak: // フィールドの先頭だけで読む（parse_member）
             return true;
         default:
@@ -719,6 +718,21 @@ private:
                        .primary(peek().span));
         }
 
+        std::vector<ast::Identifier> bases;
+        if (eat(TokenKind::Colon)) {
+            do {
+                if (!at(TokenKind::Identifier)) {
+                    if (can_report()) {
+                        report(Diagnostic::error(Code::ExpectedToken,
+                                                 expected_message("基底の型の名前"))
+                                   .primary(peek().span));
+                    }
+                    break;
+                }
+                bases.push_back(identifier(advance()));
+            } while (eat(TokenKind::Comma));
+        }
+
         std::vector<ast::FieldDecl> fields;
         std::vector<ast::FunctionDecl*> methods;
         const Span open = peek().span;
@@ -730,7 +744,7 @@ private:
             }
             skip_to_decl_boundary();
             return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
-                                                arena_.copy(methods), kind);
+                                                arena_.copy(methods), kind, arena_.copy(bases));
         }
 
         in_struct_ = true;
@@ -747,7 +761,7 @@ private:
         expect_closing(TokenKind::RBrace, open);
         eat(TokenKind::Semicolon);
         return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
-                                            arena_.copy(methods), kind);
+                                            arena_.copy(methods), kind, arena_.copy(bases));
     }
 
     // メンバの先頭のアクセス修飾子。なければ Default。
@@ -780,6 +794,10 @@ private:
                       std::vector<ast::FunctionDecl*>& methods) {
         const std::uint32_t begin = peek().span.begin;
         const ast::Access access = parse_access();
+        if (at(TokenKind::KwVirtual) && peek(1).is(TokenKind::Tilde)) {
+            advance(); // デストラクタはいつも virtual なので、`virtual ~T()` の virtual
+                       // は読み飛ばす
+        }
         if (at(TokenKind::Tilde) && peek(1).is(TokenKind::Identifier) &&
             peek(2).is(TokenKind::LParen)) {
             const Token& tilde = advance();
@@ -801,6 +819,8 @@ private:
                                                       .access = access,
                                                       .is_static = false,
                                                       .is_const = false,
+                                                      .is_virtual = false,
+                                                      .is_override = false,
                                                       .op = std::nullopt,
                                                   }));
             return;
@@ -814,10 +834,14 @@ private:
                                                       .access = access,
                                                       .is_static = false,
                                                       .is_const = false,
+                                                      .is_virtual = false,
+                                                      .is_override = false,
                                                       .op = std::nullopt,
                                                   }));
             return;
         }
+        const bool is_virtual = eat(TokenKind::KwVirtual);
+        const bool is_override = !is_virtual && eat(TokenKind::KwOverride);
         const bool is_static = eat(TokenKind::KwStatic);
         const Token& weak = peek();
         const bool is_weak = eat(TokenKind::KwWeak);
@@ -841,6 +865,8 @@ private:
                                                           .access = access,
                                                           .is_static = is_static,
                                                           .is_const = false,
+                                                          .is_virtual = is_virtual,
+                                                          .is_override = is_override,
                                                           .op = op,
                                                       }));
                 return;
@@ -866,6 +892,8 @@ private:
                                                       .access = access,
                                                       .is_static = is_static,
                                                       .is_const = false,
+                                                      .is_virtual = is_virtual,
+                                                      .is_override = is_override,
                                                       .op = std::nullopt,
                                                   }));
             return;
@@ -1400,6 +1428,9 @@ private:
             case TokenKind::KwThis:
                 advance();
                 return arena_.make<ast::ThisExpr>(t.span);
+            case TokenKind::KwSuper:
+                advance();
+                return arena_.make<ast::SuperExpr>(t.span);
             case TokenKind::LParen: {
                 advance();
                 const bool saved = std::exchange(allow_struct_literal_, true);

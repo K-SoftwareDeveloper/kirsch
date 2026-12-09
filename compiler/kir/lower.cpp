@@ -86,6 +86,11 @@ public:
         for (const auto& st : analysis_.structs()) {
             declare_struct(*st);
         }
+        for (const auto& st : analysis_.structs()) {
+            if (st->base() != nullptr) {
+                structs_.at(st.get())->set_base(structs_.at(st->base()));
+            }
+        }
         for (const auto& fn : analysis_.functions()) {
             if (fn->is_duplicate()) {
                 bug("同じ名前の関数が 2 つある");
@@ -175,6 +180,7 @@ private:
             Function* kfn = declare_function(*method);
             kfn->set_method(*kst, method->is_static(), method->is_const(), method->op());
             kfn->set_kind(method->kind());
+            kfn->set_virtual(method->is_virtual(), method->is_override());
             methods.push_back(kfn);
         }
         kst->set_members(fields, static_fields, arena().copy(methods));
@@ -228,8 +234,47 @@ private:
         if (body == nullptr) {
             bug("関数の本体がない");
         }
-        kfn.set_body(lower_block(*body));
+        std::span<const ast::Stmt* const> stmts = body->stmts();
+        if (const ast::CallExpr* super = super_call(stmts)) {
+            lower_super(*super, kfn);
+            stmts = stmts.subspan(1);
+        }
+        std::vector<Stmt*> lowered;
+        lowered.reserve(stmts.size());
+        for (const ast::Stmt* stmt : stmts) {
+            lowered.push_back(lower_stmt(*stmt));
+        }
+        kfn.set_body(make<BlockStmt>(body->span(), arena().copy(lowered)));
         function_ = nullptr;
+    }
+
+    // コンストラクタの最初の文が `super(...)` なら、その呼び出し。
+    const ast::CallExpr* super_call(std::span<const ast::Stmt* const> stmts) const {
+        if (stmts.empty()) {
+            return nullptr;
+        }
+        const auto* first = ast::dyn_cast<ast::ExprStmt>(stmts.front());
+        const auto* call = first != nullptr ? ast::dyn_cast<ast::CallExpr>(first->expr()) : nullptr;
+        if (call == nullptr || analysis_.super_call_of(*call) == nullptr) {
+            return nullptr;
+        }
+        return call;
+    }
+
+    void lower_super(const ast::CallExpr& call, Function& kfn) {
+        const sema::Analysis::Construction& c = *analysis_.super_call_of(call);
+        if (c.constructor != nullptr) {
+            const CallArgs args = lower_call_args(call, *c.constructor);
+            kfn.set_super(&function_of(*c.constructor), args.args, {});
+            return;
+        }
+        std::vector<FieldValue> values;
+        std::size_t i = 0;
+        for (const ast::Expr* arg : call.args()) {
+            values.push_back({.field = &field_of(*c.fields.at(i)), .value = lower_expr(*arg)});
+            ++i;
+        }
+        kfn.set_super(nullptr, {}, arena().copy(values));
     }
 
     const Local& local_of(const sema::Variable& var) const {
@@ -500,6 +545,8 @@ private:
                 return lower_member(*ast::cast<ast::MemberExpr>(&expr));
             case ast::ExprKind::This:
                 return make<ThisExpr>(expr.span(), type_of(expr));
+            case ast::ExprKind::Super:
+                bug("super(...) がコンストラクタの最初の文の外にある");
             case ast::ExprKind::StructLiteral:
                 return lower_struct_literal(*ast::cast<ast::StructLiteralExpr>(&expr));
             case ast::ExprKind::InterpolatedString: {

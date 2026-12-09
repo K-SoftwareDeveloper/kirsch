@@ -906,6 +906,37 @@ public:
     // AST → KIR の変換で使う。
     void set_kind(ast::FunctionKind kind) { kind_ = kind; }
 
+    // 動的ディスパッチするメソッド（virtual か override）なら true。
+    [[nodiscard]] bool is_virtual() const { return is_virtual_; }
+
+    // 基底 class のメソッドをオーバーライドするなら true。
+    [[nodiscard]] bool is_override() const { return is_override_; }
+
+    void set_virtual(bool is_virtual, bool is_override) {
+        is_virtual_ = is_virtual;
+        is_override_ = is_override;
+    }
+
+    // 派生 class のコンストラクタの `super(...)`。has_super() が false なら、基底 class は
+    // 引数なしで作る。super_constructor() が nullptr なら基底 class の暗黙のコンストラクタで、
+    // super_values() のフィールドに値を入れる。そうでなければ super_args() を渡す。
+    [[nodiscard]] bool has_super() const { return has_super_; }
+
+    [[nodiscard]] const Function* super_constructor() const { return super_constructor_; }
+
+    [[nodiscard]] std::span<Expr* const> super_args() const { return super_args_; }
+
+    [[nodiscard]] std::span<const FieldValue> super_values() const { return super_values_; }
+
+    // AST → KIR の変換で使う。args と values は Module の Arena に置いたものであること。
+    void set_super(const Function* constructor, std::span<Expr*> args,
+                   std::span<FieldValue> values) {
+        has_super_ = true;
+        super_constructor_ = constructor;
+        super_args_ = args;
+        super_values_ = values;
+    }
+
     // 演算子オーバーロードなら、その演算子。
     [[nodiscard]] std::optional<ast::OverloadableOp> op() const { return op_; }
 
@@ -956,6 +987,12 @@ private:
     bool is_static_ = false;
     bool is_const_ = false;
     ast::FunctionKind kind_ = ast::FunctionKind::Normal;
+    bool is_virtual_ = false;
+    bool is_override_ = false;
+    bool has_super_ = false;
+    const Function* super_constructor_ = nullptr;
+    std::span<Expr*> super_args_;
+    std::span<FieldValue> super_values_;
     std::optional<ast::OverloadableOp> op_;
 };
 
@@ -1014,6 +1051,12 @@ public:
 
     [[nodiscard]] bool is_class() const { return type_.is_class(); }
 
+    // 基底 class。なければ nullptr。
+    [[nodiscard]] const Struct* base() const { return base_; }
+
+    // AST → KIR の変換で使う。
+    void set_base(const Struct* base) { base_ = base; }
+
     [[nodiscard]] source::Span span() const { return span_; }
 
     // インスタンスのフィールド（書かれた順）。
@@ -1040,6 +1083,7 @@ private:
     std::span<Field*> fields_;
     std::span<Field*> static_fields_;
     std::span<Function*> methods_;
+    const Struct* base_ = nullptr;
 };
 
 // 1 つのソースファイルを変換した結果。すべてのノードを持つ。

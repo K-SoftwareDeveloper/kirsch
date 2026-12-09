@@ -184,6 +184,7 @@ enum class ExprKind : std::uint8_t {
     Call,
     Member,
     This,
+    Super,
     StructLiteral,
     Ref,
     InterpolatedString,
@@ -500,6 +501,15 @@ public:
     static constexpr ExprKind kKind = ExprKind::This;
 
     explicit ThisExpr(source::Span span) : Expr(kKind, span) {}
+};
+
+// `super`（派生 class のコンストラクタの最初の文 `super(...);` で、基底 class の
+// コンストラクタを呼ぶ）。
+class SuperExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Super;
+
+    explicit SuperExpr(source::Span span) : Expr(kKind, span) {}
 };
 
 // struct のリテラルの 1 つのフィールドの値。名前付き（`y: 1.0`）なら name が空でない。
@@ -915,6 +925,10 @@ struct FunctionModifiers {
     bool is_static = false;
     // 引数の後ろの `const`（自身を書き換えないメソッド）。
     bool is_const = false;
+    // `virtual`（派生 class でオーバーライドできるメソッド）。
+    bool is_virtual = false;
+    // `override`（基底 class の virtual メソッドをオーバーライドする）。
+    bool is_override = false;
     // 演算子オーバーロード（`operator+`）なら、その演算子。
     std::optional<OverloadableOp> op;
 };
@@ -937,6 +951,10 @@ public:
     [[nodiscard]] bool is_const() const { return modifiers_.is_const; }
 
     [[nodiscard]] FunctionKind function_kind() const { return modifiers_.kind; }
+
+    [[nodiscard]] bool is_virtual() const { return modifiers_.is_virtual; }
+
+    [[nodiscard]] bool is_override() const { return modifiers_.is_override; }
 
     [[nodiscard]] Access access() const { return modifiers_.access; }
 
@@ -982,10 +1000,15 @@ public:
     static constexpr DeclKind kKind = DeclKind::Struct;
 
     // fields と methods は Arena に置いたものであること。
+    // bases は Arena に置いたものであること。
     StructDecl(source::Span span, Identifier name, std::span<FieldDecl> fields,
-               std::span<FunctionDecl*> methods, RecordKind record_kind = RecordKind::Struct)
+               std::span<FunctionDecl*> methods, RecordKind record_kind = RecordKind::Struct,
+               std::span<Identifier> bases = {})
         : Decl(kKind, span), name_(name), fields_(fields), methods_(methods),
-          record_kind_(record_kind) {}
+          record_kind_(record_kind), bases_(bases) {}
+
+    // `class Circle : Shape` の `:` の後ろに書いた名前（書かれた順）。
+    [[nodiscard]] std::span<const Identifier> bases() const { return bases_; }
 
     [[nodiscard]] const Identifier& name() const { return name_; }
 
@@ -1004,6 +1027,7 @@ private:
     std::span<FieldDecl> fields_;
     std::span<FunctionDecl*> methods_;
     RecordKind record_kind_;
+    std::span<Identifier> bases_;
 };
 
 // ---------------------------------------------------------------------------

@@ -36,6 +36,7 @@ static_assert(std::is_trivially_destructible_v<BreakStmt>);
 static_assert(std::is_trivially_destructible_v<ContinueStmt>);
 static_assert(std::is_trivially_destructible_v<FunctionDecl>);
 static_assert(std::is_trivially_destructible_v<StructDecl>);
+static_assert(std::is_trivially_destructible_v<SuperExpr>);
 static_assert(std::is_trivially_destructible_v<MemberExpr>);
 static_assert(std::is_trivially_destructible_v<ThisExpr>);
 static_assert(std::is_trivially_destructible_v<StructLiteralExpr>);

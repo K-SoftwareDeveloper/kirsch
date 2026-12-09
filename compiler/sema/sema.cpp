@@ -215,11 +215,12 @@ const Variable* Analysis::variable_of(const ast::VarDeclStmt& stmt) const {
 }
 
 std::optional<Member> Struct::find_member(std::string_view name) const {
-    const auto it = members_.find(name);
-    if (it == members_.end()) {
-        return std::nullopt;
+    for (const Struct* s = this; s != nullptr; s = s->base_) {
+        if (const auto it = s->members_.find(name); it != s->members_.end()) {
+            return it->second;
+        }
     }
-    return it->second;
+    return std::nullopt;
 }
 
 const Function* Struct::find_operator(ast::OverloadableOp op, std::size_t arity) const {
@@ -322,6 +323,11 @@ const Analysis::Construction* Analysis::construction_of(const ast::CallExpr& exp
     return it == constructions_.end() ? nullptr : &it->second;
 }
 
+const Analysis::Construction* Analysis::super_call_of(const ast::CallExpr& expr) const {
+    const auto it = super_calls_.find(&expr);
+    return it == super_calls_.end() ? nullptr : &it->second;
+}
+
 // ---------------------------------------------------------------------------
 // Analyzer
 // ---------------------------------------------------------------------------
@@ -348,7 +354,15 @@ public:
             }
         }
         for (const auto& st : result_.structs_) {
+            resolve_bases(*st);
+        }
+        check_inheritance_cycles();
+        // 基底 class のメンバを先に登録する（派生 class のメンバと名前を比べるため）
+        for (Struct* st : structs_by_depth()) {
             declare_members(*st);
+        }
+        for (const auto& st : result_.structs_) {
+            check_inheritance(*st);
         }
         check_recursive_structs();
         for (const auto& st : result_.structs_) {
@@ -400,6 +414,9 @@ private:
     std::vector<Loop> loops_;
     // 検査している defer の本体の深さ（0 なら defer の外）。
     int defer_depth_ = 0;
+    // 検査中のコンストラクタの最初の文の `super(...)`（なければ nullptr）。
+    const ast::CallExpr* allowed_super_call_ = nullptr;
+    const ast::CallExpr* super_call_ = nullptr;
     // 未初期化のエラーを報告済みの変数（同じ変数について何度も報告しない）。
     std::vector<const Variable*> reported_uninitialized_;
     // オーバーロードした関数・メソッド。最初に宣言したもの → 同じ名前のすべて（宣言順）。
@@ -768,6 +785,220 @@ private:
         }
     }
 
+    // `class D : B` の B を解決する。
+    void resolve_bases(Struct& st) {
+        for (const ast::Identifier& name : st.decl().bases()) {
+            const Entry* entry = lookup(name.name);
+            const auto* const* found =
+                entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
+            if (found == nullptr) {
+                report(Diagnostic::error(Code::UnknownType,
+                                         std::format("型 `{}` が見つからない", name.name))
+                           .primary(name.span, "この名前の型はない"));
+                continue;
+            }
+            const Struct& base = **found;
+            if (!st.is_class()) {
+                report(Diagnostic::error(Code::InvalidInheritance,
+                                         std::format("struct `{}` は継承できない", st.name()))
+                           .primary(name.span)
+                           .note("struct は値型なので継承しない。継承できるのは class だけ"));
+                continue;
+            }
+            if (!base.is_class()) {
+                report(Diagnostic::error(Code::InvalidInheritance,
+                                         std::format("struct `{}` は継承できない", base.name()))
+                           .primary(name.span, "class が継承できるのは class だけ"));
+                continue;
+            }
+            if (st.base_ != nullptr) {
+                report(Diagnostic::error(Code::InvalidInheritance, "継承できる class は 1 つだけ")
+                           .primary(name.span, "2 つ目の基底 class")
+                           .note("kirsch の class は単一継承"));
+                continue;
+            }
+            st.base_ = &base;
+        }
+    }
+
+    // 継承が循環していれば報告して、循環を切る。
+    void check_inheritance_cycles() {
+        for (const auto& st : result_.structs_) {
+            std::size_t steps = 0;
+            for (const Struct* s = st->base_; s != nullptr; s = s->base_) {
+                if (s == st.get() || ++steps > result_.structs_.size()) {
+                    report(Diagnostic::error(
+                               Code::InvalidInheritance,
+                               std::format("class `{}` の継承が循環している", st->name()))
+                               .primary(st->decl().name().span));
+                    st->base_ = nullptr;
+                    break;
+                }
+            }
+        }
+    }
+
+    // 基底 class が先に来る順の struct / class。
+    std::vector<Struct*> structs_by_depth() const {
+        std::vector<std::pair<std::size_t, Struct*>> items;
+        for (const auto& st : result_.structs_) {
+            std::size_t depth = 0;
+            for (const Struct* s = st->base_; s != nullptr; s = s->base_) {
+                ++depth;
+            }
+            items.emplace_back(depth, st.get());
+        }
+        std::ranges::stable_sort(items, {}, [](const auto& item) { return item.first; });
+        std::vector<Struct*> result;
+        result.reserve(items.size());
+        for (const auto& item : items) {
+            result.push_back(item.second);
+        }
+        return result;
+    }
+
+    // 2 つのメソッドの引数の型（と ref かどうか）がすべて同じなら true。
+    static bool same_params(const Function& a, const Function& b) {
+        return std::ranges::equal(a.params(), b.params(), [](const Variable* x, const Variable* y) {
+            return x->type() == y->type() && x->is_ref() == y->is_ref();
+        });
+    }
+
+    // virtual / override と、基底 class のメンバと名前が重なっていないかを調べる。
+    void check_inheritance(Struct& st) {
+        for (const auto& method : st.methods_) {
+            if (method->kind() != ast::FunctionKind::Normal || method->is_duplicate()) {
+                continue;
+            }
+            const ast::FunctionDecl& decl = method->decl();
+            if (method->is_virtual()) {
+                const std::string_view kw = decl.is_override() ? "override" : "virtual";
+                if (!st.is_class()) {
+                    report(Diagnostic::error(
+                               Code::InvalidModifier,
+                               std::format("`{}` は class のメソッドにだけ付けられる", kw))
+                               .primary(decl.name().span));
+                    continue;
+                }
+                if (method->is_static() || method->op()) {
+                    report(Diagnostic::error(
+                               Code::InvalidModifier,
+                               std::format("{}に `{}` は付けられない",
+                                           method->is_static() ? "static メソッド" : "演算子", kw))
+                               .primary(decl.name().span));
+                    continue;
+                }
+            }
+            if (method->op()) {
+                continue;
+            }
+            const std::optional<Member> inherited =
+                st.base_ != nullptr ? st.base_->find_member(method->name()) : std::nullopt;
+            const auto* const* base_fn =
+                inherited ? std::get_if<const Function*>(&*inherited) : nullptr;
+            if (inherited && base_fn == nullptr) {
+                report_inherited_conflict(st, decl.name(), *inherited);
+                continue;
+            }
+            if (!decl.is_override()) {
+                if (base_fn != nullptr) {
+                    auto d =
+                        Diagnostic::error(Code::InvalidOverride,
+                                          std::format("基底 class `{}` にメソッド `{}` がある",
+                                                      (*base_fn)->owner()->name(), method->name()));
+                    d.primary(decl.name().span)
+                        .secondary((*base_fn)->decl().name().span, "基底 class のメソッドはここ");
+                    if ((*base_fn)->is_virtual()) {
+                        d.help("オーバーライドするなら `override` を付ける");
+                    } else {
+                        d.note("virtual でないメソッドはオーバーライドできない。別の名前にする");
+                    }
+                    report(std::move(d));
+                }
+                continue;
+            }
+            if (base_fn == nullptr) {
+                report(Diagnostic::error(Code::InvalidOverride,
+                                         std::format("オーバーライドする `{}` が基底 class にない",
+                                                     method->name()))
+                           .primary(decl.name().span)
+                           .help("`override` を外す"));
+                continue;
+            }
+            const Function* target = nullptr;
+            for (const Function* candidate : overloads_of(**base_fn)) {
+                if (same_params(*candidate, *method)) {
+                    target = candidate;
+                }
+            }
+            if (target == nullptr) {
+                report(Diagnostic::error(
+                           Code::InvalidOverride,
+                           std::format("引数の型が同じ `{}` が基底 class にない", method->name()))
+                           .primary(decl.name().span)
+                           .secondary((*base_fn)->decl().name().span, "基底 class のメソッド"));
+                continue;
+            }
+            const auto bad = [&](std::string message) {
+                report(Diagnostic::error(Code::InvalidOverride, std::move(message))
+                           .primary(decl.name().span)
+                           .secondary(target->decl().name().span, "基底 class のメソッド"));
+            };
+            if (!target->is_virtual()) {
+                bad(std::format("基底 class の `{}` は virtual ではない", method->name()));
+            } else if (target->return_type() != method->return_type() &&
+                       !target->return_type().is_error() && !method->return_type().is_error()) {
+                bad(std::format("戻り値の型が基底 class の `{}` と違う", method->name()));
+            } else if (target->is_const() != method->is_const()) {
+                bad(std::format("const かどうかが基底 class の `{}` と違う", method->name()));
+            } else {
+                method->overridden_ = target;
+            }
+        }
+        if (st.base_ == nullptr) {
+            return;
+        }
+        for (const Field* field : st.fields_) {
+            if (const std::optional<Member> inherited = st.base_->find_member(field->name())) {
+                report_inherited_conflict(st, field->decl().name, *inherited);
+            }
+        }
+        for (const Field* field : st.static_fields_) {
+            if (const std::optional<Member> inherited = st.base_->find_member(field->name())) {
+                report_inherited_conflict(st, field->decl().name, *inherited);
+            }
+        }
+        if (st.constructors_.empty() && !is_default_constructible(*st.base_)) {
+            report(
+                Diagnostic::error(Code::InvalidConstructor,
+                                  std::format("`{}` にコンストラクタがない", st.name()))
+                    .primary(st.decl().name().span)
+                    .note(std::format("基底 class `{}` は引数なしでは作れない", st.base_->name()))
+                    .help("コンストラクタを書き、最初の文で `super(...);` と書いて基底 class "
+                          "を初期化する"));
+        }
+    }
+
+    void report_inherited_conflict(const Struct& st, const ast::Identifier& name,
+                                   const Member& inherited) {
+        const Span first = std::visit(
+            [](const auto* m) -> Span {
+                using T = std::remove_cvref_t<decltype(*m)>;
+                if constexpr (std::is_same_v<T, Field>) {
+                    return m->decl().name.span;
+                } else {
+                    return m->decl().name().span;
+                }
+            },
+            inherited);
+        report(Diagnostic::error(Code::InvalidInheritance,
+                                 std::format("基底 class `{}` に同じ名前のメンバ `{}` がある",
+                                             st.base_->name(), name.name))
+                   .primary(name.span)
+                   .secondary(first, "基底 class のメンバはここ")
+                   .note("フィールドは基底 class のものと同じ名前にできない"));
+    }
+
     // コンストラクタ・デストラクタを class に登録する（名前では引けない）。
     void declare_special_member(Struct& st, Function& method) {
         const ast::FunctionDecl& decl = method.decl();
@@ -927,12 +1158,36 @@ private:
         loops_.clear();
 
         // メソッドの中では、struct のメンバを名前だけで参照できる（引数とローカル変数が優先）
+        // 基底 class のメンバも、使えるもの（private でないもの）は名前だけで参照できる
         const Struct* owner = fn.owner();
         if (owner != nullptr) {
             Scope& members = scopes_.emplace_back();
-            for (const auto& [name, member] : owner->members_) {
-                const Symbol symbol = std::visit([](const auto* m) -> Symbol { return m; }, member);
-                members.emplace(name, Entry{.symbol = symbol, .span = {}});
+            for (const Struct* s = owner; s != nullptr; s = s->base_) {
+                for (const auto& [name, member] : s->members_) {
+                    const bool visible =
+                        s == owner ||
+                        std::visit(
+                            [](const auto* m) { return m->access() != ast::Access::Private; },
+                            member);
+                    if (visible) {
+                        const Symbol symbol =
+                            std::visit([](const auto* m) -> Symbol { return m; }, member);
+                        members.emplace(name, Entry{.symbol = symbol, .span = {}});
+                    }
+                }
+            }
+        }
+        // 派生 class のコンストラクタの最初の文は `super(...)` にできる
+        super_call_ = nullptr;
+        allowed_super_call_ = nullptr;
+        if (fn.is_constructor() && owner != nullptr && owner->base_ != nullptr &&
+            fn.decl().body() != nullptr && !fn.decl().body()->stmts().empty()) {
+            if (const auto* first =
+                    ast::dyn_cast<ast::ExprStmt>(fn.decl().body()->stmts().front())) {
+                const auto* call = ast::dyn_cast<ast::CallExpr>(first->expr());
+                if (call != nullptr && ast::isa<ast::SuperExpr>(*strip_parens(call->callee()))) {
+                    allowed_super_call_ = call;
+                }
             }
         }
 
@@ -946,6 +1201,15 @@ private:
         }
         if (const ast::BlockStmt* body = fn.decl().body()) {
             check_block_stmts(*body);
+            if (fn.is_constructor() && owner != nullptr && owner->base_ != nullptr &&
+                allowed_super_call_ == nullptr && !is_default_constructible(*owner->base_)) {
+                report(Diagnostic::error(
+                           Code::InvalidConstructor,
+                           std::format("基底 class `{}` を初期化していない", owner->base_->name()))
+                           .primary(fn.decl().name().span)
+                           .note(std::format("`{}` は引数なしでは作れない", owner->base_->name()))
+                           .help("コンストラクタの最初の文で `super(...);` と書いて初期化する"));
+            }
             if (flow_.reachable && fn.is_constructor()) {
                 const Span end{
                     .file = body->span().file,
@@ -1025,8 +1289,11 @@ private:
             case ast::Access::Public:
                 return true;
             case ast::Access::Private:
-            case ast::Access::Protected:
                 return function_ != nullptr && function_->owner() == &owner;
+            case ast::Access::Protected:
+                // 派生 class のメソッドの中からも使える
+                return function_ != nullptr && function_->owner() != nullptr &&
+                       function_->owner()->is_subclass_of(owner);
         }
         return true;
     }
@@ -1489,14 +1756,50 @@ private:
     // -----------------------------------------------------------------------
 
     // actual が expected と違えば報告する。declared は期待される型を書いたところ（あれば）。
+    // 派生 class の値を基底 class の値として使うときの、継承の段数。使えなければ nullopt。
+    static std::optional<int> upcast_cost(Type from, Type to) {
+        if (from == to) {
+            return 0;
+        }
+        if (!from.is_class() || !to.is_class()) {
+            return std::nullopt;
+        }
+        int steps = 0;
+        for (const Struct* s = from.as_struct(); s != nullptr; s = s->base()) {
+            if (s == to.as_struct()) {
+                return steps;
+            }
+            ++steps;
+        }
+        return std::nullopt;
+    }
+
+    // from の値を、暗黙の変換で to の値として使えるなら、そのコスト（オーバーロードを選ぶのに
+    // 使う。小さいほど優先）。使える変換は、派生 class → 基底 class と、T → `T?`。
+    static std::optional<int> conversion_cost(Type from, Type to) {
+        if (const std::optional<int> cost = upcast_cost(from, to)) {
+            return cost;
+        }
+        if (!to.is_optional()) {
+            return std::nullopt;
+        }
+        if (from.is_optional()) {
+            return upcast_cost(from.element(), to.element());
+        }
+        const std::optional<int> cost = upcast_cost(from, to.element());
+        return cost ? std::optional<int>{*cost + kOptionalWrapCost} : std::nullopt;
+    }
+
     void require_type(const ast::Expr* expr, Type actual, Type expected,
                       std::optional<Span> declared) {
         if (actual.is_error() || expected.is_error() || actual == expected) {
             return;
         }
-        if (expected.is_optional() && actual == expected.element()) {
-            // T の値は `T?` の値に暗黙に変換する
-            result_.optional_wraps_.insert_or_assign(expr, expected);
+        if (conversion_cost(actual, expected)) {
+            if (expected.is_optional() && !actual.is_optional()) {
+                // T の値は `T?` の値に暗黙に変換する
+                result_.optional_wraps_.insert_or_assign(expr, expected);
+            }
             return;
         }
         auto d = Diagnostic::error(Code::TypeMismatch, "型が一致しない")
@@ -1579,6 +1882,13 @@ private:
                 return check_member(*ast::cast<ast::MemberExpr>(expr));
             case ast::ExprKind::This:
                 return check_this(*ast::cast<ast::ThisExpr>(expr));
+            case ast::ExprKind::Super:
+                report(
+                    Diagnostic::error(Code::UnsupportedFeature,
+                                      "`super` は `super(...);` の形でだけ使える")
+                        .primary(expr->span())
+                        .note("派生 class のコンストラクタの最初の文で、基底 class を初期化する"));
+                return record(expr, TypeKind::Error);
             case ast::ExprKind::StructLiteral:
                 return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr));
             case ast::ExprKind::InterpolatedString:
@@ -2174,7 +2484,51 @@ private:
 
     // class のオブジェクトを作る呼び出し `Node(1)`。
     Type check_construction(const ast::CallExpr& expr, const Struct& cls) {
+        std::optional<Analysis::Construction> c = bind_construction(expr, cls);
+        if (!c) {
+            return record(&expr, TypeKind::Error);
+        }
+        result_.constructions_.insert_or_assign(&expr, std::move(*c));
+        return record(&expr, cls.type());
+    }
+
+    // 派生 class のコンストラクタの最初の文 `super(...)`。
+    Type check_super_call(const ast::CallExpr& expr) {
+        if (&expr != allowed_super_call_) {
+            report(Diagnostic::error(Code::InvalidConstructor,
+                                     "`super(...)` は派生 class のコンストラクタの最初の文にだけ"
+                                     "書ける")
+                       .primary(expr.callee()->span()));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        std::optional<Analysis::Construction> c =
+            bind_construction(expr, *function_->owner()->base_);
+        if (!c) {
+            return record(&expr, TypeKind::Error);
+        }
+        result_.super_calls_.insert_or_assign(&expr, std::move(*c));
+        super_call_ = &expr;
+        return record(&expr, TypeKind::Void);
+    }
+
+    // cls を作る呼び出しの引数を調べる。調べられなければ（報告して）nullopt。
+    std::optional<Analysis::Construction> bind_construction(const ast::CallExpr& expr,
+                                                            const Struct& cls) {
         if (cls.constructors_.empty()) {
+            if (cls.base_ != nullptr && !is_default_constructible(*cls.base_)) {
+                report(Diagnostic::error(
+                           Code::InvalidConstructor,
+                           std::format("`{}` には暗黙のコンストラクタがない", cls.name()))
+                           .primary(expr.callee()->span())
+                           .note(std::format("基底 class `{}` は引数なしでは作れない",
+                                             cls.base_->name()))
+                           .help(std::format("`{}` にコンストラクタを書き、`super(...);` で基底 "
+                                             "class を初期化する",
+                                             cls.name())));
+                check_args_without_types(expr);
+                return std::nullopt;
+            }
             // 暗黙のコンストラクタ: フィールドを順に（または名前で）受け取る
             std::vector<FieldArg> args;
             for (std::size_t i = 0; i < expr.args().size(); ++i) {
@@ -2186,35 +2540,47 @@ private:
                                              "`ref` を付けられるのは ref 引数に渡す値だけ")
                                .primary(ref->span()));
                     check_args_without_types(expr);
-                    return record(&expr, TypeKind::Error);
+                    return std::nullopt;
                 }
             }
             std::optional<std::vector<const Field*>> targets =
                 bind_field_args(cls, args, expr.span(), std::format("{}(x: 1)", cls.name()), false);
             if (!targets) {
-                return record(&expr, TypeKind::Error);
+                return std::nullopt;
             }
-            result_.constructions_.insert_or_assign(&expr, Analysis::Construction{
-                                                               .cls = &cls,
-                                                               .constructor = nullptr,
-                                                               .fields = std::move(*targets),
-                                                           });
-            return record(&expr, cls.type());
+            return Analysis::Construction{
+                .cls = &cls,
+                .constructor = nullptr,
+                .fields = std::move(*targets),
+            };
         }
         const Function* ctor = resolve_call(expr, *cls.constructors_.front());
         if (ctor == nullptr) {
-            return record(&expr, TypeKind::Error);
+            return std::nullopt;
         }
         if (!check_access(cls, ctor->access(), "コンストラクタ", expr.callee()->span(),
                           ctor->decl().name().span)) {
-            return record(&expr, TypeKind::Error);
+            return std::nullopt;
         }
-        result_.constructions_.insert_or_assign(&expr, Analysis::Construction{
-                                                           .cls = &cls,
-                                                           .constructor = ctor,
-                                                           .fields = {},
-                                                       });
-        return record(&expr, cls.type());
+        return Analysis::Construction{
+            .cls = &cls,
+            .constructor = ctor,
+            .fields = {},
+        };
+    }
+
+    // cls を引数なしで作れるなら true（派生 class が super(...) を呼ばずに済む）。
+    bool is_default_constructible(const Struct& cls) const {
+        if (!cls.constructors_.empty()) {
+            return std::ranges::any_of(cls.constructors_, [](const Function* ctor) {
+                return ctor->access() != ast::Access::Private &&
+                       std::ranges::all_of(ctor->decl().params(), [](const ast::Param& p) {
+                           return p.default_value != nullptr;
+                       });
+            });
+        }
+        return std::ranges::none_of(cls.fields_, [](const Field* f) { return needs_value(*f); }) &&
+               (cls.base_ == nullptr || is_default_constructible(*cls.base_));
     }
 
     void report_undefined(const ast::NameExpr& expr) {
@@ -3123,6 +3489,9 @@ private:
     }
 
     Type check_call(const ast::CallExpr& expr) {
+        if (ast::isa<ast::SuperExpr>(*strip_parens(expr.callee()))) {
+            return check_super_call(expr);
+        }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
             return check_method_call(expr, *member);
         }
@@ -3618,10 +3987,10 @@ private:
                     ok = lit_cost.has_value();
                     cost += lit_cost.value_or(0);
                 } else if (types.at(*slot) != param) {
-                    // T の値を `T?` の引数に渡すなら変換する
-                    ok = param.is_optional() && !param_var.is_ref() &&
-                         types.at(*slot) == param.element();
-                    cost += kOptionalWrapCost;
+                    // 派生 class → 基底 class、T → `T?` の変換をする（ref 引数は型が同じこと）
+                    const std::optional<int> conv = conversion_cost(types.at(*slot), param);
+                    ok = conv.has_value() && !param_var.is_ref();
+                    cost += conv.value_or(0);
                 }
             }
             if (!ok) {

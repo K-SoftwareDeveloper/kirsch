@@ -780,3 +780,20 @@ TEST_CASE("weak のフィールド", "[parser][weak]") {
                        "    (field public weak N? parent)))");
     CHECK(parse("void f() { weak N? x = null; }")->codes().at(0) == Code::UnsupportedSyntax);
 }
+
+TEST_CASE("継承と virtual / override", "[parser][class]") {
+    auto p = parse_ok("class C : B { public C() { super(1); } public override int f() const => 1; "
+                      "virtual void g() {} virtual ~C() {} }");
+    CHECK(p->dump() == "(file\n"
+                       "  (class C : B\n"
+                       "    (constructor public void C ()\n"
+                       "      (block\n"
+                       "        (expr (call super 1))))\n"
+                       "    (fn public override int f () const\n"
+                       "      (block\n"
+                       "        (return 1)))\n"
+                       "    (fn virtual void g ()\n"
+                       "      (block))\n"
+                       "    (destructor void C ()\n"
+                       "      (block))))");
+}

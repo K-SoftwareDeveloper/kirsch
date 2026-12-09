@@ -333,6 +333,16 @@ constexpr std::array kCodes{
         .id = "E0340",
         .summary = "weak の使い方が正しくない",
     },
+    CodeInfo{
+        .code = Code::InvalidInheritance,
+        .id = "E0341",
+        .summary = "継承の仕方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidOverride,
+        .id = "E0342",
+        .summary = "virtual / override の使い方が正しくない",
+    },
 };
 
 // 表の i 番目が Code の値 i に当たること（code_info() が添字で引くため）
