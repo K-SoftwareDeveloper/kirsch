@@ -171,6 +171,7 @@ find_package(tomlplusplus CONFIG REQUIRED)
 find_package(xxHash CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
     driver/compile.cpp
+    driver/deps.cpp
     driver/manifest.cpp
     driver/cmake_build.cpp
     driver/project.cpp

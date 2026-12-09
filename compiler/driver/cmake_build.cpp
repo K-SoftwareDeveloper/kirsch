@@ -125,34 +125,6 @@ void remove_stale(const std::filesystem::path& gen,
 //   <hash> main.cpp         生成したファイル（target/gen/ からのパス）の中身のハッシュ
 constexpr std::string_view kInputsKey = ":inputs";
 
-struct CommandResult {
-    int status = -1;
-    std::string output;
-};
-
-// コマンドを実行して、終了コードと出力（標準出力と標準エラー出力を合わせたもの）を返す。
-std::expected<CommandResult, std::string> run_command(const std::vector<std::string>& args) {
-    reproc::process process;
-    reproc::options options;
-    options.redirect.in.type = reproc::redirect::discard;
-    options.redirect.out.type = reproc::redirect::pipe;
-    options.redirect.err.type = reproc::redirect::pipe;
-    if (const std::error_code ec = process.start(args, options)) {
-        return std::unexpected{std::format("{} を起動できない: {}", args.front(), ec.message())};
-    }
-    CommandResult result;
-    if (const std::error_code ec = reproc::drain(process, reproc::sink::string{result.output},
-                                                 reproc::sink::string{result.output})) {
-        return std::unexpected{std::format("{} の出力を読めない: {}", args.front(), ec.message())};
-    }
-    const auto [status, ec] = process.wait(reproc::infinite);
-    if (ec) {
-        return std::unexpected{std::format("{} の終了を待てない: {}", args.front(), ec.message())};
-    }
-    result.status = status;
-    return result;
-}
-
 // コマンドを実行する。失敗したら E0016（message と、コマンドとその出力）。
 std::expected<void, diag::Diagnostic> run_step(const std::vector<std::string>& args,
                                                std::string message) {

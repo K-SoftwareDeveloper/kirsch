@@ -967,10 +967,23 @@ private:
 };
 
 // プログラムを作るモジュール 1 つ（1 つのソースファイル。docs/spec.md §10）。
+// import の行き先（ドライバが決めたもの）。
+struct ImportTarget {
+    // import するモジュール（analyze に渡す modules の添字）。見つからなければ nullopt。
+    std::optional<std::uint32_t> module;
+    // 見つからなかったとき、モジュールを置くはずのファイル（E0013 の説明に使う）。
+    std::string expected_file;
+};
+
 struct ModuleInput {
     const ast::File* file = nullptr;
     // モジュールのパス（`geometry.vec` なら {"geometry", "vec"}）。入口のモジュールは空。
+    // 依存するパッケージのモジュールは、パッケージの名前で始まる（`mathlib.vec`）。生成する
+    // C++ の名前に使うので、プログラムの中で重ならないこと。
     std::vector<std::string> path;
+    // file->imports と同じ順の、import の行き先。空なら、import に書いたパスと同じ path の
+    // モジュールを探す（パッケージが 1 つのとき）。
+    std::vector<ImportTarget> imports;
 };
 
 // プログラム（modules。先頭が入口のモジュール）を意味解析する。エラーがあっても、調べられた

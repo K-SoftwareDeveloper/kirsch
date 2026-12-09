@@ -17,6 +17,7 @@
 #include "diag/render.hpp"
 #include "driver/cmake_build.hpp"
 #include "driver/compile.hpp"
+#include "driver/deps.hpp"
 #include "driver/manifest.hpp"
 #include "driver/project.hpp"
 #include "driver/toolchain.hpp"
@@ -243,15 +244,38 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
         print_diagnostic(toolchain.error(), none);
         return std::nullopt;
     }
+
+    // 依存するパッケージを用意する（診断が kirsch.toml を指せるよう、同じ SourceManager で
+    // 読み直す）
+    std::optional<std::vector<kirsch::driver::Package>> packages;
+    {
+        SourceManager sources;
+        DiagnosticEngine diagnostics;
+        const auto manifest =
+            kirsch::driver::load_manifest(project.root / "kirsch.toml", sources, diagnostics);
+        if (manifest) {
+            packages =
+                kirsch::driver::resolve_packages(project.root, *manifest, sources, diagnostics);
+        }
+        print_diagnostics(diagnostics, sources);
+        if (!packages) {
+            return std::nullopt;
+        }
+    }
+
     const auto generate = [&] -> std::optional<std::vector<kirsch::codegen::CppFile>> {
         SourceManager sources;
         DiagnosticEngine diagnostics;
-        auto files = kirsch::driver::compile_program_files(
-            project.main_source(), project.root / "src", sources, diagnostics);
+        auto files = kirsch::driver::compile_program_files(*packages, project.main_source(),
+                                                           sources, diagnostics);
         print_diagnostics(diagnostics, sources);
         return files;
     };
-    const kirsch::driver::ProjectBuild build = project.build(release);
+    kirsch::driver::ProjectBuild build = project.build(release);
+    build.source_dirs.clear();
+    for (const kirsch::driver::Package& package : *packages) {
+        build.source_dirs.push_back(package.src_dir);
+    }
     const auto built = kirsch::driver::build_project(build, *toolchain, generate);
     if (!built) {
         print_diagnostic(built.error(), none);

@@ -1098,26 +1098,38 @@ private:
         }
         for (std::uint32_t m = 0; m < modules.size(); ++m) {
             ModuleImports& imports = modules_.at(m);
-            for (const ast::ImportDecl& import : modules.subspan(m, 1).front().file->imports) {
+            const ModuleInput& input = modules.subspan(m, 1).front();
+            for (std::size_t i = 0; i < input.file->imports.size(); ++i) {
+                const ast::ImportDecl& import = input.file->imports.subspan(i, 1).front();
                 if (import.path.empty()) {
                     continue; // 構文エラー（報告済み）
                 }
                 const std::string path = join_path(import.path);
-                const auto it = by_path.find(path);
-                if (it == by_path.end()) {
-                    std::string file;
-                    for (const ast::Identifier& part : import.path) {
-                        file += file.empty() ? "" : "/";
-                        file += part.name;
+                std::optional<std::uint32_t> resolved;
+                std::string expected_file;
+                if (input.imports.empty()) {
+                    if (const auto it = by_path.find(path); it != by_path.end()) {
+                        resolved = it->second;
                     }
-                    report(
-                        Diagnostic::error(Code::ModuleNotFound,
-                                          std::format("モジュール `{}` が見つからない", path))
-                            .primary(import.path_span)
-                            .note(std::format("モジュール `{}` は src/{}.ks に書く", path, file)));
+                    expected_file = "src/";
+                    for (std::size_t k = 0; k < import.path.size(); ++k) {
+                        expected_file += k == 0 ? "" : "/";
+                        expected_file += import.path.subspan(k, 1).front().name;
+                    }
+                    expected_file += ".ks";
+                } else {
+                    resolved = input.imports.at(i).module;
+                    expected_file = input.imports.at(i).expected_file;
+                }
+                if (!resolved) {
+                    report(Diagnostic::error(Code::ModuleNotFound,
+                                             std::format("モジュール `{}` が見つからない", path))
+                               .primary(import.path_span)
+                               .note(std::format("モジュール `{}` は {} に書く", path,
+                                                 expected_file)));
                     continue;
                 }
-                const std::uint32_t target = it->second;
+                const std::uint32_t target = *resolved;
                 if (target != m) {
                     imports.edges.emplace_back(target, import.path_span);
                     auto& list = result_.module_imports_.at(m);
@@ -8620,7 +8632,7 @@ Analysis analyze(std::span<const ModuleInput> modules, diag::DiagnosticEngine& d
 }
 
 Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics) {
-    const std::array modules{ModuleInput{.file = &file, .path = {}}};
+    const std::array modules{ModuleInput{.file = &file, .path = {}, .imports = {}}};
     return analyze(modules, diagnostics);
 }
 

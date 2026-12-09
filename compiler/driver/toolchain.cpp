@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #ifndef KIRSCH_SOURCE_RUNTIME_INCLUDE
@@ -142,6 +143,32 @@ std::optional<std::filesystem::path> find_in_path(const std::string& name) {
 
 std::optional<std::string> env_value(const char* name) {
     return env(name);
+}
+
+std::expected<CommandResult, std::string>
+run_command(const std::vector<std::string>& args,
+            const std::vector<std::pair<std::string, std::string>>& extra_env) {
+    reproc::process process;
+    reproc::options options;
+    options.redirect.in.type = reproc::redirect::discard;
+    options.redirect.out.type = reproc::redirect::pipe;
+    options.redirect.err.type = reproc::redirect::pipe;
+    options.env.behavior = reproc::env::extend;
+    options.env.extra = reproc::env{extra_env};
+    if (const std::error_code ec = process.start(args, options)) {
+        return std::unexpected{std::format("{} を起動できない: {}", args.front(), ec.message())};
+    }
+    CommandResult result;
+    if (const std::error_code ec = reproc::drain(process, reproc::sink::string{result.output},
+                                                 reproc::sink::string{result.output})) {
+        return std::unexpected{std::format("{} の出力を読めない: {}", args.front(), ec.message())};
+    }
+    const auto [status, ec] = process.wait(reproc::infinite);
+    if (ec) {
+        return std::unexpected{std::format("{} の終了を待てない: {}", args.front(), ec.message())};
+    }
+    result.status = status;
+    return result;
 }
 
 std::vector<std::string> split_words(std::string_view text) {

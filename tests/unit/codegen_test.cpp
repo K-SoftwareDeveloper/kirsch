@@ -595,7 +595,7 @@ std::vector<codegen::CppFile> generate_files(const std::vector<ModuleSource>& so
         const auto id = sm.add_file(name + ".ks", source.text);
         REQUIRE(id.has_value());
         files.push_back(kirsch::parser::parse_file(sm.file(*id), arena, diags));
-        modules.push_back({.file = &files.back(), .path = source.path});
+        modules.push_back({.file = &files.back(), .path = source.path, .imports = {}});
     }
     const sema::Analysis analysis = sema::analyze(modules, diags);
     std::string rendered;
