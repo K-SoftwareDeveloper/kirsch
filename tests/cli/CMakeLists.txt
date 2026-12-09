@@ -57,6 +57,18 @@ foreach(debugger IN ITEMS gdb lldb)
     endif()
 endforeach()
 
+# cmake --install で入れた kirsch
+add_test(NAME cli/install
+    COMMAND ${CMAKE_COMMAND}
+        -DBUILD_DIR=${PROJECT_BINARY_DIR}
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/install-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/install.cmake
+)
+set_tests_properties(cli/install PROPERTIES
+    LABELS cli
+    TIMEOUT 120
+)
+
 # git から取得する依存（git がなければ登録しない）
 find_program(KIRSCH_TEST_GIT git)
 if(KIRSCH_TEST_GIT)

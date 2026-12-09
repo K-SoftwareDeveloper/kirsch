@@ -242,3 +242,6 @@ target_link_libraries(kirsch PRIVATE
     kirsch::warnings
     reproc++
 )
+
+# インストール（`cmake --install`）: bin/kirsch。ランタイムは runtime/CMakeLists.txt で入れる。
+install(TARGETS kirsch RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

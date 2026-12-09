@@ -48,6 +48,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 - [言語仕様](docs/spec.md)
 - [技術スタック](docs/tech-stack.md)
 - [実装タスク](docs/tasks.md)
+- [変更履歴](CHANGELOG.md)
 
 ## 開発環境
 

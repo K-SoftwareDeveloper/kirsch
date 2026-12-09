@@ -5,16 +5,22 @@
 
 # ヘッダを追加したらここに書き足す
 set(KIRSCH_RT_HEADERS
+    kirsch/box.hpp
     kirsch/convert.hpp
     kirsch/defer.hpp
     kirsch/format.hpp
+    kirsch/generic.hpp
     kirsch/int.hpp
     kirsch/io.hpp
     kirsch/list.hpp
+    kirsch/map.hpp
     kirsch/panic.hpp
+    kirsch/rc.hpp
+    kirsch/result.hpp
     kirsch/runtime.hpp
     kirsch/stdlib.hpp
     kirsch/string.hpp
+    kirsch/unique.hpp
 )
 
 add_library(kirsch_rt INTERFACE)
@@ -52,3 +58,13 @@ target_link_libraries(kirsch_rt_header_check PRIVATE
 # 生成コードは例外なしでコンパイルする（docs/spec.md §2）ので、ランタイムも例外なしで
 # コンパイルできることを確かめる
 target_compile_options(kirsch_rt_header_check PRIVATE -fno-exceptions)
+
+# ---------------------------------------------------------------------------
+# インストール
+# ---------------------------------------------------------------------------
+# kirsch は、実行ファイルのあるディレクトリの ../share/kirsch/runtime/include からランタイムを
+# 探す（compiler/driver/toolchain.cpp の find_runtime_include）。
+install(DIRECTORY include/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/kirsch/runtime/include
+    FILES_MATCHING PATTERN "*.hpp"
+)
