@@ -70,6 +70,8 @@ private:
     void handle_notification(std::string_view method, const Json& params, std::vector<Json>& out);
 
     [[nodiscard]] Json initialize(const Json& params);
+    // textDocument/formatting。結果（TextEdit の配列か null）か、エラーの応答を返す。
+    [[nodiscard]] Json formatting(const Json& id, const Json& params);
     // 開いた・変えた・閉じたファイルの URI を返す（params が壊れていれば空）。
     [[nodiscard]] std::string did_open(const Json& params);
     [[nodiscard]] std::string did_change(const Json& params);

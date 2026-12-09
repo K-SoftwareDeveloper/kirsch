@@ -247,6 +247,7 @@ target_link_libraries(kirsch_lsp
         nlohmann_json::nlohmann_json
     PRIVATE
         kirsch::diag
+        kirsch::format
         kirsch::version
         kirsch::warnings
 )

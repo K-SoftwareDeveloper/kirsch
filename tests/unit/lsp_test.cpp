@@ -466,3 +466,64 @@ TEST_CASE("lsp: kirsch.toml の誤りも診断として送る", "[lsp]") {
     REQUIRE(manifest.is_array());
     CHECK_FALSE(manifest.empty());
 }
+
+// --- 整形 -----------------------------------------------------------------------------------
+
+namespace {
+
+Json format_request(std::int64_t id, const std::string& uri) {
+    return request(id, "textDocument/formatting",
+                   Json::object({
+                       {"textDocument", Json::object({{"uri", uri}})},
+                       {"options", Json::object({{"tabSize", 4}, {"insertSpaces", true}})},
+                   }));
+}
+
+} // namespace
+
+TEST_CASE("lsp: 整形はファイル全体を置き換える編集を返す", "[lsp]") {
+    const TempDir dir{"format"};
+    const std::string uri = dir.uri("a.ks");
+    Server server;
+    initialize(server);
+    (void)server.handle(
+        notification("textDocument/didOpen", open_params(uri, "void main(){\nprintln( 1+2 );\n}")));
+    auto out = server.handle(format_request(9, uri));
+    REQUIRE(out.size() == 1);
+    CHECK(out.front().at("id") == 9);
+    const Json& edits = out.front().at("result");
+    REQUIRE(edits.size() == 1);
+    CHECK(edits.at(0).at("newText") == "void main() {\n    println(1 + 2);\n}\n");
+    CHECK(edits.at(0).at("range").at("start") == Json::object({{"line", 0}, {"character", 0}}));
+    CHECK(edits.at(0).at("range").at("end") == Json::object({{"line", 2}, {"character", 1}}));
+
+    // 整形済みなら編集なし
+    (void)server.handle(
+        notification("textDocument/didChange",
+                     change_params(uri, 2, "void main() {\n    println(1 + 2);\n}\n")));
+    out = server.handle(format_request(10, uri));
+    REQUIRE(out.size() == 1);
+    CHECK(out.front().at("result") == Json::array());
+
+    // 構文エラーがあれば整形しない
+    (void)server.handle(
+        notification("textDocument/didChange", change_params(uri, 3, "void main( {\n")));
+    out = server.handle(format_request(11, uri));
+    REQUIRE(out.size() == 1);
+    CHECK(out.front().at("result").is_null());
+}
+
+TEST_CASE("lsp: 開いていないファイルの整形はエラー", "[lsp]") {
+    Server server;
+    initialize(server);
+    const auto out = server.handle(format_request(3, "file:///nowhere/a.ks"));
+    REQUIRE(out.size() == 1);
+    CHECK(error_code(out.front()) == -32602);
+}
+
+TEST_CASE("lsp: initialize で整形できることを伝える", "[lsp]") {
+    Server server;
+    const auto out = server.handle(request(1, "initialize", Json::parse(R"({"capabilities":{}})")));
+    REQUIRE(out.size() == 1);
+    CHECK(out.front().at("result").at("capabilities").at("documentFormattingProvider") == true);
+}

@@ -1,8 +1,11 @@
 #include "lsp/server.hpp"
 
+#include "diag/diagnostic.hpp"
+#include "format/format.hpp"
 #include "lsp/json_rpc.hpp"
 #include "lsp/position.hpp"
 #include "lsp/uri.hpp"
+#include "source/source_manager.hpp"
 
 #include <kirsch/version.hpp>
 
@@ -160,6 +163,10 @@ void Server::handle_request(const Json& id, std::string_view method, const Json&
         out.push_back(response(id, nullptr));
         return;
     }
+    if (method == "textDocument/formatting") {
+        out.push_back(formatting(id, params));
+        return;
+    }
     out.push_back(error_response(id, ErrorCode::MethodNotFound,
                                  "対応していない要求: " + std::string{method}));
 }
@@ -211,6 +218,7 @@ Json Server::initialize(const Json& params) {
     const Json capabilities = Json::object({
         {"positionEncoding", encoding_ == PositionEncoding::Utf8 ? "utf-8" : "utf-16"},
         {"textDocumentSync", sync},
+        {"documentFormattingProvider", true},
     });
     const Json server_info = Json::object({
         {"name", "kirsch"},
@@ -336,6 +344,43 @@ void Server::analyze(const std::string& uri, bool closed, std::vector<Json>& out
     }
     sent = std::move(now);
     snapshots_.insert_or_assign(result.key, std::move(result.snapshot));
+}
+
+Json Server::formatting(const Json& id, const Json& params) {
+    const Json* doc = member(params, "textDocument");
+    const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
+    if (!uri) {
+        return error_response(id, ErrorCode::InvalidParams, "textDocument.uri がない");
+    }
+    const Document* document = this->document(*uri);
+    if (document == nullptr) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              "開いていないファイル: " + std::string{*uri});
+    }
+    source::SourceManager sources;
+    diag::DiagnosticEngine diagnostics;
+    const auto file =
+        sources.add_file(uri_to_path(*uri).value_or(std::string{*uri}), document->text);
+    if (!file) {
+        return response(id, nullptr);
+    }
+    const auto formatted = format::format_source(sources.file(*file), diagnostics);
+    if (!formatted) {
+        // 字句・構文のエラーがあれば整形しない（エラーは診断で見えている）
+        return response(id, nullptr);
+    }
+    if (*formatted == document->text) {
+        return response(id, Json::array());
+    }
+    // ファイル全体を置き換える編集を 1 つ返す
+    const LineIndex index{document->text};
+    const Position end =
+        index.position(static_cast<std::uint32_t>(document->text.size()), encoding_);
+    const Json range = Json::object({
+        {"start", Json::object({{"line", 0}, {"character", 0}})},
+        {"end", Json::object({{"line", end.line}, {"character", end.character}})},
+    });
+    return response(id, Json::array({Json::object({{"range", range}, {"newText", *formatted}})}));
 }
 
 int run(std::istream& in, std::ostream& out) {
