@@ -70,7 +70,13 @@ std::string generate(std::string text, const codegen::CppOptions& options = {}) 
 
 // `#line` なしで生成する（文字列で形を確かめるとき用）。
 std::string generate_plain(std::string text, bool entry_point = true) {
-    return generate(std::move(text), {.line_directives = false, .entry_point = entry_point});
+    const kirsch::codegen::CppOptions options{
+        .line_directives = false,
+        .entry_point = entry_point,
+        .test_entry_point = false,
+        .test_modules = {},
+    };
+    return generate(std::move(text), options);
 }
 
 bool contains(const std::string& text, std::string_view part) {

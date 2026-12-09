@@ -1,6 +1,7 @@
 #include "codegen/cpp.hpp"
 
 #include "kir/last_use.hpp"
+#include "sema/sema.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -842,9 +843,13 @@ public:
         line("");
         line(std::format("}} // namespace {}", kNamespace));
 
-        if (options_.entry_point &&
+        if ((options_.entry_point || options_.test_entry_point) &&
             (part_ == Part::All || (part_ == Part::Source && only_ == 0U))) {
-            entry_point();
+            if (options_.test_entry_point) {
+                test_entry_point();
+            } else {
+                entry_point();
+            }
         }
         return std::move(out_);
     }
@@ -1544,6 +1549,73 @@ private:
         } else {
             bug("main の戻り値の型が void でも i32 でもない（ドライバで検査していない）");
         }
+        --indent_;
+        line("}");
+    }
+
+    // `kirsch test` の入口（CppOptions::test_entry_point）。
+    void test_entry_point() {
+        std::vector<std::pair<std::string, const kir::Function*>> tests;
+        for (const kir::Function* fn : module_.functions()) {
+            const auto& modules = options_.test_modules;
+            // トップレベルの関数の名前にはモジュールを表す文字列が付いている（kir/lower.cpp）
+            std::string_view written = fn->name();
+            std::vector<std::string> path;
+            if (fn->module() < module_.modules().size()) {
+                path = module_.modules().at(fn->module()).path;
+            }
+            const std::string prefix = sema::Analysis::module_prefix(path);
+            if (written.starts_with(prefix)) {
+                written.remove_prefix(prefix.size());
+            }
+            if (fn->owner() != nullptr || !written.starts_with("test_") || !fn->params().empty() ||
+                !fn->return_type().is_void() || !fn->type_params().empty() ||
+                (!modules.empty() && std::ranges::find(modules, fn->module()) == modules.end())) {
+                continue;
+            }
+            std::string name;
+            for (const std::string& part : path) {
+                name += part + ".";
+            }
+            name += written;
+            tests.emplace_back(std::move(name), fn);
+        }
+        // ほかのモジュールのテストは、そのモジュールの .cpp で定義している
+        if (!tests.empty()) {
+            line("");
+            line(std::format("namespace {} {{", kNamespace));
+            for (const auto& [name, fn] : tests) {
+                line(std::format("void {}();", function_name(*fn)));
+            }
+            line(std::format("}} // namespace {}", kNamespace));
+        }
+        line("");
+        line("int main(int argc, char** argv) {");
+        ++indent_;
+        line("const std::string_view command = argc >= 2 ? argv[1] : \"\";");
+        line("if (argc == 2 && command == \"--list\") {");
+        ++indent_;
+        for (const auto& [name, fn] : tests) {
+            line(std::format("std::puts(\"{}\");", name));
+        }
+        line("return 0;");
+        --indent_;
+        line("}");
+        line("if (argc == 3 && command == \"--run\") {");
+        ++indent_;
+        line("const std::string_view name = argv[2];");
+        if (tests.empty()) {
+            line("static_cast<void>(name);");
+        }
+        for (const auto& [name, fn] : tests) {
+            line(std::format("if (name == \"{}\") {{", name));
+            line(std::format("    {}::{}();", kNamespace, function_name(*fn)));
+            line("    return 0;");
+            line("}");
+        }
+        --indent_;
+        line("}");
+        line("return 2;");
         --indent_;
         line("}");
     }

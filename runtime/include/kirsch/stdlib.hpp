@@ -471,4 +471,68 @@ inline void io_eprintln(const String& text) noexcept {
     std::fputc('\n', stderr);
 }
 
+// ---- std.test ----------------------------------------------------------------------------
+// 失敗したら panic する。`kirsch test` はテストを 1 つずつ別のプロセスで走らせるので、
+// 失敗したテストだけが止まる。
+
+namespace stdlib_detail {
+
+// assert_eq / assert_ne の失敗の説明に出す値。文字列は "" で囲み、文字は '' で囲む。
+template <typename T>
+void append_value(std::string& out, const T& value) {
+    if constexpr (std::is_same_v<T, String>) {
+        out += '"';
+        detail::append(out, value);
+        out += '"';
+    } else if constexpr (std::is_same_v<T, char32_t>) {
+        out += '\'';
+        detail::append(out, value);
+        out += '\'';
+    } else {
+        detail::append(out, value);
+    }
+}
+
+template <typename T>
+[[noreturn]] void compare_failed(std::string_view what, const T& left, const T& right,
+                                 const std::source_location& loc) {
+    std::string message{what};
+    message += "\n  左: ";
+    append_value(message, left);
+    message += "\n  右: ";
+    append_value(message, right);
+    panic(message, loc);
+}
+
+} // namespace stdlib_detail
+
+inline void test_assert(bool condition,
+                        const std::source_location loc = std::source_location::current()) noexcept {
+    if (!condition) {
+        panic("assert が失敗した", loc);
+    }
+}
+
+template <typename T>
+void test_assert_eq(const T& left, const T& right,
+                    const std::source_location loc = std::source_location::current()) {
+    if (!(left == right)) {
+        stdlib_detail::compare_failed("assert_eq が失敗した（等しくない）", left, right, loc);
+    }
+}
+
+template <typename T>
+void test_assert_ne(const T& left, const T& right,
+                    const std::source_location loc = std::source_location::current()) {
+    if (left == right) {
+        stdlib_detail::compare_failed("assert_ne が失敗した（等しい）", left, right, loc);
+    }
+}
+
+[[noreturn]] inline void
+test_fail(const String& message,
+          const std::source_location loc = std::source_location::current()) noexcept {
+    panic(message.view(), loc);
+}
+
 } // namespace kirsch::rt

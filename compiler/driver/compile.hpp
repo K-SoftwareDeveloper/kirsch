@@ -22,11 +22,22 @@
 
 namespace kirsch::driver {
 
+// コンパイルの設定。
+struct ProgramOptions {
+    // `kirsch test` 用にコンパイルする。入口の main は要らず、テストを走らせる main を作る
+    // （codegen::CppOptions::test_entry_point）。テストは入口のパッケージのモジュールから探す。
+    bool test = false;
+    // import されていなくても読むモジュールのファイル（入口のパッケージの src/ の中）。
+    // `kirsch test` で、src/ の .ks ファイルすべてのテストを走らせるのに使う。
+    std::vector<std::filesystem::path> extra_modules;
+};
+
 // path の .ks ファイルを入口のモジュールとするプログラムを C++ のソースにする。import した
 // モジュールは、path のあるディレクトリから探す（compile_program）。
 [[nodiscard]] std::optional<std::string> compile_to_cpp(const std::string& path,
                                                         source::SourceManager& sources,
-                                                        diag::DiagnosticEngine& diagnostics);
+                                                        diag::DiagnosticEngine& diagnostics,
+                                                        const ProgramOptions& options = {});
 
 // root_file を入口のモジュールとするプログラムを C++ のソースにする。エラーがあれば
 // diagnostics に報告して nullopt を返す（警告だけなら C++ を返す）。ファイルは sources に
@@ -37,7 +48,8 @@ namespace kirsch::driver {
 [[nodiscard]] std::optional<std::string> compile_program(const std::filesystem::path& root_file,
                                                          const std::filesystem::path& src_dir,
                                                          source::SourceManager& sources,
-                                                         diag::DiagnosticEngine& diagnostics);
+                                                         diag::DiagnosticEngine& diagnostics,
+                                                         const ProgramOptions& options = {});
 
 // プログラムを作るパッケージ 1 つ（docs/spec.md §10, §11.1）。
 struct Package {
@@ -57,7 +69,8 @@ struct Package {
 // src/b.ks（`import a;` だけなら src/lib.ks）。そうでなければ同じパッケージの src/a/b.ks。
 [[nodiscard]] std::optional<std::vector<codegen::CppFile>>
 compile_program_files(std::span<const Package> packages, const std::filesystem::path& root_file,
-                      source::SourceManager& sources, diag::DiagnosticEngine& diagnostics);
+                      source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
+                      const ProgramOptions& options = {});
 
 // 実行ファイルの入口になる main 関数があり、形が正しいか検査する（E0003 / E0004）。
 // 入口になれるのは `void main()` と `int main()`（i32。戻り値が終了コードになる）だけ。

@@ -242,7 +242,7 @@ set_target_properties(kirsch_program PROPERTIES
 }
 
 std::filesystem::path project_output(const ProjectBuild& build) {
-    return build.root / "target" / (build.release ? "release" : "debug") / build.name;
+    return build.target() / (build.release ? "release" : "debug") / build.name;
 }
 
 std::uint64_t hash_text(std::string_view text) {
@@ -335,7 +335,7 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         return std::unexpected{ninja.error()};
     }
 
-    const std::filesystem::path target = build.root / "target";
+    const std::filesystem::path target = build.target();
     const std::filesystem::path gen = target / "gen";
     const std::filesystem::path state_path = target / "kirsch-state.txt";
     BuildState state = parse_state(read_file(state_path).value_or(""));

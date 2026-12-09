@@ -5,6 +5,7 @@
 //   std.string  文字列・文字のメソッド（`s.trim()` など）。import しなくても使える
 //   std.math    `import std.math;` して `math.sqrt(2.0)`
 //   std.io      `import std.io;` して `io.read_file("a.txt")`
+//   std.test    `import std.test;` して `test.assert_eq(a, b)`（`kirsch test`）
 //
 // 1 行が 1 つの関数かメソッド。型は文字列で書き（`"f64(f64)"`、`"Result<string, string>"`）、
 // 意味解析が読む。ランタイムの関数は kirsch::rt の中にあり（runtime/include/kirsch/stdlib.hpp）、

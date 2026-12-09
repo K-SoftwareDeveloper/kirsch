@@ -12,6 +12,19 @@ set_tests_properties(cli/project PROPERTIES
     ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
+# kirsch test（std.test）
+add_test(NAME cli/test
+    COMMAND ${CMAKE_COMMAND}
+        -DKIRSCH=$<TARGET_FILE:kirsch>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/test-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/test.cmake
+)
+set_tests_properties(cli/test PROPERTIES
+    LABELS cli
+    TIMEOUT 300
+    ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+)
+
 # git から取得する依存（git がなければ登録しない）
 find_program(KIRSCH_TEST_GIT git)
 if(KIRSCH_TEST_GIT)

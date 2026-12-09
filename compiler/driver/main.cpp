@@ -3,6 +3,7 @@
 //   kirsch new   <name>
 //   kirsch build [<file.ks>] [-o <出力>] [--release] [--emit-cpp <path>]
 //   kirsch run   [<file.ks>] [--release] [-- <プログラムの引数>...]
+//   kirsch test  [<file.ks>] [<filter>] [--release]
 //
 // .ks ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
 // 親へ kirsch.toml を探し、そのプロジェクトをビルドする（実行ファイルは target/debug/<name>、
@@ -12,6 +13,7 @@
 //   build  成功なら 0、コンパイルエラーなどで失敗したら 1
 //   run    ビルドに失敗したら 1。成功したら、実行したプログラムの終了コード
 //          （シグナルで止まったときは 128 + シグナル番号）
+//   test   すべてのテストが通れば 0、失敗したテストがあるかビルドに失敗したら 1
 
 #include "diag/diagnostic.hpp"
 #include "diag/render.hpp"
@@ -28,6 +30,7 @@
 #include <CLI/CLI.hpp>
 #include <reproc++/reproc.hpp>
 
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -134,11 +137,12 @@ struct BuildRequest {
 };
 
 // .ks ファイルから実行ファイルを作る。診断はすべて表示する。成功したら true。
-bool build(const BuildRequest& request, const std::filesystem::path& work_dir) {
+bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
+           const kirsch::driver::ProgramOptions& options = {}) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const std::optional<std::string> cpp =
-        kirsch::driver::compile_to_cpp(request.source, sources, diagnostics);
+        kirsch::driver::compile_to_cpp(request.source, sources, diagnostics, options);
     print_diagnostics(diagnostics, sources);
     if (!cpp) {
         return false;
@@ -207,6 +211,7 @@ struct Project {
             .name = manifest.name,
             .release = release,
             .source_dirs = {root / "src"},
+            .target_dir = {},
         };
     }
 };
@@ -235,9 +240,27 @@ std::optional<Project> find_project() {
     return Project{.root = *root, .manifest = std::move(*manifest)};
 }
 
+// dir の下の .ks ファイルすべて（名前の順）。
+std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir) {
+    std::vector<std::filesystem::path> files;
+    std::error_code ec;
+    for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
+         !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+        if (it->is_regular_file(ec) && it->path().extension() == ".ks") {
+            files.push_back(it->path());
+        }
+    }
+    std::ranges::sort(files);
+    return files;
+}
+
 // プロジェクトをビルドする（src/ の .ks を C++ にして、CMake + Ninja でビルドする）。成功したら
 // 実行ファイルのパス。診断はすべて表示する。
-std::optional<std::filesystem::path> build_project(const Project& project, bool release) {
+//
+// test なら `kirsch test` 用にビルドする（src/ の .ks ファイルすべてのテストを走らせる実行ファイル
+// を target/test/ に作る）。
+std::optional<std::filesystem::path> build_project(const Project& project, bool release,
+                                                   bool test = false) {
     const SourceManager none;
     const auto toolchain = kirsch::driver::find_toolchain();
     if (!toolchain) {
@@ -263,15 +286,30 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
         }
     }
 
+    kirsch::driver::ProgramOptions options;
+    std::filesystem::path root_file = project.main_source();
+    if (test) {
+        options.test = true;
+        options.extra_modules = source_files(project.root / "src");
+        // ライブラリ（src/main.ks がなく src/lib.ks がある）なら lib.ks を入口にする
+        std::error_code ec;
+        if (!std::filesystem::is_regular_file(root_file, ec) &&
+            std::filesystem::is_regular_file(project.root / "src" / "lib.ks", ec)) {
+            root_file = project.root / "src" / "lib.ks";
+        }
+    }
     const auto generate = [&] -> std::optional<std::vector<kirsch::codegen::CppFile>> {
         SourceManager sources;
         DiagnosticEngine diagnostics;
-        auto files = kirsch::driver::compile_program_files(*packages, project.main_source(),
-                                                           sources, diagnostics);
+        auto files = kirsch::driver::compile_program_files(*packages, root_file, sources,
+                                                           diagnostics, options);
         print_diagnostics(diagnostics, sources);
         return files;
     };
     kirsch::driver::ProjectBuild build = project.build(release);
+    if (test) {
+        build.target_dir = project.root / "target" / "test";
+    }
     build.source_dirs.clear();
     for (const kirsch::driver::Package& package : *packages) {
         build.source_dirs.push_back(package.src_dir);
@@ -393,6 +431,103 @@ int run_run(std::string source, bool release, std::vector<std::string> args) {
     return run_program(binary, args);
 }
 
+// テストの実行ファイル binary のテストを 1 つずつ別のプロセスで走らせる。filter が空でなければ、
+// 名前に filter を含むテストだけ。すべて通れば 0。
+int run_tests(const std::filesystem::path& binary, std::string_view filter) {
+    const SourceManager none;
+    const auto fail = [&](std::string note) {
+        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
+                                           "テストの実行ファイルを実行できない")
+                             .note(std::move(note)),
+                         none);
+        return kFailure;
+    };
+    const auto listed = kirsch::driver::run_command({binary.string(), "--list"}, {});
+    if (!listed) {
+        return fail(listed.error());
+    }
+    if (listed->status != 0) {
+        return fail(listed->output);
+    }
+    std::vector<std::string> names;
+    std::string_view rest = listed->output;
+    while (!rest.empty()) {
+        const std::size_t newline = rest.find('\n');
+        const std::string_view name = rest.substr(0, newline);
+        if (!name.empty() && name.contains(filter)) {
+            names.emplace_back(name);
+        }
+        rest.remove_prefix(newline == std::string_view::npos ? rest.size() : newline + 1);
+    }
+    if (names.empty()) {
+        std::println("テストがない（`void test_名前()` の関数がテストになる）");
+        return 0;
+    }
+
+    std::println("{} 個のテストを走らせる", names.size());
+    std::vector<std::pair<std::string, std::string>> failures;
+    for (const std::string& name : names) {
+        const auto result = kirsch::driver::run_command({binary.string(), "--run", name}, {});
+        if (!result) {
+            return fail(result.error());
+        }
+        if (result->status == 0) {
+            std::println("test {} ... ok", name);
+            continue;
+        }
+        std::println("test {} ... 失敗", name);
+        std::string output = result->output;
+        if (result->status > kReprocSignalOffset) {
+            output +=
+                std::format("（シグナル {} で止まった）", result->status - kReprocSignalOffset);
+        }
+        while (output.ends_with('\n')) {
+            output.pop_back();
+        }
+        failures.emplace_back(name, std::move(output));
+    }
+    for (const auto& [name, output] : failures) {
+        std::println("\n---- {} ----\n{}", name, output);
+    }
+    std::println("\n結果: {} 個成功、{} 個失敗", names.size() - failures.size(), failures.size());
+    return failures.empty() ? 0 : kFailure;
+}
+
+int run_test(std::string source, std::string filter, bool release) {
+    if (!source.empty() && !source.ends_with(".ks")) {
+        // `kirsch test name`（プロジェクトのテストを名前で絞る）
+        filter = std::move(source);
+        source.clear();
+    }
+    if (source.empty()) {
+        const std::optional<Project> project = find_project();
+        if (!project) {
+            return kFailure;
+        }
+        const std::optional<std::filesystem::path> binary =
+            build_project(*project, release, /*test=*/true);
+        if (!binary) {
+            return kFailure;
+        }
+        return run_tests(*binary, filter);
+    }
+    auto work_dir = make_work_dir();
+    if (!work_dir) {
+        return work_dir.error();
+    }
+    const std::filesystem::path binary = work_dir->path() / "tests";
+    const BuildRequest request{
+        .source = source,
+        .output = binary,
+        .release = release,
+        .emit_cpp = {},
+    };
+    if (!build(request, work_dir->path(), {.test = true, .extra_modules = {}})) {
+        return kFailure;
+    }
+    return run_tests(binary, filter);
+}
+
 int run_new(const std::string& name) {
     const std::filesystem::path dir{name};
     // `kirsch new path/to/myapp` なら、パッケージの名前は最後の部分
@@ -446,6 +581,17 @@ int main(int argc, char** argv) {
                       "Optimize, and wrap around on integer overflow instead of panicking");
     run_cmd->add_option("args", run_args, "Arguments for the program (after --)");
 
+    std::string test_source;
+    std::string test_filter;
+    bool test_release = false;
+    CLI::App* test_cmd =
+        app.add_subcommand("test", "Run the tests in the project in this directory, or a .ks file");
+    test_cmd->add_option("file", test_source,
+                         "The .ks file to test (default: the project in this directory)");
+    test_cmd->add_option("filter", test_filter, "Run only the tests whose name contains this");
+    test_cmd->add_flag("--release", test_release,
+                       "Optimize, and wrap around on integer overflow instead of panicking");
+
     // CLI11 は解析エラーを例外で知らせる。kirsch のコードは例外を使わない方針
     // (docs/tech-stack.md §2.1) なので、CLI11 との境界であるここでだけ受け止める。
     CLI11_PARSE(app, argc, argv);
@@ -459,6 +605,9 @@ int main(int argc, char** argv) {
     }
     if (run_cmd->parsed()) {
         return run_run(run_source, run_release, run_args);
+    }
+    if (test_cmd->parsed()) {
+        return run_test(test_source, test_filter, test_release);
     }
     return kFailure;
 }

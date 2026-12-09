@@ -76,6 +76,13 @@ struct ProjectBuild {
     bool release = false;
     // .ks ファイルを置くディレクトリ（変更の検出に使う）。
     std::vector<std::filesystem::path> source_dirs;
+    // ビルドに使うディレクトリ。空なら target/。`kirsch test` は target/test/ を使い、普段の
+    // ビルドの生成物と記録を上書きしない。
+    std::filesystem::path target_dir;
+
+    [[nodiscard]] std::filesystem::path target() const {
+        return target_dir.empty() ? root / "target" : target_dir;
+    }
 };
 
 // 前回のビルドの記録（target/kirsch-state.txt）。
