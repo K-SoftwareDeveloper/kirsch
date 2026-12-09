@@ -15,8 +15,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace kirsch::sema {
 
@@ -62,6 +64,9 @@ enum class TypeKind : std::uint8_t {
     // `Result<T, E>`（`std::expected<T, E>`）。成功の値の型 T は TypeNode::element（void のことも
     // ある）、エラーの値の型 E は TypeNode::key。
     Result,
+    // ジェネリックな関数・struct・class の型引数 `T`（の宣言の中で使う型）。TypeNode::name が
+    // 名前、TypeNode::param_index が宣言の中での位置、TypeNode::constraints が制約。
+    Param,
 };
 
 class Type {
@@ -117,6 +122,14 @@ public:
 
     [[nodiscard]] constexpr bool is_result() const { return kind_ == TypeKind::Result; }
 
+    // 型引数 `T` なら true。
+    [[nodiscard]] constexpr bool is_param() const { return kind_ == TypeKind::Param; }
+
+    // ジェネリックな struct / class の型（`Stack<int>`）の型引数。ジェネリックな struct / class の
+    // 宣言の中で使う自分自身の型（`Stack<T>`）では、型引数は自分の型引数そのもの。
+    // ジェネリックでなければ空。
+    [[nodiscard]] std::span<const Type> args() const;
+
     // リスト・集合の要素の型、辞書の値の型、`T?` の T、`Result<T, E>` の T。どれでもなければ
     // TypeKind::Error。
     [[nodiscard]] Type element() const;
@@ -159,7 +172,24 @@ struct TypeNode {
     Type element = TypeKind::Error;
     // TypeKind::Map のときキーの型、Result のときエラーの値の型。
     Type key = TypeKind::Error;
+    // TypeKind::Struct / Class のとき、ジェネリックな struct / class の型引数。
+    std::vector<Type> args;
+    // TypeKind::Param のとき、宣言の中での位置（`<K, V>` の V なら 1）と制約。
+    std::uint32_t param_index = 0;
+    // 制約の interface（`T: Drawable`）。
+    std::vector<const Struct*> constraints;
+    // 組み込みの制約 `Equatable`（`==` / `!=` で比べられる）・`Comparable`（`<` などでも比べ
+    // られる。Equatable も含む）。
+    bool equatable = false;
+    bool comparable = false;
 };
+
+inline std::span<const Type> Type::args() const {
+    if ((kind_ == TypeKind::Struct || kind_ == TypeKind::Class) && node_ != nullptr) {
+        return node_->args;
+    }
+    return {};
+}
 
 inline Type Type::element() const {
     return (kind_ == TypeKind::List || kind_ == TypeKind::Optional || kind_ == TypeKind::Map ||

@@ -384,6 +384,11 @@ constexpr std::array kCodes{
         .summary = "`?` をここでは使えない",
     },
     CodeInfo{
+        .code = Code::InvalidGeneric,
+        .id = "E0351",
+        .summary = "ジェネリクスの型引数の書き方・使い方が正しくない",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

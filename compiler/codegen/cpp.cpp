@@ -36,9 +36,56 @@ constexpr std::string_view kRuntime = "::kirsch::rt::";
     std::abort();
 }
 
-// struct / class の C++ の型の名前（class なら Rc で包む前の名前）。
+std::string cpp_type(Type type);
+
+// struct / class / enum の C++ の名前（型引数を付けない名前。ジェネリックな型のテンプレートの
+// 名前、コンストラクタ・デストラクタの名前）。
+std::string base_record_name(Type type) {
+    const std::string_view name = type.name();
+    return std::format("t_{}", name.substr(0, name.find('<')));
+}
+
+// struct / class の C++ の型の名前（class なら Rc で包む前の名前）。ジェネリックな型なら
+// 型引数を付ける（`t_Stack<std::int32_t>`）。
 std::string record_name(Type type) {
-    return std::format("t_{}", type.name());
+    if (type.args().empty()) {
+        return base_record_name(type);
+    }
+    std::string s = base_record_name(type) + '<';
+    bool first = true;
+    for (const Type arg : type.args()) {
+        s += first ? "" : ", ";
+        s += cpp_type(arg);
+        first = false;
+    }
+    return s + '>';
+}
+
+// テンプレートの頭 `template <typename P_T, typename P_U>`。
+std::string template_header(std::span<const Type> params) {
+    std::string s = "template <";
+    bool first = true;
+    for (const Type param : params) {
+        s += first ? "" : ", ";
+        s += std::format("typename {}", cpp_type(param));
+        first = false;
+    }
+    return s + '>';
+}
+
+// 呼び出しに付ける型引数 `<std::int32_t>`（なければ空文字列）。
+std::string template_args(std::span<const Type> args) {
+    if (args.empty()) {
+        return "";
+    }
+    std::string s = "<";
+    bool first = true;
+    for (const Type arg : args) {
+        s += first ? "" : ", ";
+        s += cpp_type(arg);
+        first = false;
+    }
+    return s + '>';
 }
 
 std::string cpp_type(Type type) {
@@ -92,6 +139,8 @@ std::string cpp_type(Type type) {
             return record_name(type);
         case TypeKind::Class:
             return std::format("::kirsch::rt::Rc<{}>", record_name(type));
+        case TypeKind::Param:
+            return std::format("P_{}", type.name());
         case TypeKind::Error:
             break;
     }
@@ -465,18 +514,32 @@ std::string field_name(const kir::Field& field) {
 using Definition = std::variant<const kir::Struct*, const kir::Enum*>;
 
 // 値として持つ（ヒープを通さずに含む）struct / enum の型。`T?` の T も値として持つ。
-void value_parts(Type type, std::vector<Type>& out) {
+void value_parts(const kir::Module& module, Type type, std::vector<Type>& out) {
     switch (type.kind()) {
         case TypeKind::Struct:
+            out.push_back(type);
+            // `Pair<Vec2, int>` は、値として持つ型引数の値（Vec2）も値として含む
+            for (const kir::Struct* st : module.structs()) {
+                if (st->type().as_struct() != type.as_struct()) {
+                    continue;
+                }
+                const std::span<const Type> args = type.args();
+                for (std::size_t i = 0; i < args.size() && i < st->value_params().size(); ++i) {
+                    if (st->value_params().subspan(i, 1).front() != 0) {
+                        value_parts(module, args.subspan(i, 1).front(), out);
+                    }
+                }
+            }
+            return;
         case TypeKind::Enum:
             out.push_back(type);
             return;
         case TypeKind::Optional:
-            value_parts(type.element(), out);
+            value_parts(module, type.element(), out);
             return;
         case TypeKind::Result:
-            value_parts(type.element(), out);
-            value_parts(type.key(), out);
+            value_parts(module, type.element(), out);
+            value_parts(module, type.key(), out);
             return;
         default:
             return;
@@ -491,7 +554,7 @@ std::vector<Definition> sorted_definitions(const kir::Module& module) {
     std::vector<Definition> visiting;
     const auto find = [&](Type type) -> std::optional<Definition> {
         for (const kir::Struct* st : module.structs()) {
-            if (st->type() == type) {
+            if (st->type().as_struct() == type.as_struct() && type.as_struct() != nullptr) {
                 return Definition{st};
             }
         }
@@ -518,13 +581,13 @@ std::vector<Definition> sorted_definitions(const kir::Module& module) {
                 self(self, Definition{iface});
             }
             for (const kir::Field* field : (*st)->fields()) {
-                value_parts(field->type(), parts);
+                value_parts(module, field->type(), parts);
             }
         } else {
             for (const kir::EnumCase& c : std::get<const kir::Enum*>(def)->cases()) {
                 for (const kir::EnumField& field : c.fields) {
                     if (!field.boxed) {
-                        value_parts(field.type, parts);
+                        value_parts(module, field.type, parts);
                     }
                 }
             }
@@ -622,7 +685,12 @@ public:
 
         // struct と関数は互いに参照し合えるので、先にすべて宣言する
         for (const kir::Struct* st : module_.structs()) {
-            line(std::format("struct {};", record_name(st->type())));
+            if (st->is_generic()) {
+                line(std::format("{} struct {};", template_header(st->type_params()),
+                                 base_record_name(st->type())));
+            } else {
+                line(std::format("struct {};", record_name(st->type())));
+            }
         }
         for (const kir::Enum* en : module_.enums()) {
             if (en->is_simple()) {
@@ -635,7 +703,7 @@ public:
             line("");
         }
         for (const kir::Function* fn : module_.functions()) {
-            line(signature(*fn, false) + ";");
+            line(template_prefix(*fn) + signature(*fn, false) + ";");
         }
         for (const Definition& def : sorted_definitions(module_)) {
             line("");
@@ -685,12 +753,14 @@ public:
             if (st->is_class() && !has_constructor(*st)) {
                 // 暗黙のコンストラクタ（フィールドの値は NewExpr で後から入れる）
                 line("");
-                line(std::format("{0}::{0}(){1} {{}}", record_name(st->type()),
+                line(std::format("{}{}::{}(){} {{}}", owner_template_prefix(*st),
+                                 record_name(st->type()), base_record_name(st->type()),
                                  field_initializers(*st)));
             }
             if (st->is_class() && !has_destructor(*st)) {
                 line("");
-                line(std::format("{0}::~{0}() = default;", record_name(st->type())));
+                line(std::format("{}{}::~{}() = default;", owner_template_prefix(*st),
+                                 record_name(st->type()), base_record_name(st->type())));
             }
         }
 
@@ -768,10 +838,14 @@ private:
                 bases.push_back(std::format("virtual {}Object", kRuntime));
             }
         }
+        if (st.is_generic()) {
+            line(template_header(st.type_params()));
+        }
+        const std::string name = base_record_name(st.type());
         if (bases.empty()) {
-            line(std::format("struct {} {{", record_name(st.type())));
+            line(std::format("struct {} {{", name));
         } else {
-            line(std::format("struct {} : {} {{", record_name(st.type()), join(bases)));
+            line(std::format("struct {} : {} {{", name, join(bases)));
         }
         ++indent_;
         for (const kir::Field* field : st.fields()) {
@@ -794,15 +868,16 @@ private:
             const bool is_override =
                 method->is_override() || (st.is_class() && overrides_interface(st, *method));
             const bool is_virtual = method->is_virtual() && !is_override;
-            line(std::format("{}{}{}{}{};", method->is_static() ? "static " : "",
-                             is_virtual ? "virtual " : "", signature(*method, false),
-                             method->is_const() ? " const" : "", is_override ? " override" : ""));
+            line(std::format("{}{}{}{}{}{};", template_prefix(*method),
+                             method->is_static() ? "static " : "", is_virtual ? "virtual " : "",
+                             signature(*method, false), method->is_const() ? " const" : "",
+                             is_override ? " override" : ""));
         }
         if (st.is_class() && !has_constructor(st)) {
-            line(std::format("{}();", record_name(st.type())));
+            line(std::format("{}();", name));
         }
         if (st.is_class() && !has_destructor(st)) {
-            line(std::format("~{}() override;", record_name(st.type())));
+            line(std::format("~{}() override;", name));
         }
         if (st.is_class()) {
             std::vector<std::string> used;
@@ -810,11 +885,11 @@ private:
                 line(signature(*f.method, false) + (f.method->is_const() ? " const" : "") +
                      " override;");
                 // 基底 class の同じ C++ の名前のメソッドを隠さないようにする
-                const std::string name = function_name(*f.method);
-                if (st.base() != nullptr && has_method_named(*st.base(), name) &&
-                    std::ranges::find(used, name) == used.end()) {
-                    line(std::format("using {}::{};", record_name(st.base()->type()), name));
-                    used.push_back(name);
+                const std::string method_name = function_name(*f.method);
+                if (st.base() != nullptr && has_method_named(*st.base(), method_name) &&
+                    std::ranges::find(used, method_name) == used.end()) {
+                    line(std::format("using {}::{};", record_name(st.base()->type()), method_name));
+                    used.push_back(method_name);
                 }
             }
         }
@@ -1121,7 +1196,8 @@ private:
         std::string s;
         if (fn.is_constructor() || fn.is_destructor()) {
             const std::string cls = record_name(fn.owner()->type());
-            const std::string name = std::format("{}{}", fn.is_destructor() ? "~" : "", cls);
+            const std::string name = std::format("{}{}", fn.is_destructor() ? "~" : "",
+                                                 base_record_name(fn.owner()->type()));
             s = definition ? std::format("{}::{}(", cls, name) : std::format("{}(", name);
         } else {
             std::string name = function_name(fn);
@@ -1153,6 +1229,17 @@ private:
             s += " override";
         }
         return s;
+    }
+
+    // 関数自身の型引数のテンプレートの頭（`template <typename P_T> `）。ジェネリックでなければ
+    // 空文字列。
+    static std::string template_prefix(const kir::Function& fn) {
+        return fn.type_params().empty() ? std::string{} : template_header(fn.type_params()) + " ";
+    }
+
+    // ジェネリックな struct / class のメンバを外で定義するときのテンプレートの頭。
+    static std::string owner_template_prefix(const kir::Struct& st) {
+        return st.is_generic() ? template_header(st.type_params()) + " " : std::string{};
     }
 
     static bool has_constructor(const kir::Struct& st) {
@@ -1194,13 +1281,17 @@ private:
                 super_init = std::format("{}({})", record_name(fn.owner()->base()->type()),
                                          plain_args(fn.super_args()));
             }
-            line(signature(fn, true) + field_initializers(*fn.owner(), super_init) + " {");
+            line(owner_template_prefix(*fn.owner()) + signature(fn, true) +
+                 field_initializers(*fn.owner(), super_init) + " {");
             // 基底 class の暗黙のコンストラクタ: 基底 class を作った後でフィールドに値を入れる
             for (const kir::FieldValue& v : fn.super_values()) {
                 line(std::format("    this->{} = {};", field_name(*v.field), expr(*v.value)));
             }
         } else {
-            line(signature(fn, true) + (fn.is_const() ? " const {" : " {"));
+            const std::string prefix =
+                (fn.owner() != nullptr ? owner_template_prefix(*fn.owner()) : std::string{}) +
+                template_prefix(fn);
+            line(prefix + signature(fn, true) + (fn.is_const() ? " const {" : " {"));
         }
         ++indent_;
         defer_count_ = 0;
@@ -1603,7 +1694,8 @@ private:
     }
 
     std::string call(const kir::CallExpr& e) {
-        const std::string callee = std::format("{}::{}", kNamespace, function_name(e.callee()));
+        const std::string callee = std::format("{}::{}{}", kNamespace, function_name(e.callee()),
+                                               template_args(e.type_args()));
         const auto args = e.args();
         if (!args_need_sequencing(args)) {
             return std::format("{}({})", callee, plain_args(args));
@@ -1667,15 +1759,19 @@ private:
         for (const kir::Expr* arg : args) {
             sequence = sequence || order_matters(object_effects, effects_of(*arg));
         }
+        // メソッド自身がジェネリックなら `obj.template f<int>(...)`
+        const std::string name =
+            e.type_args().empty()
+                ? function_name(method)
+                : std::format("template {}{}", function_name(method), template_args(e.type_args()));
         if (!sequence) {
-            return std::format("{}{}({})", member_prefix(*e.object()), function_name(method),
-                               plain_args(args));
+            return std::format("{}{}({})", member_prefix(*e.object()), name, plain_args(args));
         }
         // 呼ぶ値、引数の順に評価する。呼ぶ値が変数なら、参照で受けて書き換えられるようにする
         const auto [prelude, names] = sequenced_args(method, args, e.order());
         return std::format("[&] {{ auto&& self = {}; {}return self{}{}({}); }}()",
                            expr(*e.object()), prelude, e.object()->type().is_class() ? "->" : ".",
-                           function_name(method), names);
+                           name, names);
     }
 
     // 文字列補間。書式指定のある値は std::format で文字列にしてから渡す。値どうしの評価の順番が

@@ -366,12 +366,19 @@ class NameExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Name;
 
-    explicit NameExpr(Identifier name) : Expr(kKind, name.span), name_(name) {}
+    // type_args は Arena に置いたものであること。
+    explicit NameExpr(Identifier name, std::span<TypeExpr* const> type_args = {},
+                      std::optional<source::Span> span = std::nullopt)
+        : Expr(kKind, span.value_or(name.span)), name_(name), type_args_(type_args) {}
 
     [[nodiscard]] const Identifier& name() const { return name_; }
 
+    // 型引数 `max<int>` / `Stack<int>` の `<...>` の中（書かれた順）。なければ空。
+    [[nodiscard]] std::span<TypeExpr* const> type_args() const { return type_args_; }
+
 private:
     Identifier name_;
+    std::span<TypeExpr* const> type_args_;
 };
 
 // 括弧で囲んだ式 `(x)`。エラーメッセージの範囲と、将来の `kirsch fmt` のために残しておく。
@@ -638,10 +645,14 @@ public:
     static constexpr ExprKind kKind = ExprKind::StructLiteral;
 
     // inits は Arena に置いたものであること。
-    StructLiteralExpr(source::Span span, Identifier type_name, std::span<FieldInit> inits)
-        : Expr(kKind, span), type_name_(type_name), inits_(inits) {}
+    StructLiteralExpr(source::Span span, Identifier type_name, std::span<FieldInit> inits,
+                      std::span<TypeExpr* const> type_args = {})
+        : Expr(kKind, span), type_name_(type_name), inits_(inits), type_args_(type_args) {}
 
     [[nodiscard]] const Identifier& type_name() const { return type_name_; }
+
+    // 型引数 `Pair<int, string>{...}` の `<...>` の中（書かれた順）。なければ空。
+    [[nodiscard]] std::span<TypeExpr* const> type_args() const { return type_args_; }
 
     // 書かれた順。
     [[nodiscard]] std::span<const FieldInit> inits() const { return inits_; }
@@ -649,6 +660,7 @@ public:
 private:
     Identifier type_name_;
     std::span<FieldInit> inits_;
+    std::span<TypeExpr* const> type_args_;
 };
 
 class ErrorExpr final : public Expr {
@@ -1046,6 +1058,13 @@ private:
     source::Span span_;
 };
 
+// 型引数の宣言 `T` / `T: Comparable`（ジェネリックな関数・struct・class の `<...>` の中）。
+struct TypeParam {
+    Identifier name;
+    // 制約（`T: A + B` の A, B。書かれた順）。Arena に置いたもの。
+    std::span<Identifier> constraints;
+};
+
 // 関数の引数 `int a`。
 struct Param {
     TypeExpr* type = nullptr;
@@ -1116,10 +1135,15 @@ public:
     static constexpr DeclKind kKind = DeclKind::Function;
 
     // params は Arena に置いたものであること。
+    // type_params も Arena に置いたものであること。
     FunctionDecl(source::Span span, TypeExpr* return_type, Identifier name, std::span<Param> params,
-                 BlockStmt* body, FunctionModifiers modifiers = {})
+                 BlockStmt* body, FunctionModifiers modifiers = FunctionModifiers(),
+                 std::span<TypeParam> type_params = {})
         : Decl(kKind, span), return_type_(return_type), name_(name), params_(params), body_(body),
-          modifiers_(modifiers) {}
+          modifiers_(modifiers), type_params_(type_params) {}
+
+    // 型引数 `T max<T>(...)` の `<...>` の中（書かれた順）。ジェネリックでなければ空。
+    [[nodiscard]] std::span<const TypeParam> type_params() const { return type_params_; }
 
     [[nodiscard]] const FunctionModifiers& modifiers() const { return modifiers_; }
 
@@ -1150,6 +1174,7 @@ private:
     std::span<Param> params_;
     BlockStmt* body_;
     FunctionModifiers modifiers_;
+    std::span<TypeParam> type_params_;
 };
 
 // struct のフィールド `float x = 0.0;` / `static int count = 0;`。
@@ -1181,11 +1206,15 @@ public:
 
     // fields と methods は Arena に置いたものであること。
     // bases は Arena に置いたものであること。
+    // type_params も Arena に置いたものであること。
     StructDecl(source::Span span, Identifier name, std::span<FieldDecl> fields,
                std::span<FunctionDecl*> methods, RecordKind record_kind = RecordKind::Struct,
-               std::span<Identifier> bases = {})
+               std::span<Identifier> bases = {}, std::span<TypeParam> type_params = {})
         : Decl(kKind, span), name_(name), fields_(fields), methods_(methods),
-          record_kind_(record_kind), bases_(bases) {}
+          record_kind_(record_kind), bases_(bases), type_params_(type_params) {}
+
+    // 型引数 `class Stack<T>` の `<...>` の中（書かれた順）。ジェネリックでなければ空。
+    [[nodiscard]] std::span<const TypeParam> type_params() const { return type_params_; }
 
     // `class Circle : Shape` の `:` の後ろに書いた名前（書かれた順）。
     [[nodiscard]] std::span<const Identifier> bases() const { return bases_; }
@@ -1210,6 +1239,7 @@ private:
     std::span<FunctionDecl*> methods_;
     RecordKind record_kind_;
     std::span<Identifier> bases_;
+    std::span<TypeParam> type_params_;
 };
 
 // enum のケースが持つ値 1 つ `float radius`（名前は省略できる）。

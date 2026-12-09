@@ -1574,3 +1574,34 @@ TEST_CASE("Result と T? の値を取り出すメソッド", "[sema][result]") {
     // T? の unwrap_or はない（`??` を使う）
     CHECK(codes(in_main("int? o = 1; int x = o.unwrap_or(0);")) == Codes{Code::NoSuchMember});
 }
+
+TEST_CASE("ジェネリクス", "[sema][generics]") {
+    auto a = analyze_ok("T id<T>(T x) => x; "
+                        "struct Pair<A, B> { A first; B second; } "
+                        "class Stack<T> { List<T> items = []; public T top() => items[0]; } " +
+                        in_main("auto a = id(1); i64 b = id(2); auto c = Pair{1, \"x\"}; "
+                                "auto d = c.second; Stack<char> s = Stack(); auto e = s.top(); "
+                                "auto f = id<f32>(1);"));
+    CHECK(a->init_type(3, 0) == Type{TypeKind::I32});
+    CHECK(a->init_type(3, 1) == Type{TypeKind::I64});
+    CHECK(a->init_type(3, 2).name() == "Pair<i32, string>");
+    CHECK(a->init_type(3, 3) == Type{TypeKind::String});
+    CHECK(a->init_type(3, 4).name() == "Stack<char>");
+    CHECK(a->init_type(3, 5) == Type{TypeKind::Char});
+    CHECK(a->init_type(3, 6) == Type{TypeKind::F32});
+    // 型引数の値は呼び出しごとに記録する
+    const auto* call =
+        ast::cast<ast::CallExpr>(ast::cast<ast::VarDeclStmt>(&a->stmt(3, 1))->init());
+    REQUIRE(a->analysis.type_args_of(*call).size() == 1);
+    CHECK(a->analysis.type_args_of(*call).front() == Type{TypeKind::I64});
+    // 同じ型引数なら同じ型
+    const sema::Struct& pair = *a->analysis.structs().front();
+    const std::vector<Type> args{TypeKind::I32, TypeKind::String};
+    CHECK(a->analysis.instance_type(pair, args) == a->init_type(3, 2));
+    CHECK(a->analysis.instance_type(pair, pair.type_params()) == pair.type());
+    // 型引数の値の型からは、型引数でできることしかできない
+    CHECK(codes("T f<T>(T a) => a * 2;" + in_main("")) == Codes{Code::InvalidOperandType});
+    CHECK(codes("void f<T>(T a) { a.x; }" + in_main("")) == Codes{Code::NoSuchMember});
+    CHECK(codes("T f<T>() => f();" + in_main("int x = f();")) == Codes{});
+    CHECK(codes("T f<T>() => f();" + in_main("auto x = f();")) == Codes{Code::CannotInferType});
+}
