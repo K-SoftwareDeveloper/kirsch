@@ -86,6 +86,9 @@ public:
         for (const auto& st : analysis_.structs()) {
             declare_struct(*st);
         }
+        for (const auto& en : analysis_.enums()) {
+            declare_enum(*en);
+        }
         for (const auto& st : analysis_.structs()) {
             Struct& kst = *structs_.at(st.get());
             if (st->base() != nullptr) {
@@ -192,6 +195,22 @@ private:
         }
         kst->set_members(fields, static_fields, arena().copy(methods));
         module_.add_struct(kst);
+    }
+
+    void declare_enum(const sema::Enum& en) {
+        std::vector<EnumCase> cases;
+        cases.reserve(en.cases().size());
+        for (const auto& c : en.cases()) {
+            std::vector<EnumField> fields;
+            fields.reserve(c->fields().size());
+            for (std::size_t i = 0; i < c->fields().size(); ++i) {
+                fields.push_back(
+                    {.type = checked(c->fields().at(i), "ケースの値"), .boxed = c->boxed().at(i)});
+            }
+            cases.push_back({.name = arena().copy(c->name()), .fields = arena().copy(fields)});
+        }
+        module_.add_enum(
+            make<Enum>(arena().copy(en.name()), en.type(), arena().copy(cases), en.decl().span()));
     }
 
     void lower_default(const sema::Field& field) {
@@ -751,6 +770,9 @@ private:
     }
 
     Expr* lower_member(const ast::MemberExpr& expr) {
+        if (const sema::EnumCase* c = analysis_.enum_case_of(expr)) {
+            return make<EnumCaseExpr>(expr.span(), type_of(expr), c->index(), std::span<Expr*>{});
+        }
         const std::optional<PendingChain> chain = begin_chain(expr);
         if (const std::optional<sema::BuiltinMember> builtin = analysis_.builtin_member_of(expr)) {
             Expr* object = chain ? chain_value(expr, *chain) : nullptr;
@@ -1044,6 +1066,9 @@ private:
         }
         if (const sema::Analysis::Construction* c = analysis_.construction_of(expr)) {
             return lower_construction(expr, *c);
+        }
+        if (const sema::EnumCase* c = analysis_.enum_case_of(expr)) {
+            return make<EnumCaseExpr>(expr.span(), type_of(expr), c->index(), lower_args(expr));
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
             const std::optional<PendingChain> chain = begin_chain(*member);

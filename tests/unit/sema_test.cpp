@@ -1369,3 +1369,27 @@ TEST_CASE("辞書と集合", "[sema][map]") {
     CHECK(codes(in_main("const Map<int, int> m = []; m[1] = 2;")) == Codes{Code::AssignToReadOnly});
     CHECK(codes(in_main("const Set<int> s = []; s.insert(1);")) == Codes{Code::AssignToReadOnly});
 }
+
+TEST_CASE("値を持たないケースだけの enum", "[sema][enum]") {
+    const std::string color = "enum Color { Red, Green, Blue } ";
+    // ケースの値と比較
+    auto a = analyze_ok(color + in_main("Color c = Color.Red; bool b = c == Color.Green;"));
+    CHECK(a->init_type(1, 0).name() == "Color");
+    CHECK(codes(color + in_main("Color c = Color.Red; bool b = c != Color.Blue;")) == Codes{});
+    // フィールド・引数・戻り値・リスト・辞書のキー
+    CHECK(codes(color + "struct P { Color c = Color.Red; } Color f(Color c) { return c; } " +
+                in_main("List<Color> xs = [Color.Red]; bool b = xs.contains(Color.Red); "
+                        "Map<Color, int> m = [Color.Red: 1]; Set<Color> s = [];")) == Codes{});
+    // 書き方の誤り
+    CHECK(codes("enum E {}") == Codes{Code::InvalidEnum});
+    CHECK(codes("enum E { A, A }") == Codes{Code::DuplicateDefinition});
+    CHECK(codes("enum E { A } struct E {}") == Codes{Code::DuplicateDefinition});
+    CHECK(codes(color + in_main("Color c = Color.Pink;")) == Codes{Code::NoSuchMember});
+    CHECK(codes(color + in_main("auto c = Color;")) == Codes{Code::TypeAsValue});
+    CHECK(codes(color + in_main("Color c = Color.Red();")) == Codes{Code::ArgumentCountMismatch});
+    CHECK(codes(color + in_main("Color c = Color(0);")) == Codes{Code::NotCallable});
+    CHECK(codes(color + in_main("int x = Color.Red;")) == Codes{Code::TypeMismatch});
+    CHECK(codes(color + in_main("Color c = Color.Red; c = Color.Blue; Color.Red = c;")) ==
+          Codes{Code::InvalidAssignmentTarget});
+    CHECK(codes(color + in_main("enum_value(Color.Red);")) == Codes{Code::UndefinedName});
+}

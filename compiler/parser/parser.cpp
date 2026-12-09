@@ -210,7 +210,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
-        case TokenKind::KwEnum:
         case TokenKind::KwEscaping:
         case TokenKind::KwExtern:
         case TokenKind::KwFn:
@@ -272,6 +271,10 @@ public:
                 decls.push_back(parse_struct());
                 continue;
             }
+            if (at(TokenKind::KwEnum)) {
+                decls.push_back(parse_enum());
+                continue;
+            }
             if (looks_like_function_start()) {
                 decls.push_back(parse_function());
                 continue;
@@ -282,8 +285,8 @@ public:
                 } else {
                     report(Diagnostic::error(Code::ExpectedDeclaration, expected_message("宣言"))
                                .primary(peek().span)
-                               .note("ファイルのトップレベルに書けるのは関数・struct・class "
-                                     "の宣言だけ"));
+                               .note("ファイルのトップレベルに書けるのは関数・struct・class・"
+                                     "enum の宣言だけ"));
                 }
             }
             advance();
@@ -583,8 +586,9 @@ private:
     void skip_to_decl_boundary() {
         std::size_t depth = 0;
         while (!at(TokenKind::Eof)) {
-            if (depth == 0 && (looks_like_function_start() || at(TokenKind::KwStruct) ||
-                               at(TokenKind::KwClass) || at(TokenKind::KwInterface))) {
+            if (depth == 0 &&
+                (looks_like_function_start() || at(TokenKind::KwStruct) || at(TokenKind::KwClass) ||
+                 at(TokenKind::KwInterface) || at(TokenKind::KwEnum))) {
                 return;
             }
             if (at(TokenKind::LBrace)) {
@@ -771,6 +775,95 @@ private:
         eat(TokenKind::Semicolon);
         return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
                                             arena_.copy(methods), kind, arena_.copy(bases));
+    }
+
+    // `enum 名前 { ケース, ... }`。ケースは `名前` か `名前(型 [名前], ...)`。最後の `,` と、
+    // 閉じ括弧の後ろの `;` は書いても書かなくてもよい。
+    ast::Decl* parse_enum() {
+        const std::uint32_t begin = advance().span.begin; // `enum`
+        ast::Identifier name{.name = {}, .span = after_prev()};
+        if (at(TokenKind::Identifier)) {
+            name = identifier(advance());
+        } else if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("enum の名前"))
+                       .primary(peek().span));
+        }
+        std::vector<ast::EnumCaseDecl> cases;
+        const Span open = peek().span;
+        if (!eat(TokenKind::LBrace)) {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
+                           .primary(peek().span, "ここに enum の本体 `{ ... }` が必要"));
+            }
+            skip_to_decl_boundary();
+            return arena_.make<ast::EnumDecl>(span_from(begin), name, arena_.copy(cases));
+        }
+        while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
+            if (!at(TokenKind::Identifier)) {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedToken, expected_message("ケースの名前"))
+                               .primary(peek().span)
+                               .note("enum の本体にはケース（`Red` や `Circle(float r)`）だけを"
+                                     "書ける"));
+                }
+                skip_to_enum_case_boundary();
+                if (eat(TokenKind::Comma)) {
+                    continue;
+                }
+                break;
+            }
+            const ast::Identifier case_name = identifier(advance());
+            std::vector<ast::EnumFieldDecl> fields;
+            if (at(TokenKind::LParen)) {
+                const Span paren = advance().span;
+                if (!at(TokenKind::RParen)) {
+                    do {
+                        ast::TypeExpr* type = parse_type();
+                        ast::Identifier field_name{.name = {}, .span = after_prev()};
+                        if (at(TokenKind::Identifier)) {
+                            field_name = identifier(advance());
+                        }
+                        fields.push_back({.type = type, .name = field_name});
+                        if (!at(TokenKind::Comma) && !at(TokenKind::RParen)) {
+                            if (can_report()) {
+                                report(Diagnostic::error(Code::ExpectedToken,
+                                                         expected_message("`,` か `)`"))
+                                           .primary(peek().span));
+                            }
+                            skip_to_param_boundary();
+                        }
+                    } while (eat(TokenKind::Comma));
+                }
+                expect_closing(TokenKind::RParen, paren);
+            }
+            cases.push_back({
+                .name = case_name,
+                .fields = arena_.copy(fields),
+                .span = span_from(case_name.span.begin),
+            });
+            if (!eat(TokenKind::Comma)) {
+                break;
+            }
+        }
+        expect_closing(TokenKind::RBrace, open);
+        eat(TokenKind::Semicolon);
+        return arena_.make<ast::EnumDecl>(span_from(begin), name, arena_.copy(cases));
+    }
+
+    // enum のケース 1 つ分の区切り（`,` `}`）まで読み飛ばす。区切りは読まない。
+    void skip_to_enum_case_boundary() {
+        std::size_t depth = 0;
+        while (!at(TokenKind::Eof)) {
+            if (depth == 0 && (at(TokenKind::Comma) || at(TokenKind::RBrace))) {
+                return;
+            }
+            if (at(TokenKind::LParen) || at(TokenKind::LBrace)) {
+                ++depth;
+            } else if ((at(TokenKind::RParen) || at(TokenKind::RBrace)) && depth > 0) {
+                --depth;
+            }
+            advance();
+        }
     }
 
     // メンバの先頭のアクセス修飾子。なければ Default。

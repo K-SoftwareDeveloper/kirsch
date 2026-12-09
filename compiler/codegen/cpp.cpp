@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace kirsch::codegen {
@@ -84,6 +85,7 @@ std::string cpp_type(Type type) {
         case TypeKind::Set:
             return std::format("::kirsch::rt::Set<{}>", cpp_type(type.element()));
         case TypeKind::Struct:
+        case TypeKind::Enum:
             return record_name(type);
         case TypeKind::Class:
             return std::format("::kirsch::rt::Rc<{}>", record_name(type));
@@ -240,6 +242,13 @@ Effects effects_of(const kir::Expr& expr) {
         case ExprKind::Convert:
             return effects_of(*kir::cast<kir::ConvertExpr>(&expr)->operand()) |
                    Effects{.panics = true};
+        case ExprKind::EnumCase: {
+            Effects result;
+            for (const kir::Expr* arg : kir::cast<kir::EnumCaseExpr>(&expr)->args()) {
+                result = result | effects_of(*arg);
+            }
+            return result;
+        }
         case ExprKind::Field:
             return effects_of(*kir::cast<kir::FieldExpr>(&expr)->object());
         case ExprKind::StaticField:
@@ -443,50 +452,90 @@ std::string field_name(const kir::Field& field) {
     return std::format("m_{}", field.name());
 }
 
-// struct の定義を、フィールドに値として含む struct が先に来る順に並べる（C++ では、値として
-// 持つフィールドの型は定義済みでなければならない）。循環がないことは意味解析で確かめてある。
-std::vector<const kir::Struct*> sorted_structs(const kir::Module& module) {
-    std::vector<const kir::Struct*> result;
-    std::vector<const kir::Struct*> visiting;
-    // 値として持つ struct だけを先に定義する（class は Rc で持つので、定義の順は問わない）
-    const auto find = [&](Type type) -> const kir::Struct* {
-        if (!type.is_struct()) {
-            return nullptr;
-        }
+// C++ で定義する型（struct / class / interface か enum）。
+using Definition = std::variant<const kir::Struct*, const kir::Enum*>;
+
+// 値として持つ（ヒープを通さずに含む）struct / enum の型。`T?` の T も値として持つ。
+void value_parts(Type type, std::vector<Type>& out) {
+    switch (type.kind()) {
+        case TypeKind::Struct:
+        case TypeKind::Enum:
+            out.push_back(type);
+            return;
+        case TypeKind::Optional:
+            value_parts(type.element(), out);
+            return;
+        default:
+            return;
+    }
+}
+
+// struct と enum の定義を、値として含む型が先に来る順に並べる（C++ では、値として持つ型は
+// 定義済みでなければならない）。class は Rc で、enum の箱に入れる値はヒープに持つので、
+// 定義の順は問わない。循環がないことは意味解析で確かめてある。
+std::vector<Definition> sorted_definitions(const kir::Module& module) {
+    std::vector<Definition> result;
+    std::vector<Definition> visiting;
+    const auto find = [&](Type type) -> std::optional<Definition> {
         for (const kir::Struct* st : module.structs()) {
             if (st->type() == type) {
-                return st;
+                return Definition{st};
             }
         }
-        return nullptr;
+        if (const kir::Enum* en = module.find_enum(type)) {
+            return Definition{en};
+        }
+        return std::nullopt;
     };
-    const auto visit = [&](const auto& self, const kir::Struct* st) -> void {
-        if (std::ranges::find(result, st) != result.end()) {
+    const auto visit = [&](const auto& self, Definition def) -> void {
+        if (std::ranges::find(result, def) != result.end()) {
             return;
         }
-        if (std::ranges::find(visiting, st) != visiting.end()) {
+        if (std::ranges::find(visiting, def) != visiting.end()) {
             bug("struct が自分自身を値として含んでいる");
         }
-        visiting.push_back(st);
-        if (st->base() != nullptr) {
-            // 基底 class は派生 class より先に定義する
-            self(self, st->base());
+        visiting.push_back(def);
+        std::vector<Type> parts;
+        if (const auto* const* st = std::get_if<const kir::Struct*>(&def)) {
+            if ((*st)->base() != nullptr) {
+                // 基底 class は派生 class より先に定義する
+                self(self, Definition{(*st)->base()});
+            }
+            for (const kir::Struct* iface : (*st)->interfaces()) {
+                self(self, Definition{iface});
+            }
+            for (const kir::Field* field : (*st)->fields()) {
+                value_parts(field->type(), parts);
+            }
+        } else {
+            for (const kir::EnumCase& c : std::get<const kir::Enum*>(def)->cases()) {
+                for (const kir::EnumField& field : c.fields) {
+                    if (!field.boxed) {
+                        value_parts(field.type, parts);
+                    }
+                }
+            }
         }
-        for (const kir::Struct* iface : st->interfaces()) {
-            self(self, iface);
-        }
-        for (const kir::Field* field : st->fields()) {
-            if (const kir::Struct* inner = find(field->type())) {
-                self(self, inner);
+        for (const Type part : parts) {
+            if (const std::optional<Definition> inner = find(part)) {
+                self(self, *inner);
             }
         }
         visiting.pop_back();
-        result.push_back(st);
+        result.push_back(def);
     };
     for (const kir::Struct* st : module.structs()) {
-        visit(visit, st);
+        visit(visit, Definition{st});
+    }
+    for (const kir::Enum* en : module.enums()) {
+        visit(visit, Definition{en});
     }
     return result;
+}
+
+// enum のケースの C++ での名前。
+std::string case_name(std::string_view name) {
+    return std::format("c_{}", name);
 }
 
 std::string local_name(const kir::Local& local) {
@@ -558,15 +607,26 @@ public:
         for (const kir::Struct* st : module_.structs()) {
             line(std::format("struct {};", record_name(st->type())));
         }
-        if (!module_.structs().empty()) {
+        for (const kir::Enum* en : module_.enums()) {
+            if (en->is_simple()) {
+                line(std::format("enum class {} : std::uint32_t;", record_name(en->type())));
+            } else {
+                line(std::format("struct {};", record_name(en->type())));
+            }
+        }
+        if (!module_.structs().empty() || !module_.enums().empty()) {
             line("");
         }
         for (const kir::Function* fn : module_.functions()) {
             line(signature(*fn, false) + ";");
         }
-        for (const kir::Struct* st : sorted_structs(module_)) {
+        for (const Definition& def : sorted_definitions(module_)) {
             line("");
-            struct_definition(*st);
+            if (const auto* const* st = std::get_if<const kir::Struct*>(&def)) {
+                struct_definition(**st);
+            } else {
+                enum_definition(*std::get<const kir::Enum*>(def));
+            }
         }
         for (const kir::Struct* st : module_.structs()) {
             if (!st->is_class() && !st->is_interface() && !st->interfaces().empty()) {
@@ -743,6 +803,40 @@ private:
         }
         --indent_;
         line("};");
+    }
+
+    // 値を持たないケースだけの enum は enum class にする（`==` と辞書のキーにそのまま使える）。
+    void enum_definition(const kir::Enum& en) {
+        line_directive(en.span());
+        if (!en.is_simple()) {
+            bug("値を持つケースのある enum はまだ生成できない");
+        }
+        line(std::format("enum class {} : std::uint32_t {{", record_name(en.type())));
+        ++indent_;
+        for (const kir::EnumCase& c : en.cases()) {
+            line(std::format("{},", case_name(c.name)));
+        }
+        --indent_;
+        line("};");
+    }
+
+    // 型 type の enum。
+    const kir::Enum& enum_of(Type type) const {
+        const kir::Enum* en = module_.find_enum(type);
+        if (en == nullptr) {
+            bug("型に対応する enum がない");
+        }
+        return *en;
+    }
+
+    // enum の値を作る。
+    std::string enum_case(const kir::EnumCaseExpr& e) {
+        const kir::Enum& en = enum_of(e.type());
+        const kir::EnumCase& c = en.cases().subspan(e.case_index(), 1).front();
+        if (en.is_simple()) {
+            return std::format("{}::{}", record_name(e.type()), case_name(c.name));
+        }
+        bug("値を持つケースのある enum はまだ生成できない");
     }
 
     // interface は、純粋仮想関数だけを持つ抽象 class にする。
@@ -1262,6 +1356,8 @@ private:
                 return std::format("{}convert<{}>({})", kRuntime, cpp_type(convert->type()),
                                    expr(*convert->operand()));
             }
+            case ExprKind::EnumCase:
+                return enum_case(*kir::cast<kir::EnumCaseExpr>(&e));
         }
         bug("知らない種類の式");
     }
@@ -1424,6 +1520,7 @@ private:
             case ExprKind::ListLiteral:
             case ExprKind::Index:
             case ExprKind::BuiltinCall:
+            case ExprKind::EnumCase:
                 return expr(e);
             default:
                 return std::format("({})", expr(e));

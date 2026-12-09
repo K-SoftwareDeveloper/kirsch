@@ -26,6 +26,8 @@ static_assert(std::is_trivially_destructible_v<ChainExpr>);
 static_assert(std::is_trivially_destructible_v<ChainValueExpr>);
 static_assert(std::is_trivially_destructible_v<InterpolateExpr>);
 static_assert(std::is_trivially_destructible_v<ListLiteralExpr>);
+static_assert(std::is_trivially_destructible_v<EnumCaseExpr>);
+static_assert(std::is_trivially_destructible_v<Enum>);
 static_assert(std::is_trivially_destructible_v<IndexExpr>);
 static_assert(std::is_trivially_destructible_v<Field>);
 static_assert(std::is_trivially_destructible_v<Struct>);
