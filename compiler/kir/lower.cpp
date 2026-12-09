@@ -549,6 +549,44 @@ private:
         return stmts;
     }
 
+    // `x?`（x が Result）
+    //   → `{ let h = x; if (!is_ok(h)) { return Err(error(h)); } }` の後の `value(h)`
+    // `x?`（x が `T?`）
+    //   → `{ let h = x; if (!has_value(h)) { return null; } }` の後の `value(h)`
+    Expr* lower_try(const ast::TryExpr& expr) {
+        const sema::Variable* var = analysis_.try_holder_of(expr);
+        if (var == nullptr || function_ == nullptr) {
+            bug("`?` に変数が対応していない");
+        }
+        const source::Span span = expr.span();
+        const Local& holder = local_of(*var);
+        const Type type = holder.type();
+        const Type ret = checked(function_->return_type(), "関数の戻り値");
+        const auto ref = [&] { return make<LocalRefExpr>(span, holder); };
+        Expr* ok = nullptr;
+        Expr* returned = nullptr;
+        Expr* value = nullptr;
+        if (type.is_result()) {
+            ok = make<CaseTestExpr>(span, ref(), 0U);
+            const std::vector<Expr*> err{make<CaseFieldExpr>(span, type.key(), ref(), 1U, 0U)};
+            returned = make<EnumCaseExpr>(span, ret, 1U, arena().copy(err));
+            if (!type.element().is_void()) {
+                value = make<CaseFieldExpr>(span, type.element(), ref(), 0U, 0U);
+            }
+        } else {
+            ok = builtin(span, Type{TypeKind::Bool}, Builtin::OptionalHasValue, {ref()});
+            returned = builtin(span, ret, Builtin::OptionalNone, {});
+            value = builtin(span, type.element(), Builtin::OptionalValue, {ref()});
+        }
+        const std::vector<Stmt*> early{make<ReturnStmt>(span, returned)};
+        const std::vector<Stmt*> stmts{
+            make<LetStmt>(span, holder, lower_expr(*expr.operand())),
+            make<IfStmt>(span, make<UnaryExpr>(span, UnaryOp::Not, ok),
+                         make<BlockStmt>(span, arena().copy(early)), nullptr),
+        };
+        return make<SeqExpr>(span, type_of(expr), arena().copy(stmts), value);
+    }
+
     Expr* lower_match(const ast::MatchExpr& expr) {
         const Local* result = nullptr;
         const std::vector<Stmt*> stmts = lower_match_stmts(expr, result);
@@ -810,6 +848,8 @@ private:
             }
             case ast::ExprKind::Match:
                 return lower_match(*ast::cast<ast::MatchExpr>(&expr));
+            case ast::ExprKind::Try:
+                return lower_try(*ast::cast<ast::TryExpr>(&expr));
             case ast::ExprKind::Index: {
                 const auto& index = *ast::cast<ast::IndexExpr>(&expr);
                 return make<IndexExpr>(expr.span(), type_of(expr), lower_expr(*index.object()),

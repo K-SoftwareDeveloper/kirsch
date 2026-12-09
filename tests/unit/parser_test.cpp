@@ -867,3 +867,10 @@ TEST_CASE("match", "[parser][match]") {
     // `=>` がない
     CHECK(!parse("void f() { match (x) { 1 2 } }")->codes().empty());
 }
+
+TEST_CASE("後置の ?", "[parser][try]") {
+    CHECK(expr("f(x)? + g()?") == "(+ (? (call f x)) (? (call g)))");
+    CHECK(expr("xs[0]?") == "(? ([] xs 0))");
+    CHECK(stmt("r?;") == "(expr (? r))");
+    CHECK(stmt("int n = (r?).len;") == "(var int n (. (paren (? r)) len))");
+}

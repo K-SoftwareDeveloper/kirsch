@@ -551,6 +551,11 @@ std::optional<std::uint32_t> Analysis::result_pattern_case_of(const ast::Pattern
     return it == result_pattern_cases_.end() ? std::nullopt : std::optional{it->second};
 }
 
+const Variable* Analysis::try_holder_of(const ast::TryExpr& expr) const {
+    const auto it = try_holders_.find(&expr);
+    return it == try_holders_.end() ? nullptr : it->second;
+}
+
 const Analysis::Match* Analysis::match_of(const ast::MatchExpr& expr) const {
     const auto it = matches_.find(&expr);
     return it == matches_.end() ? nullptr : &it->second;
@@ -2554,6 +2559,8 @@ private:
                 return check_index(*ast::cast<ast::IndexExpr>(expr));
             case ast::ExprKind::Match:
                 return check_match(*ast::cast<ast::MatchExpr>(expr), original_hint, false);
+            case ast::ExprKind::Try:
+                return check_try(*ast::cast<ast::TryExpr>(expr));
             case ast::ExprKind::Unary:
                 return check_unary(*ast::cast<ast::UnaryExpr>(expr), hint);
             case ast::ExprKind::Binary:
@@ -3035,7 +3042,9 @@ private:
                 report(Diagnostic::error(Code::InvalidOperandType, "`?.` は `T?` の値にだけ使える")
                            .primary(expr.object()->span(),
                                     std::format("この式の型は {}", quoted(object)))
-                           .help("null にならない値には `.` を使う"));
+                           .help(object.is_result()
+                                     ? "Ok の値のメンバは、`?` で取り出してから `(x?).m` と書く"
+                                     : "null にならない値には `.` を使う"));
                 return std::nullopt;
             }
             object = object.element();
@@ -3290,6 +3299,66 @@ private:
         result_.matches_.insert_or_assign(&expr,
                                           Analysis::Match{.holder = &holder, .result = result});
         return record(&expr, result_type);
+    }
+
+    // `x?`。x が Result なら、Err のときにその Err を関数から返す（関数の戻り値は同じエラーの
+    // 型の Result）。x が `T?` なら、null のときに null を返す（関数の戻り値は `U?`）。
+    Type check_try(const ast::TryExpr& expr) {
+        if (!no_match_context_.empty() || defer_depth_ > 0) {
+            report(Diagnostic::error(Code::InvalidTry,
+                                     defer_depth_ > 0
+                                         ? std::string{"`defer` の中では `?` を使えない"}
+                                         : std::format("{}には `?` を書けない", no_match_context_))
+                       .primary(expr.span())
+                       .note("`?` は関数から値を返すことがある"));
+            check_expr(expr.operand(), std::nullopt);
+            return record(&expr, TypeKind::Error);
+        }
+        const Type operand = check_expr(expr.operand(), std::nullopt);
+        if (operand.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        if (!operand.is_result() && !operand.is_optional()) {
+            report(Diagnostic::error(Code::InvalidOperandType,
+                                     "`?` は `Result<T, E>` か `T?` の値にだけ使える")
+                       .primary(expr.operand()->span(),
+                                std::format("この式の型は {}", quoted(operand))));
+            return record(&expr, TypeKind::Error);
+        }
+        const Type ret = function_->return_type_;
+        if (!ret.is_error()) {
+            std::optional<Diagnostic> d;
+            if (operand.is_result() && !ret.is_result()) {
+                d = Diagnostic::error(Code::InvalidTry, "戻り値が `Result` でない関数では、"
+                                                        "`Result` の値に `?` を使えない")
+                        .primary(expr.span(), "Err ならここで関数から返す")
+                        .help("戻り値の型を `Result<..., E>` にするか、`match` で Err を扱う");
+            } else if (operand.is_result() && ret.key() != operand.key()) {
+                d = Diagnostic::error(Code::InvalidTry,
+                                      std::format("{} の Err を、戻り値が {} の関数から返せない",
+                                                  quoted(operand), quoted(ret)))
+                        .primary(expr.span(),
+                                 std::format("エラーの値の型は {}", quoted(operand.key())))
+                        .note("`?` はエラーの値を変換しない")
+                        .help("`match` で Err を取り出して、戻り値のエラーの値に変換する");
+            } else if (operand.is_optional() && !ret.is_optional()) {
+                d = Diagnostic::error(Code::InvalidTry, "戻り値が `T?` でない関数では、"
+                                                        "`T?` の値に `?` を使えない")
+                        .primary(expr.span(), "null ならここで関数から null を返す")
+                        .help("戻り値の型を `U?` にするか、`if (T x = opt)` で取り出す");
+            }
+            if (d) {
+                if (const ast::TypeExpr* ret_expr = function_->decl().return_type()) {
+                    d->secondary(ret_expr->span(), std::format("戻り値の型は {}", quoted(ret)));
+                }
+                report(std::move(*d));
+            }
+        }
+        const Variable& holder =
+            new_variable(Variable::Kind::Local, {.name = "try", .span = expr.span()}, operand);
+        flow_.set_assigned(holder.index(), true);
+        result_.try_holders_.insert_or_assign(&expr, &holder);
+        return record(&expr, operand.element());
     }
 
     // パターンを type の値と照合できるか調べ、変数を今のスコープに登録する。

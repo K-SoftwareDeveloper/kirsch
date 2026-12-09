@@ -1469,6 +1469,11 @@ private:
                                                    is_optional);
                 continue;
             }
+            if (t.is(TokenKind::Question)) {
+                advance();
+                lhs = arena_.make<ast::TryExpr>(span(lhs->span().begin, t.span.end), lhs);
+                continue;
+            }
             if (t.is(TokenKind::PlusPlus) || t.is(TokenKind::MinusMinus)) {
                 advance();
                 const auto op =
@@ -1630,12 +1635,8 @@ private:
         while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
             const std::size_t start = pos_;
             const std::uint32_t arm_begin = peek().span.begin;
-            ast::MatchArm arm{
-                .pattern = parse_pattern(),
-                .value = nullptr,
-                .block = nullptr,
-                .span = {},
-            };
+            ast::MatchArm arm;
+            arm.pattern = parse_pattern();
             if (!expect(TokenKind::FatArrow)) {
                 skip_to_arm_boundary();
                 eat(TokenKind::Comma);
