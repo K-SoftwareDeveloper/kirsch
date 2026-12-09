@@ -1,7 +1,7 @@
 # kirsch 技術スタック (v1.0)
 
 > 状態: 確定（2026-12-07）。
-> 最終更新: 2026-12-07
+> 最終更新: 2026-12-09
 > 前提: 言語仕様は [spec.md](spec.md) v0.2
 
 ---
@@ -129,13 +129,43 @@ kirsch のリポジトリで作るものは次の3つ。
 
 ---
 
-## 5. エディタ対応（将来）
+## 5. エディタ対応
+
+v0.1 で LSP サーバーと VS Code 拡張を出す（2026-12-09 に決定。リリースより先に作る）。tree-sitter の文法と、VS Code 以外のエディタへの対応は v0.1 の後。
+
+### 5.1 LSP サーバー（`kirsch lsp`）
 
 | 項目 | 方針 |
 |---|---|
-| シンタックスハイライト | tree-sitter の文法を用意する |
-| LSP サーバー | `kirsch lsp` としてコンパイラに組み込む（意味解析の結果を使い回す） |
-| VS Code 拡張 | LSP と tree-sitter ができてから |
+| 置き場所 | `kirsch lsp` としてコンパイラに組み込む（`compiler/lsp/`）。字句解析・構文解析・意味解析・整形をそのまま使い回す |
+| 通信 | 標準入出力の JSON-RPC 2.0（`Content-Length` ヘッダ付き）。JSON は **nlohmann/json**（すでに依存にある。`JSON_NOEXCEPTION` で使う） |
+| 処理のしかた | 1 スレッドでメッセージを順に処理する。解析は保存を待たず、変更のたびに走らせる（重くなったら、たまった変更をまとめて最後の 1 回だけ解析する。速度の工夫は後回し） |
+| ドキュメントの同期 | 全文同期（`TextDocumentSyncKind.Full`）。開いているファイルは、ディスクの内容の代わりにエディタの内容を使う（`SourceManager::add_file`） |
+| 解析の単位 | ファイルから上へ `kirsch.toml` を探す。見つかればプロジェクトの全モジュールを解析し、なければそのファイル 1 つだけを解析する |
+| 位置の単位 | LSP 3.17 の `positionEncoding` で UTF-8 を選べるクライアントなら UTF-8、そうでなければ UTF-16。kirsch 内部のバイトオフセットとの変換は 1 か所にまとめる |
+| v0.1 の機能 | 診断（`publishDiagnostics`）、整形（`textDocument/formatting`）、ホバー（`textDocument/hover`） |
+| v0.1 の後 | 定義へ移動、参照の一覧、補完、ドキュメントシンボル、リネーム |
+
+- **診断**: 今のコンパイラの診断（`diag::Diagnostic`）をそのまま LSP の形に直す。エラーコード（`E0303` など）は `code` に、主な位置は `range` に、ほかのラベルは `relatedInformation` に、`note` / `help` は本文の後ろに付ける。
+- **整形**: `kirsch fmt` と同じ整形器（`format::format`）を使い、ファイル全体を置き換える編集を 1 つ返す。構文エラーで整形できないときは、何も変えない。
+- **ホバー**: カーソルの位置にあるいちばん内側の式・宣言を探し、式なら型（`Analysis::type_of`）、名前なら宣言の形（関数の引数と戻り値、フィールドの型など）を Markdown で返す。`///` のドキュメントコメントを出すのは v0.1 の後。
+
+### 5.2 VS Code 拡張
+
+| 項目 | 方針 |
+|---|---|
+| 置き場所 | `editors/vscode/` |
+| 言語 | TypeScript。**vscode-languageclient** で `kirsch lsp` を起動する。esbuild で 1 ファイルにまとめる |
+| 色付け | TextMate 文法（`kirsch.tmLanguage.json`）。tree-sitter は使わない |
+| そのほか | `.ks` の関連付け、コメント・括弧の設定（`language-configuration.json`）、`kirsch` コマンドの場所の設定（`kirsch.path`。なければ `PATH` から探す） |
+| 配布 | v0.1 では `.vsix` ファイルを作って GitHub Release に置く。Marketplace への公開は v0.1 の後に決める |
+| 開発に要るもの | Node.js と npm（拡張のビルドにだけ使う。kirsch 本体のビルドには要らない） |
+
+### 5.3 テスト
+
+- 単体テスト（Catch2）: JSON-RPC の読み書き、位置の変換（UTF-8 / UTF-16）、診断の変換。
+- CLI テスト（`tests/cli/lsp.cmake`）: `kirsch lsp` に決まった一連のメッセージを流し、返ってきた JSON を確かめる。
+- VS Code 拡張: v0.1 では手で確かめる（自動テストは後回し）。
 
 ---
 
