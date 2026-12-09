@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(kirsch
-    VERSION 0.0.0
+    VERSION 0.1.0
     DESCRIPTION "A programming language that compiles to C++23"
     LANGUAGES CXX
 )
@@ -76,6 +76,8 @@ endif()
 # ---------------------------------------------------------------------------
 # Subprojects
 # ---------------------------------------------------------------------------
+include(GNUInstallDirs)
+
 add_subdirectory(runtime)
 add_subdirectory(compiler)
 
