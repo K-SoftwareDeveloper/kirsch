@@ -1,5 +1,7 @@
 #include "codegen/cpp.hpp"
 
+#include "kir/last_use.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -271,6 +273,8 @@ Effects effects_of(const kir::Expr& expr) {
         case ExprKind::StringConst:
             return {};
         case ExprKind::LocalRef:
+            // 値を移す参照（is_move）も読むだけとみなす。移す変数は同じ式の中でほかに使わない
+            // ので（kir/last_use.hpp）、評価の順を気にしなくてよい
             return {.reads = true};
         case ExprKind::Unary: {
             const auto* e = kir::cast<kir::UnaryExpr>(&expr);
@@ -1253,7 +1257,7 @@ private:
                          callee, join(args)));
     }
 
-    static std::string signature(const kir::Function& fn, bool definition) {
+    std::string signature(const kir::Function& fn, bool definition) {
         std::string s;
         if (fn.is_constructor() || fn.is_destructor()) {
             const std::string cls = record_name(fn.owner()->type());
@@ -1278,9 +1282,11 @@ private:
                 s += std::format("{}{}& {}", definition ? "[[maybe_unused]] " : "",
                                  cpp_type(param->type()), local_name(*param));
             } else if (definition) {
-                // 引数は読み取り専用（docs/spec.md §4.5）
-                s += std::format("[[maybe_unused]] const {} {}", cpp_type(param->type()),
-                                 local_name(*param));
+                // 引数は読み取り専用（docs/spec.md §4.5）。ただし最後の使用で値を移せるように、
+                // 移すとコピーが減る型は const にしない（書き換えないことは意味解析で確かめてある）
+                s += std::format("[[maybe_unused]] {}{} {}",
+                                 kir::is_movable_type(module_, param->type()) ? "" : "const ",
+                                 cpp_type(param->type()), local_name(*param));
             } else {
                 s += std::format("{} {}", cpp_type(param->type()), local_name(*param));
             }
@@ -1560,8 +1566,14 @@ private:
                 return std::format("{}String::literal(std::string_view{{{}, {}}})", kRuntime,
                                    string_literal(value), value.size());
             }
-            case ExprKind::LocalRef:
-                return local_name(kir::cast<kir::LocalRefExpr>(&e)->local());
+            case ExprKind::LocalRef: {
+                const auto* ref = kir::cast<kir::LocalRefExpr>(&e);
+                if (ref->is_move()) {
+                    // 最後の使用なので、コピーせずに移す（kir/last_use.hpp）
+                    return std::format("std::move({})", local_name(ref->local()));
+                }
+                return local_name(ref->local());
+            }
             case ExprKind::Unary:
                 return unary(*kir::cast<kir::UnaryExpr>(&e));
             case ExprKind::Binary:
