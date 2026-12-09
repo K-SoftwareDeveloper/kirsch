@@ -36,9 +36,12 @@ kirsch の最初の公開版。`.ks` のソースを C++23 に変換し、C++ �
 - `#line` による .ks の行でのデバッグ（gdb / lldb）
 - デバッグビルドでの循環参照のリークの報告
 - 色付きの診断メッセージ（エラーコード付き）
+- `kirsch lsp`: 言語サーバー（診断・整形・ホバー）
+- VS Code 拡張（`editors/vscode`。色付けと `kirsch lsp` の起動。`.vsix` で配布）
 
 ### v0.1 に含めないもの
 
 - C++ 連携（`extern cpp`、`import cpp`、vcpkg の依存、`kirsch add`）と `unsafe`（M8）
 - 並行・並列処理（M9）
-- macOS / Windows 対応、LSP
+- macOS / Windows 対応
+- LSP の補完・定義への移動・参照の一覧・リネーム、VS Code 以外のエディタ向けの文法

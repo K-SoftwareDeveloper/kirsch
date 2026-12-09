@@ -34,6 +34,7 @@ kirsch run                # ビルドして実行する（target/debug/myapp）
 kirsch build --release    # 最適化してビルドする（target/release/myapp）
 kirsch test               # テストを走らせる
 kirsch fmt                # 整形する
+kirsch lsp                # 言語サーバー（エディタが起動する）
 
 kirsch run hello.ks       # ファイル 1 つでもビルド・実行できる
 ```
@@ -45,6 +46,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 - [入門ガイド](docs/guide/getting-started.md)
 - [言語リファレンス](docs/reference.md)
 - [デバッガで調べる](docs/debugging.md)
+- [VS Code 拡張](editors/vscode/README.md)
 - [言語仕様](docs/spec.md)
 - [技術スタック](docs/tech-stack.md)
 - [実装タスク](docs/tasks.md)

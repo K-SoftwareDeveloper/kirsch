@@ -324,6 +324,16 @@ kirsch fmt --check      # 整形されていなければ失敗する（CI 向け
 
 デバッグビルドの実行ファイルは gdb / lldb で `.ks` の行のまま調べられます。詳しくは [デバッガで kirsch のプログラムを調べる](../debugging.md) を見てください。
 
+## 13. エディタ
+
+VS Code の kirsch 拡張を入れると、色付け、書き間違いの波線（保存しなくても出る）、整形、名前にマウスを乗せたときの型の表示が使えます。
+
+```sh
+code --install-extension kirsch.vsix   # GitHub のリリースのページからダウンロードしたもの
+```
+
+拡張は裏で `kirsch lsp` を起動します。`kirsch` が `PATH` にないときは、VS Code の設定 `kirsch.path` にコマンドの場所を書きます。LSP を使えるほかのエディタでも、言語サーバーのコマンドに `kirsch lsp` を指定すれば同じように使えます。拡張を自分でビルドする方法は [editors/vscode/README.md](../../editors/vscode/README.md) にあります。
+
 ## 次に読むもの
 
 - [言語リファレンス](../reference.md): 言語の機能の一覧

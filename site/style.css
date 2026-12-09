@@ -39,6 +39,7 @@ a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:4px}
 code,pre{font-family:var(--mono);font-variant-ligatures:none}
 :not(pre)>code{font-size:.9em;background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:.05em .35em;overflow-wrap:anywhere}
+kbd{font-family:var(--mono);font-size:.85em;background:var(--surface2);border:1px solid var(--line2);border-bottom-width:2px;border-radius:3px;padding:.05em .4em;white-space:nowrap}
 strong{font-weight:500;color:var(--fg)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .wrap{max-width:1200px;margin:0 auto;padding-left:var(--gutter);padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}

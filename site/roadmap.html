@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirsch ロードマップ</title>
-<meta name="claude:search" content="プログラミング言語 kirsch のロードマップと変更履歴。最初の公開版 v0.1 で使える機能と、C++ ライブラリの呼び出し、並行・並列処理、macOS と Windows 対応、エディタ補完など、これから入る予定の機能をやさしく説明するページ。">
+<meta name="claude:search" content="プログラミング言語 kirsch のロードマップと変更履歴。最初の公開版 v0.1 で使える機能と、C++ ライブラリの呼び出し、並行・並列処理、macOS と Windows 対応、エディタでの補完など、これから入る予定の機能をやさしく説明するページ。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&amp;family=Noto+Sans+JP:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
@@ -61,10 +61,10 @@
 <section id="now">
 <h2><span class="n">01</span>いまの状態</h2>
 <ul class="track">
-<li><span class="tag">v0.1.0</span><div><h3>最初の公開版 <span class="pill ok">準備中</span></h3><p>言語の中心になる機能、標準ライブラリ、テスト、整形、デバッガ対応がそろいました。Linux で動作を確かめています。</p></div></li>
+<li><span class="tag">v0.1.0</span><div><h3>最初の公開版 <span class="pill ok">準備中</span></h3><p>言語の中心になる機能、標準ライブラリ、テスト、整形、デバッガ対応、VS Code 拡張がそろいました。Linux で動作を確かめています。</p></div></li>
 <li><span class="tag">v0.1 のあと</span><div><h3>C++ との連携 <span class="pill">予定</span></h3><p>C++ で書かれたライブラリを、kirsch から呼べるようにします。</p></div></li>
 <li><span class="tag">v0.1 のあと</span><div><h3>並行・並列処理 <span class="pill">予定</span></h3><p>いくつもの処理を同時に、安全に動かせるようにします。</p></div></li>
-<li><span class="tag">v0.1 のあと</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、エディタでの補完（LSP）などです。</p></div></li>
+<li><span class="tag">v0.1 のあと</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、エディタでの補完や定義への移動などです。</p></div></li>
 </ul>
 <p class="muted">予定の順番や中身は、開発の進み方によって変わることがあります。</p>
 </section>
@@ -104,6 +104,7 @@
 <li>gdb / lldb で <code>.ks</code> の行のまま調べられるデバッグ</li>
 <li>ふだんのビルドで、循環参照で片付かないオブジェクトを知らせる</li>
 <li>番号付き、色付きのエラーメッセージ</li>
+<li>VS Code 拡張と <code>kirsch lsp</code>: 色付け、書き間違いの波線、整形、型の表示</li>
 </ul>
 </section>
 
@@ -128,7 +129,7 @@
 <h3>環境と道具</h3>
 <ul>
 <li>macOS と Windows への対応</li>
-<li>LSP: エディタで補完やエラーの表示ができるようにするための仕組みです。</li>
+<li>エディタの機能を増やすこと: 補完、定義への移動、使っている場所の一覧、名前の変更など。VS Code 以外のエディタ向けの色付けも用意します。</li>
 <li>デバッガで、kirsch の名前のまま変数を見られるようにすること</li>
 </ul>
 </section>
