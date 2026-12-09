@@ -463,6 +463,10 @@ std::vector<const kir::Struct*> sorted_structs(const kir::Module& module) {
             bug("struct が自分自身を値として含んでいる");
         }
         visiting.push_back(st);
+        if (st->base() != nullptr) {
+            // 基底 class は派生 class より先に定義する
+            self(self, st->base());
+        }
         for (const kir::Field* field : st->fields()) {
             if (const kir::Struct* inner = find(field->type())) {
                 self(self, inner);
@@ -642,7 +646,10 @@ private:
     // された後ろで定義する（フィールドの Rc<T> を壊すには T の定義が要るので）。
     void struct_definition(const kir::Struct& st) {
         line_directive(st.span());
-        if (st.is_class()) {
+        if (st.base() != nullptr) {
+            line(std::format("struct {} : {} {{", record_name(st.type()),
+                             record_name(st.base()->type())));
+        } else if (st.is_class()) {
             line(std::format("struct {} : virtual {}Object {{", record_name(st.type()), kRuntime));
         } else {
             line(std::format("struct {} {{", record_name(st.type())));
@@ -665,8 +672,11 @@ private:
             line(std::format("static {} {};", field_type(*field), field_name(*field)));
         }
         for (const kir::Function* method : st.methods()) {
-            line(std::format("{}{}{};", method->is_static() ? "static " : "",
-                             signature(*method, false), method->is_const() ? " const" : ""));
+            const bool is_virtual = method->is_virtual() && !method->is_override();
+            line(std::format("{}{}{}{}{};", method->is_static() ? "static " : "",
+                             is_virtual ? "virtual " : "", signature(*method, false),
+                             method->is_const() ? " const" : "",
+                             method->is_override() ? " override" : ""));
         }
         if (st.is_class() && !has_constructor(st)) {
             line(std::format("{}();", record_name(st.type())));
@@ -728,8 +738,12 @@ private:
 
     // class のコンストラクタの初期化子（` : m_a(...), m_b(...)`）。デフォルト値のあるフィールドを
     // 宣言順に初期化する。なければ空文字列。
-    std::string field_initializers(const kir::Struct& st) {
+    // super_init は基底 class の初期化子（`t_B(...)`。なければ空文字列）で、先頭に置く。
+    std::string field_initializers(const kir::Struct& st, std::string_view super_init = {}) {
         std::string s;
+        if (!super_init.empty()) {
+            s = std::format(" : {}", super_init);
+        }
         for (const kir::Field* field : st.fields()) {
             if (field->default_value() == nullptr) {
                 continue;
@@ -746,7 +760,16 @@ private:
         }
         line_directive(fn.span());
         if (fn.is_constructor()) {
-            line(signature(fn, true) + field_initializers(*fn.owner()) + " {");
+            std::string super_init;
+            if (fn.super_constructor() != nullptr) {
+                super_init = std::format("{}({})", record_name(fn.owner()->base()->type()),
+                                         plain_args(fn.super_args()));
+            }
+            line(signature(fn, true) + field_initializers(*fn.owner(), super_init) + " {");
+            // 基底 class の暗黙のコンストラクタ: 基底 class を作った後でフィールドに値を入れる
+            for (const kir::FieldValue& v : fn.super_values()) {
+                line(std::format("    this->{} = {};", field_name(*v.field), expr(*v.value)));
+            }
         } else {
             line(signature(fn, true) + (fn.is_const() ? " const {" : " {"));
         }

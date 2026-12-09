@@ -41,6 +41,10 @@ public:
     void struct_decl(const StructDecl& st) {
         out_ += st.is_class() ? "(class " : "(struct ";
         out_ += st.name().name;
+        for (const Identifier& base : st.bases()) {
+            out_ += " : ";
+            out_ += base.name;
+        }
         indented([&] {
             for (const FieldDecl& f : st.fields()) {
                 newline();
@@ -96,6 +100,12 @@ public:
                 break;
         }
         access(fn->access());
+        if (fn->is_virtual()) {
+            out_ += "virtual ";
+        }
+        if (fn->is_override()) {
+            out_ += "override ";
+        }
         if (fn->is_static()) {
             out_ += "static ";
         }
@@ -293,6 +303,9 @@ public:
             }
             case ExprKind::This:
                 out_ += "this";
+                return;
+            case ExprKind::Super:
+                out_ += "super";
                 return;
             case ExprKind::InterpolatedString: {
                 const auto& str = *cast<InterpolatedStringExpr>(&e);

@@ -71,8 +71,15 @@
 //   - デフォルト値がなく `T?` でもないフィールド（値の要るフィールド）は、暗黙のコンストラクタ・
 //     struct のリテラルで必ず値を指定し、コンストラクタでは必ず代入する。代入する前に読むとエラー。
 //     `T?` のフィールドは、デフォルト値を書かなければ null。
-//   - メンバのアクセス修飾子の既定は、class は private、struct は public。private / protected の
-//     メンバはその class / struct のメソッドの中からだけ使える（継承は #38 で扱う）。
+//   - メンバのアクセス修飾子の既定は、class は private、struct は public。private のメンバは
+//     その class / struct のメソッドの中から、protected のメンバは派生 class のメソッドの中からも
+//     使える。
+//   - class は class を 1 つだけ継承できる（struct は継承しない）。派生 class の値は基底 class の
+//     値として使える（`T?` にも）。基底 class のフィールドと同じ名前のメンバは書けない。
+//   - 基底 class と同じ名前のメソッドは `override` を付けてオーバーライドする。オーバーライドできる
+//     のは virtual のメソッドだけで、引数の型・戻り値の型・const が同じでなければならない。
+//   - 基底 class を引数なしで作れなければ、派生 class のコンストラクタは最初の文で `super(...)` を
+//     呼ぶ（暗黙のコンストラクタは使えない）。
 //   - class のオブジェクトの中身は、変数が const でも、ref のない引数でも書き換えられる（§4.5）。
 //     書き換えられないのは、const メソッドの中の this だけ。
 //
@@ -172,6 +179,14 @@ public:
     // メソッドのアクセス修飾子（書かなかったときは、持ち主の既定の値にしたもの）。
     [[nodiscard]] ast::Access access() const { return access_; }
 
+    // 動的ディスパッチするメソッド（`virtual` か `override`）なら true。
+    [[nodiscard]] bool is_virtual() const { return decl_->is_virtual() || decl_->is_override(); }
+
+    [[nodiscard]] bool is_override() const { return decl_->is_override(); }
+
+    // `override` のメソッドなら、オーバーライドした基底 class のメソッド。
+    [[nodiscard]] const Function* overridden() const { return overridden_; }
+
     // const メソッド（自身を書き換えない）なら true。
     [[nodiscard]] bool is_const() const { return decl_->is_const(); }
 
@@ -207,6 +222,7 @@ private:
     bool is_duplicate_ = false;
     std::uint32_t overload_index_ = 0;
     ast::Access access_ = ast::Access::Public;
+    const Function* overridden_ = nullptr;
 };
 
 // struct のフィールド（static フィールドも含む）。
@@ -288,6 +304,19 @@ public:
     // デストラクタ。なければ nullptr。
     [[nodiscard]] const Function* destructor() const { return destructor_; }
 
+    // 基底 class（`class Circle : Shape` の Shape）。なければ nullptr。
+    [[nodiscard]] const Struct* base() const { return base_; }
+
+    // other と同じか、other を（間接的にでも）継承していれば true。
+    [[nodiscard]] bool is_subclass_of(const Struct& other) const {
+        for (const Struct* s = this; s != nullptr; s = s->base_) {
+            if (s == &other) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // インスタンスのフィールド（書かれた順）。
     [[nodiscard]] const std::vector<const Field*>& fields() const { return fields_; }
 
@@ -297,7 +326,8 @@ public:
     // メソッド（static メソッド、演算子、コンストラクタ、デストラクタも含む。書かれた順）。
     [[nodiscard]] const std::vector<std::unique_ptr<Function>>& methods() const { return methods_; }
 
-    // 名前でメンバ（フィールドかメソッド）を引く。演算子は引けない。
+    // 名前でメンバ（フィールドかメソッド）を引く。見つからなければ基底 class から引く。
+    // 演算子は引けない。
     [[nodiscard]] std::optional<Member> find_member(std::string_view name) const;
     // 演算子オーバーロードのメソッド。arity は演算子の左辺を除いた引数の数（二項なら 1）。
     [[nodiscard]] const Function* find_operator(ast::OverloadableOp op, std::size_t arity) const;
@@ -314,6 +344,7 @@ private:
     std::unordered_map<std::string_view, Member> members_;
     std::vector<const Function*> constructors_;
     const Function* destructor_ = nullptr;
+    const Struct* base_ = nullptr;
 };
 
 // 組み込み関数。
@@ -401,6 +432,9 @@ public:
 
     [[nodiscard]] const Construction* construction_of(const ast::CallExpr& expr) const;
 
+    // 派生 class のコンストラクタの最初の文 `super(...)` なら、基底 class の初期化。
+    [[nodiscard]] const Construction* super_call_of(const ast::CallExpr& expr) const;
+
     // struct のリテラルの各値（書かれた順）が入るフィールド。
     [[nodiscard]] const std::vector<const Field*>*
     literal_fields_of(const ast::StructLiteralExpr& expr) const;
@@ -449,6 +483,7 @@ private:
 
     std::unordered_map<const ast::CallExpr*, std::vector<std::optional<std::uint32_t>>> call_args_;
     std::unordered_map<const ast::CallExpr*, Construction> constructions_;
+    std::unordered_map<const ast::CallExpr*, Construction> super_calls_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;

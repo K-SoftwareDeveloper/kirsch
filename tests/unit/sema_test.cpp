@@ -1236,3 +1236,63 @@ TEST_CASE("weak T?", "[sema][weak]") {
     // class は参照で持つので、自分自身の型のフィールドを持てる
     CHECK(codes("class N { N? next; } void main() {}") == Codes{});
 }
+
+TEST_CASE("継承", "[sema][class][inheritance]") {
+    const std::string shapes = "class S { protected int id = 0; private int hidden = 0; "
+                               "public virtual int area() const => 0; }\n"
+                               "class R : S { public override int area() const => id; }\n"
+                               "class Q : R { public override int area() const => 4; }\n";
+    // 派生 class の値は基底 class の値として使える（T? にも）
+    CHECK(codes(shapes + "int f(S s) => s.area(); void main() { S a = Q(); S? b = R(); "
+                         "R? c = Q(); S? d = c; List<S> xs = [R(), Q()]; int n = f(Q()); }") ==
+          Codes{});
+    CHECK(codes(shapes + "void main() { S s = R(); R r = s; }") == Codes{Code::TypeMismatch});
+    CHECK(codes(shapes + "void f(ref S s) {} void main() { R r = R(); f(ref r); }") ==
+          Codes{Code::TypeMismatch});
+    // オーバーロードは継承の段数の少ないものを選ぶ
+    CHECK(codes(shapes + "void f(S s) {} void f(R r) {} void main() { f(Q()); }") == Codes{});
+    // protected は派生 class から使える。private は使えない
+    CHECK(codes(shapes + "class T : S { public int h() const => hidden; } void main() {}") ==
+          Codes{Code::UndefinedName});
+    CHECK(codes(shapes + "class T : S { public int p(S o) const => o.id; } void main() {}") ==
+          Codes{});
+    CHECK(codes(shapes + "void main() { S s = S(); int x = s.id; }") ==
+          Codes{Code::InaccessibleMember});
+    // override の検査
+    CHECK(codes(shapes + "class T : S { public int area() const => 1; } void main() {}") ==
+          Codes{Code::InvalidOverride});
+    CHECK(codes(shapes + "class T : S { public override int area() => 1; } void main() {}") ==
+          Codes{Code::InvalidOverride});
+    CHECK(codes(shapes + "class T : S { public override int nope() => 1; } void main() {}") ==
+          Codes{Code::InvalidOverride});
+    CHECK(codes(shapes + "class T : S { int id = 1; } void main() {}") ==
+          Codes{Code::InvalidInheritance});
+    CHECK(codes("class A { public virtual static void f() {} } void main() {}") ==
+          Codes{Code::InvalidModifier});
+    CHECK(codes("struct A { virtual void f() {} } void main() {}") == Codes{Code::InvalidModifier});
+    CHECK(codes("class A : A {} void main() {}") == Codes{Code::InvalidInheritance});
+    CHECK(codes("struct P {} class A : P {} void main() {}") == Codes{Code::InvalidInheritance});
+    CHECK(codes("class P {} struct A : P {} void main() {}") == Codes{Code::InvalidInheritance});
+    CHECK(codes("class P {} class Q {} class A : P, Q {} void main() {}") ==
+          Codes{Code::InvalidInheritance});
+}
+
+TEST_CASE("super(...)", "[sema][class][inheritance]") {
+    const std::string base = "class B { int x; public B(int x) { this.x = x; } }\n";
+    CHECK(codes(base + "class D : B { public D() { super(1); } } void main() { D d = D(); }") ==
+          Codes{});
+    CHECK(codes(base + "class D : B { public D() {} } void main() {}") ==
+          Codes{Code::InvalidConstructor});
+    CHECK(codes(base + "class D : B {} void main() {}") == Codes{Code::InvalidConstructor});
+    CHECK(codes(base + "class D : B { public D() { int a = 0; super(a); } } void main() {}") ==
+          Codes{Code::InvalidConstructor, Code::InvalidConstructor});
+    CHECK(codes(base + "class D : B { public D() { super(\"x\"); } } void main() {}") ==
+          Codes{Code::TypeMismatch});
+    CHECK(codes("class A { public void f() { super(); } } void main() {}") ==
+          Codes{Code::InvalidConstructor});
+    // 基底 class の暗黙のコンストラクタ
+    CHECK(codes("class B { public int x; } class D : B { public D() { super(x: 1); } }\n"
+                "void main() { D d = D(); }") == Codes{});
+    CHECK(codes("class B { public int x = 0; } class D : B { public int y = 0; }\n"
+                "void main() { D d = D(y: 1); }") == Codes{});
+}
