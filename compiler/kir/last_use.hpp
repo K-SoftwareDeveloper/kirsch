@@ -26,4 +26,7 @@ void mark_last_uses(Module& module);
 // （値で受ける引数を C++ で const にしないかどうかにも使う）。
 [[nodiscard]] bool is_movable_type(const Module& module, Type type);
 
+// 型 type の値をコピーできるなら true（unique struct と、その List はコピーできない）。
+[[nodiscard]] bool is_copyable(Type type);
+
 } // namespace kirsch::kir

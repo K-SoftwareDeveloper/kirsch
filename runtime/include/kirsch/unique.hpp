@@ -18,10 +18,11 @@ struct NoCopy {
     ~NoCopy() = default;
 };
 
-// デストラクタを持つ unique struct の、値がまだ生きている（所有権を移していない）印。
-// 所有権を移すと、移した元は false になり、デストラクタの本体を実行しない。
+// デストラクタを持つ unique struct の、値が生きている（リテラルで作り、所有権を移していない）印。
+// 所有権を移すと、移した元は false になり、デストラクタの本体を実行しない。デフォルトで作った値
+// （class のフィールドの、コンストラクタで値を入れるまでの仮の値など）も生きていない。
 struct Live {
-    bool alive = true;
+    bool alive = false;
 
     Live() = default;
     Live(const Live&) = delete;

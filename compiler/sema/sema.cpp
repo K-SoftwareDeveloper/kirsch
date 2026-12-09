@@ -605,6 +605,9 @@ Type Analysis::function_type(std::span<const Type> params, Type ret) const {
 }
 
 bool Analysis::is_copyable(Type type) {
+    if (type.is_list()) {
+        return is_copyable(type.element());
+    }
     const Struct* st = type.as_struct();
     return st == nullptr || st->is_class() || !st->is_unique();
 }
@@ -1101,12 +1104,13 @@ private:
     }
 
     // 型引数・`T?` の T・タプルの要素など、ほかの型の一部にする型。コピーできない型は、
-    // まだほかの型の一部にできない。
+    // List の要素のほかは、まだほかの型の一部にできない。
     Type require_copyable_part(Type type, Span at) {
         if (!type.is_error() && !Analysis::is_copyable(type)) {
             report(Diagnostic::error(Code::NotCopyable,
                                      std::format("コピーできない型 {} は、型引数・`T?`・タプルの"
-                                                 "要素にできない（今のところ）",
+                                                 "要素にできない（今のところ。List の要素には"
+                                                 "できる）",
                                                  quoted(type)))
                        .primary(at));
             return TypeKind::Error;
@@ -1295,7 +1299,9 @@ private:
         const std::string_view name = type.name().name;
         std::vector<Type> args;
         for (const ast::TypeExpr* arg : type.args()) {
-            args.push_back(require_copyable_part(resolve_type(arg), arg->span()));
+            // List の要素はコピーできない値でもよい（ほかの型はまだ）
+            const Type t = resolve_type(arg);
+            args.push_back(name == "List" ? t : require_copyable_part(t, arg->span()));
         }
         if (name == "Map" || name == "Set") {
             return resolve_map_or_set(type, args);
@@ -1903,6 +1909,14 @@ private:
                                .primary(field.type->span()));
                     type = TypeKind::Error;
                 }
+                if (!type.is_error() && !Analysis::is_copyable(type)) {
+                    report(Diagnostic::error(Code::NotCopyable,
+                                             std::format("コピーできない型 {} の値は、enum のケース"
+                                                         "に持たせられない（今のところ）",
+                                                         quoted(type)))
+                               .primary(field.type->span()));
+                    type = TypeKind::Error;
+                }
                 c->fields_.push_back(type);
             }
             c->boxed_.assign(c->fields_.size(), false);
@@ -2089,6 +2103,18 @@ private:
                     Diagnostic::error(Code::InvalidVoidType, "フィールドの型に `void` は使えない")
                         .primary(decl.type->span()));
                 type = TypeKind::Error;
+            }
+            if (!type.is_error() && !Analysis::is_copyable(type) && !st.is_class() &&
+                !st.is_unique()) {
+                // コピーできる struct がコピーできない値を持つと、struct のコピーで値が増える
+                report(Diagnostic::error(
+                           Code::NotCopyable,
+                           std::format("コピーできない型 {} のフィールドを持つ struct は、"
+                                       "`unique struct` と宣言する",
+                                       quoted(type)))
+                           .primary(decl.type->span())
+                           .secondary(st.decl().name().span, "ここを `unique struct` にする")
+                           .note("class には、コピーできない値のフィールドをそのまま持たせられる"));
             }
             auto& list = decl.is_static ? st.static_fields_ : st.fields_;
             auto& field = *st.field_storage_.emplace_back(
@@ -3223,6 +3249,17 @@ private:
                 element = iterable.element();
                 first_type = iterable;
                 second_type = TypeKind::I32;
+                if (!Analysis::is_copyable(element)) {
+                    report(
+                        Diagnostic::error(Code::NotCopyable,
+                                          std::format("コピーできない値のリスト {} は、"
+                                                      "`for (... in ...)` で回せない（今のところ）",
+                                                      quoted(iterable)))
+                            .primary(stmt.iterable()->span())
+                            .note("`for` は要素をコピーして変数に入れる")
+                            .help("添字で回す: `for (int i in 0..xs.len) { xs[i].f ... }`"));
+                    element = TypeKind::Error;
+                }
             } else if (iterable.is_set()) {
                 element = iterable.element();
                 first_type = result_.list_type(element);
@@ -4192,6 +4229,19 @@ private:
         std::abort();
     }
 
+    // コピーできない値のリストでも使える（要素をコピーしない）メンバなら true。
+    static bool usable_without_copy(BuiltinMember member) {
+        switch (member) {
+            case BuiltinMember::ListLen:
+            case BuiltinMember::ListPush:
+            case BuiltinMember::ListPop:
+            case BuiltinMember::ListClear:
+                return true;
+            default:
+                return false;
+        }
+    }
+
     // 組み込みの型 object のメンバ name。なければ std::nullopt。
     static std::optional<BuiltinMember> find_builtin_member(Type object, std::string_view name) {
         for (const BuiltinMemberInfo& info : kBuiltinMembers) {
@@ -4412,6 +4462,18 @@ private:
         }
         const Struct* st = object.as_struct();
         if (const std::optional<BuiltinMember> builtin = find_builtin_member(object, name.name)) {
+            if (object.is_list() && !Analysis::is_copyable(object.element()) &&
+                !usable_without_copy(*builtin)) {
+                report(Diagnostic::error(
+                           Code::NotCopyable,
+                           std::format("コピーできない値のリスト {} では、`{}` は使えない"
+                                       "（今のところ）",
+                                       quoted(object), name.name))
+                           .primary(name.span)
+                           .note("使えるのは `len` / `push` / `pop` / `clear` と、添字での読み書き")
+                           .help("要素は `xs[i].f` のように添字で読むか、`pop()` で取り出す"));
+                return std::nullopt;
+            }
             result_.builtin_members_.insert_or_assign(&expr, *builtin);
             return ResolvedMember{
                 .member = {},
@@ -7902,9 +7964,7 @@ private:
                 }
                 return record(&expr, TypeKind::Error);
             }
-            if (require_copyable_part(first, elements.front()->span()).is_error()) {
-                return record(&expr, TypeKind::Error);
-            }
+            consume(elements.front(), first);
             element = first;
             for (const ast::Expr* e : elements.subspan(1)) {
                 const Type type = check_expr(e, element);
