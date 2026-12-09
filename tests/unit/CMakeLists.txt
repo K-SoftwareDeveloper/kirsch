@@ -71,6 +71,8 @@ target_compile_definitions(kirsch_unit_tests PRIVATE
     # codegen_test.cpp が生成したコードをコンパイルするのに使う
     KIRSCH_TEST_CXX="${CMAKE_CXX_COMPILER}"
     KIRSCH_RT_INCLUDE_DIR="${PROJECT_SOURCE_DIR}/runtime/include"
+    # driver_test.cpp が tests/projects/ のプロジェクトを使う
+    KIRSCH_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
 add_dependencies(kirsch_unit_tests kirsch_rt_probe)
 

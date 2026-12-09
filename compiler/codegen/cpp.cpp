@@ -732,63 +732,65 @@ bool needs_void_cast(const kir::Expr& expr) {
 // 生成
 // ---------------------------------------------------------------------------
 
+// 書き出す部分（generate_cpp_files）。
+enum class Part : std::uint8_t {
+    // 1 つのソースファイルにすべて
+    All,
+    // モジュールのヘッダ（宣言、struct の定義、テンプレートの定義）
+    Header,
+    // モジュールのソース（テンプレートでない関数・メソッドの定義）
+    Source,
+};
+
 class Generator {
 public:
     Generator(const kir::Module& module, const source::SourceManager& sources,
-              const CppOptions& options)
-        : module_(module), sources_(sources), options_(options) {}
+              const CppOptions& options, std::optional<std::uint32_t> only = std::nullopt,
+              Part part = Part::All)
+        : module_(module), sources_(sources), options_(options), only_(only), part_(part) {}
 
     std::string run() {
         line("// このファイルは kirsch が生成した。編集しないこと。");
-        line("#include <kirsch/runtime.hpp>");
-        line("");
-        line("#include <cstddef>");
-        line("#include <cstdint>");
-        line("#include <string_view>");
+        if (part_ == Part::Source) {
+            line(std::format("#include \"{}.hpp\"", module_file_stem(only_.value_or(0))));
+        } else {
+            if (part_ == Part::Header) {
+                line("#pragma once");
+                line("");
+            }
+            line("#include <kirsch/runtime.hpp>");
+            line("");
+            line("#include <cstddef>");
+            line("#include <cstdint>");
+            line("#include <string_view>");
+            if (part_ == Part::Header) {
+                // import したモジュールの宣言（その先で import したものも、そのヘッダが含む）
+                const auto& imports = module_.modules().at(only_.value_or(0)).imports;
+                if (!imports.empty()) {
+                    line("");
+                }
+                for (const std::uint32_t m : imports) {
+                    line(std::format("#include \"{}.hpp\"", module_file_stem(m)));
+                }
+            }
+        }
         line("");
         line(std::format("namespace {} {{", kNamespace));
         line("");
 
-        // struct と関数は互いに参照し合えるので、先にすべて宣言する
-        for (const kir::Struct* st : module_.structs()) {
-            if (st->is_generic()) {
-                line(std::format("{} struct {};", template_header(st->type_params()),
-                                 base_record_name(st->type())));
-            } else {
-                line(std::format("struct {};", record_name(st->type())));
-            }
-        }
-        for (const kir::Enum* en : module_.enums()) {
-            if (en->is_simple()) {
-                line(std::format("enum class {} : std::uint32_t;", record_name(en->type())));
-            } else {
-                line(std::format("struct {};", record_name(en->type())));
-            }
-        }
-        if (!module_.structs().empty() || !module_.enums().empty()) {
-            line("");
-        }
-        for (const kir::Function* fn : module_.functions()) {
-            line(template_prefix(*fn) + signature(*fn, false) + ";");
-        }
-        for (const Definition& def : sorted_definitions(module_)) {
-            line("");
-            if (const auto* const* st = std::get_if<const kir::Struct*>(&def)) {
-                struct_definition(**st);
-            } else {
-                enum_definition(*std::get<const kir::Enum*>(def));
-            }
+        if (part_ != Part::Source) {
+            declarations();
         }
         for (const kir::Struct* st : module_.structs()) {
-            if (!st->is_class() && !st->is_interface() && !st->interfaces().empty()) {
-                line("");
-                box_definition(*st);
+            if (!mine(st->module())) {
+                continue;
             }
-        }
-        for (const kir::Struct* st : module_.structs()) {
             for (const kir::Field* field : st->static_fields()) {
                 if (field->default_value() == nullptr) {
                     bug("static フィールドに初期値がない");
+                }
+                if (!emit_definition(st->is_generic())) {
+                    continue;
                 }
                 line_directive(field->span());
                 line(std::format("{} {}::{} = {};", field_type(*field), record_name(st->type()),
@@ -796,16 +798,23 @@ public:
             }
         }
         for (const kir::Function* fn : module_.functions()) {
-            line("");
-            function(*fn);
+            if (mine(fn->module()) && emit_definition(!fn->type_params().empty())) {
+                line("");
+                function(*fn);
+            }
         }
         for (const kir::Struct* st : module_.structs()) {
-            if (st->is_interface()) {
+            if (st->is_interface() || !mine(st->module())) {
                 continue;
             }
             for (const kir::Function* method : st->methods()) {
-                line("");
-                function(*method);
+                if (emit_definition(st->is_generic() || !method->type_params().empty())) {
+                    line("");
+                    function(*method);
+                }
+            }
+            if (!emit_definition(st->is_generic())) {
+                continue;
             }
             for (const Forwarder& f : forwarders(*st)) {
                 line("");
@@ -833,19 +842,111 @@ public:
         line("");
         line(std::format("}} // namespace {}", kNamespace));
 
-        if (options_.entry_point) {
+        if (options_.entry_point &&
+            (part_ == Part::All || (part_ == Part::Source && only_ == 0U))) {
             entry_point();
         }
         return std::move(out_);
     }
 
+    // モジュール m のファイルの名前（拡張子なし）。入口のモジュールは `main`、ほかはパスを `/` で
+    // つないだもの（`geometry/vec`）。
+    [[nodiscard]] std::string module_file_stem(std::uint32_t m) const {
+        const std::vector<std::string>& path = module_.modules().at(m).path;
+        if (path.empty()) {
+            return "main";
+        }
+        std::string stem;
+        for (const std::string& part : path) {
+            stem += stem.empty() ? "" : "/";
+            stem += part;
+        }
+        return stem;
+    }
+
 private:
+    // 書き出しているモジュールのものなら true（すべてを書き出しているときは常に true）。
+    [[nodiscard]] bool mine(std::uint32_t module) const { return !only_ || *only_ == module; }
+
+    // 定義（is_template ならテンプレートの定義）を、今書き出している部分に置くなら true。
+    // テンプレートの定義はヘッダに、ほかはソースに置く。
+    [[nodiscard]] bool emit_definition(bool is_template) const {
+        switch (part_) {
+            case Part::All:
+                return true;
+            case Part::Header:
+                return is_template;
+            case Part::Source:
+                return !is_template;
+        }
+        return true;
+    }
+
+    // struct と関数の宣言、struct の定義（ヘッダに置くもの）。
+    void declarations() {
+        // struct と関数は互いに参照し合えるので、先にすべて宣言する
+        bool declared = false;
+        for (const kir::Struct* st : module_.structs()) {
+            if (!mine(st->module())) {
+                continue;
+            }
+            declared = true;
+            if (st->is_generic()) {
+                line(std::format("{} struct {};", template_header(st->type_params()),
+                                 base_record_name(st->type())));
+            } else {
+                line(std::format("struct {};", record_name(st->type())));
+            }
+        }
+        for (const kir::Enum* en : module_.enums()) {
+            if (!mine(en->module())) {
+                continue;
+            }
+            declared = true;
+            if (en->is_simple()) {
+                line(std::format("enum class {} : std::uint32_t;", record_name(en->type())));
+            } else {
+                line(std::format("struct {};", record_name(en->type())));
+            }
+        }
+        if (declared) {
+            line("");
+        }
+        for (const kir::Function* fn : module_.functions()) {
+            if (mine(fn->module())) {
+                line(template_prefix(*fn) + signature(*fn, false) + ";");
+            }
+        }
+        // ほかのモジュールの定義は、import したモジュールのヘッダにある
+        for (const Definition& def : sorted_definitions(module_)) {
+            if (const auto* const* st = std::get_if<const kir::Struct*>(&def)) {
+                if (mine((*st)->module())) {
+                    line("");
+                    struct_definition(**st);
+                }
+            } else if (const kir::Enum* en = std::get<const kir::Enum*>(def); mine(en->module())) {
+                line("");
+                enum_definition(*en);
+            }
+        }
+        for (const kir::Struct* st : module_.structs()) {
+            if (mine(st->module()) && !st->is_class() && !st->is_interface() &&
+                !st->interfaces().empty()) {
+                line("");
+                box_definition(*st);
+            }
+        }
+    }
+
     // Generator は generate_cpp() の間だけ使う短命なオブジェクトで、コピーも代入もしない
     // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members)
     const kir::Module& module_;
     const source::SourceManager& sources_;
     const CppOptions& options_;
     // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
+    // 書き出すモジュール（ないならすべて）と、その部分。
+    std::optional<std::uint32_t> only_;
+    Part part_;
 
     std::string out_;
     int indent_ = 0;
@@ -2398,6 +2499,25 @@ private:
 std::string generate_cpp(const kir::Module& module, const source::SourceManager& sources,
                          const CppOptions& options) {
     return Generator{module, sources, options}.run();
+}
+
+std::vector<CppFile> generate_cpp_files(const kir::Module& module,
+                                        const source::SourceManager& sources,
+                                        const CppOptions& options) {
+    if (module.modules().empty()) {
+        bug("モジュールの情報がない");
+    }
+    std::vector<CppFile> files;
+    for (std::uint32_t m = 0; m < module.modules().size(); ++m) {
+        Generator header{module, sources, options, m, Part::Header};
+        const std::string stem = header.module_file_stem(m);
+        files.push_back({.path = stem + ".hpp", .content = header.run()});
+        files.push_back({
+            .path = stem + ".cpp",
+            .content = Generator{module, sources, options, m, Part::Source}.run(),
+        });
+    }
+    return files;
 }
 
 } // namespace kirsch::codegen

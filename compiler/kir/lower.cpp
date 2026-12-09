@@ -86,6 +86,13 @@ public:
         : module_(module), analysis_(analysis) {}
 
     void run() {
+        std::vector<ModuleInfo> modules;
+        modules.reserve(analysis_.module_count());
+        for (std::uint32_t i = 0; i < analysis_.module_count(); ++i) {
+            modules.push_back(
+                {.path = analysis_.module_path(i), .imports = analysis_.module_imports(i)});
+        }
+        module_.set_modules(std::move(modules));
         // 関数どうしは互いに呼び合えるので、先にすべての Function と Struct を作る
         for (const auto& st : analysis_.structs()) {
             declare_struct(*st);
@@ -175,6 +182,7 @@ private:
         auto* kfn =
             arena().make<Function>(arena().copy(name), ret, fn.decl().span(), fn.overload_index());
         kfn->set_type_params(arena().copy(fn.type_params()));
+        kfn->set_module(fn.module());
         functions_.emplace(&fn, kfn);
         return kfn;
     }
@@ -213,6 +221,7 @@ private:
             value_params.push_back(v ? 1 : 0);
         }
         kst->set_value_params(arena().copy(value_params));
+        kst->set_module(st.module());
         module_.add_struct(kst);
     }
 
@@ -228,8 +237,10 @@ private:
             }
             cases.push_back({.name = arena().copy(c->name()), .fields = arena().copy(fields)});
         }
-        module_.add_enum(
-            make<Enum>(arena().copy(en.name()), en.type(), arena().copy(cases), en.decl().span()));
+        Enum* ken =
+            make<Enum>(arena().copy(en.name()), en.type(), arena().copy(cases), en.decl().span());
+        ken->set_module(en.module());
+        module_.add_enum(ken);
     }
 
     void lower_default(const sema::Field& field) {

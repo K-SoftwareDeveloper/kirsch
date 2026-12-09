@@ -863,6 +863,7 @@ public:
         for (const ModuleInput& m : modules) {
             result_.module_paths_.push_back(m.path);
         }
+        result_.module_imports_.resize(modules.size());
         resolve_imports(modules);
         check_import_cycles();
 
@@ -1119,6 +1120,10 @@ private:
                 const std::uint32_t target = it->second;
                 if (target != m) {
                     imports.edges.emplace_back(target, import.path_span);
+                    auto& list = result_.module_imports_.at(m);
+                    if (std::ranges::find(list, target) == list.end()) {
+                        list.push_back(target);
+                    }
                 }
                 if (target == m) {
                     report(Diagnostic::error(Code::ImportCycle,

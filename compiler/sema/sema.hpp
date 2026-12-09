@@ -693,6 +693,11 @@ public:
         return module_paths_.at(i);
     }
 
+    // i 番目のモジュールが直接 import したモジュール（重なりなし、書いた順）。
+    [[nodiscard]] const std::vector<std::uint32_t>& module_imports(std::uint32_t i) const {
+        return module_imports_.at(i);
+    }
+
     // i 番目のモジュールで宣言したものの C++ の名前の前に付ける文字列。入口のモジュールは空、
     // ほかは `8geometry3vec_` のように、パスの各部分の長さと名前を並べたもの（ほかと重ならない）。
     [[nodiscard]] static std::string module_prefix(const std::vector<std::string>& path);
@@ -958,6 +963,7 @@ private:
     std::unordered_map<const ast::Expr*, const Function*> operators_;
     std::unordered_map<const ast::StructLiteralExpr*, std::vector<const Field*>> literal_fields_;
     std::vector<std::vector<std::string>> module_paths_;
+    std::vector<std::vector<std::uint32_t>> module_imports_;
 };
 
 // プログラムを作るモジュール 1 つ（1 つのソースファイル。docs/spec.md §10）。

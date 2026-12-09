@@ -54,10 +54,13 @@ std::optional<std::string> compile_to_cpp(const std::string& path, source::Sourc
     return compile_program(file, file.parent_path(), sources, diagnostics);
 }
 
-std::optional<std::string> compile_program(const std::filesystem::path& root_file,
-                                           const std::filesystem::path& src_dir,
-                                           source::SourceManager& sources,
-                                           diag::DiagnosticEngine& diagnostics) {
+namespace {
+
+// compile_program と compile_program_files の本体。KIR まで作って generate に渡す。
+template <typename Generate>
+auto compile_with(const std::filesystem::path& root_file, const std::filesystem::path& src_dir,
+                  source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,
+                  Generate generate) -> std::optional<decltype(generate(kir::Module{}))> {
     ast::Arena arena;
     // ast::File は ModuleInput から指すので、場所の変わらない deque に置く
     std::deque<ast::File> files;
@@ -133,7 +136,26 @@ std::optional<std::string> compile_program(const std::filesystem::path& root_fil
     }
 
     const kir::Module module = kir::lower(analysis);
-    return codegen::generate_cpp(module, sources);
+    return generate(module);
+}
+
+} // namespace
+
+std::optional<std::string> compile_program(const std::filesystem::path& root_file,
+                                           const std::filesystem::path& src_dir,
+                                           source::SourceManager& sources,
+                                           diag::DiagnosticEngine& diagnostics) {
+    return compile_with(root_file, src_dir, sources, diagnostics, [&](const kir::Module& module) {
+        return codegen::generate_cpp(module, sources);
+    });
+}
+
+std::optional<std::vector<codegen::CppFile>>
+compile_program_files(const std::filesystem::path& root_file, const std::filesystem::path& src_dir,
+                      source::SourceManager& sources, diag::DiagnosticEngine& diagnostics) {
+    return compile_with(root_file, src_dir, sources, diagnostics, [&](const kir::Module& module) {
+        return codegen::generate_cpp_files(module, sources);
+    });
 }
 
 } // namespace kirsch::driver

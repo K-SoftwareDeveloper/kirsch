@@ -1333,9 +1333,15 @@ public:
     // AST → KIR の変換で使う。Module の Arena に置いたものであること。
     void set_type_params(std::span<const Type> type_params) { type_params_ = type_params; }
 
+    // 宣言したモジュール（Module::module_paths() の添字。メソッドは持ち主の struct と同じ）。
+    [[nodiscard]] std::uint32_t module() const { return module_; }
+
+    void set_module(std::uint32_t module) { module_ = module; }
+
 private:
     std::string_view name_;
     std::span<const Type> type_params_;
+    std::uint32_t module_ = 0;
     Type return_type_;
     source::Span span_;
     std::uint32_t overload_index_;
@@ -1439,6 +1445,11 @@ public:
 
     void set_unique(bool value) { is_unique_ = value; }
 
+    // 宣言したモジュール（Module::module_paths() の添字）。
+    [[nodiscard]] std::uint32_t module() const { return module_; }
+
+    void set_module(std::uint32_t module) { module_ = module; }
+
     // 基底 class。なければ nullptr。
     [[nodiscard]] const Struct* base() const { return base_; }
 
@@ -1469,6 +1480,7 @@ private:
     Type type_;
     bool is_interface_;
     bool is_unique_ = false;
+    std::uint32_t module_ = 0;
     source::Span span_;
     std::span<const Struct*> interfaces_;
     std::span<Field*> fields_;
@@ -1513,11 +1525,25 @@ public:
 
     [[nodiscard]] source::Span span() const { return span_; }
 
+    // 宣言したモジュール（Module::module_paths() の添字）。
+    [[nodiscard]] std::uint32_t module() const { return module_; }
+
+    void set_module(std::uint32_t module) { module_ = module; }
+
 private:
     std::string_view name_;
     Type type_;
     std::span<EnumCase> cases_;
     source::Span span_;
+    std::uint32_t module_ = 0;
+};
+
+// プログラムを作るモジュール 1 つの情報。
+struct ModuleInfo {
+    // モジュールのパス（入口のモジュールは空）。
+    std::vector<std::string> path;
+    // 直接 import したモジュール（Module::modules() の添字）。
+    std::vector<std::uint32_t> imports;
 };
 
 // 1 つのソースファイルを変換した結果。すべてのノードを持つ。
@@ -1564,8 +1590,14 @@ public:
 
     void add_enum(Enum* en) { enums_.push_back(en); }
 
+    // プログラムを作るモジュール（0 が入口のモジュール。1 つのファイルだけなら 1 つ）。
+    [[nodiscard]] const std::vector<ModuleInfo>& modules() const { return modules_; }
+
+    void set_modules(std::vector<ModuleInfo> modules) { modules_ = std::move(modules); }
+
 private:
     std::unique_ptr<ast::Arena> arena_;
+    std::vector<ModuleInfo> modules_;
     std::vector<Function*> functions_;
     std::vector<Struct*> structs_;
     std::vector<Enum*> enums_;
