@@ -4,6 +4,7 @@
 //   kirsch build [<file.ks>] [-o <出力>] [--release] [--emit-cpp <path>]
 //   kirsch run   [<file.ks>] [--release] [-- <プログラムの引数>...]
 //   kirsch test  [<file.ks>] [<filter>] [--release]
+//   kirsch fmt   [<file.ks>...] [--check]
 //
 // .ks ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
 // 親へ kirsch.toml を探し、そのプロジェクトをビルドする（実行ファイルは target/debug/<name>、
@@ -14,6 +15,8 @@
 //   run    ビルドに失敗したら 1。成功したら、実行したプログラムの終了コード
 //          （シグナルで止まったときは 128 + シグナル番号）
 //   test   すべてのテストが通れば 0、失敗したテストがあるかビルドに失敗したら 1
+//   fmt    成功なら 0。エラーのあるファイルがあるか、--check で整形されていないファイルが
+//          あれば 1
 
 #include "diag/diagnostic.hpp"
 #include "diag/render.hpp"
@@ -23,6 +26,7 @@
 #include "driver/manifest.hpp"
 #include "driver/project.hpp"
 #include "driver/toolchain.hpp"
+#include "format/format.hpp"
 #include "source/source_manager.hpp"
 
 #include <kirsch/version.hpp>
@@ -528,6 +532,71 @@ int run_test(std::string source, std::string filter, bool release) {
     return run_tests(binary, filter);
 }
 
+// .ks ファイルを整形する。files が空なら、プロジェクトの src/ の .ks ファイルすべて。check なら
+// 書き換えずに、整形されていないファイルを報告する。
+int run_fmt(std::vector<std::string> files, bool check) {
+    std::vector<std::filesystem::path> paths(files.begin(), files.end());
+    if (paths.empty()) {
+        const std::optional<Project> project = find_project();
+        if (!project) {
+            return kFailure;
+        }
+        paths = source_files(project->root / "src");
+    }
+    std::error_code ec;
+    const std::filesystem::path cwd = std::filesystem::current_path(ec);
+    const auto display = [&](const std::filesystem::path& path) {
+        const std::filesystem::path relative = path.lexically_relative(cwd);
+        return (ec || relative.empty() || relative.string().starts_with("..") ? path : relative)
+            .string();
+    };
+    bool failed = false;
+    std::vector<std::string> unformatted;
+    for (const std::filesystem::path& path : paths) {
+        SourceManager sources;
+        DiagnosticEngine diagnostics;
+        const auto id = sources.load_file(display(path));
+        if (!id) {
+            diagnostics.report(kirsch::diag::load_error_diagnostic(id.error()));
+            print_diagnostics(diagnostics, sources);
+            failed = true;
+            continue;
+        }
+        const std::optional<std::string> formatted =
+            kirsch::format::format_source(sources.file(*id), diagnostics);
+        print_diagnostics(diagnostics, sources);
+        if (!formatted) {
+            failed = true;
+            continue;
+        }
+        if (*formatted == sources.file(*id).text()) {
+            continue;
+        }
+        if (check) {
+            unformatted.push_back(display(path));
+            continue;
+        }
+        if (auto written = write_file(path, *formatted); !written) {
+            print_diagnostic(written.error(), sources);
+            failed = true;
+            continue;
+        }
+        std::println(stderr, "{} を整形した", display(path));
+    }
+    if (!unformatted.empty()) {
+        Diagnostic d =
+            Diagnostic::error(kirsch::diag::Code::NotFormatted, "整形されていないファイルがある");
+        for (const std::string& path : unformatted) {
+            d.note(path);
+        }
+        d.help("`kirsch fmt` で整形する");
+        const SourceManager none;
+        print_diagnostic(d, none);
+        failed = true;
+    }
+    return failed ? kFailure : 0;
+}
+
 int run_new(const std::string& name) {
     const std::filesystem::path dir{name};
     // `kirsch new path/to/myapp` なら、パッケージの名前は最後の部分
@@ -592,6 +661,14 @@ int main(int argc, char** argv) {
     test_cmd->add_flag("--release", test_release,
                        "Optimize, and wrap around on integer overflow instead of panicking");
 
+    std::vector<std::string> fmt_files;
+    bool fmt_check = false;
+    CLI::App* fmt_cmd =
+        app.add_subcommand("fmt", "Format the .ks files in the project in this directory");
+    fmt_cmd->add_option("files", fmt_files,
+                        "The .ks files to format (default: the project's src/)");
+    fmt_cmd->add_flag("--check", fmt_check, "Do not write; fail if a file is not formatted");
+
     // CLI11 は解析エラーを例外で知らせる。kirsch のコードは例外を使わない方針
     // (docs/tech-stack.md §2.1) なので、CLI11 との境界であるここでだけ受け止める。
     CLI11_PARSE(app, argc, argv);
@@ -608,6 +685,9 @@ int main(int argc, char** argv) {
     }
     if (test_cmd->parsed()) {
         return run_test(test_source, test_filter, test_release);
+    }
+    if (fmt_cmd->parsed()) {
+        return run_fmt(fmt_files, fmt_check);
     }
     return kFailure;
 }

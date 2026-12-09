@@ -105,6 +105,26 @@ target_link_libraries(kirsch_parser
         kirsch::warnings
 )
 
+# フォーマッタ（`kirsch fmt`）: トークンとコメントの並びを変えずに空白を整える。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+add_library(kirsch_format STATIC
+    format/format.cpp
+)
+add_library(kirsch::format ALIAS kirsch_format)
+target_include_directories(kirsch_format PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_format
+    PUBLIC
+        kirsch::diag
+        kirsch::source
+    PRIVATE
+        kirsch::ast
+        kirsch::lexer
+        kirsch::parser
+        kirsch::warnings
+)
+
 # 意味解析: 名前解決、型検査、未初期化変数の検査。
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 add_library(kirsch_sema STATIC
@@ -216,6 +236,7 @@ target_link_libraries(kirsch PRIVATE
     CLI11::CLI11
     kirsch::diag
     kirsch::driver
+    kirsch::format
     kirsch::source
     kirsch::version
     kirsch::warnings

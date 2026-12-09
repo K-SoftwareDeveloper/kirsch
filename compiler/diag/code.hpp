@@ -38,6 +38,8 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     BuildToolNotFound,            // E0015
     BuildFailed,                  // E0016
     DependencyFailed,             // E0017
+    FormatFailed,                 // E0018
+    NotFormatted,                 // E0019
 
     // 字句解析
     UnexpectedCharacter,      // E0100
