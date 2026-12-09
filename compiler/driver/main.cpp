@@ -27,6 +27,7 @@
 #include "driver/project.hpp"
 #include "driver/toolchain.hpp"
 #include "format/format.hpp"
+#include "lsp/server.hpp"
 #include "source/source_manager.hpp"
 
 #include <kirsch/version.hpp>
@@ -42,6 +43,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <iostream>
 #include <optional>
 #include <print>
 #include <string>
@@ -669,6 +671,9 @@ int main(int argc, char** argv) {
                         "The .ks files to format (default: the project's src/)");
     fmt_cmd->add_flag("--check", fmt_check, "Do not write; fail if a file is not formatted");
 
+    CLI::App* lsp_cmd =
+        app.add_subcommand("lsp", "Run the language server (LSP) over stdin and stdout");
+
     // CLI11 は解析エラーを例外で知らせる。kirsch のコードは例外を使わない方針
     // (docs/tech-stack.md §2.1) なので、CLI11 との境界であるここでだけ受け止める。
     CLI11_PARSE(app, argc, argv);
@@ -688,6 +693,10 @@ int main(int argc, char** argv) {
     }
     if (fmt_cmd->parsed()) {
         return run_fmt(fmt_files, fmt_check);
+    }
+    if (lsp_cmd->parsed()) {
+        // 標準出力は LSP のメッセージ専用。ほかのものを書かないこと
+        return kirsch::lsp::run(std::cin, std::cout);
     }
     return kFailure;
 }

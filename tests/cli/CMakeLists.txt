@@ -37,6 +37,18 @@ set_tests_properties(cli/fmt PROPERTIES
     TIMEOUT 60
 )
 
+# kirsch lsp
+add_test(NAME cli/lsp
+    COMMAND ${CMAKE_COMMAND}
+        -DKIRSCH=$<TARGET_FILE:kirsch>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/lsp-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/lsp.cmake
+)
+set_tests_properties(cli/lsp PROPERTIES
+    LABELS cli
+    TIMEOUT 60
+)
+
 # デバッガで .ks の行が見えること（gdb / lldb があるときだけ）
 find_program(KIRSCH_TEST_GDB gdb)
 find_program(KIRSCH_TEST_LLDB lldb)

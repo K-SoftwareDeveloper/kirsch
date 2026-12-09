@@ -224,6 +224,30 @@ target_compile_definitions(kirsch_driver PRIVATE
     KIRSCH_SOURCE_RUNTIME_INCLUDE="${PROJECT_SOURCE_DIR}/runtime/include"
 )
 
+# LSP サーバー（`kirsch lsp`。docs/tech-stack.md §5.1）。
+# kirsch 本体と単体テスト (tests/unit/) の両方から使う。
+find_package(nlohmann_json CONFIG REQUIRED)
+add_library(kirsch_lsp STATIC
+    lsp/json_rpc.cpp
+    lsp/position.cpp
+    lsp/server.cpp
+    lsp/uri.cpp
+)
+add_library(kirsch::lsp ALIAS kirsch_lsp)
+target_include_directories(kirsch_lsp PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_lsp
+    PUBLIC
+        nlohmann_json::nlohmann_json
+    PRIVATE
+        kirsch::version
+        kirsch::warnings
+)
+# 例外を使わない方針（docs/tech-stack.md §2.1）。型を確かめずに値を取り出すと abort する。
+# 使う側（単体テスト）とそろえるため PUBLIC にする
+target_compile_definitions(kirsch_lsp PUBLIC JSON_NOEXCEPTION)
+
 add_executable(kirsch
     driver/main.cpp
 )
@@ -237,6 +261,7 @@ target_link_libraries(kirsch PRIVATE
     kirsch::diag
     kirsch::driver
     kirsch::format
+    kirsch::lsp
     kirsch::source
     kirsch::version
     kirsch::warnings

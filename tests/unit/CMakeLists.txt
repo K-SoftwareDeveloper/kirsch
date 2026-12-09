@@ -29,6 +29,7 @@ add_executable(kirsch_unit_tests
     format_test.cpp
     kir_test.cpp
     lexer_test.cpp
+    lsp_test.cpp
     deps_test.cpp
     manifest_test.cpp
     parser_test.cpp
@@ -58,6 +59,7 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     kirsch::format
     kirsch::kir
     kirsch::lexer
+    kirsch::lsp
     kirsch::parser
     kirsch::rt
     kirsch::sema
