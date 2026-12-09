@@ -926,6 +926,10 @@ private:
                 line(std::format("{} {};", field_type(*field), field_name(*field)));
             }
         }
+        if (st.is_unique()) {
+            // コピーできなくする（docs/spec.md §15）
+            line(std::format("[[no_unique_address]] {}NoCopy k_no_copy{{}};", kRuntime));
+        }
         for (const kir::Field* field : st.static_fields()) {
             line(std::format("static {} {};", field_type(*field), field_name(*field)));
         }
@@ -1762,13 +1766,15 @@ private:
         for (const std::uint32_t i : indices) {
             // ref 引数は値をコピーせず、変数を参照で受ける
             const bool is_ref = callee.params().subspan(i, 1).front()->is_ref();
-            prelude += std::format("{} a{} = {}; ", is_ref ? "auto&" : "const auto", i,
+            prelude += std::format("{} a{} = {}; ", is_ref ? "auto&" : "auto", i,
                                    expr(*args.subspan(i, 1).front()));
         }
         std::vector<std::string> names;
         names.reserve(args.size());
         for (std::size_t i = 0; i < args.size(); ++i) {
-            names.push_back(std::format("a{}", i));
+            // 一時変数の値は、引数に渡した後で使わないので移す（コピーできない値も渡せる）
+            const bool is_ref = callee.params().subspan(i, 1).front()->is_ref();
+            names.push_back(is_ref ? std::format("a{}", i) : std::format("std::move(a{})", i));
         }
         return {prelude, join(names)};
     }
@@ -1861,8 +1867,8 @@ private:
         std::string prelude = std::format("const auto c = {}; ", callee);
         std::vector<std::string> names;
         for (std::size_t i = 0; i < args.size(); ++i) {
-            prelude += std::format("const auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
-            names.push_back(std::format("a{}", i));
+            prelude += std::format("auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
+            names.push_back(std::format("std::move(a{})", i));
         }
         return std::format("[&] {{ {}return c({}); }}()", prelude, join(names));
     }
@@ -2020,8 +2026,7 @@ private:
         if (sequence) {
             s = "[&] { ";
             for (std::size_t i = 0; i < values.size(); ++i) {
-                s += std::format("const auto a{} = {}; ", i,
-                                 expr(*values.subspan(i, 1).front().value));
+                s += std::format("auto a{} = {}; ", i, expr(*values.subspan(i, 1).front().value));
             }
             s += "return ";
         }
@@ -2033,7 +2038,7 @@ private:
             }
             first = false;
             const kir::FieldValue& v = values.subspan(i, 1).front();
-            const std::string value = sequence ? std::format("a{}", i) : expr(*v.value);
+            const std::string value = sequence ? std::format("std::move(a{})", i) : expr(*v.value);
             s += std::format(".{} = {}", field_name(*v.field), value);
         }
         s += '}';
@@ -2166,9 +2171,8 @@ private:
             std::string prelude;
             std::vector<std::string> names;
             for (std::size_t i = 0; i < args.size(); ++i) {
-                prelude +=
-                    std::format("const auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
-                names.push_back(std::format("a{}", i));
+                prelude += std::format("auto a{} = {}; ", i, expr(*args.subspan(i, 1).front()));
+                names.push_back(std::format("std::move(a{})", i));
             }
             return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, join(names));
         };

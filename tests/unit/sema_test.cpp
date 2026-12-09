@@ -1794,3 +1794,41 @@ TEST_CASE("リストの関数を受け取るメソッド", "[sema][lambda]") {
                 in_main("List<P> ps = []; auto s = ps.sort((a, b) => a.x < b.x);")) == Codes{});
     CHECK(codes(in_main("List<int> xs = []; xs.map((x) => x);")) == Codes{Code::UnusedValue});
 }
+
+TEST_CASE("unique struct の所有権の移動", "[sema][unique]") {
+    const std::string h = "unique struct H { int fd; } void take(H h) {} ";
+    auto a = analyze_ok(h + in_main("H a = H{1}; H b = a; take(b);"));
+    const auto* decl = ast::cast<ast::VarDeclStmt>(&a->stmt(2, 1));
+    CHECK(a->analysis.is_move(*ast::cast<ast::NameExpr>(decl->init())));
+    // 移した後に使う
+    CHECK(codes(h + in_main("H a = H{1}; H b = a; int x = a.fd;")) == Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("H a = H{1}; take(a); take(a);")) == Codes{Code::MovedValue});
+    // 片方の枝で移す
+    CHECK(codes(h + in_main("H a = H{1}; if (true) { take(a); } take(a);")) ==
+          Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("H a = H{1}; if (true) { take(a); } else { take(a); }")) == Codes{});
+    // 入れ直せば使える
+    CHECK(codes(h + in_main("H a = H{1}; take(a); a = H{2}; take(a);")) == Codes{});
+    // ループ
+    CHECK(codes(h + in_main("H a = H{1}; while (true) { take(a); }")) == Codes{Code::MovedValue});
+    CHECK(codes(h + in_main("H a = H{1}; while (true) { take(a); break; }")) == Codes{});
+    CHECK(codes(h + in_main("H a = H{1}; for (int i = 0; i < 2; i++) { take(a); a = H{i}; }")) ==
+          Codes{});
+    // 同じ文の中で使ってから移す
+    CHECK(codes(h + "void two(int x, H h) {}" + in_main("H a = H{1}; two(a.fd, a);")) ==
+          Codes{Code::MovedValue});
+    // 変数以外からは移せない
+    CHECK(codes(h + "struct S { int x; } " +
+                in_main("List<int> xs = []; H a = H{1}; auto t = a.fd; xs.push(t);")) == Codes{});
+    CHECK(codes(h + "void f(ref H h) { take(h); }" + in_main("")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("const H a = H{1}; take(a);")) == Codes{Code::NotCopyable});
+    CHECK(codes("unique struct H { int fd; H copy() const => this; }" + in_main("")) ==
+          Codes{Code::NotCopyable});
+    // 一時的な値はそのまま渡せる。return で移せる
+    CHECK(codes(h + "H make() => H{1}; H pass(H h) => h;" + in_main("take(pass(make()));")) ==
+          Codes{});
+    // まだほかの型の一部にできない
+    CHECK(codes(h + in_main("List<H> xs = [];")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("H? x = null;")) == Codes{Code::NotCopyable});
+    CHECK(codes(h + in_main("H a = H{1}; auto f = () => a.fd;")) == Codes{Code::NotCopyable});
+}

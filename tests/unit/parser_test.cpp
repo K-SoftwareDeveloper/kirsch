@@ -986,3 +986,12 @@ TEST_CASE("タプル", "[parser][tuple]") {
     CHECK(!parse("void f() { auto x = t.01; }")->codes().empty());
     CHECK(!parse("void f() { auto x = t.1u8; }")->codes().empty());
 }
+
+TEST_CASE("unique struct", "[parser][unique]") {
+    auto p = parse_ok("unique struct Handle { int fd; }");
+    CHECK(p->dump() == "(file\n"
+                       "  (unique struct Handle\n"
+                       "    (field int fd)))");
+    CHECK(!parse("unique class C {}")->codes().empty());
+    CHECK(!parse("unique int x;")->codes().empty());
+}

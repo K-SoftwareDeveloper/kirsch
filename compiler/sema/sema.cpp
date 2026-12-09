@@ -124,8 +124,21 @@ struct FlowState {
     std::vector<bool> assigned;
     // コンストラクタの中で、Field::index() ごとに、this のフィールドが代入済みなら true。
     std::vector<bool> fields;
+    // Variable::index() ごとに、値を移した（後で使えない）なら true。
+    std::vector<bool> moved;
     // false なら、ここには到達できない（return などの後ろ）。
     bool reachable = true;
+
+    [[nodiscard]] bool is_moved(std::uint32_t index) const {
+        return reachable && index < moved.size() && moved.at(index);
+    }
+
+    void set_moved(std::uint32_t index, bool value) {
+        if (index >= moved.size()) {
+            moved.resize(index + 1, false);
+        }
+        moved.at(index) = value;
+    }
 
     [[nodiscard]] bool is_assigned(std::uint32_t index) const {
         if (!reachable) {
@@ -139,6 +152,9 @@ struct FlowState {
             assigned.resize(index + 1, false);
         }
         assigned.at(index) = value;
+        if (value && index < moved.size()) {
+            moved.at(index) = false; // 値を入れ直した
+        }
     }
 
     [[nodiscard]] bool is_field_assigned(std::uint32_t index) const {
@@ -171,6 +187,12 @@ struct FlowState {
         result.fields.resize(std::min(a.fields.size(), b.fields.size()));
         for (std::size_t i = 0; i < result.fields.size(); ++i) {
             result.fields.at(i) = a.fields.at(i) && b.fields.at(i);
+        }
+        // どちらかの流れで移していれば、移したことにする
+        result.moved.resize(std::max(a.moved.size(), b.moved.size()), false);
+        for (std::size_t i = 0; i < result.moved.size(); ++i) {
+            result.moved.at(i) = a.is_moved(static_cast<std::uint32_t>(i)) ||
+                                 b.is_moved(static_cast<std::uint32_t>(i));
         }
         return result;
     }
@@ -582,6 +604,11 @@ Type Analysis::function_type(std::span<const Type> params, Type ret) const {
     return {TypeKind::Function, p};
 }
 
+bool Analysis::is_copyable(Type type) {
+    const Struct* st = type.as_struct();
+    return st == nullptr || st->is_class() || !st->is_unique();
+}
+
 Type Analysis::tuple_type(std::span<const Type> elements) const {
     std::vector<std::pair<TypeKind, const TypeNode*>> id;
     id.reserve(elements.size());
@@ -905,6 +932,11 @@ private:
     std::string_view no_match_context_;
     // 未初期化のエラーを報告済みの変数（同じ変数について何度も報告しない）。
     std::vector<const Variable*> reported_uninitialized_;
+    // 検査中の文の中で、変数（Variable::index()）を使った回数（同じ文の中で使った後に移すのを
+    // 見つけるため）。
+    std::unordered_map<std::uint32_t, std::uint32_t> stmt_uses_;
+    // 変数（Variable::index()）の値を最後に移した所。
+    std::unordered_map<std::uint32_t, Span> moved_at_;
     // オーバーロードした関数・メソッド。最初に宣言したもの → 同じ名前のすべて（宣言順）。
     std::unordered_map<const Function*, std::vector<const Function*>> overloads_;
     // 今の宣言の中で使える型引数（struct の型引数、メソッド自身の型引数の順）。
@@ -973,7 +1005,8 @@ private:
             return resolve_generic_type(*generic);
         }
         if (const auto* optional = ast::dyn_cast<ast::OptionalTypeExpr>(type)) {
-            const Type inner = resolve_type(optional->inner());
+            const Type inner =
+                require_copyable_part(resolve_type(optional->inner()), optional->inner()->span());
             if (inner.is_error()) {
                 return TypeKind::Error;
             }
@@ -1067,12 +1100,26 @@ private:
         return result_.function_type(params, ret);
     }
 
+    // 型引数・`T?` の T・タプルの要素など、ほかの型の一部にする型。コピーできない型は、
+    // まだほかの型の一部にできない。
+    Type require_copyable_part(Type type, Span at) {
+        if (!type.is_error() && !Analysis::is_copyable(type)) {
+            report(Diagnostic::error(Code::NotCopyable,
+                                     std::format("コピーできない型 {} は、型引数・`T?`・タプルの"
+                                                 "要素にできない（今のところ）",
+                                                 quoted(type)))
+                       .primary(at));
+            return TypeKind::Error;
+        }
+        return type;
+    }
+
     // タプル型 `(int, string)`。
     Type resolve_tuple_type(const ast::TupleTypeExpr& type) {
         std::vector<Type> elements;
         bool ok = true;
         for (const ast::TypeExpr* element : type.elements()) {
-            const Type t = resolve_type(element);
+            const Type t = require_copyable_part(resolve_type(element), element->span());
             if (t.is_void()) {
                 report(Diagnostic::error(Code::InvalidVoidType, "タプルの要素を `void` にできない")
                            .primary(element->span()));
@@ -1200,6 +1247,9 @@ private:
                 Diagnostic::error(Code::InvalidVoidType, "型引数に `void` は使えない").primary(at));
             return false;
         }
+        if (require_copyable_part(arg, at).is_error() && !arg.is_error()) {
+            return false;
+        }
         const TypeNode& node = *param.node();
         const auto unsatisfied = [&](std::string_view constraint, std::string_view why) {
             report(Diagnostic::error(Code::UnsatisfiedConstraint,
@@ -1245,7 +1295,7 @@ private:
         const std::string_view name = type.name().name;
         std::vector<Type> args;
         for (const ast::TypeExpr* arg : type.args()) {
-            args.push_back(resolve_type(arg));
+            args.push_back(require_copyable_part(resolve_type(arg), arg->span()));
         }
         if (name == "Map" || name == "Set") {
             return resolve_map_or_set(type, args);
@@ -2803,6 +2853,13 @@ private:
         if (stmt == nullptr) {
             return;
         }
+        // 文ごとに、変数を使った回数を数え直す（中の文が終われば外の文の数に戻す）
+        auto saved_uses = std::exchange(stmt_uses_, {});
+        check_stmt_inner(stmt);
+        stmt_uses_ = std::move(saved_uses);
+    }
+
+    void check_stmt_inner(const ast::Stmt* stmt) {
         switch (stmt->kind()) {
             case ast::StmtKind::Block:
                 scopes_.emplace_back();
@@ -2909,6 +2966,7 @@ private:
                                .primary(stmt.init()->span()));
                     type = TypeKind::Error;
                 }
+                consume(stmt.init(), type);
             }
         } else {
             type = resolve_type(stmt.type());
@@ -3022,6 +3080,8 @@ private:
 
     // ループの本体を検査する。終わった後の flow_ は、本体の終わりと continue の合流。
     Loop check_loop_body(const ast::Stmt* body, bool share_scope) {
+        const FlowState entry = flow_;
+        const auto first_inner = static_cast<std::uint32_t>(function_->variables_.size());
         loops_.emplace_back();
         if (share_scope) {
             check_body_in_current_scope(body);
@@ -3033,7 +3093,32 @@ private:
         Loop loop = std::move(loops_.back());
         loops_.pop_back();
         flow_ = FlowState::join(flow_, loop.continues.state);
+        check_moved_in_loop(entry, first_inner);
         return loop;
+    }
+
+    // ループの本体の終わり（次の周回の始め）で、ループの外の変数を移したままなら報告する
+    // （次の周回でもう一度使う）。entry はループに入る前の状態、first_inner はループの中で
+    // 宣言した最初の変数の Variable::index()。
+    void check_moved_in_loop(const FlowState& entry, std::uint32_t first_inner) {
+        for (std::uint32_t i = 0; i < first_inner && i < flow_.moved.size(); ++i) {
+            if (!flow_.is_moved(i) || entry.is_moved(i)) {
+                continue;
+            }
+            const Variable& var = *function_->variables_.at(i);
+            auto d = Diagnostic::error(
+                Code::MovedValue,
+                std::format("ループの中で変数 `{}` の所有権を移したまま、次の周回に進みうる",
+                            var.name().name));
+            if (const auto it = moved_at_.find(i); it != moved_at_.end()) {
+                d.primary(it->second, "ここで所有権を移している");
+            } else {
+                d.primary(var.name().span);
+            }
+            d.help("移した後で新しい値を代入するか、移した後は break / return で抜ける");
+            report(std::move(d));
+            flow_.set_moved(i, false);
+        }
     }
 
     // ループの後の状態。条件が偽になって抜けるか（infinite でなければ）、break で抜ける。
@@ -3305,6 +3390,7 @@ private:
                                .primary(stmt.value()->span()));
                     type = TypeKind::Error;
                 }
+                consume(stmt.value(), type);
                 ctx.return_declared = stmt.value()->span();
             }
             ctx.return_type = type;
@@ -3429,9 +3515,15 @@ private:
         result_.optional_wraps_.insert_or_assign(expr, expected);
     }
 
+    // expr（型 actual）を、型 expected の値を受け取る位置に置く。型が違えば報告する。
+    // コピーできない値なら、値を移す（consume）。
     void require_type(const ast::Expr* expr, Type actual, Type expected,
                       std::optional<Span> declared) {
-        if (actual.is_error() || expected.is_error() || actual == expected) {
+        if (actual.is_error() || expected.is_error()) {
+            return;
+        }
+        if (actual == expected) {
+            consume(expr, actual);
             return;
         }
         if (conversion_cost(actual, expected)) {
@@ -3495,6 +3587,9 @@ private:
             case ast::ExprKind::NullLiteral:
                 if (null_hint) {
                     return record(expr, *null_hint);
+                }
+                if (original_hint && original_hint->is_error()) {
+                    return record(expr, TypeKind::Error); // 型のエラーは報告済み
                 }
                 report(Diagnostic::error(Code::CannotInferType, "`null` の型を決められない")
                            .primary(expr->span())
@@ -3624,7 +3719,8 @@ private:
         result_.symbols_.insert_or_assign(&expr, entry->symbol);
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
             check_read(expr, **var);
-            note_variable_use(**var);
+            check_not_moved(expr, **var);
+            note_variable_use(expr, **var);
             if ((*var)->is_non_escaping()) {
                 check_non_escaping_use(expr, **var);
             }
@@ -3688,7 +3784,7 @@ private:
 
     // 外側の変数 var を、検査中のラムダの中で使った。そのラムダ（と、その外側のラムダ）の
     // キャプチャとして記録する。
-    void note_variable_use(const Variable& var) {
+    void note_variable_use(const ast::NameExpr& expr, const Variable& var) {
         for (const LambdaContext& ctx : lambda_stack_ | std::views::reverse) {
             if (&var.owner() != function_ || var.index() >= ctx.first_var) {
                 break;
@@ -3696,6 +3792,14 @@ private:
             auto& captures = ctx.info->captures;
             if (std::ranges::none_of(captures, [&](const auto& c) { return c.var == &var; })) {
                 captures.push_back({.var = &var, .by_ref = false});
+                if (!Analysis::is_copyable(var.type())) {
+                    report(Diagnostic::error(
+                               Code::NotCopyable,
+                               std::format("{} の値はコピーできないので、ラムダにキャプチャ"
+                                           "できない（今のところ）",
+                                           quoted(var.type())))
+                               .primary(expr.span()));
+                }
             }
         }
     }
@@ -4769,6 +4873,7 @@ private:
                 require_type(body, type, ret, std::nullopt);
             } else {
                 c.return_type = check_expr(body, std::nullopt);
+                consume(body, *c.return_type);
             }
         } else if (const ast::BlockStmt* block = expr.body_block()) {
             check_block_stmts(*block);
@@ -5568,6 +5673,109 @@ private:
     }
 
     // 変数を読む。代入済みでなければ報告する。
+    // 変数 var を使った。値を移した後なら報告する。
+    void check_not_moved(const ast::NameExpr& expr, const Variable& var) {
+        if (&var.owner() != function_) {
+            return;
+        }
+        ++stmt_uses_[var.index()];
+        if (!flow_.is_moved(var.index())) {
+            return;
+        }
+        auto d = Diagnostic::error(
+                     Code::MovedValue,
+                     std::format("変数 `{}` は所有権を移した後なので使えない", var.name().name))
+                     .primary(expr.span(), "移した後に使っている");
+        if (const auto it = moved_at_.find(var.index()); it != moved_at_.end()) {
+            d.secondary(it->second, "ここで所有権を移している");
+        }
+        d.note(std::format("{} の値はコピーできないので、代入・引数などに使うと所有権が移る",
+                           quoted(var.type())));
+        report(std::move(d));
+        flow_.set_moved(var.index(), false); // 同じ流れで続けて報告しない
+    }
+
+    // コピーできない値 expr（型 type）を、値を受け取る位置で使った。変数なら値を移す。
+    // 変数以外（フィールド・リストの要素など）からは移せない。一時的な値（呼び出しの結果・
+    // リテラルなど）はそのまま渡せる。
+    void consume(const ast::Expr* expr, Type type) {
+        if (type.is_error() || Analysis::is_copyable(type)) {
+            return;
+        }
+        const ast::Expr* e = strip_parens(expr);
+        const auto cannot = [&](std::string what, std::optional<std::string> help) {
+            auto d = Diagnostic::error(
+                         Code::NotCopyable,
+                         std::format("{} の値はコピーできないので、{}からは所有権を移せない",
+                                     quoted(type), what))
+                         .primary(e->span(), "コピーしている");
+            if (help) {
+                d.help(*help);
+            }
+            report(std::move(d));
+        };
+        switch (e->kind()) {
+            case ast::ExprKind::Call:
+            case ast::ExprKind::StructLiteral:
+            case ast::ExprKind::ListLiteral:
+            case ast::ExprKind::MapLiteral:
+            case ast::ExprKind::TupleLiteral:
+            case ast::ExprKind::Error:
+                return; // 一時的な値
+            case ast::ExprKind::Name:
+                break;
+            case ast::ExprKind::Member:
+                cannot("フィールド", "値を取り出すなら、メソッドで所有権ごと返すようにする");
+                return;
+            case ast::ExprKind::Index:
+                cannot("リストの要素", "リストから取り出すなら `pop()` を使う");
+                return;
+            case ast::ExprKind::This:
+                cannot("`this` ", std::nullopt);
+                return;
+            default:
+                cannot("この式", std::nullopt);
+                return;
+        }
+        const auto& name = *ast::cast<ast::NameExpr>(e);
+        const std::optional<Symbol> symbol = result_.symbol_of(name);
+        const auto* const* var = symbol ? std::get_if<const Variable*>(&*symbol) : nullptr;
+        if (var == nullptr) {
+            cannot(std::format("`{}` ", name.name().name),
+                   "値を取り出すなら、メソッドで所有権ごと返すようにする");
+            return;
+        }
+        const Variable& v = **var;
+        if (&v.owner() != function_ || captured_by_copy(v)) {
+            cannot("ラムダがキャプチャした変数", std::nullopt);
+            return;
+        }
+        if (v.is_ref()) {
+            cannot(std::format("ref 引数 `{}` ", v.name().name),
+                   "呼び出し元の変数を書き換えるだけにする（新しい値の代入はできる）");
+            return;
+        }
+        if (v.is_const()) {
+            cannot(std::format("const 変数 `{}` ", v.name().name),
+                   "所有権を移す変数には const を付けない");
+            return;
+        }
+        if (const auto it = stmt_uses_.find(v.index()); it != stmt_uses_.end() && it->second > 1) {
+            report(Diagnostic::error(
+                       Code::MovedValue,
+                       std::format("変数 `{}` を同じ文の中で使ってから所有権を移している",
+                                   v.name().name))
+                       .primary(name.span(), "ここで所有権を移している")
+                       .note("所有権を移す変数は、同じ文の中でほかに使えない（評価の順によっては"
+                             "移した後に使うことになる）")
+                       .help("先に使う部分を別の文にして、変数に入れておく"));
+            return;
+        }
+        flow_.set_moved(v.index(), true);
+        moved_at_.insert_or_assign(v.index(), name.span());
+        result_.moves_.insert(&name);
+    }
+
     void check_read(const ast::NameExpr& expr, const Variable& var) {
         if (&var.owner() != function_ || flow_.is_assigned(var.index())) {
             return;
@@ -5809,8 +6017,9 @@ private:
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
             if (reads) {
                 check_read(name, **var);
+                check_not_moved(name, **var);
             }
-            note_variable_use(**var);
+            note_variable_use(name, **var);
             return Place{
                 .type = (*var)->type(),
                 .var = *var,
@@ -7617,7 +7826,7 @@ private:
                 types.push_back(expected);
                 continue;
             }
-            const Type type = check_expr(e, std::nullopt);
+            const Type type = require_copyable_part(check_expr(e, std::nullopt), e->span());
             if (type.is_void()) {
                 report(
                     Diagnostic::error(Code::InvalidVoidType, "タプルの要素に `void` の値は置けない")
@@ -7679,6 +7888,9 @@ private:
                 for (const ast::Expr* e : elements.subspan(1)) {
                     check_expr(e, std::nullopt);
                 }
+                return record(&expr, TypeKind::Error);
+            }
+            if (require_copyable_part(first, elements.front()->span()).is_error()) {
                 return record(&expr, TypeKind::Error);
             }
             element = first;

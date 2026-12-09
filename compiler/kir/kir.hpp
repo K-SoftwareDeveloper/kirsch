@@ -1428,6 +1428,11 @@ public:
     // AST → KIR の変換で使う。Module の Arena に置いたものであること。
     void set_interfaces(std::span<const Struct*> interfaces) { interfaces_ = interfaces; }
 
+    // `unique struct`（コピーできない値型）なら true。
+    [[nodiscard]] bool is_unique() const { return is_unique_; }
+
+    void set_unique(bool value) { is_unique_ = value; }
+
     // 基底 class。なければ nullptr。
     [[nodiscard]] const Struct* base() const { return base_; }
 
@@ -1457,6 +1462,7 @@ private:
     std::string_view name_;
     Type type_;
     bool is_interface_;
+    bool is_unique_ = false;
     source::Span span_;
     std::span<const Struct*> interfaces_;
     std::span<Field*> fields_;

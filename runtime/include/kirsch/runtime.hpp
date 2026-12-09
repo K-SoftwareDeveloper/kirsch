@@ -21,6 +21,7 @@
 #include "kirsch/rc.hpp"      // IWYU pragma: export
 #include "kirsch/result.hpp"  // IWYU pragma: export
 #include "kirsch/string.hpp"  // IWYU pragma: export
+#include "kirsch/unique.hpp"  // IWYU pragma: export
 
 #include <expected>   // IWYU pragma: export
 #include <functional> // IWYU pragma: export
