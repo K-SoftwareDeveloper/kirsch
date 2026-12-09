@@ -281,7 +281,7 @@ public:
                 return;
             case ExprKind::Member: {
                 const auto& m = *cast<MemberExpr>(&e);
-                out_ += "(. ";
+                out_ += m.is_optional() ? "(?. " : "(. ";
                 expr(*m.object());
                 out_ += ' ';
                 out_ += m.member().name;

@@ -261,6 +261,12 @@ Effects effects_of(const kir::Expr& expr) {
             }
             return result;
         }
+        case ExprKind::Chain: {
+            const auto* e = kir::cast<kir::ChainExpr>(&expr);
+            return effects_of(*e->object()) | effects_of(*e->inner());
+        }
+        case ExprKind::ChainValue:
+            return {.reads = true};
         case ExprKind::New: {
             // コンストラクタは何でもしうる（関数の呼び出しと同じ）
             const auto* e = kir::cast<kir::NewExpr>(&expr);
@@ -972,6 +978,10 @@ private:
                 return "(*this)";
             case ExprKind::New:
                 return new_expr(*kir::cast<kir::NewExpr>(&e));
+            case ExprKind::Chain:
+                return chain(*kir::cast<kir::ChainExpr>(&e));
+            case ExprKind::ChainValue:
+                return std::format("(*c{})", kir::cast<kir::ChainValueExpr>(&e)->id());
             case ExprKind::MethodCall:
                 return method_call(*kir::cast<kir::MethodCallExpr>(&e));
             case ExprKind::StructLiteral:
@@ -1155,6 +1165,8 @@ private:
             case ExprKind::Call:
             case ExprKind::StructLiteral:
             case ExprKind::New:
+            case ExprKind::Chain:
+            case ExprKind::ChainValue:
             case ExprKind::ListLiteral:
             case ExprKind::Index:
             case ExprKind::BuiltinCall:
@@ -1289,6 +1301,22 @@ private:
             s += "; }()";
         }
         return s;
+    }
+
+    // `a?.b`。a に値がなければ null（void なら何もしない）。
+    std::string chain(const kir::ChainExpr& e) {
+        const std::string object_text = expr(*e.object());
+        const std::string inner = expr(*e.inner());
+        if (e.type().is_void()) {
+            return std::format("[&] {{ auto&& c{0} = {1}; if (c{0}.has_value()) {{ {2}; }} }}()",
+                               e.id(), object_text, inner);
+        }
+        const std::string type = cpp_type(e.type());
+        const std::string value =
+            e.inner()->type() == e.type() ? inner : std::format("{}{{{}}}", type, inner);
+        return std::format("[&]() -> {0} {{ auto&& c{1} = {2}; if (!c{1}.has_value()) {{ return "
+                           "{0}{{}}; }} return {3}; }}()",
+                           type, e.id(), object_text, value);
     }
 
     // class のオブジェクトを作る。

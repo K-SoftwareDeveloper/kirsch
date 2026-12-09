@@ -1845,7 +1845,10 @@ private:
     std::optional<ResolvedMember> resolve_member(const ast::MemberExpr& expr) {
         const ast::Identifier& name = expr.member();
         // `Vec2.zero`: 左辺が struct の名前なら static メンバ
-        if (const auto* type_name = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.object()))) {
+        const auto* type_name = expr.is_optional()
+                                    ? nullptr
+                                    : ast::dyn_cast<ast::NameExpr>(strip_parens(expr.object()));
+        if (type_name != nullptr) {
             const Entry* entry = lookup(type_name->name().name);
             if (entry != nullptr) {
                 if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
@@ -1883,9 +1886,20 @@ private:
             }
         }
 
-        const Type object = check_expr(expr.object(), std::nullopt);
+        Type object = check_expr(expr.object(), std::nullopt);
         if (object.is_error() || name.name.empty()) {
             return std::nullopt;
+        }
+        if (expr.is_optional()) {
+            // `a?.b`: a の中の値のメンバ
+            if (!object.is_optional()) {
+                report(Diagnostic::error(Code::InvalidOperandType, "`?.` は `T?` の値にだけ使える")
+                           .primary(expr.object()->span(),
+                                    std::format("この式の型は {}", quoted(object)))
+                           .help("null にならない値には `.` を使う"));
+                return std::nullopt;
+            }
+            object = object.element();
         }
         const Struct* st = object.as_struct();
         if (const std::optional<BuiltinMember> builtin = find_builtin_member(object, name.name)) {
@@ -1930,6 +1944,30 @@ private:
         };
     }
 
+    // `a?.b` の型。b の型が `T?` か void ならそのまま、そうでなければ `T?` にする。
+    // `.` のメンバの参照なら inner のまま。
+    Type chain_result(const ast::MemberExpr& expr, Type inner) const {
+        if (!expr.is_optional() || inner.is_error() || inner.is_void() || inner.is_optional()) {
+            return inner;
+        }
+        return result_.optional_type(inner);
+    }
+
+    // `a?.f()` で、書き換えるメソッドを値型の値に対して呼んでいたら報告する（取り出した値の
+    // コピーを書き換えることになるので）。
+    void check_chain_mutation(const ast::MemberExpr& callee) {
+        const std::optional<Type> object = result_.type_of(*callee.object());
+        if (object && object->element().is_class()) {
+            return;
+        }
+        report(Diagnostic::error(Code::AssignToReadOnly,
+                                 std::format("`?.` の後ろでは、値型の値を書き換えるメソッド `{}` "
+                                             "は呼べない",
+                                             callee.member().name))
+                   .primary(callee.member().span, "このメソッドは const ではない")
+                   .help("`if (T x = opt) { ... }` で取り出してから書き換える"));
+    }
+
     static bool member_is_static(const Member& member) {
         return std::visit([](const auto* m) { return m->is_static(); }, member);
     }
@@ -1955,13 +1993,14 @@ private:
                            .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
                 return record(&expr, TypeKind::Error);
             }
-            return record(&expr, builtin_member_type(*resolved->builtin, resolved->object));
+            return record(&expr, chain_result(expr, builtin_member_type(*resolved->builtin,
+                                                                        resolved->object)));
         }
         if (const auto* const* field = std::get_if<const Field*>(&resolved->member)) {
             if (!is_target && ast::isa<ast::ThisExpr>(*strip_parens(expr.object()))) {
                 check_field_read(expr.span(), **field);
             }
-            return record(&expr, (*field)->type());
+            return record(&expr, chain_result(expr, (*field)->type()));
         }
         report(
             Diagnostic::error(Code::FunctionAsValue,
@@ -2385,6 +2424,13 @@ private:
     }
 
     std::optional<Place> place_of_member(const ast::MemberExpr& member) {
+        if (member.is_optional()) {
+            check_member(member, true);
+            report(Diagnostic::error(Code::InvalidAssignmentTarget, "`?.` の式には代入できない")
+                       .primary(member.span())
+                       .help("`if (T x = opt) { x.f = ...; }` のように取り出してから代入する"));
+            return std::nullopt;
+        }
         const Type type = check_member(member, true);
         if (type.is_error()) {
             return std::nullopt;
@@ -3176,12 +3222,14 @@ private:
         }
         result_.members_.insert_or_assign(&callee, chosen);
         if (!resolved->via_type && !chosen->is_const()) {
-            // 自身を書き換えるメソッドは、書き換えられる値に対してだけ呼べる
-            if (const std::optional<ReadOnly> ro = read_only_receiver(callee.object())) {
+            if (callee.is_optional()) {
+                check_chain_mutation(callee);
+            } else if (const std::optional<ReadOnly> ro = read_only_receiver(callee.object())) {
+                // 自身を書き換えるメソッドは、書き換えられる値に対してだけ呼べる
                 report_read_only(*ro, callee.object()->span(), &callee.member());
             }
         }
-        return record(&expr, chosen->return_type());
+        return record(&expr, chain_result(callee, chosen->return_type()));
     }
 
     // 組み込みのメソッドの呼び出し `xs.push(1)`。
@@ -3209,11 +3257,13 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (info.mutates) {
-            if (const std::optional<ReadOnly> ro = read_only_root(callee.object())) {
+            if (callee.is_optional()) {
+                check_chain_mutation(callee);
+            } else if (const std::optional<ReadOnly> ro = read_only_root(callee.object())) {
                 report_read_only(*ro, callee.object()->span(), &callee.member());
             }
         }
-        return record(&expr, builtin_member_type(member, object));
+        return record(&expr, chain_result(callee, builtin_member_type(member, object)));
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,

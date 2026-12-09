@@ -766,3 +766,9 @@ TEST_CASE("class の宣言", "[parser][class]") {
                        "      (block))))");
     CHECK(expr("Node(1, next: n)") == "(call Node 1 next: n)");
 }
+
+TEST_CASE("?. の構文", "[parser][optional]") {
+    CHECK(expr("a?.b") == "(?. a b)");
+    CHECK(expr("a?.f(1)?.g") == "(?. (call (?. a f) 1) g)");
+    CHECK(expr("u?.name ?? \"x\"") == "(?? (?. u name) \"x\")");
+}

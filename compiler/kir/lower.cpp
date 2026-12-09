@@ -123,6 +123,8 @@ private:
     // 変換中の関数の Local（sema::Variable::index() の順）。
     std::vector<const Local*> locals_;
     const sema::Function* function_ = nullptr;
+    // 変換中の関数の ChainExpr の数（ChainExpr::id() に使う）。
+    std::uint32_t chain_count_ = 0;
 
     ast::Arena& arena() { return module_.arena(); }
 
@@ -183,6 +185,7 @@ private:
         if (const ast::Expr* value = field.default_value()) {
             function_ = nullptr;
             locals_.clear();
+            chain_count_ = 0;
             field_of(field).set_default_value(lower_expr(*value));
         }
     }
@@ -210,6 +213,7 @@ private:
     void lower_function(const sema::Function& fn, Function& kfn) {
         function_ = &fn;
         locals_.clear();
+        chain_count_ = 0;
         for (const sema::Variable* var : fn.variables()) {
             if (var->name().name.empty()) {
                 bug("名前のない変数がある");
@@ -605,15 +609,58 @@ private:
         return *member;
     }
 
+    // `a?.b` の a を評価する ChainExpr の、まだ中身のない状態。
+    struct PendingChain {
+        std::uint32_t id = 0;
+        Expr* object = nullptr;
+        Type value = TypeKind::Error;
+    };
+
+    // member が `a?.b` なら a を変換して PendingChain を返す。
+    std::optional<PendingChain> begin_chain(const ast::MemberExpr& member) {
+        if (!member.is_optional()) {
+            return std::nullopt;
+        }
+        Expr* object = lower_expr(*member.object());
+        return PendingChain{
+            .id = chain_count_++,
+            .object = object,
+            .value = object->type().element(),
+        };
+    }
+
+    // `a?.b` の b の左に置く値（取り出した a の値）。
+    Expr* chain_value(const ast::MemberExpr& member, const PendingChain& chain) {
+        return make<ChainValueExpr>(member.object()->span(), chain.value, chain.id);
+    }
+
+    // inner（取り出した値を使う式）を ChainExpr で包む。chain がなければ inner のまま。
+    Expr* finish_chain(source::Span span, Type type, const std::optional<PendingChain>& chain,
+                       Expr* inner) {
+        if (!chain) {
+            return inner;
+        }
+        return make<ChainExpr>(span, type, chain->id, chain->object, inner);
+    }
+
     Expr* lower_member(const ast::MemberExpr& expr) {
+        const std::optional<PendingChain> chain = begin_chain(expr);
         if (const std::optional<sema::BuiltinMember> builtin = analysis_.builtin_member_of(expr)) {
-            return make<BuiltinCallExpr>(expr.span(), type_of(expr), kir_builtin(*builtin),
-                                         builtin_args(expr, *builtin, {}));
+            Expr* object = chain ? chain_value(expr, *chain) : nullptr;
+            const Type inner_type = chain ? type_of(expr).element() : type_of(expr);
+            return finish_chain(expr.span(), type_of(expr), chain,
+                                make<BuiltinCallExpr>(expr.span(), inner_type,
+                                                      kir_builtin(*builtin),
+                                                      builtin_args(expr, *builtin, {}, object)));
         }
         const sema::Member member = member_of(expr);
         const auto* const* field = std::get_if<const sema::Field*>(&member);
         if (field == nullptr) {
             bug("メソッドを値として使っている");
+        }
+        if (chain) {
+            return finish_chain(expr.span(), type_of(expr), chain,
+                                field_access(expr.span(), chain_value(expr, *chain), **field));
         }
         Expr* object = (*field)->is_static() ? nullptr : lower_expr(*expr.object());
         return field_access(expr.span(), object, **field);
@@ -643,12 +690,14 @@ private:
 
     // 組み込みの型のメンバ（`s.len`、`xs.push(v)`）の KIR の引数。最初が左辺の値（書き換える
     // メソッドなら代入先として使う式）、その後にメソッドの引数が続く。
+    // object が nullptr でなければ、左辺の値の代わりに使う（`s?.len` の取り出した値）。
     std::span<Expr*> builtin_args(const ast::MemberExpr& member, sema::BuiltinMember builtin,
-                                  std::span<const ast::Expr* const> args) {
-        std::vector<Expr*> lowered{
-            builtin_mutates(kir_builtin(builtin)) ? lower_lvalue(*member.object())
-                                                  : lower_expr(*member.object()),
-        };
+                                  std::span<const ast::Expr* const> args, Expr* object = nullptr) {
+        if (object == nullptr) {
+            object = builtin_mutates(kir_builtin(builtin)) ? lower_lvalue(*member.object())
+                                                           : lower_expr(*member.object());
+        }
+        std::vector<Expr*> lowered{object};
         for (const ast::Expr* arg : args) {
             lowered.push_back(lower_expr(*arg));
         }
@@ -848,12 +897,18 @@ private:
             return lower_construction(expr, *c);
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
+            const std::optional<PendingChain> chain = begin_chain(*member);
+            const Type inner_type = chain ? type_of(expr).element() : type_of(expr);
             if (const std::optional<sema::BuiltinMember> builtin =
                     analysis_.builtin_member_of(*member)) {
                 const auto args = expr.args();
-                return make<BuiltinCallExpr>(
-                    expr.span(), type_of(expr), kir_builtin(*builtin),
-                    builtin_args(*member, *builtin, std::span<const ast::Expr* const>{args}));
+                Expr* object = chain ? chain_value(*member, *chain) : nullptr;
+                return finish_chain(
+                    expr.span(), type_of(expr), chain,
+                    make<BuiltinCallExpr>(expr.span(), inner_type, kir_builtin(*builtin),
+                                          builtin_args(*member, *builtin,
+                                                       std::span<const ast::Expr* const>{args},
+                                                       object)));
             }
             const sema::Member resolved = member_of(*member);
             const auto* const* method = std::get_if<const sema::Function*>(&resolved);
@@ -861,13 +916,16 @@ private:
                 bug("フィールドを呼び出している");
             }
             Expr* object = nullptr;
-            if (!(*method)->is_static()) {
+            if (chain) {
+                object = chain_value(*member, *chain);
+            } else if (!(*method)->is_static()) {
                 object = (*method)->is_const() ? lower_expr(*member->object())
                                                : lower_receiver(*member->object());
             }
             const CallArgs args = lower_call_args(expr, **method);
-            return make<MethodCallExpr>(expr.span(), object, function_of(**method), args.args,
-                                        args.order);
+            return finish_chain(expr.span(), type_of(expr), chain,
+                                make<MethodCallExpr>(expr.span(), object, function_of(**method),
+                                                     args.args, args.order));
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {

@@ -1294,7 +1294,8 @@ private:
                 lhs = arena_.make<ast::IndexExpr>(span_from(lhs->span().begin), lhs, index);
                 continue;
             }
-            if (t.is(TokenKind::Dot)) {
+            if (t.is(TokenKind::Dot) || t.is(TokenKind::QuestionDot)) {
+                const bool is_optional = t.is(TokenKind::QuestionDot);
                 advance();
                 ast::Identifier member{.name = {}, .span = after_prev()};
                 if (at(TokenKind::Identifier)) {
@@ -1303,7 +1304,8 @@ private:
                     report(Diagnostic::error(Code::ExpectedToken, expected_message("メンバの名前"))
                                .primary(peek().span));
                 }
-                lhs = arena_.make<ast::MemberExpr>(span_from(lhs->span().begin), lhs, member);
+                lhs = arena_.make<ast::MemberExpr>(span_from(lhs->span().begin), lhs, member,
+                                                   is_optional);
                 continue;
             }
             if (t.is(TokenKind::PlusPlus) || t.is(TokenKind::MinusMinus)) {

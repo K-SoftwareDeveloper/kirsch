@@ -345,6 +345,18 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::Chain: {
+                const auto& c = *cast<ChainExpr>(&e);
+                open("?.", e);
+                out_ += std::format(" #{}", c.id());
+                operand(*c.object());
+                operand(*c.inner());
+                out_ += ')';
+                return;
+            }
+            case ExprKind::ChainValue:
+                out_ += std::format("#{}", cast<ChainValueExpr>(&e)->id());
+                return;
             case ExprKind::ListLiteral: {
                 open("list", e);
                 for (const Expr* element : cast<ListLiteralExpr>(&e)->elements()) {
