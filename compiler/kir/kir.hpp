@@ -946,6 +946,8 @@ struct Capture {
     const Local* local = nullptr;
     // 変数そのものを共有する（`[ref x]`）なら true。そうでなければ値をコピーする。
     bool by_ref = false;
+    // コピーできない値の所有権をラムダに移すなら true（値はラムダのすべてのコピーで共有する）。
+    bool owns = false;
 };
 
 // ラムダ。型は関数型。params はラムダを書いた関数の Local（本体の中でだけ使う）。

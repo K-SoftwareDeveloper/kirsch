@@ -1870,8 +1870,19 @@ private:
                 captures.emplace_back("*this");
             }
         }
+        std::vector<std::string> prologue;
         for (const kir::Capture& c : e.captures()) {
-            captures.push_back(std::format("{}{}", c.by_ref ? "&" : "", local_name(*c.local)));
+            const std::string name = local_name(*c.local);
+            if (c.owns) {
+                // コピーできない値は、ラムダ（std::function に入れるのでコピーできなければ
+                // ならない）のコピーどうしで共有する入れ物に移す。本体では読み取り専用の参照で使う
+                captures.push_back(std::format("k_{0} = std::make_shared<{1}>(std::move({0}))",
+                                               name, cpp_type(c.local->type())));
+                prologue.push_back(std::format("[[maybe_unused]] const {}& {} = *k_{};",
+                                               cpp_type(c.local->type()), name, name));
+            } else {
+                captures.push_back(std::format("{}{}", c.by_ref ? "&" : "", name));
+            }
         }
         std::vector<std::string> params;
         params.reserve(e.params().size());
@@ -1887,6 +1898,9 @@ private:
         std::string saved_out = std::exchange(out_, {});
         const bool saved_has_defer = std::exchange(has_defer_, contains_defer(*e.body()));
         ++indent_;
+        for (const std::string& p : prologue) {
+            line(p);
+        }
         const auto stmts = e.body()->stmts();
         for (const kir::Stmt* s : stmts) {
             stmt(*s);

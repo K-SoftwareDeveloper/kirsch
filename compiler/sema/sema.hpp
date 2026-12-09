@@ -838,6 +838,8 @@ public:
         struct Capture {
             const Variable* var = nullptr;
             bool by_ref = false;
+            // コピーできない値の所有権をラムダに移してキャプチャするなら true。
+            bool owns = false;
         };
 
         std::vector<Capture> captures;

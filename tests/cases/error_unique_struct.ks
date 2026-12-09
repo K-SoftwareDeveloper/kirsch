@@ -44,4 +44,15 @@ void main() {
     List<Handle> hs = [Handle{5}];
     for (Handle x in hs) {}                     // expect-error: E0357
     Handle first = hs[0];                       // expect-error: E0357
+
+    Handle e = Handle{6};
+    fn() -> int f = () => e.fd;
+    println(e.fd);                              // expect-error: E0356
+    fn() -> void t = () => take(f2());
+}
+
+Handle f2() => Handle{7};
+
+void nested(Handle h) {
+    fn() -> fn() -> int f = () => () => h.fd;   // expect-error: E0357
 }
