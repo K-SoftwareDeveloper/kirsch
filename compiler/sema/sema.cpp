@@ -191,9 +191,20 @@ struct Space {
 
 using SpaceRow = std::vector<Space>;
 
+// `Result<T, E>` のケース（0 が Ok、1 が Err）が持つ値の型。T が void なら Ok は値を持たない。
+std::vector<Type> result_fields(Type type, std::uint32_t index) {
+    if (index != 0) {
+        return {type.key()};
+    }
+    if (type.element().is_void()) {
+        return {};
+    }
+    return {type.element()};
+}
+
 // 型の構築子の数。リテラルで照合する整数・文字・文字列のように数えきれなければ -1。
 int ctor_count(Type type) {
-    if (type.is_bool()) {
+    if (type.is_bool() || type.is_result()) {
         return 2;
     }
     if (type.is_enum()) {
@@ -204,6 +215,9 @@ int ctor_count(Type type) {
 
 // 構築子 ctor が持つ値の型。
 std::vector<Type> ctor_fields(Type type, int ctor) {
+    if (type.is_result()) {
+        return result_fields(type, static_cast<std::uint32_t>(ctor));
+    }
     if (type.is_enum()) {
         return type.as_enum()->cases().at(static_cast<std::size_t>(ctor))->fields();
     }
@@ -331,6 +345,15 @@ std::string space_text(const Space& space, Type type) {
     }
     if (type.is_bool()) {
         return space.ctor != 0 ? "true" : "false";
+    }
+    if (type.is_result()) {
+        const std::vector<Type> fields =
+            result_fields(type, static_cast<std::uint32_t>(space.ctor));
+        const std::string_view name = space.ctor == 0 ? "Ok" : "Err";
+        if (fields.empty()) {
+            return std::string{name};
+        }
+        return std::format("{}({})", name, space_text(space.args.front(), fields.front()));
     }
     if (!type.is_enum()) {
         return "_";
@@ -502,6 +525,30 @@ std::optional<Type> Analysis::optional_wrap_of(const ast::Expr& expr) const {
 const Analysis::IfBinding* Analysis::if_binding_of(const ast::IfStmt& stmt) const {
     const auto it = if_bindings_.find(&stmt);
     return it == if_bindings_.end() ? nullptr : &it->second;
+}
+
+Type Analysis::result_type(Type ok, Type err) const {
+    const auto id = std::tuple{ok.kind(), ok.node(), err.kind(), err.node()};
+    if (const auto it = result_types_.find(id); it != result_types_.end()) {
+        return {TypeKind::Result, it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = std::format("Result<{}, {}>", ok.name(), err.name());
+    node->element = ok;
+    node->key = err;
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    result_types_.emplace(id, p);
+    return {TypeKind::Result, p};
+}
+
+std::optional<std::uint32_t> Analysis::result_case_of(const ast::CallExpr& expr) const {
+    const auto it = result_cases_.find(&expr);
+    return it == result_cases_.end() ? std::nullopt : std::optional{it->second};
+}
+
+std::optional<std::uint32_t> Analysis::result_pattern_case_of(const ast::Pattern& pattern) const {
+    const auto it = result_pattern_cases_.find(&pattern);
+    return it == result_pattern_cases_.end() ? std::nullopt : std::optional{it->second};
 }
 
 const Analysis::Match* Analysis::match_of(const ast::MatchExpr& expr) const {
@@ -796,6 +843,30 @@ private:
     }
 
     // `List<T>` / `Map<K, V>` / `Set<T>`。
+    // `Result<T, E>`。T は void でもよい（成功したときに値がない）。
+    Type resolve_result(const ast::GenericTypeExpr& type, const std::vector<Type>& args) {
+        if (args.size() != 2) {
+            report(Diagnostic::error(
+                       Code::UnknownType,
+                       std::format("`Result` の型引数は 2 つだが、{} 個ある", args.size()))
+                       .primary(type.span())
+                       .help("`Result<成功の値の型, エラーの値の型>` と書く"));
+            return TypeKind::Error;
+        }
+        const Type ok = args.front();
+        const Type err = args.back();
+        if (ok.is_error() || err.is_error()) {
+            return TypeKind::Error;
+        }
+        if (err.is_void()) {
+            report(Diagnostic::error(Code::InvalidVoidType,
+                                     "`Result` のエラーの値の型に `void` は使えない")
+                       .primary(type.args().back()->span()));
+            return TypeKind::Error;
+        }
+        return result_.result_type(ok, err);
+    }
+
     Type resolve_generic_type(const ast::GenericTypeExpr& type) {
         const std::string_view name = type.name().name;
         std::vector<Type> args;
@@ -804,6 +875,9 @@ private:
         }
         if (name == "Map" || name == "Set") {
             return resolve_map_or_set(type, args);
+        }
+        if (name == "Result") {
+            return resolve_result(type, args);
         }
         if (name != "List") {
             if (is_unsupported_builtin_type_name(name)) {
@@ -814,7 +888,8 @@ private:
                 report(Diagnostic::error(Code::UnknownType,
                                          std::format("型引数を取る型 `{}` はない", name))
                            .primary(type.name().span)
-                           .note("今使えるのは `List<T>`・`Map<K, V>`・`Set<T>` だけ"));
+                           .note("今使えるのは `List<T>`・`Map<K, V>`・`Set<T>`・`Result<T, E>` "
+                                 "だけ"));
             }
             return TypeKind::Error;
         }
@@ -1047,6 +1122,10 @@ private:
                 return;
             case TypeKind::Optional:
                 value_parts(type.element(), out);
+                return;
+            case TypeKind::Result:
+                value_parts(type.element(), out);
+                value_parts(type.key(), out);
                 return;
             default:
                 return;
@@ -2482,7 +2561,7 @@ private:
             case ast::ExprKind::Assign:
                 return check_assign(*ast::cast<ast::AssignExpr>(expr));
             case ast::ExprKind::Call:
-                return check_call(*ast::cast<ast::CallExpr>(expr));
+                return check_call(*ast::cast<ast::CallExpr>(expr), original_hint);
             case ast::ExprKind::Member:
                 return check_member(*ast::cast<ast::MemberExpr>(expr));
             case ast::ExprKind::This:
@@ -3231,6 +3310,20 @@ private:
 
     // `x`（値を変数に取り出す）か、値を持たないケースの名前 `Red`。
     Space check_name_pattern(const ast::NamePattern& pattern, Type type) {
+        const std::string_view name = pattern.name().name;
+        if (type.is_result() && (name == "Ok" || name == "Err")) {
+            const std::uint32_t index = name == "Ok" ? 0 : 1;
+            if (!result_fields(type, index).empty()) {
+                report(Diagnostic::error(Code::InvalidPattern,
+                                         std::format("ケース `{}` は値を持つ", name))
+                           .primary(pattern.span())
+                           .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
+                                             name)));
+                return {};
+            }
+            result_.result_pattern_cases_.insert_or_assign(&pattern, index);
+            return Space{.ctor = static_cast<int>(index), .args = {}};
+        }
         if (type.is_enum()) {
             if (const EnumCase* c = type.as_enum()->find_case(pattern.name().name)) {
                 if (!c->fields().empty()) {
@@ -3297,6 +3390,47 @@ private:
         return Space{.ctor = ids.id(key), .args = {}};
     }
 
+    // Result のケースのパターン `Ok(v)` / `Err(e)`（T が void なら `Ok` / `Ok()`）。
+    Space check_result_pattern(const ast::CasePattern& pattern, Type type, LiteralIds& ids) {
+        const std::string_view name = pattern.name().name;
+        if (name != "Ok" && name != "Err") {
+            report(Diagnostic::error(Code::NoSuchMember,
+                                     std::format("{} にケース `{}` はない", quoted(type), name))
+                       .primary(pattern.name().span, "この名前のケースはない")
+                       .note("`Result` のケースは `Ok` と `Err`"));
+            for (const ast::Pattern* arg : pattern.args()) {
+                check_pattern(arg, TypeKind::Error, ids);
+            }
+            return {};
+        }
+        const std::uint32_t index = name == "Ok" ? 0 : 1;
+        const std::vector<Type> fields = result_fields(type, index);
+        if (!fields.empty() && !pattern.has_parens()) {
+            report(
+                Diagnostic::error(Code::InvalidPattern, std::format("ケース `{}` は値を持つ", name))
+                    .primary(pattern.span())
+                    .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）", name)));
+            return {};
+        }
+        if (pattern.args().size() != fields.size()) {
+            report(
+                Diagnostic::error(Code::ArgumentCountMismatch,
+                                  std::format("ケース `{}` は {} 個の値を持つが、パターンは {} 個",
+                                              name, fields.size(), pattern.args().size()))
+                    .primary(pattern.span()));
+            for (const ast::Pattern* arg : pattern.args()) {
+                check_pattern(arg, TypeKind::Error, ids);
+            }
+            return {};
+        }
+        result_.result_pattern_cases_.insert_or_assign(&pattern, index);
+        Space space{.ctor = static_cast<int>(index), .args = {}};
+        if (!fields.empty()) {
+            space.args.push_back(check_pattern(pattern.args().front(), fields.front(), ids));
+        }
+        return space;
+    }
+
     // ケースのパターン `Circle(r)` / `Shape.Circle(r)` / `Color.Red`。
     Space check_case_pattern(const ast::CasePattern& pattern, Type type, LiteralIds& ids) {
         // パターンの中の変数は、エラーのときも登録しておく（腕の中で使ってもエラーを重ねない）
@@ -3306,6 +3440,9 @@ private:
             }
             return Space{};
         };
+        if (type.is_result() && !pattern.enum_name()) {
+            return check_result_pattern(pattern, type, ids);
+        }
         const Enum* en = type.is_enum() ? type.as_enum() : nullptr;
         if (const std::optional<ast::Identifier>& name = pattern.enum_name()) {
             const Entry* entry = lookup(name->name);
@@ -4625,7 +4762,52 @@ private:
         require_type(arg, type, param.type(), decl.type->span());
     }
 
-    Type check_call(const ast::CallExpr& expr) {
+    // `Ok(x)` / `Err(e)`。Result の型は置かれた場所から決める（hint）。
+    Type check_result_construction(const ast::CallExpr& expr, std::string_view name,
+                                   std::optional<Type> hint) {
+        std::optional<Type> target = hint;
+        if (target && target->is_optional()) {
+            target = target->element();
+        }
+        if (!target || !target->is_result()) {
+            if (!target || !target->is_error()) {
+                report(
+                    Diagnostic::error(Code::CannotInferType,
+                                      std::format("`{}(...)` の Result の型を決められない", name))
+                        .primary(expr.span())
+                        .note("`Ok(...)` / `Err(...)` は `Result<T, E>` の値が要る所にだけ書ける")
+                        .help("`Result<int, string> r = Ok(1);` のように型の決まる所に書く"));
+            }
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (!reject_named_args(expr, name)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const std::uint32_t index = name == "Ok" ? 0 : 1;
+        const std::vector<Type> fields = result_fields(*target, index);
+        if (expr.args().size() != fields.size()) {
+            report(Diagnostic::error(
+                       Code::ArgumentCountMismatch,
+                       fields.empty()
+                           ? std::format("{} の `Ok()` には値を渡さない", quoted(*target))
+                           : std::format("`{}(...)` には値を 1 つ渡す", name))
+                       .primary(expr.span()));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (!fields.empty()) {
+            const ast::Expr* arg = expr.args().front();
+            const Type value = check_expr(arg, fields.front());
+            require_type(arg, value, fields.front(), std::nullopt);
+        }
+        result_.result_cases_.insert_or_assign(&expr, index);
+        return record(&expr, *target);
+    }
+
+    // hint は置かれた場所から期待される型（`Ok(...)` / `Err(...)` の Result の型を決める）。
+    Type check_call(const ast::CallExpr& expr, std::optional<Type> hint) {
         if (ast::isa<ast::SuperExpr>(*strip_parens(expr.callee()))) {
             return check_super_call(expr);
         }
@@ -4650,6 +4832,9 @@ private:
         if (entry == nullptr) {
             if (const std::optional<Type> target = builtin_type(callee->name().name)) {
                 return check_conversion(expr, *target);
+            }
+            if (callee->name().name == "Ok" || callee->name().name == "Err") {
+                return check_result_construction(expr, callee->name().name, hint);
             }
             report_undefined(*callee);
             check_args_without_types(expr);

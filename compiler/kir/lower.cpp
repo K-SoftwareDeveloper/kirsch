@@ -412,6 +412,35 @@ private:
         return value;
     }
 
+    // パターンが照合するケース（enum のケースか、Result の Ok / Err）。
+    struct PatternCase {
+        std::uint32_t index;
+        // ケースが持つ値の型。
+        std::vector<Type> fields;
+    };
+
+    // pattern がケースのパターンなら、そのケース。value は照合する値の型。
+    std::optional<PatternCase> pattern_case(const ast::Pattern& pattern, Type value) const {
+        if (const sema::EnumCase* c = analysis_.pattern_case_of(pattern)) {
+            return PatternCase{.index = c->index(), .fields = c->fields()};
+        }
+        if (const std::optional<std::uint32_t> index = analysis_.result_pattern_case_of(pattern)) {
+            std::vector<Type> fields;
+            if (*index != 0) {
+                fields.push_back(value.key());
+            } else if (!value.element().is_void()) {
+                fields.push_back(value.element());
+            }
+            return PatternCase{.index = *index, .fields = std::move(fields)};
+        }
+        return std::nullopt;
+    }
+
+    // holder から steps をたどった値の型。
+    static Type path_type(const Local& holder, std::span<const PathStep> steps) {
+        return steps.empty() ? holder.type() : steps.back().type;
+    }
+
     // パターンに当てはまるかを調べる式。何にでも当てはまるなら nullptr。
     Expr* pattern_test(const ast::Pattern& pattern, const Local& holder,
                        std::vector<PathStep>& steps) {
@@ -420,18 +449,18 @@ private:
             return make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::Eq,
                                     path_expr(span, holder, steps), lower_expr(*literal->value()));
         }
-        const sema::EnumCase* c = analysis_.pattern_case_of(pattern);
-        if (c == nullptr) {
+        const std::optional<PatternCase> c = pattern_case(pattern, path_type(holder, steps));
+        if (!c) {
             return nullptr; // `_` と変数
         }
-        Expr* test = make<CaseTestExpr>(span, path_expr(span, holder, steps), c->index());
+        Expr* test = make<CaseTestExpr>(span, path_expr(span, holder, steps), c->index);
         if (const auto* case_pattern = ast::dyn_cast<ast::CasePattern>(&pattern)) {
             std::uint32_t i = 0;
             for (const ast::Pattern* arg : case_pattern->args()) {
                 steps.push_back({
-                    .case_index = c->index(),
+                    .case_index = c->index,
                     .field_index = i,
-                    .type = checked(c->fields().at(i), "ケースの値"),
+                    .type = checked(c->fields.at(i), "ケースの値"),
                 });
                 if (Expr* inner = pattern_test(*arg, holder, steps)) {
                     test = make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::LogicalAnd, test,
@@ -453,16 +482,16 @@ private:
             return;
         }
         const auto* case_pattern = ast::dyn_cast<ast::CasePattern>(&pattern);
-        const sema::EnumCase* c = analysis_.pattern_case_of(pattern);
-        if (case_pattern == nullptr || c == nullptr) {
+        const std::optional<PatternCase> c = pattern_case(pattern, path_type(holder, steps));
+        if (case_pattern == nullptr || !c) {
             return;
         }
         std::uint32_t i = 0;
         for (const ast::Pattern* arg : case_pattern->args()) {
             steps.push_back({
-                .case_index = c->index(),
+                .case_index = c->index,
                 .field_index = i,
-                .type = checked(c->fields().at(i), "ケースの値"),
+                .type = checked(c->fields.at(i), "ケースの値"),
             });
             pattern_bindings(*arg, holder, steps, stmts);
             steps.pop_back();
@@ -1216,6 +1245,9 @@ private:
         }
         if (const sema::EnumCase* c = analysis_.enum_case_of(expr)) {
             return make<EnumCaseExpr>(expr.span(), type_of(expr), c->index(), lower_args(expr));
+        }
+        if (const std::optional<std::uint32_t> index = analysis_.result_case_of(expr)) {
+            return make<EnumCaseExpr>(expr.span(), type_of(expr), *index, lower_args(expr));
         }
         if (const auto* member = ast::dyn_cast<ast::MemberExpr>(strip_parens(expr.callee()))) {
             const std::optional<PendingChain> chain = begin_chain(*member);

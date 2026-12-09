@@ -1492,3 +1492,27 @@ TEST_CASE("match", "[sema][match]") {
     CHECK(codes("struct S { int x = match (1) { _ => 1 }; }") == Codes{Code::InvalidMatchArm});
     CHECK(codes("void f(int x = match (1) { _ => 1 }) {}") == Codes{Code::InvalidMatchArm});
 }
+
+TEST_CASE("Result", "[sema][result]") {
+    auto a = analyze_ok(in_main("Result<int, string> r = Ok(1); Result<void, string> v = Ok(); "
+                                "auto e = r;"));
+    CHECK(a->init_type(0, 0).name() == "Result<i32, string>");
+    CHECK(a->init_type(0, 1).name() == "Result<void, string>");
+    CHECK(a->init_type(0, 2).name() == "Result<i32, string>");
+    // Ok / Err の Result の型は置かれた所から決める（`T?` の中でもよい）
+    CHECK(codes("Result<int, string> f() { return Err(\"x\"); }" + in_main("")) == Codes{});
+    CHECK(codes(in_main("Result<int, string>? o = Ok(1);")) == Codes{});
+    CHECK(codes(in_main("auto r = Ok(1);")) == Codes{Code::CannotInferType});
+    // 同じ名前の関数があれば、そちらを呼ぶ
+    CHECK(codes("int Ok(int x) { return x; }" + in_main("int y = Ok(1);")) == Codes{});
+    // match
+    CHECK(codes(in_main("Result<int, string> r = Ok(1); "
+                        "int n = match (r) { Ok(v) => v, Err(_) => 0 };")) == Codes{});
+    CHECK(codes(in_main("Result<int, string> r = Ok(1); int n = match (r) { Err(_) => 0 };")) ==
+          Codes{Code::NonExhaustiveMatch});
+    CHECK(codes(in_main("Result<void, string> r = Ok(); "
+                        "int n = match (r) { Ok => 1, Err(_) => 0 };")) == Codes{});
+    // 型
+    CHECK(codes(in_main("Result<int, void> r;")) == Codes{Code::InvalidVoidType});
+    CHECK(codes(in_main("Result<int> r;")) == Codes{Code::UnknownType});
+}

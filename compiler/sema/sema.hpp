@@ -623,6 +623,16 @@ public:
     // キーの型が key、値の型が value の辞書の型。
     [[nodiscard]] Type map_type(Type key, Type value) const;
 
+    // 成功の値の型が ok（void でもよい）、エラーの値の型が err の `Result<T, E>` の型。
+    [[nodiscard]] Type result_type(Type ok, Type err) const;
+
+    // `Ok(x)` / `Err(e)` なら、そのケース（0 が Ok、1 が Err）。
+    [[nodiscard]] std::optional<std::uint32_t> result_case_of(const ast::CallExpr& expr) const;
+
+    // Result のケースのパターン（`Ok(v)` / `Err(e)`）なら、そのケース（0 が Ok、1 が Err）。
+    [[nodiscard]] std::optional<std::uint32_t>
+    result_pattern_case_of(const ast::Pattern& pattern) const;
+
     // `T?` の値が要る所に置いた T の式なら、その `T?` の型（T から `T?` へ暗黙に変換する）。
     [[nodiscard]] std::optional<Type> optional_wrap_of(const ast::Expr& expr) const;
 
@@ -676,6 +686,8 @@ private:
     std::unordered_map<const ast::MatchExpr*, Match> matches_;
     std::unordered_map<const ast::Pattern*, const Variable*> pattern_vars_;
     std::unordered_map<const ast::Pattern*, const EnumCase*> pattern_cases_;
+    std::unordered_map<const ast::CallExpr*, std::uint32_t> result_cases_;
+    std::unordered_map<const ast::Pattern*, std::uint32_t> result_pattern_cases_;
     std::unordered_map<const ast::Expr*, Type> optional_wraps_;
     std::unordered_map<const ast::Expr*, Type> boxes_;
     // list_type() / optional_type() が作った TypeNode
@@ -688,6 +700,10 @@ private:
     mutable std::map<std::tuple<TypeKind, const TypeNode*, TypeKind, const TypeNode*>,
                      const TypeNode*>
         map_types_;
+    // result_type() が作った TypeNode（成功の値の型・エラーの値の型 → Result の TypeNode）。
+    mutable std::map<std::tuple<TypeKind, const TypeNode*, TypeKind, const TypeNode*>,
+                     const TypeNode*>
+        result_types_;
 
     [[nodiscard]] Type compound_type(TypeKind kind, Type element) const;
     std::vector<std::unique_ptr<Function>> functions_;

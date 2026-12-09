@@ -59,6 +59,9 @@ enum class TypeKind : std::uint8_t {
     Set,
     // ソースに書かれた enum（値型）。TypeNode::enum_decl が指す。
     Enum,
+    // `Result<T, E>`（`std::expected<T, E>`）。成功の値の型 T は TypeNode::element（void のことも
+    // ある）、エラーの値の型 E は TypeNode::key。
+    Result,
 };
 
 class Type {
@@ -112,10 +115,13 @@ public:
 
     [[nodiscard]] constexpr bool is_enum() const { return kind_ == TypeKind::Enum; }
 
-    // リスト・集合の要素の型、辞書の値の型、`T?` の T。どれでもなければ TypeKind::Error。
+    [[nodiscard]] constexpr bool is_result() const { return kind_ == TypeKind::Result; }
+
+    // リスト・集合の要素の型、辞書の値の型、`T?` の T、`Result<T, E>` の T。どれでもなければ
+    // TypeKind::Error。
     [[nodiscard]] Type element() const;
 
-    // 辞書のキーの型。辞書でなければ TypeKind::Error。
+    // 辞書のキーの型、`Result<T, E>` の E。どちらでもなければ TypeKind::Error。
     [[nodiscard]] Type key() const;
 
     // struct / class の型なら、その struct / class。そうでなければ nullptr。
@@ -148,22 +154,25 @@ struct TypeNode {
     const Struct* struct_decl = nullptr;
     // TypeKind::Enum のとき、その enum。
     const Enum* enum_decl = nullptr;
-    // TypeKind::List / Set のとき要素の型、Map のとき値の型、Optional のとき中の型。
+    // TypeKind::List / Set のとき要素の型、Map のとき値の型、Optional のとき中の型、Result の
+    // とき成功の値の型。
     Type element = TypeKind::Error;
-    // TypeKind::Map のときキーの型。
+    // TypeKind::Map のときキーの型、Result のときエラーの値の型。
     Type key = TypeKind::Error;
 };
 
 inline Type Type::element() const {
     return (kind_ == TypeKind::List || kind_ == TypeKind::Optional || kind_ == TypeKind::Map ||
-            kind_ == TypeKind::Set) &&
+            kind_ == TypeKind::Set || kind_ == TypeKind::Result) &&
                    node_ != nullptr
                ? node_->element
                : Type{TypeKind::Error};
 }
 
 inline Type Type::key() const {
-    return kind_ == TypeKind::Map && node_ != nullptr ? node_->key : Type{TypeKind::Error};
+    return (kind_ == TypeKind::Map || kind_ == TypeKind::Result) && node_ != nullptr
+               ? node_->key
+               : Type{TypeKind::Error};
 }
 
 inline const Struct* Type::as_struct() const {

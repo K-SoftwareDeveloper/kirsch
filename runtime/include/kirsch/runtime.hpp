@@ -20,5 +20,6 @@
 #include "kirsch/rc.hpp"      // IWYU pragma: export
 #include "kirsch/string.hpp"  // IWYU pragma: export
 
+#include <expected> // IWYU pragma: export
 #include <optional> // IWYU pragma: export
 #include <variant>  // IWYU pragma: export
