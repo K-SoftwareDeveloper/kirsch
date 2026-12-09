@@ -134,6 +134,10 @@ std::string_view builtin_name(Builtin builtin) {
     switch (builtin) {
         case Builtin::Println:
             return "println";
+        case Builtin::Print:
+            return "print";
+        case Builtin::Native:
+            return "native";
         case Builtin::StringLen:
             return "string.len";
         case Builtin::StringChars:

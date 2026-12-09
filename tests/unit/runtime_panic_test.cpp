@@ -115,6 +115,13 @@ TEST_CASE("runtime map access panics when the key is missing", "[runtime]") {
     check_panics("map-missing-key-mut", "辞書にキーがない");
 }
 
+TEST_CASE("runtime standard library panics on invalid arguments", "[runtime]") {
+    check_panics("str-slice-range", "slice の範囲が文字列の外");
+    check_panics("str-slice-boundary", "slice の位置が文字の途中");
+    check_panics("str-repeat-negative", "repeat の回数が負");
+    check_panics("math-abs-overflow", "整数の符号反転でオーバーフローした");
+}
+
 TEST_CASE("runtime division by zero panics", "[runtime]") {
     check_panics("div-zero", "0 で割った");
     check_panics("rem-zero", "0 で割った余りを求めた");

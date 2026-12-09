@@ -13,6 +13,7 @@ set(KIRSCH_RT_HEADERS
     kirsch/list.hpp
     kirsch/panic.hpp
     kirsch/runtime.hpp
+    kirsch/stdlib.hpp
     kirsch/string.hpp
 )
 

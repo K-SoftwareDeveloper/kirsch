@@ -155,7 +155,8 @@ private:
         if (auto name = string_value(*package, "name", "[package]", true, package)) {
             if (!is_valid_package_name(*name)) {
                 error(package->get("name"), std::format("パッケージの名前 `{}` は使えない", *name),
-                      "英小文字・数字・`_` だけで書き、英小文字で始める（予約語は使えない）");
+                      "英小文字・数字・`_` だけで書き、英小文字で始める（予約語と `std` "
+                      "は使えない）");
             }
             manifest.name = std::move(*name);
         }
@@ -175,7 +176,8 @@ private:
             dep.span = span_of(key.source());
             if (!is_valid_package_name(dep.name)) {
                 error(&node, std::format("依存パッケージの名前 `{}` は使えない", dep.name),
-                      "英小文字・数字・`_` だけで書き、英小文字で始める（予約語は使えない）");
+                      "英小文字・数字・`_` だけで書き、英小文字で始める（予約語と `std` "
+                      "は使えない）");
                 continue;
             }
             if (const auto* version = node.as_string()) {
@@ -277,7 +279,8 @@ bool is_valid_package_name(std::string_view name) {
     }
     const bool chars_ok = std::ranges::all_of(
         name, [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; });
-    return chars_ok && !lexer::keyword_kind(name).has_value();
+    // `std` は標準ライブラリ（`import std.math;`）と区別できなくなるので使えない
+    return chars_ok && name != "std" && !lexer::keyword_kind(name).has_value();
 }
 
 std::optional<Manifest> load_manifest(const std::filesystem::path& path,

@@ -1,0 +1,474 @@
+// 標準ライブラリの関数（docs/spec.md §12 の std.string / std.math / std.io）。
+//
+// コンパイラは compiler/sema/stdlib.cpp の表に書いた名前で、ここの関数を呼ぶ。メソッドは
+// 受け手が最初の引数（`s.trim()` は `str_trim(s)`）。表と名前・引数を揃えること。
+//
+// 型の対応: int = std::int32_t、i64 = std::int64_t、f64 = double、char = char32_t、
+// string = String、T? = std::optional<T>、Result<T, string> = std::expected<T, String>。
+#pragma once
+
+#include "kirsch/format.hpp"
+#include "kirsch/int.hpp"
+#include "kirsch/list.hpp"
+#include "kirsch/panic.hpp"
+#include "kirsch/string.hpp"
+
+#include <array>
+#include <cerrno>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <expected>
+#include <limits>
+#include <numbers>
+#include <optional>
+#include <source_location>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <type_traits>
+
+namespace kirsch::rt {
+
+namespace stdlib_detail {
+
+// バイト数（位置）を int にする。収まらなければ panic。
+inline std::int32_t to_int(std::size_t value, const std::source_location& loc) noexcept {
+    if (value > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
+        panic("文字列が長すぎて int で表せない", loc);
+    }
+    return static_cast<std::int32_t>(value);
+}
+
+constexpr bool is_space(char c) noexcept {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f';
+}
+
+// UTF-8 の文字の途中（継続バイト）なら true。
+constexpr bool is_continuation(char c) noexcept {
+    return (static_cast<unsigned char>(c) & 0xC0U) == 0x80U;
+}
+
+inline String error_text(std::string_view what, const String& path, int error) {
+    std::string text;
+    text.append(what);
+    text.append(" `");
+    text.append(path.view());
+    text.append("`: ");
+    text.append(std::generic_category().message(error));
+    return String{text};
+}
+
+inline std::expected<void, String> write(const String& path, const String& text, const char* mode) {
+    // パスに NUL を含められないよう、std::string にしてから開く
+    const std::string name{path.view()};
+    std::FILE* file = std::fopen(name.c_str(), mode);
+    if (file == nullptr) {
+        return std::unexpected(error_text("ファイルを開けない", path, errno));
+    }
+    const std::size_t written = std::fwrite(text.view().data(), 1, text.size(), file);
+    const int write_error = written == text.size() ? 0 : errno;
+    if (std::fclose(file) != 0 && write_error == 0) {
+        return std::unexpected(error_text("ファイルに書けない", path, errno));
+    }
+    if (write_error != 0) {
+        return std::unexpected(error_text("ファイルに書けない", path, write_error));
+    }
+    return {};
+}
+
+} // namespace stdlib_detail
+
+// ---- std.string: 文字列 ------------------------------------------------------------------
+
+[[nodiscard]] inline String str_trim_start(const String& s) {
+    std::string_view text = s.view();
+    while (!text.empty() && stdlib_detail::is_space(text.front())) {
+        text.remove_prefix(1);
+    }
+    return String{text};
+}
+
+[[nodiscard]] inline String str_trim_end(const String& s) {
+    std::string_view text = s.view();
+    while (!text.empty() && stdlib_detail::is_space(text.back())) {
+        text.remove_suffix(1);
+    }
+    return String{text};
+}
+
+[[nodiscard]] inline String str_trim(const String& s) {
+    return str_trim_end(str_trim_start(s));
+}
+
+[[nodiscard]] inline bool str_starts_with(const String& s, const String& prefix) noexcept {
+    return s.view().starts_with(prefix.view());
+}
+
+[[nodiscard]] inline bool str_ends_with(const String& s, const String& suffix) noexcept {
+    return s.view().ends_with(suffix.view());
+}
+
+// part が最初に現れるバイトの位置。なければ null。
+[[nodiscard]] inline std::optional<std::int32_t>
+str_find(const String& s, const String& part,
+         const std::source_location loc = std::source_location::current()) noexcept {
+    const std::size_t found = s.view().find(part.view());
+    if (found == std::string_view::npos) {
+        return std::nullopt;
+    }
+    return stdlib_detail::to_int(found, loc);
+}
+
+// from をすべて to に置き換える。from が空なら panic。
+[[nodiscard]] inline String
+str_replace(const String& s, const String& from, const String& to,
+            const std::source_location loc = std::source_location::current()) {
+    if (from.empty()) {
+        panic("replace の置き換える文字列が空", loc);
+    }
+    const std::string_view text = s.view();
+    std::string out;
+    std::size_t start = 0;
+    while (true) {
+        const std::size_t found = text.find(from.view(), start);
+        if (found == std::string_view::npos) {
+            out.append(text.substr(start));
+            return String{out};
+        }
+        out.append(text.substr(start, found - start));
+        out.append(to.view());
+        start = found + from.size();
+    }
+}
+
+// ASCII の英字だけを大文字・小文字にする。
+[[nodiscard]] inline String str_to_upper(const String& s) {
+    std::string out{s.view()};
+    for (char& c : out) {
+        if (c >= 'a' && c <= 'z') {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+    return String{out};
+}
+
+[[nodiscard]] inline String str_to_lower(const String& s) {
+    std::string out{s.view()};
+    for (char& c : out) {
+        if (c >= 'A' && c <= 'Z') {
+            c = static_cast<char>(c - 'A' + 'a');
+        }
+    }
+    return String{out};
+}
+
+// s を count 回つなげる。count が負なら panic。
+[[nodiscard]] inline String
+str_repeat(const String& s, std::int32_t count,
+           const std::source_location loc = std::source_location::current()) {
+    if (count < 0) {
+        panic("repeat の回数が負", loc);
+    }
+    std::string out;
+    out.reserve(s.size() * static_cast<std::size_t>(count));
+    for (std::int32_t i = 0; i < count; ++i) {
+        out.append(s.view());
+    }
+    return String{out};
+}
+
+// [start, end) のバイトの部分。範囲外か、文字（UTF-8）の途中で切るなら panic。
+[[nodiscard]] inline String
+str_slice(const String& s, std::int32_t start, std::int32_t end,
+          const std::source_location loc = std::source_location::current()) {
+    const std::string_view text = s.view();
+    if (start < 0 || end < start || static_cast<std::size_t>(end) > text.size()) {
+        panic("slice の範囲が文字列の外", loc);
+    }
+    const auto from = static_cast<std::size_t>(start);
+    const auto to = static_cast<std::size_t>(end);
+    if ((from < text.size() && stdlib_detail::is_continuation(text.at(from))) ||
+        (to < text.size() && stdlib_detail::is_continuation(text.at(to)))) {
+        panic("slice の位置が文字の途中", loc);
+    }
+    return String{text.substr(from, to - from)};
+}
+
+// 改行（\n、\r\n）で区切った行。最後の改行の後ろは行にしない（"a\nb\n" は ["a", "b"]）。
+[[nodiscard]] inline List<String> str_lines(const String& s) {
+    List<String> lines;
+    std::string_view text = s.view();
+    while (!text.empty()) {
+        const std::size_t newline = text.find('\n');
+        std::string_view line = text.substr(0, newline);
+        if (line.ends_with('\r')) {
+            line.remove_suffix(1);
+        }
+        lines.push(String{line});
+        if (newline == std::string_view::npos) {
+            break;
+        }
+        text.remove_prefix(newline + 1);
+    }
+    return lines;
+}
+
+[[nodiscard]] inline bool str_is_empty(const String& s) noexcept {
+    return s.empty();
+}
+
+// 10 進の整数（前に + か - を付けてもよい）。全体が整数として読めないか、int に収まらなければ
+// null。前後の空白も許さない。
+[[nodiscard]] inline std::optional<std::int32_t> str_parse_int(const String& s) noexcept {
+    std::string_view text = s.view();
+    if (text.starts_with('+')) {
+        text.remove_prefix(1);
+        if (text.starts_with('-')) {
+            return std::nullopt;
+        }
+    }
+    std::int32_t value = 0;
+    const char* end = text.data() + text.size();
+    // from_chars は終わりの位置を受け取るので、NUL で終わっていなくてよい
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    if (text.empty() || ec != std::errc{} || ptr != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+// 10 進の小数（`1.5`、`-2`、`1e3`）。全体が読めなければ null。
+[[nodiscard]] inline std::optional<double> str_parse_float(const String& s) noexcept {
+    std::string_view text = s.view();
+    if (text.starts_with('+')) {
+        text.remove_prefix(1);
+        if (text.starts_with('-')) {
+            return std::nullopt;
+        }
+    }
+    double value = 0;
+    const char* end = text.data() + text.size();
+    // from_chars は終わりの位置を受け取るので、NUL で終わっていなくてよい
+    // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
+    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    if (text.empty() || ec != std::errc{} || ptr != end) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+// 要素を sep でつなげる（`xs.join(", ")`）。
+[[nodiscard]] inline String str_join(const List<String>& items, const String& sep) {
+    std::string out;
+    bool first = true;
+    for (const String& item : items) {
+        if (!first) {
+            out.append(sep.view());
+        }
+        first = false;
+        out.append(item.view());
+    }
+    return String{out};
+}
+
+// ---- std.string: 文字 --------------------------------------------------------------------
+// 英字・数字は ASCII だけ。空白は Unicode の White_Space。
+
+[[nodiscard]] constexpr bool char_is_digit(char32_t c) noexcept {
+    return c >= U'0' && c <= U'9';
+}
+
+[[nodiscard]] constexpr bool char_is_alpha(char32_t c) noexcept {
+    return (c >= U'a' && c <= U'z') || (c >= U'A' && c <= U'Z');
+}
+
+[[nodiscard]] constexpr bool char_is_whitespace(char32_t c) noexcept {
+    return (c >= U'\t' && c <= U'\r') || c == U' ' || c == 0x85 || c == 0xA0 || c == 0x1680 ||
+           (c >= 0x2000 && c <= 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F ||
+           c == 0x205F || c == 0x3000;
+}
+
+[[nodiscard]] constexpr char32_t char_to_upper(char32_t c) noexcept {
+    return c >= U'a' && c <= U'z' ? c - U'a' + U'A' : c;
+}
+
+[[nodiscard]] constexpr char32_t char_to_lower(char32_t c) noexcept {
+    return c >= U'A' && c <= U'Z' ? c - U'A' + U'a' : c;
+}
+
+[[nodiscard]] inline String char_to_string(char32_t c) {
+    return to_string(c);
+}
+
+// ---- std.math ----------------------------------------------------------------------------
+
+[[nodiscard]] inline double math_sqrt(double x) noexcept {
+    return std::sqrt(x);
+}
+
+[[nodiscard]] inline double math_pow(double x, double y) noexcept {
+    return std::pow(x, y);
+}
+
+[[nodiscard]] inline double math_exp(double x) noexcept {
+    return std::exp(x);
+}
+
+[[nodiscard]] inline double math_log(double x) noexcept {
+    return std::log(x);
+}
+
+[[nodiscard]] inline double math_log10(double x) noexcept {
+    return std::log10(x);
+}
+
+[[nodiscard]] inline double math_sin(double x) noexcept {
+    return std::sin(x);
+}
+
+[[nodiscard]] inline double math_cos(double x) noexcept {
+    return std::cos(x);
+}
+
+[[nodiscard]] inline double math_tan(double x) noexcept {
+    return std::tan(x);
+}
+
+[[nodiscard]] inline double math_atan2(double y, double x) noexcept {
+    return std::atan2(y, x);
+}
+
+[[nodiscard]] inline double math_floor(double x) noexcept {
+    return std::floor(x);
+}
+
+[[nodiscard]] inline double math_ceil(double x) noexcept {
+    return std::ceil(x);
+}
+
+// 0.5 は 0 から遠い方に丸める（2.5 → 3.0、-2.5 → -3.0）。
+[[nodiscard]] inline double math_round(double x) noexcept {
+    return std::round(x);
+}
+
+[[nodiscard]] constexpr double math_pi() noexcept {
+    return std::numbers::pi;
+}
+
+// 整数の絶対値。最小値（-2147483648 など）はオーバーフロー（int.hpp の neg と同じ扱い）。
+template <Integer T>
+    requires std::is_signed_v<T>
+[[nodiscard]] T
+math_abs(T x, const std::source_location loc = std::source_location::current()) noexcept {
+    return x < 0 ? neg(x, loc) : x;
+}
+
+[[nodiscard]] inline double math_abs(double x) noexcept {
+    return std::fabs(x);
+}
+
+// 小数の min / max は、どちらかが NaN ならもう一方（std::fmin / fmax）。
+template <Integer T>
+[[nodiscard]] constexpr T math_min(T a, T b) noexcept {
+    return b < a ? b : a;
+}
+
+[[nodiscard]] inline double math_min(double a, double b) noexcept {
+    return std::fmin(a, b);
+}
+
+template <Integer T>
+[[nodiscard]] constexpr T math_max(T a, T b) noexcept {
+    return a < b ? b : a;
+}
+
+[[nodiscard]] inline double math_max(double a, double b) noexcept {
+    return std::fmax(a, b);
+}
+
+// ---- std.io ------------------------------------------------------------------------------
+
+// ファイルの中身。開けないか読めなければ Err（説明）。
+[[nodiscard]] inline std::expected<String, String> io_read_file(const String& path) {
+    const std::string name{path.view()};
+    std::FILE* file = std::fopen(name.c_str(), "rb");
+    if (file == nullptr) {
+        return std::unexpected(stdlib_detail::error_text("ファイルを開けない", path, errno));
+    }
+    std::string text;
+    std::array<char, 4096> buffer{};
+    while (true) {
+        const std::size_t n = std::fread(buffer.data(), 1, buffer.size(), file);
+        text.append(buffer.data(), n);
+        if (n < buffer.size()) {
+            break;
+        }
+    }
+    const bool failed = std::ferror(file) != 0;
+    const int error = errno;
+    std::fclose(file);
+    if (failed) {
+        return std::unexpected(stdlib_detail::error_text("ファイルを読めない", path, error));
+    }
+    return String{text};
+}
+
+// text でファイルを置き換える（なければ作る）。
+[[nodiscard]] inline std::expected<void, String> io_write_file(const String& path,
+                                                               const String& text) {
+    return stdlib_detail::write(path, text, "wb");
+}
+
+// ファイルの最後に text を足す（なければ作る）。
+[[nodiscard]] inline std::expected<void, String> io_append_file(const String& path,
+                                                                const String& text) {
+    return stdlib_detail::write(path, text, "ab");
+}
+
+// ファイルが開けるなら true。
+[[nodiscard]] inline bool io_file_exists(const String& path) noexcept {
+    const std::string name{path.view()};
+    std::FILE* file = std::fopen(name.c_str(), "rb");
+    if (file == nullptr) {
+        return false;
+    }
+    std::fclose(file);
+    return true;
+}
+
+// 標準入力から 1 行（末尾の \n、\r\n は除く）。入力が終わっていれば null。
+[[nodiscard]] inline std::optional<String> io_read_line() {
+    // 書いた行が読む前に見えるように
+    std::fflush(stdout);
+    std::string line;
+    while (true) {
+        const int c = std::fgetc(stdin);
+        if (c == EOF) {
+            if (line.empty()) {
+                return std::nullopt;
+            }
+            break;
+        }
+        if (c == '\n') {
+            break;
+        }
+        line.push_back(static_cast<char>(c));
+    }
+    if (line.ends_with('\r')) {
+        line.pop_back();
+    }
+    return String{line};
+}
+
+// 標準エラー出力に改行付きで書く。
+inline void io_eprintln(const String& text) noexcept {
+    std::fflush(stdout);
+    std::fwrite(text.view().data(), 1, text.size(), stderr);
+    std::fputc('\n', stderr);
+}
+
+} // namespace kirsch::rt

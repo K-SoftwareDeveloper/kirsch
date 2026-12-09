@@ -143,6 +143,7 @@
 
 #include "ast/ast.hpp"
 #include "diag/diagnostic.hpp"
+#include "sema/stdlib.hpp"
 #include "sema/type.hpp"
 
 #include <algorithm>
@@ -651,6 +652,11 @@ enum class BuiltinMember : std::uint8_t {
 enum class BuiltinFunction : std::uint8_t {
     // `println(x)`: 整数か文字列リテラルを 1 つ受け取り、改行を付けて標準出力に書く。
     Println,
+    // `print(x)`: println と同じだが、改行を付けない。
+    Print,
+    // 標準ライブラリの関数（`math.sqrt` など。stdlib.hpp）。どの関数かは呼び出しごとに
+    // Analysis::native_call_of で引く。
+    Native,
 };
 
 // 名前が指すもの。Field は、メソッドの中で `x` のように書いたフィールド（`this.x` の意味）か
@@ -851,6 +857,13 @@ public:
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
+    // 標準ライブラリの関数・メソッド（stdlib.hpp）の呼び出しなら、その関数。メソッドなら
+    // 受け手（`s.trim()` の s）が最初の引数になる。
+    [[nodiscard]] const NativeFunction* native_call_of(const ast::CallExpr& expr) const {
+        const auto it = native_calls_.find(&expr);
+        return it == native_calls_.end() ? nullptr : it->second;
+    }
+
     // 値を移す（所有権を移す）変数の参照なら true（コピーできない値を、値を受け取る位置で
     // 使ったもの）。
     [[nodiscard]] bool is_move(const ast::NameExpr& expr) const { return moves_.contains(&expr); }
@@ -922,6 +935,7 @@ private:
     std::unordered_map<const ast::CallExpr*, Construction> constructions_;
     std::unordered_map<const ast::CallExpr*, Construction> super_calls_;
     std::unordered_map<const ast::MemberExpr*, BuiltinMember> builtin_members_;
+    std::unordered_map<const ast::CallExpr*, const NativeFunction*> native_calls_;
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;
     std::unordered_map<const ast::MatchExpr*, Match> matches_;

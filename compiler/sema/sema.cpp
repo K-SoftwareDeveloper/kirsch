@@ -857,6 +857,7 @@ public:
     void run(std::span<const ModuleInput> modules) {
         scopes_.emplace_back(); // 組み込み関数
         scopes_.back().emplace("println", Entry{.symbol = BuiltinFunction::Println, .span = {}});
+        scopes_.back().emplace("print", Entry{.symbol = BuiltinFunction::Print, .span = {}});
         scopes_.emplace_back(); // トップレベル（検査中のモジュールのもの。enter_module）
         module_scopes_.resize(modules.size());
         modules_.resize(modules.size());
@@ -892,6 +893,7 @@ public:
             }
         }
         import_names(/*functions=*/true);
+        import_native_names();
         for (const auto& st : result_.structs_) {
             enter_module(st->module());
             resolve_bases(*st);
@@ -949,6 +951,9 @@ private:
         Symbol symbol;
         // 宣言したところの名前（組み込み関数は空）。
         Span span;
+        // symbol が BuiltinFunction::Native のとき、その名前の標準ライブラリの関数（同じ名前の
+        // ほかの行は native_overloads で探す）。
+        const NativeFunction* native = nullptr;
     };
 
     using Scope = std::unordered_map<std::string_view, Entry>;
@@ -985,11 +990,25 @@ private:
         };
 
         std::vector<Named> names;
+        // `import std.math;` の math → 標準ライブラリのモジュールの名前
+        std::unordered_map<std::string_view, std::string_view> native_aliases;
+        // `import std.math { sqrt };` の sqrt と、そのモジュールの名前
+        std::vector<std::pair<ast::Identifier, std::string_view>> native_names;
         // import したモジュールと、パスを書いた所（書いた順。循環の検出に使う）
         std::vector<std::pair<std::uint32_t, source::Span>> edges;
     };
 
     std::vector<ModuleImports> modules_;
+    // `math.sqrt` を引いたときの Entry（標準ライブラリのモジュールと名前 → Entry）。
+    std::map<std::pair<std::string_view, std::string_view>, Entry> native_entries_;
+
+    // 標準ライブラリの関数の型（signature を読んだもの）。
+    struct NativeSignature {
+        Type ret = TypeKind::Error;
+        std::vector<Type> params;
+    };
+
+    std::unordered_map<const NativeFunction*, NativeSignature> native_signatures_;
     // public でない名前を使ったと報告した `vec.Name`（名前の文字列の先頭）。
     std::set<const char*> reported_private_;
     // 引いている名前を書いた所（lookup_qualified の報告に使う）。
@@ -1105,6 +1124,10 @@ private:
                     continue; // 構文エラー（報告済み）
                 }
                 const std::string path = join_path(import.path);
+                if (import.path.front().name == "std") {
+                    resolve_native_import(import, imports);
+                    continue;
+                }
                 std::optional<std::uint32_t> resolved;
                 std::string expected_file;
                 if (input.imports.empty()) {
@@ -1278,9 +1301,235 @@ private:
             .help("ほかのモジュールから使うなら、宣言に `public` を付ける");
     }
 
+    // ---- 標準ライブラリ（stdlib.hpp） --------------------------------------------------
+
+    // `import std.x;` / `import std.x { a, b };` を読む。
+    void resolve_native_import(const ast::ImportDecl& import, ModuleImports& imports) {
+        const std::string path = join_path(import.path);
+        if (import.path.size() != 2 || !is_native_module(import.path.back().name)) {
+            report(Diagnostic::error(Code::ModuleNotFound,
+                                     std::format("標準ライブラリにモジュール `{}` はない", path))
+                       .primary(import.path_span)
+                       .note("標準ライブラリのモジュールは `std.math`・`std.io`・`std.string`"));
+            return;
+        }
+        const std::string_view module = import.path.back().name;
+        if (module == "string") {
+            // 文字列のメソッドは import しなくても使える
+            if (import.has_names) {
+                report(Diagnostic::error(Code::UndefinedName,
+                                         "`std.string` から名前は取り込めない（文字列のメソッド"
+                                         "はいつでも使える）")
+                           .primary(import.path_span));
+            }
+            return;
+        }
+        if (import.has_names) {
+            for (const ast::Identifier& name : import.names) {
+                imports.native_names.emplace_back(name, module);
+            }
+            return;
+        }
+        imports.native_aliases.emplace(import.path.back().name, module);
+    }
+
+    // `import std.math { sqrt };` の名前を、モジュールのスコープに登録する（関数の宣言の後）。
+    void import_native_names() {
+        for (std::uint32_t m = 0; m < modules_.size(); ++m) {
+            enter_module(m);
+            for (const auto& [name, module] : modules_.at(m).native_names) {
+                const Entry* entry = native_entry(module, name.name);
+                if (entry == nullptr) {
+                    report(Diagnostic::error(
+                               Code::UndefinedName,
+                               std::format("モジュール `std.{}` に `{}` がない", module, name.name))
+                               .primary(name.span));
+                    continue;
+                }
+                if (declare(name, BuiltinFunction::Native, "名前")) {
+                    scopes_.back().at(name.name).native = entry->native;
+                }
+            }
+        }
+    }
+
+    // 標準ライブラリのモジュール module の関数 name の Entry。なければ nullptr。
+    const Entry* native_entry(std::string_view module, std::string_view name) {
+        const auto key = std::pair{module, name};
+        if (const auto it = native_entries_.find(key); it != native_entries_.end()) {
+            return &it->second;
+        }
+        for (const NativeFunction& fn : native_functions()) {
+            if (fn.module == module && fn.name == name) {
+                Entry entry{.symbol = BuiltinFunction::Native, .span = {}};
+                entry.native = &fn;
+                return &native_entries_.emplace(key, entry).first->second;
+            }
+        }
+        return nullptr;
+    }
+
+    // fn と同じモジュール（メソッドなら同じ受け手）の、同じ名前の行すべて。
+    static std::vector<const NativeFunction*> native_overloads(const NativeFunction& fn) {
+        std::vector<const NativeFunction*> result;
+        for (const NativeFunction& other : native_functions()) {
+            if (other.module == fn.module && other.receiver == fn.receiver &&
+                other.name == fn.name) {
+                result.push_back(&other);
+            }
+        }
+        return result;
+    }
+
+    // 型 object の標準ライブラリのメソッド name（最初の行）。なければ nullptr。
+    const NativeFunction* find_native_method(Type object, std::string_view name) {
+        for (const NativeFunction& fn : native_functions()) {
+            if (!fn.receiver.empty() && fn.name == name && native_type(fn.receiver) == object) {
+                return &fn;
+            }
+        }
+        return nullptr;
+    }
+
+    // 表に書いた型（`int`、`string?`、`List<string>`、`Result<void, string>`）。
+    Type native_type(std::string_view text) const {
+        while (!text.empty() && text.front() == ' ') {
+            text.remove_prefix(1);
+        }
+        while (!text.empty() && text.back() == ' ') {
+            text.remove_suffix(1);
+        }
+        if (text.ends_with('?')) {
+            return result_.optional_type(native_type(text.substr(0, text.size() - 1)));
+        }
+        if (text.starts_with("List<") && text.ends_with('>')) {
+            return result_.list_type(native_type(text.substr(5, text.size() - 6)));
+        }
+        if (text.starts_with("Result<") && text.ends_with('>')) {
+            const std::string_view inner = text.substr(7, text.size() - 8);
+            const std::size_t comma = top_level_comma(inner);
+            return result_.result_type(native_type(inner.substr(0, comma)),
+                                       native_type(inner.substr(comma + 1)));
+        }
+        if (const std::optional<Type> type = builtin_type(text)) {
+            return *type;
+        }
+        if (text == "void") {
+            return TypeKind::Void;
+        }
+        if (text == "string") {
+            return TypeKind::String;
+        }
+        std::abort(); // 標準ライブラリの表（stdlib.cpp）の誤り
+    }
+
+    // text の、<> の中でない最初の `,` の位置（なければ npos）。
+    static std::size_t top_level_comma(std::string_view text) {
+        int depth = 0;
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            const char c = text.at(i);
+            if (c == '<') {
+                ++depth;
+            } else if (c == '>') {
+                --depth;
+            } else if (c == ',' && depth == 0) {
+                return i;
+            }
+        }
+        return std::string_view::npos;
+    }
+
+    const NativeSignature& native_signature(const NativeFunction& fn) {
+        if (const auto it = native_signatures_.find(&fn); it != native_signatures_.end()) {
+            return it->second;
+        }
+        const std::string_view sig = fn.signature;
+        const std::size_t open = sig.find('(');
+        NativeSignature result;
+        result.ret = native_type(sig.substr(0, open));
+        std::string_view params = sig.substr(open + 1, sig.size() - open - 2);
+        while (!params.empty()) {
+            const std::size_t comma = top_level_comma(params);
+            result.params.push_back(native_type(params.substr(0, comma)));
+            params =
+                comma == std::string_view::npos ? std::string_view{} : params.substr(comma + 1);
+        }
+        return native_signatures_.emplace(&fn, std::move(result)).first->second;
+    }
+
+    // 標準ライブラリの関数・メソッドの呼び出し。candidates は同じ名前の行（1 つ以上）。
+    // callee はメソッドの呼び出しなら `s.trim` の部分（object が受け手の型）。
+    Type check_native_call(const ast::CallExpr& expr,
+                           const std::vector<const NativeFunction*>& candidates,
+                           const ast::MemberExpr* callee, Type object) {
+        const NativeFunction& first = *candidates.front();
+        const std::string name = first.module.empty()
+                                     ? std::string{first.name}
+                                     : std::format("{}.{}", first.module, first.name);
+        const std::size_t count = native_signature(first).params.size();
+        if (!reject_named_args(expr, name) || !check_arg_count(expr, name, count, std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const NativeFunction* chosen = &first;
+        if (candidates.size() == 1) {
+            std::size_t i = 0;
+            for (const ast::Expr* arg : expr.args()) {
+                const Type param = native_signature(first).params.at(i);
+                require_type(arg, check_expr(arg, param), param, std::nullopt);
+                ++i;
+            }
+        } else {
+            // 引数の型で選ぶ（数値の変換はしない）
+            std::vector<Type> types;
+            for (const ast::Expr* arg : expr.args()) {
+                types.push_back(check_expr(arg, std::nullopt));
+            }
+            if (std::ranges::any_of(types, [](Type t) { return t.is_error(); })) {
+                return record(&expr, TypeKind::Error);
+            }
+            chosen = nullptr;
+            for (const NativeFunction* candidate : candidates) {
+                if (native_signature(*candidate).params == types) {
+                    chosen = candidate;
+                    break;
+                }
+            }
+            if (chosen == nullptr) {
+                std::string given;
+                for (const Type t : types) {
+                    given += given.empty() ? "" : ", ";
+                    given += t.name();
+                }
+                std::string accepted;
+                for (const NativeFunction* candidate : candidates) {
+                    accepted += accepted.empty() ? "" : "、";
+                    accepted += std::format("`{}`", candidate->signature);
+                }
+                report(Diagnostic::error(Code::TypeMismatch,
+                                         std::format("`{}` に ({}) は渡せない", name, given))
+                           .primary(expr.span())
+                           .note(std::format("受け取れる型: {}", accepted))
+                           .help("整数と小数を混ぜるときは `f64(x)` のように変換する"));
+                return record(&expr, TypeKind::Error);
+            }
+        }
+        result_.native_calls_.insert_or_assign(&expr, chosen);
+        const Type ret = native_signature(*chosen).ret;
+        if (callee != nullptr) {
+            static_cast<void>(object);
+            return record(&expr, chain_result(*callee, ret));
+        }
+        return record(&expr, ret);
+    }
+
     // `vec.Name`（import したモジュール vec の公開された名前 Name）を引く。なければ nullptr。
     // public でない名前なら E0358 を報告して（同じ所では 1 回だけ）、その名前を返す。
     const Entry* lookup_qualified(std::string_view alias, std::string_view name) {
+        const auto& natives = modules_.at(current_module_).native_aliases;
+        if (const auto native = natives.find(alias); native != natives.end()) {
+            return native_entry(native->second, name);
+        }
         const auto& aliases = modules_.at(current_module_).aliases;
         const auto it = aliases.find(alias);
         if (it == aliases.end()) {
@@ -4299,6 +4548,8 @@ private:
         // struct / class のメンバのとき、左辺の型（`a?.b` なら a の中の型）。型から使う static
         // メンバでは TypeKind::Error。
         Type receiver = TypeKind::Error;
+        // 標準ライブラリのメソッド（`s.trim`）なら、その名前の最初の行。object が受け手の型。
+        const NativeFunction* native = nullptr;
     };
 
     // 組み込みの型のメンバの性質。
@@ -4856,6 +5107,16 @@ private:
                 .builtin = builtin,
                 .object = object,
                 .receiver = TypeKind::Error,
+            };
+        }
+        if (const NativeFunction* native = find_native_method(object, name.name)) {
+            return ResolvedMember{
+                .member = {},
+                .via_type = false,
+                .builtin = std::nullopt,
+                .object = object,
+                .receiver = TypeKind::Error,
+                .native = native,
             };
         }
         if (st == nullptr) {
@@ -5717,17 +5978,18 @@ private:
         if (!resolved) {
             return record(&expr, TypeKind::Error);
         }
-        if (resolved->builtin) {
-            if (builtin_info(*resolved->builtin).is_method) {
-                report(Diagnostic::error(
-                           Code::FunctionAsValue,
-                           std::format("メソッド `{}` は値として使えない", expr.member().name))
-                           .primary(expr.member().span, "メソッドを値として使っている")
-                           .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
-                return record(&expr, TypeKind::Error);
-            }
-            return record(&expr, chain_result(expr, builtin_member_type(*resolved->builtin,
-                                                                        resolved->object)));
+        const std::optional<BuiltinMember> builtin = resolved->builtin;
+        if (resolved->native != nullptr || (builtin && builtin_info(*builtin).is_method)) {
+            report(Diagnostic::error(
+                       Code::FunctionAsValue,
+                       std::format("メソッド `{}` は値として使えない", expr.member().name))
+                       .primary(expr.member().span, "メソッドを値として使っている")
+                       .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
+            return record(&expr, TypeKind::Error);
+        }
+        if (builtin) {
+            return record(&expr,
+                          chain_result(expr, builtin_member_type(*builtin, resolved->object)));
         }
         if (const auto* const* field = std::get_if<const Field*>(&resolved->member)) {
             if (!is_target && ast::isa<ast::ThisExpr>(*strip_parens(expr.object()))) {
@@ -6117,9 +6379,14 @@ private:
     }
 
     void report_undefined(const ast::NameExpr& expr) {
-        report(Diagnostic::error(Code::UndefinedName,
-                                 std::format("`{}` が見つからない", expr.name().name))
-                   .primary(expr.span(), "この名前の変数・関数は宣言されていない"));
+        const std::string_view name = expr.name().name;
+        Diagnostic diagnostic =
+            Diagnostic::error(Code::UndefinedName, std::format("`{}` が見つからない", name))
+                .primary(expr.span(), "この名前の変数・関数は宣言されていない");
+        if (name != "string" && is_native_module(name)) {
+            diagnostic.help(std::format("標準ライブラリを使うなら `import std.{};` を書く", name));
+        }
+        report(std::move(diagnostic));
     }
 
     // 変数を読む。代入済みでなければ報告する。
@@ -7486,8 +7753,12 @@ private:
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
-        if (std::holds_alternative<BuiltinFunction>(entry->symbol)) {
-            return check_println(expr);
+        if (const auto* builtin = std::get_if<BuiltinFunction>(&entry->symbol)) {
+            if (*builtin == BuiltinFunction::Native) {
+                return check_native_call(expr, native_overloads(*entry->native), nullptr,
+                                         TypeKind::Error);
+            }
+            return check_println(expr, *builtin == BuiltinFunction::Print ? "print" : "println");
         }
         const Function& primary = *std::get<const Function*>(entry->symbol);
         Subst subst;
@@ -7543,6 +7814,10 @@ private:
         if (!resolved) {
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
+        }
+        if (resolved->native != nullptr) {
+            return check_native_call(expr, native_overloads(*resolved->native), &callee,
+                                     resolved->object);
         }
         if (resolved->builtin && is_list_function_member(*resolved->builtin)) {
             return check_list_function_call(expr, callee, *resolved->builtin, resolved->object,
@@ -8607,18 +8882,19 @@ private:
         return std::nullopt;
     }
 
-    Type check_println(const ast::CallExpr& expr) {
+    Type check_println(const ast::CallExpr& expr, std::string_view name) {
         const bool count_ok =
-            reject_named_args(expr, "println") && check_arg_count(expr, "println", 1, std::nullopt);
+            reject_named_args(expr, name) && check_arg_count(expr, name, 1, std::nullopt);
         for (const ast::Expr* arg : expr.args()) {
             const Type type = check_expr(arg, std::nullopt);
             if (count_ok && !type.is_error() && !type.is_numeric() && !type.is_bool() &&
                 !type.is_char() && type.kind() != TypeKind::String) {
                 report(
                     Diagnostic::error(Code::InvalidOperandType,
-                                      std::format("`println` に {} の値は渡せない", quoted(type)))
+                                      std::format("`{}` に {} の値は渡せない", name, quoted(type)))
                         .primary(arg->span(), std::format("この式の型は {}", quoted(type)))
-                        .note("`println` に渡せるのは数値・`bool`・`char`・`string` だけ"));
+                        .note(std::format("`{}` に渡せるのは数値・`bool`・`char`・`string` だけ",
+                                          name)));
             }
         }
         return record(&expr, TypeKind::Void);
