@@ -32,7 +32,7 @@ int sum3(int a, int b, int c) {
 void main() {
     // 引数は左から順に評価する（match の前の引数を先に評価する）
     int s = sum3(trace("a", 1), match (trace("b", 2)) { 2 => trace("c", 20), _ => 0 },
-                 trace("d", 3));
+        trace("d", 3));
     // expect: a 1
     // expect: b 2
     // expect: c 20

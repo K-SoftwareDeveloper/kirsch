@@ -17,7 +17,6 @@ int describe(f64 x) => 3;
 int describe(bool x) => 4;
 int describe(int a, int b) => 5;
 
-
 int next(int value) {
     println(value);
     return value;

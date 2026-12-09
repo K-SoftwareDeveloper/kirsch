@@ -94,6 +94,16 @@ constexpr std::array kCodes{
         .summary = "依存パッケージを取得できない",
     },
     CodeInfo{
+        .code = Code::FormatFailed,
+        .id = "E0018",
+        .summary = "整形するとトークンが変わってしまう（kirsch の内部エラー）",
+    },
+    CodeInfo{
+        .code = Code::NotFormatted,
+        .id = "E0019",
+        .summary = "整形されていないファイルがある（`kirsch fmt --check`）",
+    },
+    CodeInfo{
         .code = Code::UnexpectedCharacter,
         .id = "E0100",
         .summary = "ソースコードに使えない文字がある",
