@@ -1308,9 +1308,14 @@ public:
     // type_params も Arena に置いたものであること。
     StructDecl(source::Span span, Identifier name, std::span<FieldDecl> fields,
                std::span<FunctionDecl*> methods, RecordKind record_kind = RecordKind::Struct,
-               std::span<Identifier> bases = {}, std::span<TypeParam> type_params = {})
+               std::span<Identifier> bases = {}, std::span<TypeParam> type_params = {},
+               bool is_unique = false)
         : Decl(kKind, span), name_(name), fields_(fields), methods_(methods),
-          record_kind_(record_kind), bases_(bases), type_params_(type_params) {}
+          record_kind_(record_kind), bases_(bases), type_params_(type_params),
+          is_unique_(is_unique) {}
+
+    // `unique struct`（コピーできない値型。docs/spec.md §5.6）なら true。
+    [[nodiscard]] bool is_unique() const { return is_unique_; }
 
     // 型引数 `class Stack<T>` の `<...>` の中（書かれた順）。ジェネリックでなければ空。
     [[nodiscard]] std::span<const TypeParam> type_params() const { return type_params_; }
@@ -1339,6 +1344,7 @@ private:
     RecordKind record_kind_;
     std::span<Identifier> bases_;
     std::span<TypeParam> type_params_;
+    bool is_unique_;
 };
 
 // enum のケースが持つ値 1 つ `float radius`（名前は省略できる）。

@@ -176,6 +176,7 @@ private:
     void declare_struct(const sema::Struct& st) {
         auto* kst =
             make<Struct>(arena().copy(st.name()), st.type(), st.is_interface(), st.decl().span());
+        kst->set_unique(st.is_unique());
         structs_.emplace(&st, kst);
         const auto make_fields = [&](const std::vector<const sema::Field*>& fields) {
             std::vector<Field*> result;
@@ -939,7 +940,11 @@ private:
                 return make<FunctionRefExpr>(expr.span(), type_of(expr), function_of(**fn));
             }
         }
-        return make<LocalRefExpr>(expr.span(), local_of(variable_of(expr)));
+        auto* ref = make<LocalRefExpr>(expr.span(), local_of(variable_of(expr)));
+        if (analysis_.is_move(expr)) {
+            ref->set_move(); // コピーできない値の所有権を移す
+        }
+        return ref;
     }
 
     // フィールドの参照。object が nullptr なら、メソッドの中で名前だけで書いたフィールド

@@ -385,8 +385,9 @@ void main() {
 }
 )");
     CHECK(contains(cpp, "ks::f_g(v0_n, std::int32_t{2})"));
-    CHECK(contains(cpp, "[&] { const auto a0 = ks::f_f(std::int32_t{1}); "
-                        "const auto a1 = ks::f_f(std::int32_t{2}); return ks::f_g(a0, a1); }()"));
+    CHECK(contains(cpp, "[&] { auto a0 = ks::f_f(std::int32_t{1}); "
+                        "auto a1 = ks::f_f(std::int32_t{2}); "
+                        "return ks::f_g(std::move(a0), std::move(a1)); }()"));
 }
 
 TEST_CASE("codegen: #line directives point at the .ks lines", "[codegen]") {

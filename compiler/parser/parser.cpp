@@ -217,7 +217,6 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwRef:
         case TokenKind::KwSelf:
         case TokenKind::KwShared:
-        case TokenKind::KwUnique:
         case TokenKind::KwUnsafe:
         case TokenKind::KwVirtual: // メンバの先頭だけで読む（parse_member）
         case TokenKind::KwOverride:
@@ -264,7 +263,8 @@ public:
     ast::File parse_file() {
         std::vector<ast::Decl*> decls;
         while (!at(TokenKind::Eof)) {
-            if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) || at(TokenKind::KwInterface)) {
+            if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) || at(TokenKind::KwInterface) ||
+                at(TokenKind::KwUnique)) {
                 decls.push_back(parse_struct());
                 continue;
             }
@@ -773,7 +773,7 @@ private:
         while (!at(TokenKind::Eof)) {
             if (depth == 0 &&
                 (looks_like_function_start() || at(TokenKind::KwStruct) || at(TokenKind::KwClass) ||
-                 at(TokenKind::KwInterface) || at(TokenKind::KwEnum))) {
+                 at(TokenKind::KwInterface) || at(TokenKind::KwEnum) || at(TokenKind::KwUnique))) {
                 return;
             }
             if (at(TokenKind::LBrace)) {
@@ -939,6 +939,26 @@ private:
     ast::Decl* parse_struct() {
         ast::RecordKind kind = ast::RecordKind::Struct;
         std::string_view keyword = "struct";
+        // `unique struct`（`unique` を付けられるのは struct だけ）
+        bool is_unique = false;
+        std::optional<std::uint32_t> unique_begin;
+        if (at(TokenKind::KwUnique)) {
+            unique_begin = advance().span.begin;
+            is_unique = at(TokenKind::KwStruct);
+            if (!is_unique && can_report()) {
+                report(
+                    Diagnostic::error(Code::ExpectedToken, "`unique` を付けられるのは struct だけ")
+                        .primary(peek().span)
+                        .help("`unique struct 名前 { ... }` と書く"));
+            }
+            if (!at(TokenKind::KwStruct) && !at(TokenKind::KwClass) &&
+                !at(TokenKind::KwInterface)) {
+                skip_to_decl_boundary();
+                return arena_.make<ast::StructDecl>(
+                    span_from(*unique_begin), ast::Identifier{.name = {}, .span = after_prev()},
+                    std::span<ast::FieldDecl>{}, std::span<ast::FunctionDecl*>{});
+            }
+        }
         if (at(TokenKind::KwClass)) {
             kind = ast::RecordKind::Class;
             keyword = "class";
@@ -946,7 +966,8 @@ private:
             kind = ast::RecordKind::Interface;
             keyword = "interface";
         }
-        const std::uint32_t begin = advance().span.begin; // `struct` / `class`
+        const std::uint32_t keyword_begin = advance().span.begin; // `struct` / `class`
+        const std::uint32_t begin = unique_begin.value_or(keyword_begin);
         ast::Identifier name{.name = {}, .span = after_prev()};
         if (at(TokenKind::Identifier)) {
             name = identifier(advance());
@@ -984,7 +1005,7 @@ private:
             skip_to_decl_boundary();
             return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
                                                 arena_.copy(methods), kind, arena_.copy(bases),
-                                                type_params);
+                                                type_params, is_unique);
         }
 
         in_struct_ = true;
@@ -1004,7 +1025,7 @@ private:
         eat(TokenKind::Semicolon);
         return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
                                             arena_.copy(methods), kind, arena_.copy(bases),
-                                            type_params);
+                                            type_params, is_unique);
     }
 
     // `enum 名前 { ケース, ... }`。ケースは `名前` か `名前(型 [名前], ...)`。最後の `,` と、

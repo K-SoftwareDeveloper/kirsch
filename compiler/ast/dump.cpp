@@ -70,7 +70,7 @@ public:
         if (st.is_interface()) {
             out_ += "(interface ";
         } else {
-            out_ += st.is_class() ? "(class " : "(struct ";
+            out_ += st.is_class() ? "(class " : (st.is_unique() ? "(unique struct " : "(struct ");
         }
         out_ += st.name().name;
         type_params(st.type_params());

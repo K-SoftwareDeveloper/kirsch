@@ -127,6 +127,12 @@
 //   - 関数を受け取るリストのメソッド（`xs.map(f)` など）は組み込みのメンバ。結果の型は引数で
 //     決まる（map は渡した関数の戻り値の型、reduce は初期値の型）。渡す関数は escaping でない
 //     引数として扱う。
+//   - `unique struct` の値はコピーできない（Analysis::is_copyable）。値を受け取る位置
+//     （初期化・代入・return・値で受ける引数・リテラルの要素など。require_type を呼ぶ所）で
+//     変数を使うと、値を移す（Analysis::is_move）。移した後の変数を使うとエラー（E0356）。
+//     変数以外（フィールド・リストの要素など）からは移せない（E0357）。「移した」状態は
+//     FlowState::moved に持つ（合流ではどちらかで移していれば移したことにする）。ループの中で
+//     外の変数を移したまま次の周回に入る場合と、同じ文の中で先に使った変数を移す場合もエラー。
 //   - `[ref x]` でキャプチャしたラムダと、escaping でない関数型の引数（Variable::is_non_escaping）
 //     は「持ち出せない」値。escaping でない関数型の引数に渡す式・呼び出す式（Analyzer::scoped_ok_）
 //     にだけ置ける（E0355）。
@@ -350,6 +356,9 @@ public:
     [[nodiscard]] std::string_view name() const { return decl_->name().name; }
 
     [[nodiscard]] bool is_class() const { return decl_->is_class(); }
+
+    // `unique struct`（コピーできない値型）なら true。
+    [[nodiscard]] bool is_unique() const { return decl_->is_unique(); }
 
     [[nodiscard]] bool is_interface() const { return decl_->is_interface(); }
 
@@ -797,6 +806,13 @@ public:
     // 組み込みの型のメンバの参照（`s.len`）なら、そのメンバ。
     [[nodiscard]] std::optional<BuiltinMember> builtin_member_of(const ast::MemberExpr& expr) const;
 
+    // 値を移す（所有権を移す）変数の参照なら true（コピーできない値を、値を受け取る位置で
+    // 使ったもの）。
+    [[nodiscard]] bool is_move(const ast::NameExpr& expr) const { return moves_.contains(&expr); }
+
+    // 型 type の値をコピーできるなら true。`unique struct` はコピーできない。
+    [[nodiscard]] static bool is_copyable(Type type);
+
     // タプルの要素 `t.0` なら、要素の位置。
     [[nodiscard]] std::optional<std::uint32_t> tuple_field_of(const ast::MemberExpr& expr) const {
         const auto it = tuple_fields_.find(&expr);
@@ -850,6 +866,7 @@ private:
     mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
         tuple_types_;
     std::unordered_map<const ast::MemberExpr*, std::uint32_t> tuple_fields_;
+    std::unordered_set<const ast::NameExpr*> moves_;
     // instance_type() が作った TypeNode（struct と型引数 → TypeNode）。
     mutable std::map<std::pair<const Struct*, std::vector<std::pair<TypeKind, const TypeNode*>>>,
                      const TypeNode*>

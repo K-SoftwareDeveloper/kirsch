@@ -409,6 +409,16 @@ constexpr std::array kCodes{
         .summary = "関数の外に持ち出せないラムダ・関数型の引数を持ち出している",
     },
     CodeInfo{
+        .code = Code::MovedValue,
+        .id = "E0356",
+        .summary = "所有権を移した後の変数を使っている",
+    },
+    CodeInfo{
+        .code = Code::NotCopyable,
+        .id = "E0357",
+        .summary = "コピーできない値（`unique struct` など）をコピーしている",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

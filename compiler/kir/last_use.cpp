@@ -1,6 +1,7 @@
 #include "kir/last_use.hpp"
 
 #include "kir/flatten.hpp"
+#include "sema/sema.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -437,6 +438,12 @@ private:
             for (LocalRefExpr* ref : candidates) {
                 const Local& local = ref->local();
                 const std::uint32_t i = local.index();
+                if (!sema::Analysis::is_copyable(local.type())) {
+                    // コピーできない値は必ず移す（移した後に使わないことは意味解析で確かめて
+                    // ある。flatten() が作った一時変数も、一度しか使わない）
+                    ref->set_move();
+                    continue;
+                }
                 if (i >= local_count_ || pinned_.at(i) || local.is_ref() || local.is_const()) {
                     continue;
                 }
