@@ -159,6 +159,13 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
         return kFail;
     }
 
+    // デバッグビルドの循環参照のリークの報告（kirsch/rc.hpp）が出たら不合格にする。サンプルは
+    // リークしないこと
+    if (result->err.contains("解放されていないオブジェクト")) {
+        std::print("[FAIL] {}: 循環参照のリークが報告された:\n{}", case_path, result->err);
+        return kFail;
+    }
+
     std::println("[PASS] {}", case_path);
     return kPass;
 }

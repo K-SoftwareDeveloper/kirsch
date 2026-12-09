@@ -17,6 +17,12 @@ namespace rt = kirsch::rt;
 
 namespace {
 
+// 循環参照のリークの報告（kirsch/rc.hpp）を確かめるための class。
+struct LeakNode : virtual rt::Object {
+    static constexpr std::string_view kirsch_type_name = "LeakNode";
+    rt::Rc<LeakNode> next;
+};
+
 // 最適化で演算が消えないように、値をコンパイラから隠す。
 template <typename T>
 T opaque(T value) {
@@ -34,6 +40,25 @@ int run(std::string_view scenario) {
         rt::println(std::numeric_limits<std::uint64_t>::max());
         rt::println(std::string_view{"日本語"});
         return 0;
+    }
+    if (scenario == "leak") {
+        // 2 つのオブジェクトが互いを指す（循環参照）。1 つは解放される
+        const rt::Rc<LeakNode> a = rt::make<LeakNode>();
+        const rt::Rc<LeakNode> b = rt::make<LeakNode>();
+        a->next = b;
+        b->next = a;
+        const rt::Rc<LeakNode> c = rt::make<LeakNode>();
+        return 0;
+    }
+    if (scenario == "no-leak") {
+        const rt::Rc<LeakNode> a = rt::make<LeakNode>();
+        a->next = rt::make<LeakNode>();
+        return 0;
+    }
+    if (scenario == "leak-panic") {
+        const rt::Rc<LeakNode> a = rt::make<LeakNode>();
+        a->next = a;
+        rt::panic("test message");
     }
     if (scenario == "panic") {
         rt::println(std::string_view{"before"});

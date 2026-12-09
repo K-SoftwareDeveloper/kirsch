@@ -17,13 +17,38 @@
 // Object は仮想継承する（`struct t_A : virtual Object`）。interface を複数実装した class でも
 // 参照カウントが 1 つになるように。
 //
+// ## 循環参照のリークの報告（デバッグビルド）
+//
+// マクロ KIRSCH_LEAK_CHECK が 1 なら（定義されていなければ、NDEBUG がないとき）、make<T> で
+// 作ったオブジェクトを型ごとに数え、プログラムが普通に終わる（main から戻る）ときにまだ残って
+// いるものがあれば、標準エラー出力に警告を出す。kirsch にはグローバル変数がないので、main から
+// 戻った後に残っているオブジェクトは、循環参照で解放されなかったもの。panic で終わるときと、
+// 環境変数 KIRSCH_LEAK_CHECK=0 のときは報告しない。終了コードは変えない。
+//
+//   警告: プログラムの終了時に、解放されていないオブジェクトが 2 個ある（循環参照の可能性）
+//     Node: 2 個
+//     = help: 循環する参照の片方を `weak` にする
+//
+// 型の名前は、生成コードが class に置く `kirsch_type_name`。
+//
 // ランタイムは例外を使わない（-fno-exceptions でコンパイルできる）。
 #pragma once
 
 #include <concepts>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <optional>
+#include <string_view>
 #include <utility>
+
+#ifndef KIRSCH_LEAK_CHECK
+#if defined(NDEBUG)
+#define KIRSCH_LEAK_CHECK 0
+#else
+#define KIRSCH_LEAK_CHECK 1
+#endif
+#endif
 
 namespace kirsch::rt {
 
@@ -43,6 +68,81 @@ inline void release_box(WeakBox* box) noexcept {
     }
 }
 
+#if KIRSCH_LEAK_CHECK
+// 型 1 つの、生きているオブジェクトの数。型ごとに 1 つ作り、リストにつなぐ。
+struct LeakCounter {
+    std::string_view name;
+    std::size_t live = 0;
+    LeakCounter* next = nullptr;
+};
+
+inline LeakCounter*& leak_counters() noexcept {
+    static LeakCounter* head = nullptr;
+    return head;
+}
+
+inline void write_count(std::size_t n) noexcept {
+    std::fprintf(stderr, "%zu", n); // NOLINT(cppcoreguidelines-pro-type-vararg)
+}
+
+// プログラムの終了時（std::atexit）に呼ぶ。
+inline void report_leaks() noexcept {
+    const char* mode = std::getenv("KIRSCH_LEAK_CHECK"); // NOLINT(concurrency-mt-unsafe)
+    if (mode != nullptr && std::string_view{mode} == "0") {
+        return;
+    }
+    std::size_t total = 0;
+    for (const LeakCounter* c = leak_counters(); c != nullptr; c = c->next) {
+        total += c->live;
+    }
+    if (total == 0) {
+        return;
+    }
+    std::fflush(stdout);
+    std::fputs("警告: プログラムの終了時に、解放されていないオブジェクトが ", stderr);
+    write_count(total);
+    std::fputs(" 個ある（循環参照の可能性）\n", stderr);
+    for (const LeakCounter* c = leak_counters(); c != nullptr; c = c->next) {
+        if (c->live == 0) {
+            continue;
+        }
+        std::fputs("  ", stderr);
+        std::fwrite(c->name.data(), 1, c->name.size(), stderr);
+        std::fputs(": ", stderr);
+        write_count(c->live);
+        std::fputs(" 個\n", stderr);
+    }
+    std::fputs("  = help: 循環する参照の片方を `weak` にする（環境変数 KIRSCH_LEAK_CHECK=0 で"
+               "この報告を止める）\n",
+               stderr);
+    std::fflush(stderr);
+}
+
+// 型 T の数え役。最初に使うときにリストにつなぎ、報告を std::atexit に登録する。
+template <class T>
+LeakCounter& leak_counter() noexcept {
+    static LeakCounter counter = [] {
+        LeakCounter c;
+        if constexpr (requires { T::kirsch_type_name; }) {
+            c.name = T::kirsch_type_name;
+        } else {
+            c.name = "(名前のない型)";
+        }
+        return c;
+    }();
+    static const bool registered = [] {
+        if (leak_counters() == nullptr) {
+            std::atexit(report_leaks);
+        }
+        counter.next = leak_counters();
+        leak_counters() = &counter;
+        return true;
+    }();
+    static_cast<void>(registered);
+    return counter;
+}
+#endif
+
 } // namespace detail
 
 // 参照型のオブジェクトの基底。コピーもムーブもしない（同じオブジェクトを Rc で共有する）。
@@ -55,6 +155,11 @@ public:
     Object& operator=(Object&&) = delete;
 
     virtual ~Object() {
+#if KIRSCH_LEAK_CHECK
+        if (leak_ != nullptr) {
+            --leak_->live;
+        }
+#endif
         if (weak_ != nullptr) {
             // 静的解析は参照カウントを追えず、二重解放と誤って判断する
             detail::release_box(weak_); // NOLINT(clang-analyzer-cplusplus.NewDelete)
@@ -87,9 +192,20 @@ public:
         return weak_;
     }
 
+#if KIRSCH_LEAK_CHECK
+    // make<T> が呼ぶ。このオブジェクトを型の数え役に数える。
+    void rc_track(detail::LeakCounter& counter) noexcept {
+        leak_ = &counter;
+        ++counter.live;
+    }
+#endif
+
 private:
     mutable std::size_t count_ = 1;
     mutable detail::WeakBox* weak_ = nullptr;
+#if KIRSCH_LEAK_CHECK
+    detail::LeakCounter* leak_ = nullptr;
+#endif
 };
 
 template <class T>
@@ -182,7 +298,11 @@ private:
 // T のオブジェクトを作り、それを指す Rc を返す。
 template <class T, class... Args>
 Rc<T> make(Args&&... args) {
-    return Rc<T>{new T(std::forward<Args>(args)...), typename Rc<T>::Adopt{}};
+    T* object = new T(std::forward<Args>(args)...);
+#if KIRSCH_LEAK_CHECK
+    object->rc_track(detail::leak_counter<T>());
+#endif
+    return Rc<T>{object, typename Rc<T>::Adopt{}};
 }
 
 // 弱い参照（`weak T?`）。空（null）のこともある。
