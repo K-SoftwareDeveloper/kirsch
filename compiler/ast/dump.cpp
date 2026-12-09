@@ -404,6 +404,11 @@ public:
                 expr(*cast<RefExpr>(&e)->inner());
                 out_ += ')';
                 return;
+            case ExprKind::Try:
+                out_ += "(? ";
+                expr(*cast<TryExpr>(&e)->operand());
+                out_ += ')';
+                return;
             case ExprKind::StructLiteral: {
                 const auto& lit = *cast<StructLiteralExpr>(&e);
                 out_ += "(new ";

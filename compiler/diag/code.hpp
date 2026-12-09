@@ -101,6 +101,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     InvalidPattern,           // E0347
     NonExhaustiveMatch,       // E0348
     InvalidMatchArm,          // E0349
+    InvalidTry,               // E0350
 
     // 警告
     UnreachablePattern, // W0001

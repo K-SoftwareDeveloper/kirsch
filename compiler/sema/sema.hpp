@@ -660,6 +660,9 @@ public:
 
     [[nodiscard]] const Match* match_of(const ast::MatchExpr& expr) const;
 
+    // `x?` の x を一度だけ評価して入れておく変数。
+    [[nodiscard]] const Variable* try_holder_of(const ast::TryExpr& expr) const;
+
     // 値を変数に取り出すパターン（`x`）なら、その変数。
     [[nodiscard]] const Variable* pattern_var_of(const ast::Pattern& pattern) const;
 
@@ -684,6 +687,7 @@ private:
     std::unordered_map<const ast::ForInStmt*, ForInVariables> for_ins_;
     std::unordered_map<const ast::IfStmt*, IfBinding> if_bindings_;
     std::unordered_map<const ast::MatchExpr*, Match> matches_;
+    std::unordered_map<const ast::TryExpr*, const Variable*> try_holders_;
     std::unordered_map<const ast::Pattern*, const Variable*> pattern_vars_;
     std::unordered_map<const ast::Pattern*, const EnumCase*> pattern_cases_;
     std::unordered_map<const ast::CallExpr*, std::uint32_t> result_cases_;

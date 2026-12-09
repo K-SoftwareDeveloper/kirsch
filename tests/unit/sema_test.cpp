@@ -1516,3 +1516,28 @@ TEST_CASE("Result", "[sema][result]") {
     CHECK(codes(in_main("Result<int, void> r;")) == Codes{Code::InvalidVoidType});
     CHECK(codes(in_main("Result<int> r;")) == Codes{Code::UnknownType});
 }
+
+TEST_CASE("後置の ?", "[sema][try]") {
+    const std::string parse = "Result<int, string> parse() { return Ok(1); } ";
+    // 型は Ok の中の型
+    auto a = analyze_ok(parse + "Result<int, string> f() { int n = parse()?; return Ok(n); }" +
+                        in_main(""));
+    (void)a;
+    CHECK(codes(parse + "Result<void, string> g() { parse()?; return Ok(); }" + in_main("")) ==
+          Codes{});
+    CHECK(codes(parse + "Result<int, string> g() { auto x = parse()? + parse()?; return Ok(x); }" +
+                in_main("")) == Codes{});
+    CHECK(codes("int? h(int? o) { int v = o?; return v + 1; }" + in_main("")) == Codes{});
+    // 使えない関数
+    CHECK(codes(parse + "int g() { return parse()?; }" + in_main("")) == Codes{Code::InvalidTry});
+    CHECK(codes(parse + "Result<int, bool> g() { return Ok(parse()?); }" + in_main("")) ==
+          Codes{Code::InvalidTry});
+    CHECK(codes("Result<int, string> h(int? o) { return Ok(o?); }" + in_main("")) ==
+          Codes{Code::InvalidTry});
+    CHECK(codes("int? h(int o) { return o?; }" + in_main("")) == Codes{Code::InvalidOperandType});
+    // Result の `?.` は使えない（`(r?).m` と書く）
+    CHECK(codes(parse +
+                "Result<int, string> g() { Result<string, string> r = Ok(\"a\"); "
+                "int n = r?.len; return Ok(n); }" +
+                in_main("")) == Codes{Code::InvalidOperandType});
+}

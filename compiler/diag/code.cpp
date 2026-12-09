@@ -379,6 +379,11 @@ constexpr std::array kCodes{
         .summary = "match の腕の書き方が正しくない",
     },
     CodeInfo{
+        .code = Code::InvalidTry,
+        .id = "E0350",
+        .summary = "`?` をここでは使えない",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

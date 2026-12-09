@@ -194,6 +194,7 @@ enum class ExprKind : std::uint8_t {
     MapLiteral,
     Index,
     Match,
+    Try,
     // 構文エラーで式を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -615,6 +616,20 @@ public:
 
 private:
     Expr* inner_;
+};
+
+// `x?`。x が Result で Err なら、その Err をそのまま関数から返す。Ok なら中の値。x が `T?` で
+// null なら null を返し、値があれば中の値。
+class TryExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Try;
+
+    TryExpr(source::Span span, Expr* operand) : Expr(kKind, span), operand_(operand) {}
+
+    [[nodiscard]] Expr* operand() const { return operand_; }
+
+private:
+    Expr* operand_;
 };
 
 // struct のリテラル `Vec2{3.0, 4.0}` / `Vec2{y: 1.0}`。
