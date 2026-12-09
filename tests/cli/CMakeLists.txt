@@ -37,6 +37,26 @@ set_tests_properties(cli/fmt PROPERTIES
     TIMEOUT 60
 )
 
+# デバッガで .ks の行が見えること（gdb / lldb があるときだけ）
+find_program(KIRSCH_TEST_GDB gdb)
+find_program(KIRSCH_TEST_LLDB lldb)
+foreach(debugger IN ITEMS gdb lldb)
+    string(TOUPPER "${debugger}" upper)
+    if(KIRSCH_TEST_${upper})
+        add_test(NAME cli/debugger-${debugger}
+            COMMAND ${CMAKE_COMMAND}
+                -DKIRSCH=$<TARGET_FILE:kirsch>
+                -DDEBUGGER=${KIRSCH_TEST_${upper}}
+                -DWORK=${CMAKE_CURRENT_BINARY_DIR}/debugger-${debugger}-work
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/debugger.cmake
+        )
+        set_tests_properties(cli/debugger-${debugger} PROPERTIES
+            LABELS "cli;debugger"
+            TIMEOUT 120
+        )
+    endif()
+endforeach()
+
 # git から取得する依存（git がなければ登録しない）
 find_program(KIRSCH_TEST_GIT git)
 if(KIRSCH_TEST_GIT)
