@@ -4,6 +4,8 @@
 #include "diag/code.hpp"
 #include "diag/diagnostic.hpp"
 #include "driver/compile.hpp"
+#include "driver/manifest.hpp"
+#include "driver/project.hpp"
 #include "driver/toolchain.hpp"
 #include "source/source_manager.hpp"
 
@@ -101,4 +103,31 @@ TEST_CASE("driver: compile_to_cpp stops on errors", "[driver]") {
     CHECK_FALSE(kirsch::driver::compile_to_cpp("/nonexistent/file.ks", sources, diagnostics));
     REQUIRE(diagnostics.diagnostics().size() == 1);
     CHECK(diagnostics.diagnostics().front().code == Code::CannotReadFile);
+}
+
+TEST_CASE("driver: create_project", "[driver]") {
+    namespace fs = std::filesystem;
+    const fs::path dir =
+        fs::temp_directory_path() / ("kirsch-new-test-" + std::to_string(::getpid())) / "myapp";
+    fs::remove_all(dir.parent_path());
+    REQUIRE(kirsch::driver::create_project(dir, "myapp").has_value());
+    CHECK(fs::is_regular_file(dir / ".gitignore"));
+    // 作った kirsch.toml は読めて、main.ks はそのままコンパイルできる
+    SourceManager sources;
+    DiagnosticEngine diagnostics;
+    const auto manifest = kirsch::driver::load_manifest(dir / "kirsch.toml", sources, diagnostics);
+    REQUIRE(manifest.has_value());
+    CHECK(manifest->name == "myapp");
+    CHECK(manifest->version == "0.1.0");
+    CHECK(kirsch::driver::compile_to_cpp((dir / "src" / "main.ks").string(), sources, diagnostics)
+              .has_value());
+    // 空でないディレクトリには作らない。名前が正しくなければ作らない
+    const auto again = kirsch::driver::create_project(dir, "myapp");
+    REQUIRE_FALSE(again.has_value());
+    CHECK(again.error().code == Code::CannotCreateProject);
+    const auto bad = kirsch::driver::create_project(dir.parent_path() / "x", "My-App");
+    REQUIRE_FALSE(bad.has_value());
+    CHECK(bad.error().code == Code::CannotCreateProject);
+    CHECK_FALSE(fs::exists(dir.parent_path() / "x"));
+    fs::remove_all(dir.parent_path());
 }

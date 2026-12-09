@@ -171,6 +171,7 @@ find_package(tomlplusplus CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
     driver/compile.cpp
     driver/manifest.cpp
+    driver/project.cpp
     driver/toolchain.cpp
 )
 add_library(kirsch::driver ALIAS kirsch_driver)

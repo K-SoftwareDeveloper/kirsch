@@ -1,9 +1,12 @@
 // kirsch コマンド（docs/spec.md §11）。
 //
-//   kirsch build <file.ks> [-o <出力>] [--release] [--emit-cpp <path>]
-//   kirsch run   <file.ks> [--release] [-- <プログラムの引数>...]
+//   kirsch new   <name>
+//   kirsch build [<file.ks>] [-o <出力>] [--release] [--emit-cpp <path>]
+//   kirsch run   [<file.ks>] [--release] [-- <プログラムの引数>...]
 //
-// M1 では単一の .ks ファイルだけを扱う（kirsch.toml を使うプロジェクトのビルドは M7）。
+// .ks ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
+// 親へ kirsch.toml を探し、そのプロジェクトをビルドする（実行ファイルは target/debug/<name>、
+// --release なら target/release/<name>）。
 //
 // 終了コード:
 //   build  成功なら 0、コンパイルエラーなどで失敗したら 1
@@ -13,6 +16,8 @@
 #include "diag/diagnostic.hpp"
 #include "diag/render.hpp"
 #include "driver/compile.hpp"
+#include "driver/manifest.hpp"
+#include "driver/project.hpp"
 #include "driver/toolchain.hpp"
 #include "source/source_manager.hpp"
 
@@ -29,6 +34,7 @@
 #include <format>
 #include <fstream>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -186,7 +192,67 @@ std::expected<TempDir, int> make_work_dir() {
     return std::move(*dir);
 }
 
+// ビルドするプロジェクト（kirsch.toml のあるディレクトリ）。
+struct Project {
+    std::filesystem::path root;
+    kirsch::driver::Manifest manifest;
+
+    [[nodiscard]] std::filesystem::path main_source() const { return root / "src" / "main.ks"; }
+
+    [[nodiscard]] std::filesystem::path output(bool release) const {
+        return root / "target" / (release ? "release" : "debug") / manifest.name;
+    }
+};
+
+// 今いるディレクトリから kirsch.toml を探して読む。なければ報告して nullopt。
+std::optional<Project> find_project() {
+    std::error_code ec;
+    const auto root = kirsch::driver::find_project_root(std::filesystem::current_path(ec));
+    if (!root) {
+        const SourceManager none;
+        print_diagnostic(
+            Diagnostic::error(kirsch::diag::Code::ManifestNotFound,
+                              "kirsch.toml が見つからない（今いるディレクトリとその親）")
+                .help("`kirsch new <name>` でプロジェクトを作るか、`kirsch build file.ks` のように "
+                      ".ks ファイルを渡す"),
+            none);
+        return std::nullopt;
+    }
+    SourceManager sources;
+    DiagnosticEngine diagnostics;
+    auto manifest = kirsch::driver::load_manifest(*root / "kirsch.toml", sources, diagnostics);
+    print_diagnostics(diagnostics, sources);
+    if (!manifest) {
+        return std::nullopt;
+    }
+    return Project{.root = *root, .manifest = std::move(*manifest)};
+}
+
+std::expected<void, Diagnostic> make_parent_dirs(const std::filesystem::path& file) {
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    if (ec) {
+        return std::unexpected{cannot_write(file.parent_path(), ec.message())};
+    }
+    return {};
+}
+
 int run_build(BuildRequest request) {
+    if (request.source.empty()) {
+        const std::optional<Project> project = find_project();
+        if (!project) {
+            return kFailure;
+        }
+        request.source = project->main_source().string();
+        if (request.output.empty()) {
+            request.output = project->output(request.release);
+        }
+        if (auto made = make_parent_dirs(request.output); !made) {
+            const SourceManager none;
+            print_diagnostic(made.error(), none);
+            return kFailure;
+        }
+    }
     if (request.output.empty()) {
         request.output = default_output(request.source);
     }
@@ -233,7 +299,19 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
     return status;
 }
 
-int run_run(const std::string& source, bool release, const std::vector<std::string>& args) {
+int run_run(std::string source, bool release, std::vector<std::string> args) {
+    if (!source.empty() && !source.ends_with(".ks")) {
+        // `kirsch run -- a b`（プロジェクトを実行する）の a は、プログラムの引数
+        args.insert(args.begin(), std::move(source));
+        source.clear();
+    }
+    if (source.empty()) {
+        const std::optional<Project> project = find_project();
+        if (!project) {
+            return kFailure;
+        }
+        source = project->main_source().string();
+    }
     auto work_dir = make_work_dir();
     if (!work_dir) {
         return work_dir.error();
@@ -251,6 +329,20 @@ int run_run(const std::string& source, bool release, const std::vector<std::stri
     return run_program(binary, args);
 }
 
+int run_new(const std::string& name) {
+    const std::filesystem::path dir{name};
+    // `kirsch new path/to/myapp` なら、パッケージの名前は最後の部分
+    const std::string package = dir.filename().string();
+    if (auto created = kirsch::driver::create_project(dir, package); !created) {
+        const SourceManager none;
+        print_diagnostic(created.error(), none);
+        return kFailure;
+    }
+    std::println("プロジェクト {} を作った（`cd {}` して `kirsch run` で実行できる）", package,
+                 dir.string());
+    return 0;
+}
+
 } // namespace
 
 // main の引数の型は規格で決まっているので const を付けられない。
@@ -262,9 +354,14 @@ int main(int argc, char** argv) {
     app.set_version_flag("-V,--version", std::string{"kirsch "} + std::string{kirsch::version});
     app.require_subcommand(1);
 
+    std::string new_name;
+    CLI::App* new_cmd = app.add_subcommand("new", "Create a new project");
+    new_cmd->add_option("name", new_name, "The project (and package) name")->required();
+
     BuildRequest build_request;
     CLI::App* build_cmd = app.add_subcommand("build", "Build an executable from a .ks file");
-    build_cmd->add_option("file", build_request.source, "The .ks file to build")->required();
+    build_cmd->add_option("file", build_request.source,
+                          "The .ks file to build (default: the project in this directory)");
     std::string output;
     build_cmd->add_option("-o,--output", output,
                           "Output executable (default: the file name without .ks)");
@@ -277,7 +374,8 @@ int main(int argc, char** argv) {
     bool run_release = false;
     std::vector<std::string> run_args;
     CLI::App* run_cmd = app.add_subcommand("run", "Build a .ks file and run it");
-    run_cmd->add_option("file", run_source, "The .ks file to run")->required();
+    run_cmd->add_option("file", run_source,
+                        "The .ks file to run (default: the project in this directory)");
     run_cmd->add_flag("--release", run_release,
                       "Optimize, and wrap around on integer overflow instead of panicking");
     run_cmd->add_option("args", run_args, "Arguments for the program (after --)");
@@ -286,6 +384,9 @@ int main(int argc, char** argv) {
     // (docs/tech-stack.md §2.1) なので、CLI11 との境界であるここでだけ受け止める。
     CLI11_PARSE(app, argc, argv);
 
+    if (new_cmd->parsed()) {
+        return run_new(new_name);
+    }
     if (build_cmd->parsed()) {
         build_request.output = output;
         return run_build(std::move(build_request));

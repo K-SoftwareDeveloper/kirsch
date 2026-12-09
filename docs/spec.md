@@ -712,6 +712,8 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - `[dependencies]` の取得元は `git = "URL"`（`rev` / `tag` / `branch` のどれか 1 つを付けられる）か `path = "ディレクトリ"`。`json = "1.2"` のようなバージョンだけの指定は、パッケージの置き場所ができるまで使えない。
   - 知らないキーはエラー（E0010）。書き間違いに気づけるように。
   - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
+  - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.ks`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
+  - `kirsch build` / `kirsch run` に .ks ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
 
 ### 11.2 C/C++ ライブラリの管理（vcpkg）
 
