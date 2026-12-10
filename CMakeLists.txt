@@ -10,6 +10,7 @@ project(kirsch
 # Options
 # ---------------------------------------------------------------------------
 option(KIRSCH_ENABLE_SANITIZERS "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(KIRSCH_ENABLE_TSAN "Build with ThreadSanitizer and run the thread tests under it" OFF)
 option(KIRSCH_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(KIRSCH_BUILD_TESTS "Build the kirsch tests" ${PROJECT_IS_TOP_LEVEL})
 
@@ -65,6 +66,16 @@ if(KIRSCH_ENABLE_SANITIZERS)
     )
     add_compile_options(${KIRSCH_SANITIZER_FLAGS})
     add_link_options(${KIRSCH_SANITIZER_FLAGS})
+endif()
+# ThreadSanitizer（AddressSanitizer とは一緒に使えない）。並行・並列処理のランタイムの単体テストと、
+# スレッドを使う .ks のスナップショットテスト（生成コードも ThreadSanitizer 付きでコンパイルする。
+# tests/snapshot/CMakeLists.txt）でデータ競合を探す
+if(KIRSCH_ENABLE_TSAN)
+    if(KIRSCH_ENABLE_SANITIZERS)
+        message(FATAL_ERROR "KIRSCH_ENABLE_TSAN と KIRSCH_ENABLE_SANITIZERS は一緒に使えない")
+    endif()
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=thread)
 endif()
 
 # ---------------------------------------------------------------------------

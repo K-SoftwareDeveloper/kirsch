@@ -70,7 +70,7 @@ export PATH="$VCPKG_ROOT:$PATH"
 
 ### ビルド
 
-`CMakePresets.json` に `debug` / `release` / `asan`（Debug + AddressSanitizer / UndefinedBehaviorSanitizer）の3つのプリセットがある。初回の configure で `vcpkg.json` の依存ライブラリが自動で取得される。
+`CMakePresets.json` に `debug` / `release` / `asan`（Debug + AddressSanitizer / UndefinedBehaviorSanitizer）/ `tsan`（Debug + ThreadSanitizer。スレッドを使うテストを、生成コードも ThreadSanitizer 付きで走らせる）の4つのプリセットがある。初回の configure で `vcpkg.json` の依存ライブラリが自動で取得される。
 
 ```sh
 cmake --preset debug          # build/debug に configure
@@ -84,11 +84,12 @@ ctest --preset debug
 
 ### CI
 
-GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、push（`main`）と PR のたびに次の4通りでビルド・テストする。どれも警告をエラーとして扱う（`KIRSCH_WARNINGS_AS_ERRORS=ON`）。
+GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、push（`main`）と PR のたびに次の5通りでビルド・テストする。どれも警告をエラーとして扱う（`KIRSCH_WARNINGS_AS_ERRORS=ON`）。
 
 | コンパイラ | プリセット |
 |---|---|
 | GCC 14 / Clang 19（対応する最低バージョン） | `debug` / `asan` |
+| Clang 19 | `tsan` |
 
 ## ライセンス
 

@@ -77,6 +77,27 @@ kirsch_add_snapshot_tests(snapshot ${PROJECT_SOURCE_DIR}/tests/cases kirsch
         "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
+# スレッドを使うテストケース（threads*.ks / parallel*.ks）を、生成コードを ThreadSanitizer 付きで
+# コンパイルしてもう一度走らせる（KIRSCH_ENABLE_TSAN のときだけ。データ競合があれば
+# ThreadSanitizer が報告し、終了コードが 0 でなくなる）
+if(KIRSCH_ENABLE_TSAN)
+    file(GLOB tsan_cases CONFIGURE_DEPENDS
+        ${PROJECT_SOURCE_DIR}/tests/cases/threads*.ks
+        ${PROJECT_SOURCE_DIR}/tests/cases/parallel*.ks)
+    foreach(case IN LISTS tsan_cases)
+        get_filename_component(name ${case} NAME_WE)
+        add_test(NAME tsan/${name}
+            COMMAND kirsch_snapshot_runner $<TARGET_FILE:kirsch> ${case}
+        )
+        set_tests_properties(tsan/${name} PROPERTIES
+            LABELS "snapshot;tsan"
+            TIMEOUT 300
+            ENVIRONMENT
+                "KIRSCH_CXXFLAGS=-fsanitize=thread -fno-omit-frame-pointer -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror;TSAN_OPTIONS=halt_on_error=1"
+        )
+    endforeach()
+endif()
+
 # 複数のモジュールに分かれたプロジェクト（tests/projects/<名前>/kirsch.toml）。
 # src/main.ks（とほかの .ks）の期待値と、そのディレクトリで `kirsch run` した結果を比べる。
 file(GLOB project_manifests CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/projects/*/kirsch.toml)

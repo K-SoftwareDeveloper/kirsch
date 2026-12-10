@@ -41,6 +41,7 @@ add_executable(kirsch_unit_tests
     runtime_map_test.cpp
     runtime_panic_test.cpp
     runtime_rc_test.cpp
+    runtime_thread_test.cpp
     runtime_stdlib_test.cpp
     runtime_string_test.cpp
     sema_test.cpp

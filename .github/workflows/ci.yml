@@ -2,6 +2,7 @@
 #
 # Linux で Clang / GCC の両方を使い、Debug ビルドと
 # AddressSanitizer / UndefinedBehaviorSanitizer 付きのビルドでテストを回す。
+# Clang では ThreadSanitizer 付きのビルド（tsan）でもテストを回す。
 # 対応する最低バージョン（Clang 19 / GCC 14）でビルドする。
 
 name: CI
@@ -32,6 +33,10 @@ jobs:
           - { name: gcc-14, cc: gcc-14, cxx: g++-14 }
           - { name: clang-19, cc: clang-19, cxx: clang++-19 }
         preset: [debug, asan]
+        # ThreadSanitizer（並行・並列処理のランタイムと、スレッドを使う .ks のテスト）
+        include:
+          - compiler: { name: clang-19, cc: clang-19, cxx: clang++-19 }
+            preset: tsan
 
     env:
       CC: ${{ matrix.compiler.cc }}
@@ -75,6 +80,12 @@ jobs:
           key: vcpkg-${{ runner.os }}-${{ matrix.compiler.name }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
             vcpkg-${{ runner.os }}-${{ matrix.compiler.name }}-
+
+      # 最近のカーネルの ASLR の設定（mmap のアドレスのばらつき）では ThreadSanitizer が
+      # 起動できないことがあるので、ばらつきを小さくする
+      - name: Prepare ThreadSanitizer
+        if: matrix.preset == 'tsan'
+        run: sudo sysctl vm.mmap_rnd_bits=28
 
       - name: Configure
         run: cmake --preset ${{ matrix.preset }} -DKIRSCH_WARNINGS_AS_ERRORS=ON
