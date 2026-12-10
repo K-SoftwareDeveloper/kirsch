@@ -46,8 +46,7 @@ std::string_view trim(std::string_view text) {
     while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) {
         text.remove_prefix(1);
     }
-    while (!text.empty() &&
-           (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) {
+    while (!text.empty() && (text.back() == ' ' || text.back() == '\t' || text.back() == '\r')) {
         text.remove_suffix(1);
     }
     return text;
@@ -64,8 +63,7 @@ std::string_view content_of(std::string_view line) {
 
 // vcpkg のライブラリの名前（英小文字・数字を `-` でつないだもの）として正しければ true。
 bool is_valid_port_name(std::string_view name) {
-    if (name.empty() || name.front() == '-' || name.back() == '-' ||
-        name.find("--") != std::string_view::npos) {
+    if (name.empty() || name.front() == '-' || name.back() == '-' || name.contains("--")) {
         return false;
     }
     return std::ranges::all_of(
@@ -133,8 +131,7 @@ std::optional<std::string> package_line(const AddRequest& request, const Manifes
 
 // C/C++ ライブラリの依存の行。誤りがあれば報告して nullopt。
 std::optional<std::string> cpp_line(const std::filesystem::path& root, const AddRequest& request,
-                                    const Manifest& manifest,
-                                    diag::DiagnosticEngine& diagnostics) {
+                                    const Manifest& manifest, diag::DiagnosticEngine& diagnostics) {
     if (!request.git.empty() || !request.path.empty() || !request.rev.empty() ||
         !request.tag.empty() || !request.branch.empty()) {
         diagnostics.report(invalid("C/C++ ライブラリ（`--cpp`）は vcpkg から取得するので、"
@@ -149,16 +146,16 @@ std::optional<std::string> cpp_line(const std::filesystem::path& root, const Add
     }
     if (std::ranges::any_of(manifest.cpp_dependencies,
                             [&](const CppDependency& d) { return d.name == request.name; })) {
-        diagnostics.report(invalid(std::format(
-            "C/C++ ライブラリ `{}` はすでに kirsch.toml の [cpp.dependencies] にある",
-            request.name)));
+        diagnostics.report(invalid(
+            std::format("C/C++ ライブラリ `{}` はすでに kirsch.toml の [cpp.dependencies] にある",
+                        request.name)));
         return std::nullopt;
     }
     std::string version = request.version;
     const std::optional<std::filesystem::path> vcpkg = vcpkg_root();
     std::error_code ec;
-    if (vcpkg && std::filesystem::is_regular_file(
-                     *vcpkg / "scripts" / "buildsystems" / "vcpkg.cmake", ec)) {
+    if (vcpkg &&
+        std::filesystem::is_regular_file(*vcpkg / "scripts" / "buildsystems" / "vcpkg.cmake", ec)) {
         if (!std::filesystem::is_directory(*vcpkg / "ports" / request.name, ec)) {
             diagnostics.report(
                 Diagnostic::error(Code::CppDependencyFailed,
@@ -168,8 +165,7 @@ std::optional<std::string> cpp_line(const std::filesystem::path& root, const Add
         }
         if (version.empty()) {
             const auto baseline = locked_vcpkg_baseline(root);
-            version = vcpkg_port_version(*vcpkg, baseline ? *baseline : std::string{},
-                                         request.name)
+            version = vcpkg_port_version(*vcpkg, baseline ? *baseline : std::string{}, request.name)
                           .value_or("*");
         }
     }
@@ -249,17 +245,15 @@ std::string insert_into_section(std::string_view text, std::string_view section,
 }
 
 std::optional<std::string> add_dependency(const std::filesystem::path& root,
-                                          const AddRequest& request,
-                                          source::SourceManager& sources,
+                                          const AddRequest& request, source::SourceManager& sources,
                                           diag::DiagnosticEngine& diagnostics) {
     const std::filesystem::path path = root / "kirsch.toml";
     const std::optional<Manifest> manifest = load_manifest(path, sources, diagnostics);
     if (!manifest) {
         return std::nullopt;
     }
-    const std::optional<std::string> line = request.cpp
-                                                ? cpp_line(root, request, *manifest, diagnostics)
-                                                : package_line(request, *manifest, diagnostics);
+    std::optional<std::string> line = request.cpp ? cpp_line(root, request, *manifest, diagnostics)
+                                                  : package_line(request, *manifest, diagnostics);
     if (!line) {
         return std::nullopt;
     }

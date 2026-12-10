@@ -2,7 +2,7 @@
 #
 #   cmake -DKIRSCH=<kirsch の実行ファイル> -DWORK=<作業ディレクトリ> -P vcpkg.cmake
 #
-# 環境変数 KIRSCH_VCPKG_ROOT の vcpkg を使う（tests/cli/CMakeLists.txt が、kirsch のビルドに
+# 環境変数 VCPKG_ROOT の vcpkg を使う（tests/cli/CMakeLists.txt が、kirsch のビルドに
 # 使った vcpkg を設定する）。ライブラリ（fmt）のソースを取得するので、ネットワークが要る
 # （vcpkg のバイナリキャッシュにあれば要らない）。
 #
@@ -14,8 +14,8 @@ cmake_minimum_required(VERSION 3.25)
 if(NOT KIRSCH OR NOT WORK)
     message(FATAL_ERROR "KIRSCH と WORK を指定する")
 endif()
-if("$ENV{KIRSCH_VCPKG_ROOT}" STREQUAL "")
-    message(FATAL_ERROR "環境変数 KIRSCH_VCPKG_ROOT を設定する")
+if("$ENV{VCPKG_ROOT}" STREQUAL "")
+    message(FATAL_ERROR "環境変数 VCPKG_ROOT を設定する")
 endif()
 
 file(REMOVE_RECURSE "${WORK}")

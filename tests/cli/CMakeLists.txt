@@ -54,7 +54,7 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
         LABELS "cli;vcpkg"
         TIMEOUT 900
         ENVIRONMENT
-            "KIRSCH_VCPKG_ROOT=${kirsch_test_vcpkg_root};KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+            "VCPKG_ROOT=${kirsch_test_vcpkg_root};KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
     )
 endif()
 

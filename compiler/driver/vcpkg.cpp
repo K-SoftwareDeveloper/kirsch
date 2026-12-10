@@ -65,9 +65,9 @@ std::expected<std::string, Diagnostic> run(const std::vector<std::string>& args,
             command += command.empty() ? "" : " ";
             command += arg;
         }
-        return std::unexpected{vcpkg_failed(std::move(message))
-                                   .note(std::format("実行したコマンド: {}\n{}", command,
-                                                     result->output))};
+        return std::unexpected{
+            vcpkg_failed(std::move(message))
+                .note(std::format("実行したコマンド: {}\n{}", command, result->output))};
     }
     return std::move(result->output);
 }
@@ -92,14 +92,13 @@ std::string trim(std::string text) {
 // root が vcpkg のディレクトリ（ツールチェーンファイルがある）なら true。
 bool is_vcpkg_root(const std::filesystem::path& root) {
     std::error_code ec;
-    return std::filesystem::is_regular_file(root / "scripts" / "buildsystems" / "vcpkg.cmake",
-                                            ec);
+    return std::filesystem::is_regular_file(root / "scripts" / "buildsystems" / "vcpkg.cmake", ec);
 }
 
 } // namespace
 
 std::optional<std::filesystem::path> vcpkg_root() {
-    if (const std::optional<std::string> root = env_value("KIRSCH_VCPKG_ROOT")) {
+    if (const std::optional<std::string> root = env_value("VCPKG_ROOT")) {
         return std::filesystem::path{*root};
     }
     if (const std::optional<std::string> home = env_value("HOME")) {
@@ -143,12 +142,12 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     if (manifest.cpp_dependencies.empty()) {
         return std::nullopt;
     }
-    const bool from_env = env_value("KIRSCH_VCPKG_ROOT").has_value();
+    const bool from_env = env_value("VCPKG_ROOT").has_value();
     const std::optional<std::filesystem::path> found = vcpkg_root();
     if (!found) {
         return std::unexpected{vcpkg_failed("vcpkg の置き場所を決められない")
-                                   .note("環境変数 HOME も KIRSCH_VCPKG_ROOT も設定されていない")
-                                   .help("KIRSCH_VCPKG_ROOT に vcpkg のディレクトリを設定する")};
+                                   .note("環境変数 HOME も VCPKG_ROOT も設定されていない")
+                                   .help("VCPKG_ROOT に vcpkg のディレクトリを設定する")};
     }
     const std::filesystem::path root = std::filesystem::absolute(*found);
     const std::optional<std::filesystem::path> git = find_in_path("git");
@@ -162,8 +161,8 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     if (!is_vcpkg_root(root)) {
         if (from_env) {
             return std::unexpected{
-                vcpkg_failed(std::format("KIRSCH_VCPKG_ROOT（{}）が vcpkg のディレクトリではない",
-                                         root.string()))
+                vcpkg_failed(
+                    std::format("VCPKG_ROOT（{}）が vcpkg のディレクトリではない", root.string()))
                     .note("scripts/buildsystems/vcpkg.cmake がない")};
         }
         if (std::filesystem::exists(root, ec)) {
@@ -173,9 +172,15 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
         }
         progress(std::format("vcpkg を取得している（{}）", root.string()));
         std::filesystem::create_directories(root.parent_path(), ec);
-        if (auto cloned = run({git->string(), "clone", "--quiet", std::string{kVcpkgRepository},
-                               root.string()},
-                              "vcpkg を取得できない");
+        if (auto cloned = run(
+                {
+                    git->string(),
+                    "clone",
+                    "--quiet",
+                    std::string{kVcpkgRepository},
+                    root.string(),
+                },
+                "vcpkg を取得できない");
             !cloned) {
             return std::unexpected{std::move(cloned.error())};
         }
@@ -213,8 +218,14 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
         };
         if (!has_commit()) {
             progress("vcpkg を更新している（kirsch.lock のベースラインを取得する）");
-            const auto fetched = run_command({git->string(), "-C", root.string(), "fetch",
-                                              "--quiet", std::string{kVcpkgRepository}});
+            const auto fetched = run_command({
+                git->string(),
+                "-C",
+                root.string(),
+                "fetch",
+                "--quiet",
+                std::string{kVcpkgRepository},
+            });
             if (!fetched || fetched->status != 0 || !has_commit()) {
                 return std::unexpected{
                     vcpkg_failed(std::format("kirsch.lock の vcpkg のベースライン {} が、vcpkg"
@@ -247,8 +258,13 @@ std::optional<std::string> vcpkg_port_version(const std::filesystem::path& root,
     if (revision.empty()) {
         text = read_file(root / "versions" / "baseline.json");
     } else if (const std::optional<std::filesystem::path> git = find_in_path("git")) {
-        const auto result = run_command({git->string(), "-C", root.string(), "show",
-                                         std::format("{}:versions/baseline.json", revision)});
+        const auto result = run_command({
+            git->string(),
+            "-C",
+            root.string(),
+            "show",
+            std::format("{}:versions/baseline.json", revision),
+        });
         if (result && result->status == 0) {
             text = result->output;
         }
@@ -261,7 +277,7 @@ std::optional<std::string> vcpkg_port_version(const std::filesystem::path& root,
     if (entry == std::string::npos) {
         return std::nullopt;
     }
-    constexpr std::string_view kKey = "\"baseline\": \"";
+    constexpr std::string_view kKey = R"("baseline": ")";
     const std::size_t key = text->find(kKey, entry);
     const std::size_t close = text->find('}', entry);
     if (key == std::string::npos || key > close) {

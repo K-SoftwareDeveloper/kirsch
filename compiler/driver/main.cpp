@@ -311,7 +311,7 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
                 kirsch::driver::resolve_packages(project.root, *manifest, sources, diagnostics);
         }
         print_diagnostics(diagnostics, sources);
-        if (!packages) {
+        if (!manifest || !packages) {
             return std::nullopt;
         }
     }

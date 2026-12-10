@@ -406,12 +406,11 @@ private:
         if (at(TokenKind::StringLiteral)) {
             const Token& t = advance();
             const std::string name = decode_simple_string(text(t));
-            const bool valid =
-                !name.empty() && name.front() != ':' && name.back() != ':' &&
-                std::ranges::all_of(name, [](char c) {
-                    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                           (c >= '0' && c <= '9') || c == '_' || c == ':';
-                });
+            const bool valid = !name.empty() && name.front() != ':' && name.back() != ':' &&
+                               std::ranges::all_of(name, [](char c) {
+                                   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                                          (c >= '0' && c <= '9') || c == '_' || c == ':';
+                               });
             if (!valid) {
                 report(Diagnostic::error(Code::ExpectedToken, "C++ の名前空間の名前が正しくない")
                            .primary(t.span)
@@ -461,7 +460,7 @@ private:
                 continue;
             }
             decl->set_extern_cpp(info);
-            if (auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
+            if (const auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
                 for (ast::FunctionDecl* method : st->methods()) {
                     method->set_extern_cpp(info);
                 }

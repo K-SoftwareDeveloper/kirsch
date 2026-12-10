@@ -66,6 +66,9 @@ struct CMakeProject {
     std::vector<std::string> sources;
     // kirsch/runtime.hpp のあるディレクトリ。
     std::filesystem::path runtime_include;
+    // 以下は書かなくてもよい（`= {}` は、指示付き初期化で省いたときの GCC の
+    // -Wmissing-field-initializers を避けるため）
+    // NOLINTBEGIN(readability-redundant-member-init)
     // sources のうち、例外を有効にしてコンパイルするもの（codegen::CppFile::exceptions）。
     std::vector<std::string> exception_sources = {};
     // 一緒にコンパイルする、プロジェクトの C++ のソース（src/ の .cpp。例外を有効にする）。
@@ -74,6 +77,7 @@ struct CMakeProject {
     std::vector<std::filesystem::path> include_dirs = {};
     // vcpkg でビルドしてリンクするライブラリ（[cpp.dependencies] の名前。vcpkg.hpp）。
     std::vector<std::string> vcpkg_ports = {};
+    // NOLINTEND(readability-redundant-member-init)
 };
 
 // target/CMakeLists.txt の内容。

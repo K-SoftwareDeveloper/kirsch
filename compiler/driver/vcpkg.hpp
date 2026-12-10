@@ -9,9 +9,9 @@
 //
 // ## vcpkg の置き場所
 //
-//   1. 環境変数 KIRSCH_VCPKG_ROOT（そのディレクトリの vcpkg をそのまま使う）
+//   1. 環境変数 VCPKG_ROOT（自分で入れた vcpkg。そのまま使う）
 //   2. ~/.kirsch/vcpkg（なければ https://github.com/microsoft/vcpkg を clone して
-//      bootstrap-vcpkg.sh で用意する）
+//      bootstrap-vcpkg.sh で用意する。ユーザーが vcpkg を入れなくてもよい）
 //
 // ## ベースライン
 //
@@ -58,7 +58,8 @@ struct VcpkgSetup {
     }
 };
 
-// vcpkg の置き場所（KIRSCH_VCPKG_ROOT か ~/.kirsch/vcpkg）。HOME もなければ nullopt。
+// vcpkg の置き場所（VCPKG_ROOT か ~/.kirsch/vcpkg）。どちらの環境変数（VCPKG_ROOT・HOME）も
+// なければ nullopt。
 [[nodiscard]] std::optional<std::filesystem::path> vcpkg_root();
 
 // vcpkg の manifest（vcpkg.json）の中身。

@@ -11,8 +11,8 @@
 //   util = { path = "../util" }                                         # 手元のディレクトリ
 //   json = "1.2"                # バージョンの指定（パッケージの置き場所ができるまで使えない）
 //
-//   [cpp.dependencies]          # C/C++ ライブラリ（M8 で使う。今は読むだけ）
-//   fmt = "11.0"
+//   [cpp.dependencies]          # C/C++ ライブラリ（vcpkg。vcpkg.hpp）
+//   fmt = "12.2.1"
 //
 //   [build]
 //   cpp-compiler = "auto"       # "auto" なら clang++ / g++ を探す。ほかはそのコマンド
@@ -45,7 +45,7 @@ struct Dependency {
     source::Span span;
 };
 
-// C/C++ ライブラリへの依存 1 つ（M8 で使う）。
+// C/C++ ライブラリへの依存 1 つ（vcpkg.hpp）。
 struct CppDependency {
     std::string name;
     std::string version;

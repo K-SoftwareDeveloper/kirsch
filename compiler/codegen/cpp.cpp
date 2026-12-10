@@ -973,17 +973,13 @@ private:
 
     // 書き出すモジュールに、C++ の関数のラッパーがあれば true。
     [[nodiscard]] bool has_extern() const {
-        for (const kir::Function* fn : module_.functions()) {
-            if (mine(fn->module()) && fn->is_extern()) {
-                return true;
-            }
-        }
-        for (const kir::Struct* st : module_.structs()) {
-            if (mine(st->module()) && st->is_extern() && !st->methods().empty()) {
-                return true;
-            }
-        }
-        return false;
+        return std::ranges::any_of(module_.functions(),
+                                   [&](const kir::Function* fn) {
+                                       return mine(fn->module()) && fn->is_extern();
+                                   }) ||
+               std::ranges::any_of(module_.structs(), [&](const kir::Struct* st) {
+                   return mine(st->module()) && st->is_extern() && !st->methods().empty();
+               });
     }
 
     // C++ の関数のラッパーのファイル（Part::Bridge）。
@@ -1032,7 +1028,7 @@ private:
 
     // C++ の関数のラッパーの宣言（definition なら定義の頭）。最後の引数は、呼んだ所の位置
     // （例外を捕まえて panic したときに表示する。生成コードは `#line` で .ks の行を指している）。
-    std::string extern_signature(const kir::Function& fn, bool definition) {
+    static std::string extern_signature(const kir::Function& fn, bool definition) {
         std::vector<std::string> params;
         const kir::Struct* owner = fn.owner();
         if (owner != nullptr && !fn.is_static() && !fn.is_constructor()) {
@@ -1042,7 +1038,8 @@ private:
         }
         for (const kir::Local* param : fn.params()) {
             if (param->is_ref()) {
-                params.push_back(std::format("{}& {}", cpp_type(param->type()), local_name(*param)));
+                params.push_back(
+                    std::format("{}& {}", cpp_type(param->type()), local_name(*param)));
             } else if (param->is_const_ref()) {
                 params.push_back(
                     std::format("{}& {}", const_type(param->type()), local_name(*param)));
@@ -1053,8 +1050,8 @@ private:
         params.emplace_back(definition
                                 ? "std::source_location k_loc"
                                 : "std::source_location k_loc = std::source_location::current()");
-        const std::string ret = fn.is_constructor() ? record_name(owner->type())
-                                                    : cpp_type(fn.return_type());
+        const std::string ret =
+            fn.is_constructor() ? record_name(owner->type()) : cpp_type(fn.return_type());
         return std::format("{} {}({})", ret, extern_wrapper_name(fn), join(params));
     }
 
@@ -1072,7 +1069,8 @@ private:
             } else if (param->is_const_ref()) {
                 args.push_back(std::format("{}to_cpp({})", kRuntime, local_name(*param)));
             } else {
-                args.push_back(std::format("{}to_cpp(std::move({}))", kRuntime, local_name(*param)));
+                args.push_back(
+                    std::format("{}to_cpp(std::move({}))", kRuntime, local_name(*param)));
             }
         }
         const kir::Struct* owner = fn.owner();
@@ -1082,8 +1080,9 @@ private:
         } else if (fn.is_constructor()) {
             call = std::format("{}({})", record_name(owner->type()), join(args));
         } else if (const std::optional<ast::OverloadableOp> op = fn.op()) {
-            call = args.empty() ? std::format("(-k_self)")
-                                : std::format("(k_self {} {})", ast::op_spelling(*op), args.front());
+            call = args.empty()
+                       ? std::format("(-k_self)")
+                       : std::format("(k_self {} {})", ast::op_spelling(*op), args.front());
         } else if (fn.is_static()) {
             call = std::format("{}::{}({})", record_name(owner->type()), fn.cpp_name(), join(args));
         } else {
@@ -2036,8 +2035,7 @@ private:
                                        "{}::{}(std::forward<decltype(k_a)>(k_a)...); }})",
                                        cpp_type(e.type()), kNamespace, function_name(fn));
                 }
-                return std::format("{}({}::{})", cpp_type(e.type()), kNamespace,
-                                   function_name(fn));
+                return std::format("{}({}::{})", cpp_type(e.type()), kNamespace, function_name(fn));
             }
             case ExprKind::IntConst:
                 return int_literal(*kir::cast<kir::IntConstExpr>(&e));
@@ -2444,11 +2442,10 @@ private:
             sequence = sequence || order_matters(object_effects, effects_of(*arg));
         }
         // 自身を書き換えるメソッドは参照で受けるので、一時的な値は変数に入れてから渡す
-        const bool lvalue = kir::isa<kir::LocalRefExpr>(*e.object()) ||
-                            kir::isa<kir::FieldExpr>(*e.object()) ||
-                            kir::isa<kir::StaticFieldExpr>(*e.object()) ||
-                            kir::isa<kir::DerefExpr>(*e.object()) ||
-                            kir::isa<kir::IndexExpr>(*e.object());
+        const bool lvalue =
+            kir::isa<kir::LocalRefExpr>(*e.object()) || kir::isa<kir::FieldExpr>(*e.object()) ||
+            kir::isa<kir::StaticFieldExpr>(*e.object()) || kir::isa<kir::DerefExpr>(*e.object()) ||
+            kir::isa<kir::IndexExpr>(*e.object());
         if (!sequence && (lvalue || method.is_const())) {
             const std::string rest = args.empty() ? "" : ", " + plain_args(args);
             return std::format("{}({}{})", callee, expr(*e.object()), rest);
