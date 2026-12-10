@@ -157,9 +157,12 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
         if (std::filesystem::weakly_canonical(extra, ec) == root_canonical) {
             continue;
         }
+        // 一時オブジェクトの参照を範囲 for に渡さない（C++23 より前の規則では、ループの前に
+        // 消える。GCC 14 はこの規則で動く）
+        std::filesystem::path relative = extra.lexically_relative(packages.front().src_dir);
+        relative.replace_extension();
         std::vector<std::string> path;
-        for (const auto& part :
-             extra.lexically_relative(packages.front().src_dir).replace_extension()) {
+        for (const auto& part : relative) {
             path.push_back(part.string());
         }
         const std::string key = join(path, ".");

@@ -171,6 +171,13 @@ int run(std::string_view scenario) {
 
 } // namespace
 
+// leak の場面はわざと循環参照を残す。ASan のビルドで LeakSanitizer にリークとして止められない
+// ようにする（ASAN_OPTIONS の detect_leaks より優先される）。サニタイザなしのビルドでは使われない。
+extern "C" int
+__lsan_is_turned_off() { // NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming)
+    return 1;
+}
+
 int main(int argc, char** argv) { // NOLINT(misc-const-correctness)
     const std::span args{argv, static_cast<std::size_t>(argc)};
     if (args.size() != 2) {
