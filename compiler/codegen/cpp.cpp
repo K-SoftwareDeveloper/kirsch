@@ -2672,7 +2672,6 @@ private:
         const std::size_t expected = [&] -> std::size_t {
             switch (e.builtin()) {
                 case kir::Builtin::OptionalNone:
-                    return 0;
                 case kir::Builtin::ChannelNew:
                     return 0;
                 case kir::Builtin::MutexNew:

@@ -102,14 +102,16 @@ TEST_CASE("thread: parallel list methods", "[runtime][thread]") {
     const auto doubled =
         kirsch::rt::list_par_map<std::int64_t>(xs, [](std::int64_t x) { return x * 2; });
     REQUIRE(doubled.size() == xs.size());
-    CHECK(*(doubled.begin() + 9999) == 20000); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+    CHECK(*(doubled.begin() + 9999) ==
+          20000); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     CHECK(kirsch::rt::list_par_filter(xs, [](std::int64_t x) { return x % 3 == 0; }).size() ==
           3333);
-    CHECK(kirsch::rt::list_par_reduce(xs, std::int64_t{0},
-                                      [](std::int64_t a, std::int64_t b) { return a + b; }) ==
-          50005000);
+    CHECK(kirsch::rt::list_par_reduce(xs, std::int64_t{0}, [](std::int64_t a, std::int64_t b) {
+              return a + b;
+          }) == 50005000);
     const Atomic<std::int64_t> seen{0};
-    kirsch::rt::list_par_for_each(xs, [&](std::int64_t x) { static_cast<void>(seen.fetch_add(x)); });
+    kirsch::rt::list_par_for_each(xs,
+                                  [&](std::int64_t x) { static_cast<void>(seen.fetch_add(x)); });
     CHECK(seen.load() == 50005000);
     // 入れ子でも止まらない
     const List<std::int64_t> small{std::vector<std::int64_t>(items.begin(), items.begin() + 50)};

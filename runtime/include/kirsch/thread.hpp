@@ -73,6 +73,7 @@ public:
 private:
     struct State {
         explicit State(T v) : value(std::move(v)) {}
+
         std::mutex mutex;
         T value;
     };
@@ -223,14 +224,16 @@ public:
 
     template <typename F>
     void start(F f) {
-        thread_ = std::thread{[this, f = std::move(f)]() mutable {
-            if constexpr (std::is_void_v<T>) {
-                f();
-                result_.emplace();
-            } else {
-                result_.emplace(f());
-            }
-        }};
+        thread_ = std::thread{
+            [this, f = std::move(f)] mutable {
+                if constexpr (std::is_void_v<T>) {
+                    f();
+                    result_.emplace();
+                } else {
+                    result_.emplace(f());
+                }
+            },
+        };
     }
 
 private:
@@ -468,7 +471,8 @@ template <typename U, typename T, typename F>
     const T* items = xs.begin();
     detail::parallel_chunks(n, [&](std::size_t begin, std::size_t end) {
         for (std::size_t i = begin; i < end; ++i) {
-            slots[i].emplace(f(items[i])); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+            slots[i].emplace(
+                f(items[i])); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
         }
     });
     std::vector<U> out;
@@ -524,7 +528,8 @@ template <typename T, typename F>
     detail::parallel_chunks(n, [&](std::size_t begin, std::size_t end) {
         T acc = init;
         for (std::size_t i = begin; i < end; ++i) {
-            acc = f(std::move(acc), items[i]); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
+            acc = f(std::move(acc),
+                    items[i]); // NOLINT(cppcoreguidelines-pro-bounds-pointer-arithmetic)
         }
         const std::scoped_lock lock{partial_mutex};
         results.emplace_back(begin, std::move(acc));

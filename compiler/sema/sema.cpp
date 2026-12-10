@@ -565,9 +565,9 @@ Type Analysis::pointer_type(Type pointee, bool is_const) const {
 Type Analysis::compound_type(TypeKind kind, Type element, bool flag) const {
     auto& by_kind = list_types_[element.node()];
     // 種類（7 ビット）・flag（1 ビット）・中の型の種類（8 ビット）
-    const auto key = static_cast<std::uint16_t>((static_cast<unsigned>(kind) << 9U) |
-                                                (flag ? 0x100U : 0U) |
-                                                static_cast<unsigned>(element.kind()));
+    const auto key =
+        static_cast<std::uint16_t>((static_cast<unsigned>(kind) << 9U) | (flag ? 0x100U : 0U) |
+                                   static_cast<unsigned>(element.kind()));
     if (const auto it = by_kind.find(key); it != by_kind.end()) {
         return {kind, it->second};
     }
@@ -1413,8 +1413,7 @@ private:
             return;
         }
         if (import.has_names && module == "thread") {
-            report(Diagnostic::error(Code::UndefinedName,
-                                     "`std.thread` から名前は取り込めない")
+            report(Diagnostic::error(Code::UndefinedName, "`std.thread` から名前は取り込めない")
                        .primary(import.path_span)
                        .help("`import std.thread;` と書いて `thread.scope(...)` のように使う"));
             return;
@@ -2081,9 +2080,10 @@ private:
             return resolve_result(type, args);
         }
         if (name == "Mutex" || name == "Atomic" || name == "Channel") {
-            return resolve_sync(type, name == "Mutex"    ? TypeKind::Mutex
-                                      : name == "Atomic" ? TypeKind::Atomic
-                                                         : TypeKind::Channel,
+            return resolve_sync(type,
+                                name == "Mutex"    ? TypeKind::Mutex
+                                : name == "Atomic" ? TypeKind::Atomic
+                                                   : TypeKind::Channel,
                                 args);
         }
         if (is_thread_name(name, "Handle")) {
@@ -3071,8 +3071,7 @@ private:
             field.access_ = decl.access == ast::Access::Default ? st.default_access() : decl.access;
             if (decl.is_weak && type.is_optional() && type.element().as_struct() != nullptr &&
                 type.element().as_struct()->is_shared()) {
-                report(Diagnostic::error(Code::InvalidWeak,
-                                         "`shared class` は `weak` で指せない")
+                report(Diagnostic::error(Code::InvalidWeak, "`shared class` は `weak` で指せない")
                            .primary(decl.type->span())
                            .note("スレッドの間で共有するオブジェクトの弱い参照には、まだ対応して"
                                  "いない"));
@@ -3490,8 +3489,7 @@ private:
             return;
         }
         if (st.is_extern() && !is_ctor) {
-            report(Diagnostic::error(Code::InvalidExternCpp,
-                                     "C++ の型にはデストラクタを書かない")
+            report(Diagnostic::error(Code::InvalidExternCpp, "C++ の型にはデストラクタを書かない")
                        .primary(decl.name().span)
                        .note("C++ の型のデストラクタは、C++ 側で定義したものが使われる"));
             method.is_duplicate_ = true;
@@ -3681,13 +3679,13 @@ private:
         if (type.is_error() || is_boundary_type(type, allow_void)) {
             return;
         }
-        report(Diagnostic::error(Code::InvalidExternCpp,
-                                 std::format("C++ との間では {} の値を受け渡しできない",
-                                             quoted(type)))
-                   .primary(at)
-                   .note("受け渡しできるのは、数値型・`bool`・`char`・`string`・生ポインタと、"
-                         "`extern cpp` で宣言した struct")
-                   .help("C++ 側に、受け渡しできる型を使う薄いラッパーを書く"));
+        report(
+            Diagnostic::error(Code::InvalidExternCpp,
+                              std::format("C++ との間では {} の値を受け渡しできない", quoted(type)))
+                .primary(at)
+                .note("受け渡しできるのは、数値型・`bool`・`char`・`string`・生ポインタと、"
+                      "`extern cpp` で宣言した struct")
+                .help("C++ 側に、受け渡しできる型を使う薄いラッパーを書く"));
     }
 
     // `extern cpp` で宣言した関数（C++ の型のメソッドも）を検査する。
@@ -3699,8 +3697,7 @@ private:
                        .help("C++ 側で定義した関数の宣言だけを `f64 sqrt(f64 x);` のように書く"));
         }
         if (!decl.type_params().empty()) {
-            report(Diagnostic::error(Code::InvalidExternCpp,
-                                     "C++ のテンプレートはまだ宣言できない")
+            report(Diagnostic::error(Code::InvalidExternCpp, "C++ のテンプレートはまだ宣言できない")
                        .primary(decl.type_params().front().name.span)
                        .note("型を決めたものを、型ごとに宣言する（オーバーロードできる）"));
             return;
@@ -3745,9 +3742,9 @@ private:
             if (type.is_error()) {
                 continue;
             }
-            const bool safe_type = type.is_sync() || (type.is_class() && is_sendable(type)) ||
-                                   (type.is_optional() && type.element().is_class() &&
-                                    is_sendable(type.element()));
+            const bool safe_type =
+                type.is_sync() || (type.is_class() && is_sendable(type)) ||
+                (type.is_optional() && type.element().is_class() && is_sendable(type.element()));
             if (safe_type) {
                 continue;
             }
@@ -4067,8 +4064,8 @@ private:
             const std::optional<BuiltinMember> builtin =
                 callee != nullptr ? result_.builtin_member_of(*callee) : std::nullopt;
             // spawn の結果（thread.Handle）は使わなくてよい（スコープの終わりで待つ）
-            if (builtin && is_list_function_member(*builtin) && *builtin != BuiltinMember::ScopeSpawn &&
-                !type.is_error() && !type.is_void()) {
+            if (builtin && is_list_function_member(*builtin) &&
+                *builtin != BuiltinMember::ScopeSpawn && !type.is_error() && !type.is_void()) {
                 auto d =
                     Diagnostic::warning(Code::UnusedValue, std::format("`{}` の結果を使っていない",
                                                                        callee->member().name))
@@ -6940,11 +6937,11 @@ private:
         }
         const Struct& st = **found;
         if (st.is_extern()) {
-            report(Diagnostic::error(Code::InvalidStructLiteral,
-                                     std::format("C++ の型 `{}` は `{{...}}` では作れない",
-                                                 st.name()))
-                       .primary(expr.type_name().span)
-                       .help(std::format("宣言したコンストラクタで `{}(...)` と作る", st.name())));
+            report(
+                Diagnostic::error(Code::InvalidStructLiteral,
+                                  std::format("C++ の型 `{}` は `{{...}}` では作れない", st.name()))
+                    .primary(expr.type_name().span)
+                    .help(std::format("宣言したコンストラクタで `{}(...)` と作る", st.name())));
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
@@ -7026,9 +7023,9 @@ private:
     std::optional<Analysis::Construction>
     bind_construction(const ast::CallExpr& expr, const Struct& cls, Subst* subst = nullptr) {
         if (cls.constructors_.empty() && cls.is_extern()) {
-            report(Diagnostic::error(Code::InvalidExternCpp,
-                                     std::format("C++ の型 `{}` のコンストラクタを宣言していない",
-                                                 cls.name()))
+            report(Diagnostic::error(
+                       Code::InvalidExternCpp,
+                       std::format("C++ の型 `{}` のコンストラクタを宣言していない", cls.name()))
                        .primary(expr.callee()->span())
                        .secondary(cls.decl().name().span, "ここで宣言している")
                        .help(std::format("`extern cpp` の struct の中に `{}(引数...);` と書く",
@@ -7722,12 +7719,13 @@ private:
         if (!requires_unsafe(fn)) {
             return;
         }
-        const std::string name = fn.is_constructor() ? std::string{fn.owner()->name()}
-                                                     : std::string{fn.name()};
+        const std::string name =
+            fn.is_constructor() ? std::string{fn.owner()->name()} : std::string{fn.name()};
         if (fn.decl().is_unsafe()) {
             require_unsafe(at, std::format("unsafe 関数 `{}` の呼び出し", name));
         } else {
-            require_unsafe(at, std::format("生ポインタを受け渡す C++ の関数 `{}` の呼び出し", name));
+            require_unsafe(at,
+                           std::format("生ポインタを受け渡す C++ の関数 `{}` の呼び出し", name));
         }
     }
 
@@ -7776,19 +7774,20 @@ private:
         }
         require_unsafe(expr.span(), "`*` での参照外し");
         if (!type.is_pointer()) {
-            report(Diagnostic::error(Code::InvalidPointer,
-                                     std::format("`*` で参照外しできるのは生ポインタだけだが、{} "
-                                                 "の値",
-                                                 quoted(type)))
-                       .primary(expr.operand()->span(),
-                                std::format("この式の型は {}", quoted(type))));
+            report(
+                Diagnostic::error(Code::InvalidPointer,
+                                  std::format("`*` で参照外しできるのは生ポインタだけだが、{} "
+                                              "の値",
+                                              quoted(type)))
+                    .primary(expr.operand()->span(), std::format("この式の型は {}", quoted(type))));
             return record(&expr, TypeKind::Error);
         }
         if (type.element().is_void()) {
-            report(Diagnostic::error(Code::InvalidPointer,
-                                     std::format("{} は参照外しできない", quoted(type)))
-                       .primary(expr.operand()->span())
-                       .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
+            report(
+                Diagnostic::error(Code::InvalidPointer,
+                                  std::format("{} は参照外しできない", quoted(type)))
+                    .primary(expr.operand()->span())
+                    .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, type.element());
@@ -8081,13 +8080,12 @@ private:
         if (is_null_literal(value)) {
             check_expr(null, std::nullopt); // 型を決められないことを報告する
         } else if (!type.is_error()) {
-            report(
-                Diagnostic::error(
-                    Code::InvalidOperandType,
-                    std::format("`null` と比べられるのは `T?` の値と生ポインタだけだが、{} の値",
-                                quoted(type)))
-                    .primary(value->span(), std::format("この式の型は {}", quoted(type)))
-                    .note(std::format("{} の値は `null` にならない", quoted(type))));
+            report(Diagnostic::error(
+                       Code::InvalidOperandType,
+                       std::format("`null` と比べられるのは `T?` の値と生ポインタだけだが、{} の値",
+                                   quoted(type)))
+                       .primary(value->span(), std::format("この式の型は {}", quoted(type)))
+                       .note(std::format("{} の値は `null` にならない", quoted(type))));
         }
         return record(&expr, TypeKind::Error);
     }
@@ -8147,10 +8145,11 @@ private:
         }
         require_unsafe(expr.span(), "ポインタ演算");
         if (l.element().is_void()) {
-            report(Diagnostic::error(Code::InvalidPointer,
-                                     std::format("{} にはポインタ演算を使えない", quoted(l)))
-                       .primary(expr.lhs()->span())
-                       .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
+            report(
+                Diagnostic::error(Code::InvalidPointer,
+                                  std::format("{} にはポインタ演算を使えない", quoted(l)))
+                    .primary(expr.lhs()->span())
+                    .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
             return record(&expr, TypeKind::Error);
         }
         if (r.is_integer()) {
@@ -8803,8 +8802,8 @@ private:
             for (const ast::TypeExpr* arg : callee.type_args()) {
                 args.push_back(require_copyable_part(resolve_type(arg), arg->span()));
             }
-            type = make_sync_type(name, kind, args, callee.span(),
-                                  callee.type_args().front()->span());
+            type =
+                make_sync_type(name, kind, args, callee.span(), callee.type_args().front()->span());
         } else if (hint && hint->kind() == kind) {
             type = *hint;
         } else if (kind == TypeKind::Channel) {
@@ -9205,9 +9204,10 @@ private:
                 check_thread_function(args.front(), info.name);
                 const Type ret = fn.return_type();
                 if (!ret.is_error() && !is_sendable(ret)) {
-                    report_not_sendable(ret, args.front()->span(),
-                                        "spawn したスレッドの結果は、別のスレッドに渡せる型でなければ"
-                                        "ならない");
+                    report_not_sendable(
+                        ret, args.front()->span(),
+                        "spawn したスレッドの結果は、別のスレッドに渡せる型でなければ"
+                        "ならない");
                     return finish(TypeKind::Error);
                 }
                 return finish(result_.sync_type(TypeKind::ThreadHandle, ret));
@@ -9217,10 +9217,11 @@ private:
             case BuiltinMember::ListParForEach:
             case BuiltinMember::ListParReduce: {
                 if (!is_sendable(element)) {
-                    report_not_sendable(element, callee.object()->span(),
-                                        std::format("`{}` はリストの要素を別のスレッドで使うので、"
-                                                    "要素は別のスレッドに渡せる型でなければならない",
-                                                    info.name));
+                    report_not_sendable(
+                        element, callee.object()->span(),
+                        std::format("`{}` はリストの要素を別のスレッドで使うので、"
+                                    "要素は別のスレッドに渡せる型でなければならない",
+                                    info.name));
                     check_args_without_types(expr);
                     return finish(TypeKind::Error);
                 }

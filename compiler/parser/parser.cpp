@@ -1563,10 +1563,10 @@ private:
         }
         const ast::Identifier name = identifier(advance());
         if (at(TokenKind::LParen) && is_const_field && can_report()) {
-            report(Diagnostic::error(Code::UnsupportedSyntax,
-                                     "メソッドの前に `const` は付けられない")
-                       .primary(const_token.span)
-                       .help("自身を書き換えないメソッドは、引数の後ろに `const` を書く"));
+            report(
+                Diagnostic::error(Code::UnsupportedSyntax, "メソッドの前に `const` は付けられない")
+                    .primary(const_token.span)
+                    .help("自身を書き換えないメソッドは、引数の後ろに `const` を書く"));
         }
         if (at(TokenKind::LParen) && is_weak && can_report()) {
             report(Diagnostic::error(Code::UnsupportedSyntax, "`weak` はフィールドにだけ付けられる")
