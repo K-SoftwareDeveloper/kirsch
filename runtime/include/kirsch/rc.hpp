@@ -2,6 +2,11 @@
 //
 // - kirsch の class は Object を継承した C++ の struct になる。参照カウントはオブジェクトの中に
 //   持つ（intrusive）。class は別のスレッドに渡せないので、カウントは非アトミック（§14.1）。
+// - `shared class`（別のスレッドに渡せる class）も同じ Object と Rc を使うが、カウントは
+//   アトミックに増減する（spec の `kirsch::Arc<T>` に当たる。Arc は Rc の別名）。生成コードは
+//   shared class に `kirsch_shared` を置き、make<T> がそれを見てオブジェクトに印を付ける。
+//   class と shared class が同じ interface の Rc で指されても、オブジェクトごとに決まった
+//   やり方で数えるので正しく動く。shared class は弱い参照の対象にできない（意味解析で確かめる）。
 // - Rc<T> は強い参照。最後の Rc が消えた瞬間にデストラクタが走り、メモリを解放する。
 // - Weak<T> は弱い参照（`weak T?`）。対象を生かしておかない。対象が壊れると lock() が
 //   nullopt を返す。
@@ -34,10 +39,12 @@
 // ランタイムは例外を使わない（-fno-exceptions でコンパイルできる）。
 #pragma once
 
+#include <atomic>
 #include <concepts>
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -70,11 +77,18 @@ inline void release_box(WeakBox* box) noexcept {
 
 #if KIRSCH_LEAK_CHECK
 // 型 1 つの、生きているオブジェクトの数。型ごとに 1 つ作り、リストにつなぐ。
+// どのスレッドで作ったオブジェクトも数えるので、数はアトミック。
 struct LeakCounter {
     std::string_view name;
-    std::size_t live = 0;
+    std::atomic<std::size_t> live = 0;
     LeakCounter* next = nullptr;
 };
+
+// leak_counters() のリストにつなぐときの排他。
+inline std::mutex& leak_counters_mutex() noexcept {
+    static std::mutex mutex;
+    return mutex;
+}
 
 inline LeakCounter*& leak_counters() noexcept {
     static LeakCounter* head = nullptr;
@@ -121,16 +135,19 @@ inline void report_leaks() noexcept {
 // 型 T の数え役。最初に使うときにリストにつなぎ、報告を std::atexit に登録する。
 template <class T>
 LeakCounter& leak_counter() noexcept {
-    static LeakCounter counter = [] {
-        LeakCounter c;
-        if constexpr (requires { T::kirsch_type_name; }) {
-            c.name = T::kirsch_type_name;
-        } else {
-            c.name = "(名前のない型)";
-        }
-        return c;
-    }();
+    static LeakCounter counter{
+        .name = [] -> std::string_view {
+            if constexpr (requires { T::kirsch_type_name; }) {
+                return T::kirsch_type_name;
+            } else {
+                return "(名前のない型)";
+            }
+        }(),
+        .live = 0,
+        .next = nullptr,
+    };
     static const bool registered = [] {
+        const std::scoped_lock lock{leak_counters_mutex()};
         if (leak_counters() == nullptr) {
             std::atexit(report_leaks);
         }
@@ -157,7 +174,7 @@ public:
     virtual ~Object() {
 #if KIRSCH_LEAK_CHECK
         if (leak_ != nullptr) {
-            --leak_->live;
+            leak_->live.fetch_sub(1, std::memory_order_relaxed);
         }
 #endif
         if (weak_ != nullptr) {
@@ -168,21 +185,44 @@ public:
 
     // 以下は Rc / Weak が使う。生成コードからは直接呼ばない。
 
-    void rc_retain() const noexcept { ++count_; }
+    void rc_retain() const noexcept {
+        if (shared_) {
+            count_.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            // 1 つのスレッドだけが使うので、読み書きを分けてよい（ロックの命令を使わない）
+            count_.store(count_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        }
+    }
 
     void rc_release() const noexcept {
-        if (--count_ != 0) {
-            return;
+        if (shared_) {
+            if (count_.fetch_sub(1, std::memory_order_acq_rel) != 1) {
+                return;
+            }
+        } else {
+            const std::size_t n = count_.load(std::memory_order_relaxed) - 1;
+            count_.store(n, std::memory_order_relaxed);
+            if (n != 0) {
+                return;
+            }
         }
         if (weak_ != nullptr) {
             weak_->alive = false;
         }
         // デストラクタの中で `this` から Rc を作って手放しても、もう一度 0 にならないように
-        count_ = 1;
+        count_.store(1, std::memory_order_relaxed);
         delete this; // NOLINT(cppcoreguidelines-owning-memory)
     }
 
-    [[nodiscard]] std::size_t rc_count() const noexcept { return count_; }
+    [[nodiscard]] std::size_t rc_count() const noexcept {
+        return count_.load(std::memory_order_relaxed);
+    }
+
+    // make<T> が呼ぶ。参照カウントをアトミックに増減するようにする（shared class）。
+    void rc_make_shared() noexcept { shared_ = true; }
+
+    // shared class のオブジェクトなら true。
+    [[nodiscard]] bool rc_is_shared() const noexcept { return shared_; }
 
     // 弱い参照の箱（なければ作る）。
     [[nodiscard]] detail::WeakBox* rc_weak_box() const {
@@ -196,13 +236,14 @@ public:
     // make<T> が呼ぶ。このオブジェクトを型の数え役に数える。
     void rc_track(detail::LeakCounter& counter) noexcept {
         leak_ = &counter;
-        ++counter.live;
+        counter.live.fetch_add(1, std::memory_order_relaxed);
     }
 #endif
 
 private:
-    mutable std::size_t count_ = 1;
+    mutable std::atomic<std::size_t> count_ = 1;
     mutable detail::WeakBox* weak_ = nullptr;
+    bool shared_ = false;
 #if KIRSCH_LEAK_CHECK
     detail::LeakCounter* leak_ = nullptr;
 #endif
@@ -299,11 +340,18 @@ private:
 template <class T, class... Args>
 Rc<T> make(Args&&... args) {
     T* object = new T(std::forward<Args>(args)...);
+    if constexpr (requires { T::kirsch_shared; }) {
+        object->rc_make_shared();
+    }
 #if KIRSCH_LEAK_CHECK
     object->rc_track(detail::leak_counter<T>());
 #endif
     return Rc<T>{object, typename Rc<T>::Adopt{}};
 }
+
+// shared class の強い参照（spec §15 の Arc<T>）。Rc と同じもの。
+template <class T>
+using Arc = Rc<T>;
 
 // 弱い参照（`weak T?`）。空（null）のこともある。
 template <class T>
