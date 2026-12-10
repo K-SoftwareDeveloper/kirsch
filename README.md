@@ -2,7 +2,7 @@
 
 C++ の良いところを残し、悪いところを解消することを目指すプログラミング言語。kirsch のソースは C++23 に変換してからネイティブコンパイルする。
 
-> v0.1（最初の公開版）。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタが使える。C++ ライブラリの呼び出し（M8）と並列処理（M9）は v0.1 の後に入る。
+> v0.1（最初の公開版）。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタが使える。C++ ライブラリの呼び出し（M8）、並列処理（M9）、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan。M12）は v0.1 の後に入る。
 
 ```cpp
 import std.math;
@@ -35,6 +35,7 @@ kirsch build --release    # 最適化してビルドする（target/release/myap
 kirsch test               # テストを走らせる
 kirsch fmt                # 整形する
 kirsch add --cpp fmt      # vcpkg の C/C++ ライブラリを依存に加える（次のバージョンから）
+kirsch bindgen glfw3.h --prefix glfw -o src/glfw.ks   # C のヘッダから宣言を生成する（次のバージョンから）
 kirsch lsp                # 言語サーバー（エディタが起動する）
 
 kirsch run hello.ks       # ファイル 1 つでもビルド・実行できる
@@ -48,6 +49,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 - [言語リファレンス](docs/reference.md)
 - [デバッガで調べる](docs/debugging.md)
 - [VS Code 拡張](editors/vscode/README.md)
+- [サンプル: 窓と Vulkan の三角形](examples/gfx/)
 - [言語仕様](docs/spec.md)
 - [技術スタック](docs/tech-stack.md)
 - [実装タスク](docs/tasks.md)
@@ -56,6 +58,8 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 ## 開発環境
 
 必要なもの: Clang 19 以上または GCC 14 以上、CMake、Ninja、git、vcpkg（詳細は [技術スタック](docs/tech-stack.md)）。
+
+あるとよいもの: libclang のヘッダ（`kirsch bindgen`。Ubuntu: `libclang-19-dev`、Arch: `clang`）、pkg-config と GLFW（同梱の gfx ライブラリのテスト。Ubuntu: `pkg-config libglfw3-dev`、Arch: `pkgconf glfw`）、Vulkan のドライバ（gfx のテストで描画する。画面のない環境では mesa の lavapipe）。なければ、それを使うテストは登録しない。
 
 vcpkg は manifest モードで使う。未導入なら次のように入れて、`VCPKG_ROOT` を設定する（場所は任意）。
 

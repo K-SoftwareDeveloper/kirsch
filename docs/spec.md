@@ -68,7 +68,7 @@ kirsch は「C++ の良いところを残し、悪いところを解消する」
 
 ```
 auto break case class const continue default defer else enum
-escaping extern false fn for if import in interface match module
+escaping extern false fn for if import in interface match
 null override panic private protected public ref return self
 shared static struct super this true unique unsafe virtual weak
 while
@@ -115,6 +115,19 @@ for (auto (i, x) in list.enumerate()) { ... }
 - 値型。要素の型がすべて値として持てるものなら、どこにでも置ける（リストの要素・フィールド・戻り値など）。
 - 要素が 2 個のタプルのリストは、範囲 for で分割代入できる（`for (auto (a, b) in pairs)`）。
 - `==` / `<` での比較、文字列補間での表示は今のところできない。C++ では `std::tuple` になる。
+
+#### 4.1.2 固定長の配列
+
+```cpp
+f32[3] v = [1.0, 2.0, 3.0];
+v[0] = 4.0;
+println(v.len);       // 3
+for (auto x in v) { ... }
+```
+
+- 型は `T[N]`（N は整数のリテラル）。値はリストと同じ `[a, b, c]` で、要素の数は N と同じにする。値型（代入するとコピーする）。
+- 添字（`v[i]`）は範囲を確かめ、外れていれば panic。`len`・範囲 for・`==`・`as_ptr()` / `as_mut_ptr()`（§9.4）が使える。要素の数は変えられない（`push` などはない）。
+- 主に C の構造体の配列のフィールド（`float pos[2]`）を読み書きするためのもの。C++ では `kirsch::rt::Array<T, N>`（`std::array` と同じ並び）になる。
 
 ### 4.2 型の分類: 値型と参照型
 
@@ -699,6 +712,49 @@ extern cpp "mylib" {
 - プロジェクトの `src/` の `.cpp` は、kirsch のコードと一緒に（例外を有効にして）コンパイルしてリンクする。テンプレートを使う C++ のライブラリは、ここに型を決めた薄いラッパーを書いて使う。
 - C++ の関数（ポインタを受け渡さないもの）は値（関数型）としても使える。
 
+### 9.4 C のライブラリ（今の実装の規則。仮決め）
+
+C のライブラリ（GLFW・Vulkan など）のヘッダを、そのまま `extern cpp` で宣言して使うための機能。
+
+```cpp
+import cpp "<GLFW/glfw3.h>";
+
+extern cpp {
+    const i32 GLFW_KEY_ESCAPE;                 // 定数（C のマクロ・enum の値）
+    struct GLFWvidmode { i32 width; i32 height; }
+    struct Event { u32 mode; f32[2] pos; *const u8 name; extern fn(i32) on; }
+    void set_callback(extern fn(u32, i32) -> i32 cb);
+}
+
+i32 on_event(u32 mode, i32 value) => value * 2;   // コールバックにするトップレベルの関数
+
+void main() {
+    Event e = Event{mode: 1, pos: [1.0, 2.0]};     // 書かなかったフィールドは 0
+    set_callback(on_event);
+}
+```
+
+- **定数**: `extern cpp` の中に `const 型 名前;` と書く。C のマクロ（`#define`）・enum の値・C++ の定数のどれでもよい（生成する C++ で、その名前を書いた値を kirsch の型に変換する）。
+- **C の enum** は、kirsch では整数（`u32` など）として扱う。enum の型の引数・フィールドにも整数を渡す（境界で変換する）。
+- **C の構造体**: コンストラクタを宣言していない `extern cpp` の struct は、`Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0 で初期化する）。フィールドの型は C と違ってもよく、大きさが同じなら同じ場所を kirsch の型として読み書きする（enum を `u32` で、`VkInstance` を `*VkInstance_T` で）。
+- **固定長の配列**（§4.1.2）を C の配列のフィールドの型に使える。
+- **C の関数ポインタ**の型は `extern fn(引数の型...) -> 戻り値の型`。値はトップレベルの関数（ジェネリックでないもの）だけで、ラムダは渡せない（キャプチャを C の関数ポインタで表せないため）。`null` を入れられる。kirsch から呼ぶことはできない（C に渡すだけ）。
+- **生ポインタの受け渡し**: 指す型の大きさと const が同じなら、違う型のポインタ（C の enum の配列と `*u32` など）も C の関数に渡せる。C から返ったポインタも同じ規則で kirsch の型にする。
+- **バイト列とポインタ**: `xs.as_ptr()` / `xs.as_mut_ptr()`（List・配列。要素を指す `*const T` / `*T`）、`s.c_bytes()`（`string` を終端の 0 付きの `List<u8>` にする。C の `const char*` に渡す）、`p.read_c_string()`（`*const u8` の指す 0 終端の文字列を `string` にする。unsafe）。ポインタは元の List を変えるか、元の List がなくなると使えない。
+- C の `const char*` の引数は `string` で宣言すれば、そのまま文字列を渡せる（§9.3）。
+
+### 9.5 kirsch bindgen（C のヘッダから宣言を生成する）
+
+```
+kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [-o 出力]
+```
+
+- C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .ks（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRSCH_LIBCLANG` で場所を指定できる）。kirsch をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
+- `--prefix glfw` を付けると、名前がその文字列で始まる（大文字・小文字は区別しない）関数・型・定数だけを生成する。付けなければ、システムのヘッダ以外の宣言すべて。`--allow` のファイル（1 行に 1 つの関数の名前。`#` の後はコメント）を渡すと、関数はそこにあるものだけを生成する（型と定数は prefix で選ぶ）。
+- `--import` は生成する `import cpp` に書くヘッダ（書かなければ、渡したヘッダ）。`--clang-arg` は libclang に渡す引数（`-I` など）。
+- 生成する宣言はすべて `public`。型の対応は、整数・浮動小数は大きさの同じ kirsch の型、enum は `u32`（負の値があれば `i32`）、構造体は `extern cpp` の struct、ポインタは生ポインタ（関数の引数の `const char*` は `string`）、関数ポインタは `extern fn`、配列のフィールドは `T[N]`。不完全型（`GLFWwindow` など）は空の struct にして、ポインタで使う。共用体も struct にする（フィールドは共用体のメンバ。リテラルでは 1 つだけ書く）。kirsch の予約語と同じ名前のフィールド・ビットフィールド・可変長引数の関数は生成しない（理由のコメントを残す）。
+- 生ポインタを受け渡す関数は、§9.3 のとおり unsafe の中でだけ呼べる。生の層の上に、unsafe を使わない層を kirsch で書いて使う（§11.4 の同梱のライブラリがそうしている）。
+
 ---
 
 ## 10. モジュールシステム
@@ -795,6 +851,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - ビルドでは `target/vcpkg.json` を生成し、CMake の構成のときに vcpkg がライブラリをビルドする（`target/vcpkg_installed/`。debug と release で共有する）。リンクするターゲットは、ライブラリの usage ファイルか CMake の設定ファイル（`find_package` で読むもの）から決める。インクルードパスも自動で足す。
   - ライブラリの名前が vcpkg になければ、vcpkg を呼ぶ前に E0020。vcpkg の取得・ビルドに失敗したときも E0020。
   - 依存する kirsch パッケージの `[cpp.dependencies]` はまだ見ない（入口のプロジェクトのものだけ）。
+  - `[system.dependencies]` には、vcpkg ではなくシステムに入っているライブラリを pkg-config の名前で書く（`glfw3 = "3.3"`。その版以上。`"*"` なら版を問わない）。CMake の `pkg_check_modules` で探してインクルードパスとリンクを足す（pkg-config が要る）。見つからなければビルドに失敗する（ライブラリを OS のパッケージで入れる）。依存するパッケージ・同梱のライブラリ（§11.4）の `[system.dependencies]` も使う。
   - `kirsch add <名前> --git <URL> [--tag | --rev | --branch]` / `kirsch add <名前> --path <ディレクトリ>` は `[dependencies]` に、`kirsch add --cpp <名前> [--version <版>] [--features a,b]` は `[cpp.dependencies]` に 1 行足す（ほかの行やコメントはそのまま）。`--cpp` で版を書かなければ、vcpkg があればベースラインでの版を、なければ `"*"` を書く。`kirsch add json` のような名前だけの指定は、パッケージの置き場所ができるまで使えない（E0010）。
 
 ---
@@ -809,6 +866,35 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - 行末のコメントの前の空白は書いたとおり（揃えたコメントを崩さない）。コメントと複数行の文字列の中身は変えない。
 - 字句・構文のエラーがあるファイルは整形しない（書き換えない）。
 - 細かい規則は仮決め（compiler/format/format.hpp）。設定ファイルで変える仕組みは作らない。
+
+### 11.4 同梱のライブラリ
+
+kirsch と一緒に配るライブラリ。kirsch.toml に書かなくても、import すれば使える。
+
+| ライブラリ | モジュール | 内容 |
+|---|---|---|
+| `gfx` | `gfx.glfw` | 窓・キーボード・マウス（GLFW）。unsafe を書かずに使える |
+| | `gfx.vulkan` | Vulkan で描く（GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画）。unsafe を書かずに使える |
+| | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（GLFW 3.3 / Vulkan 1.0 と surface・swapchain の拡張。kirsch bindgen で生成した宣言） |
+
+```cpp
+import gfx.glfw;
+import gfx.vulkan;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓");
+    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
+    // シェーダ・スワップチェーン・パイプラインを作り、毎回 swapchain.render(...) で描く
+}
+```
+
+- 今の実装の規則（仮決め）:
+  - 同梱のライブラリは `<置き場所>/<名前>/` の kirsch のパッケージ（kirsch.toml と src/）。置き場所は、環境変数 `KIRSCH_LIB_DIR`、インストールした kirsch なら `<prefix>/share/kirsch/lib`、ソースツリーでビルドした kirsch ならそのツリーの `lib/` の順に探す。
+  - プロジェクトのモジュールが、パスの先頭が同梱のライブラリの名前のモジュールを import すると（`import gfx.glfw;`）、そのパッケージを依存に加える。`[dependencies]` に同じ名前があれば、そちらを使う。
+  - 同梱のライブラリの `[cpp.dependencies]`（vcpkg）・`[system.dependencies]`（pkg-config）と src/ の C++ のソースも使う。
+  - `gfx` は Vulkan のローダーを vcpkg の volk で読み込み（Vulkan SDK は要らない。実行には Vulkan のドライバが要る）、GLFW はシステムのもの（pkg-config の `glfw3`。Ubuntu なら `libglfw3-dev`、Arch なら `glfw`）を使う。サンプルは examples/gfx/。
+  - Vulkan のオブジェクトは class で包み、デストラクタで片付ける（GPU の仕事が終わるのを待ってから）。各オブジェクトは作った `Gpu` を持つ。エラーは `Result<T, string>`。
 
 ## 12. 標準ライブラリ（初期スコープ）
 
@@ -844,6 +930,8 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 | `is_empty()`、`len`、`chars()` | 空か、バイト数、文字のリスト |
 | `parse_int()` → `int?` / `parse_float()` → `f64?` | 全体が 10 進の数として読めれば値、読めなければ null（前後の空白も許さない） |
 | `List<string>` の `join(sep)` | 要素を sep でつなげる |
+| `bytes()` → `List<u8>` / `c_bytes()` → `List<u8>` | UTF-8 のバイト列。`c_bytes` は最後に 0 を付ける（C の文字列に渡す。§9.4） |
+| `List<u8>` の `utf8()` → `string?` | バイト列を UTF-8 の文字列として読む。正しい UTF-8 でなければ null |
 
 文字（`char`）: `is_digit()`、`is_alpha()`（ASCII の英字）、`is_whitespace()`（Unicode の White_Space）、`to_upper()` / `to_lower()`（ASCII だけ）、`to_string()`。
 
@@ -858,6 +946,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 | `read_file(path)` → `Result<string, string>` | ファイルの中身 |
 | `write_file(path, text)` / `append_file(path, text)` → `Result<void, string>` | 置き換える・最後に足す（なければ作る） |
 | `file_exists(path)` → `bool` | ファイルを開けるか |
+| `read_bytes(path)` → `Result<List<u8>, string>` / `write_bytes(path, bytes)` → `Result<void, string>` | バイト列のまま読む・書く（シェーダの SPIR-V など） |
 | `read_line()` → `string?` | 標準入力から 1 行（改行を除く）。入力の終わりなら null |
 | `eprintln(text)` | 標準エラー出力に改行付きで書く |
 
@@ -882,6 +971,14 @@ void test_add() {
 - テストは 1 つずつ別のプロセスで走らせる。panic したテストだけが失敗になり、残りのテストは続ける。失敗したテストがあれば終了コードは 1。
 - `kirsch test <文字列>` で、名前にその文字列を含むテストだけを走らせる。名前は入口のモジュールなら `test_add`、ほかのモジュールなら `geo.vec.test_dot`。
 - プロジェクトのテストの生成物は target/test/ に置く（普段のビルドの target/debug/ とは別）。
+
+### 12.6 std.time
+
+| 関数 | 内容 |
+|---|---|
+| `monotonic()` → `f64` | ある時点からの秒数（単調に増える時計。経過時間を測る） |
+| `millis()` → `i64` | 同じ時計のミリ秒 |
+| `sleep(seconds)` | `f64` の秒数だけ止まる |
 
 ---
 
@@ -1037,3 +1134,7 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 | 14 | C++ のヘッダをインクルードするモジュールの例外 | 仮決め | そのモジュールの C++ は例外を有効にしてコンパイルする（C++ のヘッダが `throw` を含むことがあるため。kirsch のコードは例外を使わない） | §9.3 |
 | 15 | `Mutex<T>` の値の書き換え方 | 仮決め | `update(f)`（f は値を受け取って新しい値を返す。ラムダに ref の引数がないため） | §14.5 |
 | 16 | `par_reduce` の決まり | 仮決め | f は `fn(T, T) -> T`（結合的）、init は単位元 | §14.5 |
+| 17 | C の enum の扱い | 仮決め | kirsch では整数（`u32` / `i32`）。境界で enum の型に変換する | §9.4 |
+| 18 | `module` の予約 | 仮決め | 予約語から外す（C のフィールド名 `module` などに使えるように） | §3 |
+| 19 | 同梱のライブラリの GLFW | 仮決め | vcpkg ではなくシステムのもの（pkg-config）。vcpkg の glfw3 は X11 一式のビルドが重く、壊れやすいため | §11.4 |
+| 20 | 生の層の範囲 | 仮決め | GLFW 3.3 / Vulkan 1.0 と surface・swapchain の関数だけ（bindgen の `--allow`）。広げるときは lib/gfx/bindgen/ の一覧を足して生成し直す | §11.4 |

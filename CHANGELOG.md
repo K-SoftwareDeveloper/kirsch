@@ -15,6 +15,23 @@
   - `Mutex<T>`・`Atomic<T>`・`Channel<T>`
   - `std.thread`: `thread.scope`・`spawn`・`join`（構造化並行性）
   - 並列版のメソッド `par_map`・`par_filter`・`par_for_each`・`par_reduce`（スレッドプール）
+- C のライブラリを扱う機能
+  - `extern cpp` の定数（C のマクロ・enum の値）。C の enum は整数として扱う
+  - C の構造体をフィールドの名前で作る（`Event{mode: 1}`。書かなかったフィールドは 0）
+  - C の関数ポインタの型 `extern fn(...)` と、トップレベルの関数のコールバック
+  - 固定長の配列 `T[N]`
+  - `xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`
+- `module` を予約語から外した
+
+### 標準ライブラリ
+
+- `std.io` の `read_bytes` / `write_bytes`、`s.bytes()`、`List<u8>` の `utf8()`
+- `std.time`: `monotonic`・`millis`・`sleep`
+- 同梱のライブラリ `gfx`（import するだけで使える）
+  - `gfx.glfw`: 窓・キーボード・マウス（GLFW）
+  - `gfx.vulkan`: Vulkan で描く（スワップチェーンで窓に、またはオフスクリーンに描いて画素を読む）
+  - `gfx.raw.glfw` / `gfx.raw.vk`: 生の層
+  - サンプル: examples/gfx/（窓を開く・三角形を描く）
 
 ### ツール
 
@@ -22,6 +39,10 @@
 - プロジェクトの `src/` の `.cpp` を一緒にコンパイルする
 - `kirsch add <名前> --git / --path`、`kirsch add --cpp <名前>`
 - CI で ThreadSanitizer を使ったテスト（`tsan` のプリセット）
+- `kirsch bindgen`: C のヘッダから `extern cpp` の宣言を生成する（libclang を実行時に読み込む）
+- `[system.dependencies]`: システムのライブラリを pkg-config で探して使う
+- 同梱のライブラリ（`share/kirsch/lib`）を、import したときに自動で依存に加える
+- kirsch を作り直したときに、生成した C++ を作り直す（入力のハッシュに kirsch の実行ファイルを含める）
 
 ## v0.1.0（2026-12-10）
 

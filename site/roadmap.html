@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirsch ロードマップ</title>
-<meta name="claude:search" content="プログラミング言語 kirsch のロードマップと変更履歴。最初の公開版 v0.1 で使える機能と、C++ ライブラリの呼び出し、並行・並列処理、macOS と Windows 対応、エディタでの補完など、これから入る予定の機能をやさしく説明するページ。">
+<meta name="claude:search" content="プログラミング言語 kirsch のロードマップと変更履歴。最初の公開版 v0.1 で使える機能と、C++ ライブラリの呼び出し、並行・並列処理、ゲーム開発向けのライブラリ（GLFW・Vulkan）、macOS と Windows 対応、エディタでの補完など、これから入る予定の機能をやさしく説明するページ。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&amp;family=Noto+Sans+JP:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
@@ -64,6 +64,7 @@
 <li><span class="tag">v0.1.0</span><div><h3>最初の公開版 <span class="pill ok">リリース済み</span></h3><p>言語の中心になる機能、標準ライブラリ、テスト、整形、デバッガ対応、VS Code 拡張がそろいました。Linux で動作を確かめています。</p></div></li>
 <li><span class="tag">次のバージョン</span><div><h3>C++ との連携 <span class="pill">次のバージョンで公開</span></h3><p>C++ で書かれたライブラリを、kirsch から呼べるようにします。作り終わり、次のバージョンで使えるようになります。</p></div></li>
 <li><span class="tag">次のバージョン</span><div><h3>並行・並列処理 <span class="pill">次のバージョンで公開</span></h3><p>いくつもの処理を同時に、安全に動かせるようにします。作り終わり、次のバージョンで使えるようになります。</p></div></li>
+<li><span class="tag">次のバージョン</span><div><h3>ゲーム開発向けのライブラリ <span class="pill">次のバージョンで公開</span></h3><p>窓を開く GLFW と、GPU で描く Vulkan を、kirsch に同梱します。作り終わり、次のバージョンで使えるようになります。</p></div></li>
 <li><span class="tag">v0.1 のあと</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、エディタでの補完や定義への移動などです。</p></div></li>
 </ul>
 <p class="muted">予定の順番や中身は、開発の進み方によって変わることがあります。</p>
@@ -119,6 +120,11 @@
 
 <h3>並行・並列処理 <span class="pill">次のバージョンで公開</span></h3>
 <p>パソコンの複数のコア（CPU の中の計算する部分）を使って、いくつもの処理を同時に動かせるようにします。いくつもの処理から安全に共有できる <code>shared class</code>、スレッドを扱う <code>std.thread</code>、リストの処理を同時に行う <code>par_map</code> などが入ります。共有してはいけない値を別の処理に渡すと、コンパイルのときにエラーになるので、「同時に書き換えて値が壊れる」ことが起きません。</p>
+<p>どれも作り終わっていて、次のバージョンで使えるようになります。</p>
+
+<h3>ゲーム開発向けのライブラリ <span class="pill">次のバージョンで公開</span></h3>
+<p>ゲームを作るのに使う C のライブラリ、GLFW（窓・キーボード・マウス）と Vulkan（GPU で絵を描く）を kirsch に同梱します。<code>import gfx.glfw;</code> と書くだけで使え、<code>kirsch.toml</code> に書く必要はありません。ポインタを扱う「安全を確かめられない」処理はライブラリの中に閉じ込めてあるので、使う人は <code>unsafe</code> を書かずに、窓を開いて三角形を描けます。</p>
+<p>あわせて、C のライブラリを扱うための言語の機能（定数、構造体、コールバック、固定長の配列）と、C のヘッダから宣言を作る <code>kirsch bindgen</code> コマンドも入ります。</p>
 <p>どれも作り終わっていて、次のバージョンで使えるようになります。</p>
 
 <h3>言語の細かい機能</h3>

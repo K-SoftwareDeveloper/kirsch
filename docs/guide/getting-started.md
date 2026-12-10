@@ -385,6 +385,27 @@ List<int> image = indices.par_map((int i) => mandelbrot(size, i));
 
 自分でスレッドを起動するときは `import std.thread;` して `thread.scope` を使います。普通の class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいオブジェクトは `shared class` にし、書き換えるフィールドは `Mutex<T>` や `Atomic<T>` に入れます。詳しくは [言語リファレンス](../reference.md) の 20 節を見てください。
 
+## 16. 窓を開いて絵を描く（次のバージョンから）
+
+kirsch には、ゲームを作るためのライブラリ `gfx` が付いています。`kirsch.toml` に書かなくても、import すれば使えます。窓は GLFW、描画は Vulkan で、どちらも `unsafe` を書かずに使えます。GLFW は OS のパッケージで入れておきます（Ubuntu なら `sudo apt install libglfw3-dev pkg-config`、Arch なら `sudo pacman -S glfw pkgconf`）。Vulkan のドライバも要ります（GPU のドライバに入っています）。
+
+```cpp
+import gfx.glfw;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
+    glfw.Window w = g.open_window(640, 480, "kirsch の窓").expect("窓を開けない");
+    while (!w.should_close()) {
+        g.wait_events();
+        if (w.is_key_down(glfw.Key.Escape)) {
+            w.set_should_close(true);
+        }
+    }
+}
+```
+
+Vulkan で三角形を描くサンプルは examples/gfx/triangle/ にあります。そのディレクトリで `kirsch run` すると、色のついた三角形の窓が開きます。シェーダは GLSL で書いて、glslc で SPIR-V にコンパイルしたものを `io.read_bytes` で読み込みます。詳しくは [言語リファレンス](../reference.md) の 19.1 節を見てください。
+
 ## 次に読むもの
 
 - [言語リファレンス](../reference.md): 言語の機能の一覧

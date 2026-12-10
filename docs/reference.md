@@ -13,7 +13,7 @@ kirsch の機能を種類ごとにまとめたものです。はじめての人�
 - 文字列: `"..."`（エスケープ `\n \t \\ \" \{ \u{1F600}` など）、補間 `"x = {x}"`、書式指定 `"{pi:.2}"`、raw 文字列 `r"C:\path"`、複数行 `"""..."""`。
 - 文字: `'a'`（Unicode のスカラ値 1 つ）。
 
-予約語: `auto break case class const continue default defer else enum escaping extern false fn for if import in interface match module null override panic private protected public ref return self shared static struct super this true unique unsafe virtual weak while`
+予約語: `auto break case class const continue default defer else enum escaping extern false fn for if import in interface match null override panic private protected public ref return self shared static struct super this true unique unsafe virtual weak while`
 
 （仕様 §3）
 
@@ -25,6 +25,7 @@ kirsch の機能を種類ごとにまとめたものです。はじめての人�
 | 浮動小数 | `f32 f64`、`float`（= f32）、`double`（= f64） |
 | その他 | `bool`、`char`（Unicode）、`string`（UTF-8、不変）、`void` |
 | タプル | `(int, string)`。値は `(1, "a")`、要素は `t.0` `t.1` |
+| 固定長の配列 | `f32[3]`。値は `[1.0, 2.0, 3.0]`、`v[i]`・`len`（次のバージョンから） |
 | null を許す型 | `T?` |
 | コレクション | `List<T>`、`Map<K, V>`、`Set<T>` |
 | 結果 | `Result<T, E>` |
@@ -298,7 +299,9 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 - `Map<K, V>`: `m[k]`（なければ panic）、`m[k] = v`、`get`（`V?`）`contains` `remove` `clear` `keys` `values` `len`。リテラルは `["a": 1]`、空は `[]`。
 - `Set<T>`: `insert` `contains` `remove` `clear` `items` `len`。リテラルは `[1, 2]`。
 - `std.math`: `sqrt` `pow` `exp` `log` `log10` `sin` `cos` `tan` `atan2` `floor` `ceil` `round` `abs` `min` `max` `pi`。
-- `std.io`: `read_file` `write_file` `append_file`（`Result<…, string>`）、`file_exists` `read_line` `eprintln`。
+- `std.io`: `read_file` `write_file` `append_file` `read_bytes` `write_bytes`（`Result<…, string>`）、`file_exists` `read_line` `eprintln`。
+- バイト列: `s.bytes()` / `s.c_bytes()`（`List<u8>`。`c_bytes` は最後に 0）、`List<u8>` の `utf8()`（`string?`）。
+- `std.time`: `monotonic`（秒、`f64`）`millis`（`i64`）`sleep(秒)`（次のバージョンから）。
 - `std.test`: `assert` `assert_eq` `assert_ne` `fail`（`kirsch test`）。
 
 （仕様 §12）
@@ -314,6 +317,7 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 | `kirsch fmt [files...] [--check]` | 整形する |
 | `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える（次のバージョンから） |
 | `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える（次のバージョンから） |
+| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.ks]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る。次のバージョンから） |
 
 `kirsch.toml`:
 
@@ -328,6 +332,9 @@ utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 
 [cpp.dependencies]                  # vcpkg のライブラリ（次のバージョンから）
 fmt = "12.2.1"
+
+[system.dependencies]               # システムのライブラリ（pkg-config の名前と版。次のバージョンから）
+glfw3 = "3.3"
 ```
 
 （仕様 §11、デバッグは [debugging.md](debugging.md)）
@@ -375,6 +382,38 @@ unsafe {
 
 生ポインタを受け渡すのと null との比較は unsafe の外でもよい。生ポインタを受け渡す C++ の関数と、`unsafe` を付けた関数は unsafe の中でだけ呼べる。（仕様 §5.8、§9、§11.2）
 
+C のライブラリ向けに、`extern cpp` には定数（`const i32 GLFW_KEY_ESCAPE;`）、C の関数ポインタの型（`extern fn(i32) -> i32`。値はトップレベルの関数）、配列のフィールド（`f32[2] pos;`）を書ける。C の enum は整数として扱う。コンストラクタのない C の構造体は `Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0）。`xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`（unsafe）でバイト列とポインタをやりとりする。`kirsch bindgen` は C のヘッダからこの宣言を生成する。（仕様 §9.4、§9.5）
+
+## 19.1 同梱のライブラリ（次のバージョンから）
+
+kirsch.toml に書かなくても、import すれば使える。`gfx` は窓（GLFW）と Vulkan の描画を unsafe なしで使えるようにする。GLFW はシステムのもの（Ubuntu: `libglfw3-dev`、Arch: `glfw`）と pkg-config が要る。
+
+```cpp
+import gfx.glfw;
+import gfx.vulkan;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓");
+    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
+    vulkan.Swapchain swapchain = gpu.create_swapchain().expect("swapchain");
+    // vulkan.Pipeline pipeline = swapchain.create_pipeline(頂点シェーダ, フラグメントシェーダ)...
+    while (!w.should_close()) {
+        g.poll_events();
+        swapchain.render(vulkan.Color{0.1, 0.1, 0.1}, (vulkan.Frame f) => f.draw(pipeline, 3))
+            .expect("描画");
+    }
+}
+```
+
+| モジュール | 主なもの |
+|---|---|
+| `gfx.glfw` | `Glfw.init()`、`open_window`、`poll_events` / `wait_events`、`time`。`Window` の `should_close` `is_key_down(Key)` `is_mouse_down(MouseButton)` `cursor_pos` `size` `framebuffer_size` `set_title` |
+| `gfx.vulkan` | `Gpu.create_for_window` / `create_headless`、`create_shader(SPIR-V)`、`create_swapchain`、`create_render_target(w, h)`。`create_pipeline(vs, fs)`、`render(Color, fn(Frame))`、`Frame.draw(pipeline, 頂点の数)`、`RenderTarget.read_pixels()` |
+| `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（unsafe で使う） |
+
+サンプルは examples/gfx/（窓・三角形）。（仕様 §11.4）
+
 ## 20. 並行・並列処理（次のバージョンから）
 
 スレッドは `thread.scope` の中で起動し、スコープを抜けるときにすべて終わるのを待つ。別のスレッドに渡せない値（普通の class など）を渡すとコンパイルエラーになるので、データ競合が起きない。
@@ -410,7 +449,7 @@ void main() {
 
 次のものは仕様にあるが、まだ実装していない。
 
-- C++ のヘッダの自動の取り込み（libclang。仕様 §9.1 の Phase 2）と、C++ のテンプレートをそのまま使うこと（Phase 3）
+- C++ のヘッダの自動の取り込み（`import cpp` だけで宣言を読むこと。仕様 §9.1 の Phase 2。C のヘッダは `kirsch bindgen` で宣言を生成できる）と、C++ のテンプレートをそのまま使うこと（Phase 3）
 - match の `|` パターン（`1 | 2 =>`）、浮動小数のパターン
 - `panic("...")` の文（予約語だけある）
 - そのほか、仕様の各節に「今のところできない」と書いたもの
