@@ -86,6 +86,22 @@ set_tests_properties(cli/bundled PROPERTIES
     ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
+# kirsch update（--check だけ。git が要る）
+find_program(KIRSCH_TEST_GIT git)
+if(KIRSCH_TEST_GIT)
+    add_test(NAME cli/update
+        COMMAND ${CMAKE_COMMAND}
+            -DKIRSCH=$<TARGET_FILE:kirsch>
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/update-work
+            -DGIT=${KIRSCH_TEST_GIT}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/update.cmake
+    )
+    set_tests_properties(cli/update PROPERTIES
+        LABELS cli
+        TIMEOUT 120
+    )
+endif()
+
 # kirsch fmt
 add_test(NAME cli/fmt
     COMMAND ${CMAKE_COMMAND}
@@ -97,6 +113,28 @@ set_tests_properties(cli/fmt PROPERTIES
     LABELS cli
     TIMEOUT 60
 )
+
+# メッセージの言語（kirsch.toml の lang と KIRSCH_LANG）
+add_test(NAME cli/lang
+    COMMAND ${CMAKE_COMMAND}
+        -DKIRSCH=$<TARGET_FILE:kirsch>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/lang-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/lang.cmake
+)
+set_tests_properties(cli/lang PROPERTIES
+    LABELS cli
+    TIMEOUT 60
+)
+
+# 英語の対訳がそろっているか（tools/i18n.py check）
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME cli/i18n-catalog
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/i18n.py check
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    )
+    set_tests_properties(cli/i18n-catalog PROPERTIES LABELS cli)
+endif()
 
 # kirsch lsp
 add_test(NAME cli/lsp
@@ -157,4 +195,10 @@ if(KIRSCH_TEST_GIT)
         TIMEOUT 300
         ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
     )
+endif()
+
+# 既存のテストは日本語のメッセージを確かめているので、日本語で走らせる（英語は cli/lang で確かめる）
+get_property(kirsch_tests DIRECTORY PROPERTY TESTS)
+if(kirsch_tests)
+    set_property(TEST ${kirsch_tests} APPEND PROPERTY ENVIRONMENT_MODIFICATION "KIRSCH_LANG=set:ja")
 endif()

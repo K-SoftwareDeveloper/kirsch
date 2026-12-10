@@ -318,6 +318,7 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 | `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える |
 | `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える |
 | `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.ks]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る） |
+| `kirsch update [--check] [-y] [--force] [--version <版>]` | kirsch を最新のリリースに、要る道具（コンパイラ・CMake・vcpkg など）も必要なら新しくする（仕様 §11.5） |
 
 `kirsch.toml`:
 
@@ -325,6 +326,7 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 [package]
 name = "myapp"
 version = "0.1.0"
+lang = "ja"                         # メッセージの言語（"en" か "ja"。省略すると英語。環境変数 KIRSCH_LANG が優先）
 
 [dependencies]
 mathlib = { path = "../mathlib" }
@@ -394,7 +396,9 @@ import gfx.vulkan;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓");
+    // Vulkan で描く窓は OpenGL の文脈を作らずに開く
+    glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+    glfw.Window w = g.open_window(800, 600, "三角形", options).expect("窓");
     vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
     vulkan.Swapchain swapchain = gpu.create_swapchain().expect("swapchain");
     // vulkan.Pipeline pipeline = swapchain.create_pipeline(頂点シェーダ, フラグメントシェーダ)...
@@ -408,9 +412,11 @@ void main() {
 
 | モジュール | 主なもの |
 |---|---|
-| `gfx.glfw` | `Glfw.init()`、`open_window`、`poll_events` / `wait_events`、`time`。`Window` の `should_close` `is_key_down(Key)` `is_mouse_down(MouseButton)` `cursor_pos` `size` `framebuffer_size` `set_title` |
+| `gfx.glfw` | `Glfw.init(InitOptions{platform})`（`Platform.Any` / `X11` / `Wayland`）、`open_window(w, h, title, WindowOptions)`、`poll_events` / `wait_events`、`time`、`platform`。`Window` の `should_close` `swap_buffers` `clear(r, g, b)` `make_context_current` `is_key_down(Key)` `is_mouse_down(MouseButton)` `cursor_pos` `size` `framebuffer_size` `set_title` |
 | `gfx.vulkan` | `Gpu.create_for_window` / `create_headless`、`create_shader(SPIR-V)`、`create_swapchain`、`create_render_target(w, h)`。`create_pipeline(vs, fs)`、`render(Color, fn(Frame))`、`Frame.draw(pipeline, 頂点の数)`、`RenderTarget.read_pixels()` |
 | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（unsafe で使う） |
+
+窓は、ふつうは OpenGL の文脈を作って今の文脈にする（`WindowOptions.api` が `ClientApi.OpenGL`。`OpenGLES` も選べる）。ループの最後で `w.swap_buffers()` を呼ぶと描いたものが窓に出る。Vulkan で描く窓は `WindowOptions{api: glfw.ClientApi.None}` で開く（文脈を作らず、`swap_buffers` は何もしない）。`context_major` / `context_minor` / `core_profile` / `vsync` も選べる。
 
 サンプルは examples/gfx/（窓・三角形）。（仕様 §11.4）
 

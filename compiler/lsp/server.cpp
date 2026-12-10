@@ -2,6 +2,7 @@
 
 #include "diag/diagnostic.hpp"
 #include "format/format.hpp"
+#include "i18n/i18n.hpp"
 #include "lsp/hover.hpp"
 #include "lsp/json_rpc.hpp"
 #include "lsp/position.hpp"
@@ -110,7 +111,8 @@ const Document* Server::document(std::string_view uri) const {
 std::vector<Json> Server::handle(const Json& message) {
     std::vector<Json> out;
     if (message.is_discarded()) {
-        out.push_back(error_response(nullptr, ErrorCode::ParseError, "JSON として読めない"));
+        out.push_back(
+            error_response(nullptr, ErrorCode::ParseError, i18n::tr("JSON として読めない")));
         return out;
     }
     const auto method = string_member(message, "method");
@@ -119,8 +121,8 @@ std::vector<Json> Server::handle(const Json& message) {
         // id があって method がないのはクライアントからの応答。サーバーからは要求を
         // 送らないので、応答が来ることはない。来ても無視する
         if (id == nullptr || !is_valid_id(*id)) {
-            out.push_back(
-                error_response(nullptr, ErrorCode::InvalidRequest, "method がないメッセージ"));
+            out.push_back(error_response(nullptr, ErrorCode::InvalidRequest,
+                                         i18n::tr("method がないメッセージ")));
         }
         return out;
     }
@@ -129,8 +131,8 @@ std::vector<Json> Server::handle(const Json& message) {
     if (id == nullptr) {
         handle_notification(*method, params, out);
     } else if (!is_valid_id(*id)) {
-        out.push_back(
-            error_response(nullptr, ErrorCode::InvalidRequest, "id が数でも文字列でもない"));
+        out.push_back(error_response(nullptr, ErrorCode::InvalidRequest,
+                                     i18n::tr("id が数でも文字列でもない")));
     } else {
         handle_request(*id, *method, params, out);
     }
@@ -141,17 +143,18 @@ void Server::handle_request(const Json& id, std::string_view method, const Json&
                             std::vector<Json>& out) {
     if (state_ == State::Uninitialized && method != "initialize") {
         out.push_back(error_response(id, ErrorCode::ServerNotInitialized,
-                                     "initialize の前に要求を受け取った"));
+                                     i18n::tr("initialize の前に要求を受け取った")));
         return;
     }
     if (state_ == State::ShuttingDown) {
-        out.push_back(
-            error_response(id, ErrorCode::InvalidRequest, "shutdown の後に要求を受け取った"));
+        out.push_back(error_response(id, ErrorCode::InvalidRequest,
+                                     i18n::tr("shutdown の後に要求を受け取った")));
         return;
     }
     if (method == "initialize") {
         if (state_ != State::Uninitialized) {
-            out.push_back(error_response(id, ErrorCode::InvalidRequest, "initialize は 1 回だけ"));
+            out.push_back(
+                error_response(id, ErrorCode::InvalidRequest, i18n::tr("initialize は 1 回だけ")));
             return;
         }
         out.push_back(response(id, initialize(params)));
@@ -173,7 +176,7 @@ void Server::handle_request(const Json& id, std::string_view method, const Json&
         return;
     }
     out.push_back(error_response(id, ErrorCode::MethodNotFound,
-                                 "対応していない要求: " + std::string{method}));
+                                 i18n::tr("対応していない要求: ") + std::string{method}));
 }
 
 void Server::handle_notification(std::string_view method, const Json& params,
@@ -356,12 +359,12 @@ Json Server::formatting(const Json& id, const Json& params) {
     const Json* doc = member(params, "textDocument");
     const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
     if (!uri) {
-        return error_response(id, ErrorCode::InvalidParams, "textDocument.uri がない");
+        return error_response(id, ErrorCode::InvalidParams, i18n::tr("textDocument.uri がない"));
     }
     const Document* document = this->document(*uri);
     if (document == nullptr) {
         return error_response(id, ErrorCode::InvalidParams,
-                              "開いていないファイル: " + std::string{*uri});
+                              i18n::tr("開いていないファイル: ") + std::string{*uri});
     }
     source::SourceManager sources;
     diag::DiagnosticEngine diagnostics;
@@ -394,7 +397,8 @@ Json Server::hover(const Json& id, const Json& params) {
     const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
     const auto position = position_member(params, "position");
     if (!uri || !position) {
-        return error_response(id, ErrorCode::InvalidParams, "textDocument.uri か position がない");
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
     }
     const auto path = uri_to_path(*uri);
     if (!path) {

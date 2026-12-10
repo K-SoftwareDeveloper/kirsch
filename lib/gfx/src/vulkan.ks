@@ -5,7 +5,8 @@
 ///     import std.io;
 ///
 ///     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-///     glfw.Window w = g.open_window(800, 600, "三角形").expect("窓");
+///     glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+///     glfw.Window w = g.open_window(800, 600, "三角形", options).expect("窓");
 ///     vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
 ///     vulkan.Shader vs = gpu.create_shader(io.read_bytes("triangle.vert.spv").unwrap()).unwrap();
 ///     vulkan.Shader fs = gpu.create_shader(io.read_bytes("triangle.frag.spv").unwrap()).unwrap();
@@ -56,7 +57,7 @@ u32 api_version(u32 major, u32 minor) => (major << 22) | (minor << 12);
 // VkResult が成功でなければ Err。
 Result<void, string> check(i32 result, string what) {
     if (result != vk.VK_SUCCESS) {
-        return Err("{what} に失敗した（VkResult {result}）");
+        return Err("{what} failed (VkResult {result})");
     }
     return Ok();
 }
@@ -109,7 +110,11 @@ public class Gpu {
     public static Result<Gpu, string> create_for_window(Glfw context, Window window,
                                                         string app_name) {
         if (!context.vulkan_supported()) {
-            return Err("GLFW が Vulkan を使えない（Vulkan のドライバがないかもしれない）");
+            return Err("GLFW cannot use Vulkan (the Vulkan driver may be missing)");
+        }
+        if (window.has_context()) {
+            return Err("the window has an OpenGL context (open windows for Vulkan with "
+                       + "WindowOptions\{api: glfw.ClientApi.None\})");
         }
         Gpu gpu = Gpu();
         gpu.glfw_context = context;
@@ -117,7 +122,7 @@ public class Gpu {
         gpu.create_instance(app_name, context.vulkan_extensions())?;
         unsafe {
             check(glfwCreateWindowSurface(gpu.instance, window.raw_handle(), null, &gpu.surface),
-                  "窓の surface の作成")?;
+                  "creating the window surface")?;
         }
         gpu.pick_device(true)?;
         gpu.create_device(true)?;
@@ -142,7 +147,7 @@ public class Gpu {
 
     Result<void, string> create_instance(string app_name, List<string> extensions) {
         unsafe {
-            check(volkInitialize(), "Vulkan のローダーの読み込み（libvulkan）")?;
+            check(volkInitialize(), "loading the Vulkan loader (libvulkan)")?;
         }
         List<u8> name_bytes = app_name.c_bytes();
         List<u8> engine_bytes = "kirsch".c_bytes();
@@ -160,7 +165,7 @@ public class Gpu {
                 enabledExtensionCount: names.count(),
                 ppEnabledExtensionNames: names.data(),
             };
-            check(vk.vkCreateInstance(&info, null, &instance), "Vulkan のインスタンスの作成")?;
+            check(vk.vkCreateInstance(&info, null, &instance), "creating the Vulkan instance")?;
             volkLoadInstance(instance);
         }
         return Ok();
@@ -210,7 +215,7 @@ public class Gpu {
                 }
             }
         }
-        return Err("描画に使える GPU が見つからない");
+        return Err("no GPU usable for rendering was found");
     }
 
     Result<void, string> create_device(bool swapchain) {
@@ -234,7 +239,7 @@ public class Gpu {
                 enabledExtensionCount: names.count(),
                 ppEnabledExtensionNames: names.data(),
             };
-            check(vk.vkCreateDevice(physical, &info, null, &device), "Vulkan のデバイスの作成")?;
+            check(vk.vkCreateDevice(physical, &info, null, &device), "creating the Vulkan device")?;
             volkLoadDevice(device);
             vk.vkGetDeviceQueue(device, queue_family, 0, &queue);
             vk.VkCommandPoolCreateInfo pool_info = vk.VkCommandPoolCreateInfo{
@@ -243,7 +248,7 @@ public class Gpu {
                 queueFamilyIndex: queue_family,
             };
             check(vk.vkCreateCommandPool(device, &pool_info, null, &command_pool),
-                  "コマンドプールの作成")?;
+                  "creating the command pool")?;
         }
         return Ok();
     }
@@ -261,7 +266,7 @@ public class Gpu {
     /// SPIR-V（glslc などでコンパイルしたシェーダ）からシェーダを作る。
     public Result<Shader, string> create_shader(List<u8> spirv) {
         if (spirv.len == 0 || spirv.len % 4 != 0) {
-            return Err("SPIR-V の大きさが 4 の倍数でない");
+            return Err("the SPIR-V size is not a multiple of 4");
         }
         *vk.VkShaderModule_T module = null;
         unsafe {
@@ -270,7 +275,7 @@ public class Gpu {
                 codeSize: usize(spirv.len),
                 pCode: cast<*const u32>(spirv.as_ptr()),
             };
-            check(vk.vkCreateShaderModule(device, &info, null, &module), "シェーダの作成")?;
+            check(vk.vkCreateShaderModule(device, &info, null, &module), "creating the shader")?;
         }
         return Ok(Shader(this, module));
     }
@@ -278,7 +283,7 @@ public class Gpu {
     /// 窓に描くスワップチェーンを作る（create_for_window で作った GPU だけ）。
     public Result<Swapchain, string> create_swapchain() {
         if (surface == null) {
-            return Err("窓のない GPU ではスワップチェーンを作れない（create_for_window を使う）");
+            return Err("a GPU without a window cannot create a swapchain (use create_for_window)");
         }
         Swapchain s = Swapchain(this);
         s.create_sync()?;
@@ -319,7 +324,7 @@ public class Gpu {
                 return Ok(i);
             }
         }
-        return Err("使えるメモリの種類がない");
+        return Err("no suitable memory type");
     }
 }
 
@@ -375,7 +380,7 @@ public class Pipeline {
                 sType: vk.VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
             };
             check(vk.vkCreatePipelineLayout(gpu.raw_device(), &layout_info, null, &layout),
-                  "パイプラインのレイアウトの作成")?;
+                  "creating the pipeline layout")?;
             vk.VkPipelineShaderStageCreateInfo[2] stages = [
                 vk.VkPipelineShaderStageCreateInfo{
                     sType: vk.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
@@ -448,7 +453,7 @@ public class Pipeline {
                 renderPass: render_pass,
             };
             check(vk.vkCreateGraphicsPipelines(gpu.raw_device(), null, 1, &info, null, &pipeline),
-                  "パイプラインの作成")?;
+                  "creating the pipeline")?;
         }
         return Ok();
     }
@@ -520,7 +525,7 @@ Result<*vk.VkRenderPass_T, string> create_render_pass(Gpu gpu, u32 format, u32 f
             dependencyCount: 1,
             pDependencies: &dependency,
         };
-        check(vk.vkCreateRenderPass(gpu.raw_device(), &info, null, &pass), "render pass の作成")?;
+        check(vk.vkCreateRenderPass(gpu.raw_device(), &info, null, &pass), "creating the render pass")?;
     }
     return Ok(pass);
 }
@@ -539,7 +544,7 @@ Result<*vk.VkImageView_T, string> create_view(Gpu gpu, *vk.VkImage_T image, u32 
                 layerCount: 1,
             },
         };
-        check(vk.vkCreateImageView(gpu.raw_device(), &info, null, &view), "image view の作成")?;
+        check(vk.vkCreateImageView(gpu.raw_device(), &info, null, &view), "creating the image view")?;
     }
     return Ok(view);
 }
@@ -559,7 +564,7 @@ Result<*vk.VkFramebuffer_T, string> create_framebuffer(Gpu gpu, *vk.VkRenderPass
             layers: 1,
         };
         check(vk.vkCreateFramebuffer(gpu.raw_device(), &info, null, &framebuffer),
-              "framebuffer の作成")?;
+              "creating the framebuffer")?;
     }
     return Ok(framebuffer);
 }
@@ -574,7 +579,7 @@ Result<*vk.VkCommandBuffer_T, string> allocate_command_buffer(Gpu gpu) {
             commandBufferCount: 1,
         };
         check(vk.vkAllocateCommandBuffers(gpu.raw_device(), &info, &buffer),
-              "コマンドバッファの作成")?;
+              "creating the command buffer")?;
     }
     return Ok(buffer);
 }
@@ -657,19 +662,19 @@ public class Swapchain {
                 return recreate();
             }
             if (acquired != vk.VK_SUBOPTIMAL_KHR) {
-                check(acquired, "スワップチェーンの画像の取得")?;
+                check(acquired, "acquiring the swapchain image")?;
             }
             vk.vkResetFences(device, 1, &in_flight);
             vk.vkResetCommandBuffer(command_buffer, 0);
             vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo{
                 sType: vk.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             };
-            check(vk.vkBeginCommandBuffer(command_buffer, &begin), "コマンドの記録の開始")?;
+            check(vk.vkBeginCommandBuffer(command_buffer, &begin), "beginning command recording")?;
         }
         record_render_pass(command_buffer, render_pass, framebuffers[int(index)], width, height,
                            clear, commands);
         unsafe {
-            check(vk.vkEndCommandBuffer(command_buffer), "コマンドの記録")?;
+            check(vk.vkEndCommandBuffer(command_buffer), "recording commands")?;
             *vk.VkSemaphore_T finished = render_finished[int(index)];
             u32 wait_stage = vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
             vk.VkSubmitInfo submit = vk.VkSubmitInfo{
@@ -682,7 +687,7 @@ public class Swapchain {
                 signalSemaphoreCount: 1,
                 pSignalSemaphores: &finished,
             };
-            check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, in_flight), "描画の送信")?;
+            check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, in_flight), "submitting the draw")?;
             vk.VkPresentInfoKHR present = vk.VkPresentInfoKHR{
                 sType: vk.VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
                 waitSemaphoreCount: 1,
@@ -695,7 +700,7 @@ public class Swapchain {
             if (presented == vk.VK_ERROR_OUT_OF_DATE_KHR || presented == vk.VK_SUBOPTIMAL_KHR) {
                 return recreate();
             }
-            check(presented, "窓への表示")?;
+            check(presented, "presenting to the window")?;
         }
         return Ok();
     }
@@ -708,12 +713,12 @@ public class Swapchain {
                 sType: vk.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
             };
             check(vk.vkCreateSemaphore(device, &semaphore, null, &image_available),
-                  "セマフォの作成")?;
+                  "creating the semaphore")?;
             vk.VkFenceCreateInfo fence = vk.VkFenceCreateInfo{
                 sType: vk.VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
                 flags: vk.VK_FENCE_CREATE_SIGNALED_BIT,
             };
-            check(vk.vkCreateFence(device, &fence, null, &in_flight), "フェンスの作成")?;
+            check(vk.vkCreateFence(device, &fence, null, &in_flight), "creating the fence")?;
         }
         return Ok();
     }
@@ -764,7 +769,7 @@ public class Swapchain {
                                                     formats.as_mut_ptr());
         }
         if (formats.len == 0) {
-            return Err("窓に出せる画像の形式がない");
+            return Err("no image format can be shown in the window");
         }
         vk.VkSurfaceFormatKHR chosen = formats[0];
         for (auto f in formats) {
@@ -806,7 +811,7 @@ public class Swapchain {
                 oldSwapchain: old,
             };
             check(vk.vkCreateSwapchainKHR(device, &info, null, &swapchain),
-                  "スワップチェーンの作成")?;
+                  "creating the swapchain")?;
             if (old != null) {
                 vk.vkDestroySwapchainKHR(device, old, null);
             }
@@ -829,7 +834,7 @@ public class Swapchain {
                 vk.VkSemaphoreCreateInfo info = vk.VkSemaphoreCreateInfo{
                     sType: vk.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
                 };
-                check(vk.vkCreateSemaphore(device, &info, null, &semaphore), "セマフォの作成")?;
+                check(vk.vkCreateSemaphore(device, &info, null, &semaphore), "creating the semaphore")?;
             }
             render_finished.push(semaphore);
         }
@@ -901,7 +906,7 @@ public class RenderTarget {
                 sharingMode: vk.VK_SHARING_MODE_EXCLUSIVE,
                 initialLayout: vk.VK_IMAGE_LAYOUT_UNDEFINED,
             };
-            check(vk.vkCreateImage(device, &info, null, &image), "画像の作成")?;
+            check(vk.vkCreateImage(device, &info, null, &image), "creating the image")?;
             vk.vkGetImageMemoryRequirements(device, image, &image_req);
         }
         u32 image_type = gpu.memory_type(image_req.memoryTypeBits,
@@ -912,8 +917,8 @@ public class RenderTarget {
                 allocationSize: image_req.size,
                 memoryTypeIndex: image_type,
             };
-            check(vk.vkAllocateMemory(device, &alloc, null, &image_memory), "メモリの確保")?;
-            check(vk.vkBindImageMemory(device, image, image_memory, 0u64), "メモリの割り当て")?;
+            check(vk.vkAllocateMemory(device, &alloc, null, &image_memory), "allocating memory")?;
+            check(vk.vkBindImageMemory(device, image, image_memory, 0u64), "binding memory")?;
         }
         view = create_view(gpu, image, format)?;
         render_pass = create_render_pass(gpu, format, vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)?;
@@ -929,7 +934,7 @@ public class RenderTarget {
                 usage: vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                 sharingMode: vk.VK_SHARING_MODE_EXCLUSIVE,
             };
-            check(vk.vkCreateBuffer(device, &info, null, &readback), "バッファの作成")?;
+            check(vk.vkCreateBuffer(device, &info, null, &readback), "creating the buffer")?;
             vk.vkGetBufferMemoryRequirements(device, readback, &buffer_req);
         }
         u32 buffer_type = gpu.memory_type(buffer_req.memoryTypeBits,
@@ -941,16 +946,16 @@ public class RenderTarget {
                 allocationSize: buffer_req.size,
                 memoryTypeIndex: buffer_type,
             };
-            check(vk.vkAllocateMemory(device, &alloc, null, &readback_memory), "メモリの確保")?;
+            check(vk.vkAllocateMemory(device, &alloc, null, &readback_memory), "allocating memory")?;
             check(vk.vkBindBufferMemory(device, readback, readback_memory, 0u64),
-                  "メモリの割り当て")?;
+                  "binding memory")?;
         }
         command_buffer = allocate_command_buffer(gpu)?;
         unsafe {
             vk.VkFenceCreateInfo fence_info = vk.VkFenceCreateInfo{
                 sType: vk.VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
             };
-            check(vk.vkCreateFence(device, &fence_info, null, &fence), "フェンスの作成")?;
+            check(vk.vkCreateFence(device, &fence_info, null, &fence), "creating the fence")?;
         }
         return Ok();
     }
@@ -964,7 +969,7 @@ public class RenderTarget {
                 sType: vk.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                 flags: vk.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
             };
-            check(vk.vkBeginCommandBuffer(command_buffer, &begin), "コマンドの記録の開始")?;
+            check(vk.vkBeginCommandBuffer(command_buffer, &begin), "beginning command recording")?;
         }
         record_render_pass(command_buffer, render_pass, framebuffer, width, height, clear,
                            commands);
@@ -979,15 +984,15 @@ public class RenderTarget {
             vk.vkCmdCopyImageToBuffer(command_buffer, image,
                                       vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback, 1,
                                       &region);
-            check(vk.vkEndCommandBuffer(command_buffer), "コマンドの記録")?;
+            check(vk.vkEndCommandBuffer(command_buffer), "recording commands")?;
             vk.VkSubmitInfo submit = vk.VkSubmitInfo{
                 sType: vk.VK_STRUCTURE_TYPE_SUBMIT_INFO,
                 commandBufferCount: 1,
                 pCommandBuffers: &command_buffer,
             };
-            check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, fence), "描画の送信")?;
+            check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, fence), "submitting the draw")?;
             check(vk.vkWaitForFences(device, 1, &fence, vk.VK_TRUE, kNoTimeout()),
-                  "描画の待ち合わせ")?;
+                  "waiting for the draw")?;
             vk.vkResetFences(device, 1, &fence);
         }
         return Ok();

@@ -15,6 +15,7 @@
 // このヘッダ自体は例外を使わない（-fno-exceptions でもコンパイルできる）。
 #pragma once
 
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 #include "kirsch/string.hpp"
 
@@ -231,14 +232,14 @@ template <typename T, typename F>
 // 例外なら nullptr）。location は呼んだ所（.ks の行）。
 [[noreturn]] inline void cpp_exception(std::string_view function, const char* what,
                                        std::source_location location) noexcept {
-    std::string message = "C++ の関数 `";
+    std::string message = KIRSCH_MSG("C++ の関数 `", "C++ function `");
     message += function;
-    message += "` が例外を投げた";
+    message += KIRSCH_MSG("` が例外を投げた", "` threw an exception");
     if (what != nullptr) {
         message += ": ";
         message += what;
     } else {
-        message += "（std::exception ではない例外）";
+        message += KIRSCH_MSG("（std::exception ではない例外）", " (not a std::exception)");
     }
     panic(message, location);
 }

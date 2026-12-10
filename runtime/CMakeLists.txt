@@ -12,6 +12,7 @@ set(KIRSCH_RT_HEADERS
     kirsch/generic.hpp
     kirsch/int.hpp
     kirsch/io.hpp
+    kirsch/lang.hpp
     kirsch/list.hpp
     kirsch/map.hpp
     kirsch/panic.hpp

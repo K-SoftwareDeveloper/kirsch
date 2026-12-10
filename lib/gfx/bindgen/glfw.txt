@@ -48,3 +48,8 @@ glfwGetTime
 glfwSetTime
 glfwVulkanSupported
 glfwGetRequiredInstanceExtensions
+glfwMakeContextCurrent
+glfwGetCurrentContext
+glfwSwapBuffers
+glfwSwapInterval
+glfwGetProcAddress

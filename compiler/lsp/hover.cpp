@@ -2,6 +2,7 @@
 
 #include "ast/ast.hpp"
 #include "driver/compile.hpp"
+#include "i18n/i18n.hpp"
 #include "sema/sema.hpp"
 #include "sema/type.hpp"
 #include "source/source_manager.hpp"
@@ -51,7 +52,7 @@ std::string describe(const sema::Variable& var) {
     } else if (var.is_const()) {
         prefix = "const ";
     }
-    const std::string_view kind = var.is_param() ? "引数" : "変数";
+    const std::string_view kind = var.is_param() ? i18n::tr("引数") : i18n::tr("変数");
     return code_block(std::format("{}{} {}", prefix, type_name(var.type()), var.name().name)) +
            "\n\n" + std::string{kind};
 }
@@ -94,7 +95,7 @@ std::string describe(const sema::Function& fn) {
     if (fn.is_const()) {
         signature += " const";
     }
-    const std::string_view kind = fn.is_method() ? "メソッド" : "関数";
+    const std::string_view kind = fn.is_method() ? i18n::tr("メソッド") : i18n::tr("関数");
     return code_block(signature) + "\n\n" + std::string{kind};
 }
 
@@ -108,7 +109,7 @@ std::string describe(const sema::Field& field) {
     }
     return code_block(std::format("{}{} {}.{}", prefix, type_name(field.type()),
                                   field.owner().name(), field.name())) +
-           "\n\nフィールド";
+           i18n::tr("\n\nフィールド");
 }
 
 std::string describe(const sema::Struct& st) {
@@ -150,7 +151,7 @@ std::string describe(const sema::EnumCase& c) {
         }
         text += "(" + list + ")";
     }
-    return code_block(text) + "\n\nenum のケース";
+    return code_block(text) + i18n::tr("\n\nenum のケース");
 }
 
 std::string describe(const sema::Enum& e) {
@@ -169,11 +170,13 @@ std::string describe(const sema::Symbol& symbol) {
             if constexpr (std::is_same_v<T, sema::BuiltinFunction>) {
                 switch (target) {
                     case sema::BuiltinFunction::Println:
-                        return code_block("void println(x)") + "\n\n組み込み関数（改行あり）";
+                        return code_block("void println(x)") +
+                               i18n::tr("\n\n組み込み関数（改行あり）");
                     case sema::BuiltinFunction::Print:
-                        return code_block("void print(x)") + "\n\n組み込み関数（改行なし）";
+                        return code_block("void print(x)") +
+                               i18n::tr("\n\n組み込み関数（改行なし）");
                     case sema::BuiltinFunction::Native:
-                        return "標準ライブラリの関数";
+                        return i18n::tr("標準ライブラリの関数");
                 }
                 return {};
             } else {

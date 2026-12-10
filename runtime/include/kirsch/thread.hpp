@@ -18,6 +18,7 @@
 // 標準ライブラリが例外を投げる場面では std::abort する）。
 #pragma once
 
+#include "kirsch/lang.hpp"
 #include "kirsch/list.hpp"
 #include "kirsch/panic.hpp"
 
@@ -140,7 +141,7 @@ public:
         {
             const std::scoped_lock lock{state_->mutex};
             if (state_->closed) {
-                panic("閉じた Channel に send した", loc);
+                panic(KIRSCH_MSG("閉じた Channel に send した", "send on a closed Channel"), loc);
             }
             state_->items.push_back(std::move(value));
         }
@@ -216,7 +217,8 @@ public:
         wait();
         const std::scoped_lock lock{mutex_};
         if (taken_ || !result_) {
-            panic("同じスレッドの結果を 2 回 join した", loc);
+            panic(KIRSCH_MSG("同じスレッドの結果を 2 回 join した", "joined the same thread twice"),
+                  loc);
         }
         taken_ = true;
         return std::move(*result_);
@@ -284,7 +286,9 @@ public:
         {
             const std::scoped_lock lock{state_->mutex};
             if (state_->finished) {
-                panic("終わった thread.scope で spawn した", loc);
+                panic(KIRSCH_MSG("終わった thread.scope で spawn した",
+                                 "spawn on a finished thread.scope"),
+                      loc);
             }
             state_->threads.push_back(thread);
         }

@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>kirsch — C++ の速さはそのままに、面倒なところをなくした言語</title>
+<meta name="description" content="プログラミング言語 kirsch の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0B0006" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FBF7F8" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/ja/">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="kirsch">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="kirsch — C++ の速さはそのままに、面倒なところをなくした言語">
+<meta property="og:description" content="プログラミング言語 kirsch の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="kirsch のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&amp;family=Noto+Sans+JP:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="site-head">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
+<span>Kirsch</span>
+</a>
+<nav class="site-nav" aria-label="メイン">
+<a href="guide.html">入門ガイド</a>
+<a href="reference.html">リファレンス</a>
+<a href="tools.html">ツール</a>
+<a href="roadmap.html">ロードマップ</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a class="lang-switch" href="../index.html" hreflang="en" lang="en">English</a>
+<button type="button" class="theme-btn" aria-label="テーマを切り替える">
+<svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+<svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
+</button>
+</nav>
+</div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+<div class="petals" aria-hidden="true">
+<svg class="petal" style="left:6%;width:14px;height:14px;animation-duration:16s;animation-delay:-2s"><use href="#kPetalS" width="14" height="14"></use></svg>
+<svg class="petal b" style="left:17%;width:10px;height:10px;animation-duration:19s;animation-delay:-9s"><use href="#kPetalS" width="10" height="10"></use></svg>
+<svg class="petal" style="left:29%;width:12px;height:12px;animation-duration:14s;animation-delay:-5s"><use href="#kPetalS" width="12" height="12"></use></svg>
+<svg class="petal b" style="left:41%;width:16px;height:16px;animation-duration:21s;animation-delay:-13s"><use href="#kPetalS" width="16" height="16"></use></svg>
+<svg class="petal" style="left:52%;width:11px;height:11px;animation-duration:17s;animation-delay:-1s"><use href="#kPetalS" width="11" height="11"></use></svg>
+<svg class="petal b" style="left:61%;width:14px;height:14px;animation-duration:15s;animation-delay:-7s"><use href="#kPetalS" width="14" height="14"></use></svg>
+<svg class="petal" style="left:70%;width:18px;height:18px;animation-duration:20s;animation-delay:-11s"><use href="#kPetalS" width="18" height="18"></use></svg>
+<svg class="petal b" style="left:78%;width:10px;height:10px;animation-duration:13s;animation-delay:-4s"><use href="#kPetalS" width="10" height="10"></use></svg>
+<svg class="petal" style="left:86%;width:13px;height:13px;animation-duration:18s;animation-delay:-15s"><use href="#kPetalS" width="13" height="13"></use></svg>
+<svg class="petal b" style="left:94%;width:12px;height:12px;animation-duration:16s;animation-delay:-6s"><use href="#kPetalS" width="12" height="12"></use></svg>
+</div>
+<div class="wrap">
+<div class="hero-text">
+<span class="eyebrow">プログラミング言語 kirsch</span>
+<h1>静かな言葉、鋭い一点。</h1>
+<p class="lead">kirsch（キルシュ）は、C++ の速さはそのままに、C++ の面倒なところをなくしたプログラミング言語です。ヘッダファイルも、<code>new</code> と <code>delete</code> も、長い CMake の設定もいりません。書くのは、やりたいことだけです。</p>
+<div class="actions">
+<a class="btn btn-main" href="guide.html">はじめる</a>
+<a class="btn btn-ghost" href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub で見る</a>
+</div>
+<div class="cmd" aria-label="コマンドの例"><span class="p">$</span><span>kirsch run hello.ks</span><span class="cursor" aria-hidden="true"></span></div>
+</div>
+<div class="emblem">
+<span class="ring" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span>
+<svg viewBox="0 0 200 200" role="img" aria-label="kirsch のエンブレム。2 つのさくらんぼと桜の花と葉"><use href="#kirsch" width="200" height="200"></use></svg>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split">
+<div class="stack">
+<span class="eyebrow">ひと目で</span>
+<h2>読めば伝わるコード。</h2>
+<p class="lead">見た目は C++ に近いので、C++ や Java、C# を書いたことがあれば、すぐに読めます。右の例は、円と長方形の面積を計算するプログラムです。</p>
+<p class="muted">kirsch は、書いたコードをいったん C++23 に変換してから、C++ のコンパイラでふつうの実行ファイルにします。だから、できあがったプログラムは C++ で書いたものと同じように速く動きます。</p>
+<a href="guide.html">入門ガイドを読む →</a>
+</div>
+<div class="codebox">
+<div class="codebox-head"><span>shapes.ks</span><span>kirsch run shapes.ks</span></div>
+<pre><code class="ks">import std.math;
+
+enum Shape {
+    Circle(f64 radius),
+    Rect(f64 w, f64 h),
+};
+
+f64 area(Shape s) =&gt; match (s) {
+    Circle(r) =&gt; math.pi() * r * r,
+    Rect(w, h) =&gt; w * h,
+};
+
+void main() {
+    List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
+    for (auto s in shapes) {
+        println("{area(s):.2}");
+    }
+}</code></pre>
+<div class="out"><b>実行結果</b>3.14<br>6.00</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap cards">
+<div class="card">
+<span class="no">01</span>
+<h3>複雑さより、シンプルさ</h3>
+<p>ヘッダファイルも、メモリの手動の片付けも、コピーとムーブの使い分けもありません。ファイルを分けたら <code>import</code> するだけ。使い終わったオブジェクトは自動で片付きます。</p>
+</div>
+<div class="card">
+<span class="no">02</span>
+<h3>装飾より、認識しやすさ</h3>
+<p>書き方は C++ に近く、新しく覚えることはわずかです。エラーには番号と、<code>.ks</code> ファイルのどの行が悪いのかと、直し方のヒントが付きます。</p>
+</div>
+<div class="card">
+<span class="no">03</span>
+<h3>実験より、一貫性</h3>
+<p>空っぽ（null）になりうる値は <code>T?</code>、失敗しうる関数は <code>Result</code>。危ないところは型に書かれていて、見落としがあればコンパイラが教えてくれます。</p>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap stack" style="gap:40px">
+<div class="stack" style="max-width:720px">
+<span class="eyebrow">できること</span>
+<h2>毎日使う道具が、最初からそろっています。</h2>
+<p class="lead">kirsch v0.2 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
+</div>
+<div class="features">
+<div class="feature">
+<h3>コピーされる型と、共有される型</h3>
+<p><code>struct</code> は代入するとコピーされ、<code>class</code> は同じものを共有します。共有されたオブジェクトは、誰も使わなくなった瞬間に自動で片付きます。</p>
+<pre><code class="ks">Vec2 b = a;        // b は a のコピー
+Account y = x;     // y と x は同じ口座</code></pre>
+</div>
+<div class="feature">
+<h3>null で落ちない</h3>
+<p>ふつうの変数は空っぽになりません。空っぽを許すときだけ <code>?</code> を付けます。中身を確かめずに使おうとすると、コンパイルの時点でエラーになります。</p>
+<pre><code class="ks">string? nickname = null;
+println(nickname ?? "名無し");</code></pre>
+</div>
+<div class="feature">
+<h3>場合分けの書き忘れを防ぐ</h3>
+<p><code>enum</code> で「どれか 1 つ」を表し、<code>match</code> で場合分けします。書き忘れた場合があると、その例を挙げてエラーにしてくれます。</p>
+<pre><code class="ks">match (code) {
+    0 =&gt; println("ok"),
+    _ =&gt; println("error"),
+}</code></pre>
+</div>
+<div class="feature">
+<h3>例外のないエラー処理</h3>
+<p>失敗するかもしれない関数は <code>Result</code> を返します。<code>?</code> を 1 文字書けば、失敗をそのまま呼び出し元へ渡せます。</p>
+<pre><code class="ks">string text = io.read_file(path)?;</code></pre>
+</div>
+<div class="feature">
+<h3>ジェネリクスとラムダ</h3>
+<p>どんな型にも使える関数や型を書けます。リストは <code>map</code> や <code>filter</code> で、短い関数を渡して加工できます。</p>
+<pre><code class="ks">auto big = nums.filter((x) =&gt; x &gt; 4);</code></pre>
+</div>
+<div class="feature">
+<h3>ファイルを分けて、パッケージにする</h3>
+<p>1 つのファイルが 1 つのモジュールです。<code>public</code> を付けたものだけが外から見えます。ほかのパッケージは <code>kirsch.toml</code> に書けば使えます。</p>
+<pre><code class="ks">import geometry.vec;</code></pre>
+</div>
+<div class="feature">
+<h3>C++ のライブラリをそのまま</h3>
+<p>C++ のヘッダを読み込み、使う関数と型を宣言すれば呼べます。vcpkg のライブラリは <code>kirsch.toml</code> に 1 行書くだけで取ってきます。C++ の例外は境界で受け止めて、安全に止まります。</p>
+<pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";</code></pre>
+</div>
+<div class="feature">
+<h3>安全に、同時に動かす</h3>
+<p><code>par_map</code> でリストの処理を CPU のいくつものコアに分けられます。別のスレッドに渡してはいけない値を渡すと、コンパイルの時点でエラーになるので、値が壊れることがありません。</p>
+<pre><code class="ks">auto squares = xs.par_map((int x) =&gt; x * x);</code></pre>
+</div>
+<div class="feature">
+<h3>窓を開いて、GPU で描く</h3>
+<p>窓の GLFW と、GPU で描く Vulkan が kirsch に付いてきます。import するだけで使え、ポインタを扱う危ない処理は書かなくてかまいません。</p>
+<pre><code class="ks">import gfx.vulkan;</code></pre>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap stack" style="gap:32px">
+<div class="stack" style="max-width:720px">
+<span class="eyebrow">C++ と比べると</span>
+<h2>同じことを、少ない手間で。</h2>
+<p class="lead">C++ では自分で気を配る必要があったことを、kirsch では言語とツールが引き受けます。</p>
+</div>
+<div class="table" style="margin:0">
+<table>
+<thead><tr><th>やりたいこと</th><th>C++ では</th><th>kirsch では</th></tr></thead>
+<tbody>
+<tr><td>ほかのファイルの関数を使う</td><td>ヘッダファイルを書いて <code>#include</code> する</td><td><code>import</code> するだけ。ヘッダファイルはない</td></tr>
+<tr><td>使い終わったメモリを片付ける</td><td><code>delete</code> を書くか、スマートポインタを選ぶ</td><td>自動（参照カウント）。<code>new</code> も <code>delete</code> もない</td></tr>
+<tr><td>値を関数に渡す</td><td>コピー・参照・ムーブのどれにするか自分で選ぶ</td><td>コンパイラが選ぶ。書き換えたいときだけ <code>ref</code></td></tr>
+<tr><td>失敗を知らせる</td><td>例外を投げる</td><td><code>Result</code> を返し、<code>?</code> で伝える</td></tr>
+<tr><td>空っぽの値</td><td>どのポインタも null かもしれない</td><td><code>T?</code> と書いたものだけが null になれる</td></tr>
+<tr><td>ビルドの設定</td><td><code>CMakeLists.txt</code> を書く</td><td><code>kirsch.toml</code> に名前と依存を書くだけ</td></tr>
+<tr><td>型のエラーを読む</td><td>テンプレートの長いエラーが出る</td><td><code>.ks</code> の行と、直し方のヒントが出る</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split" style="align-items:start">
+<div class="stack">
+<span class="eyebrow">ツール</span>
+<h2>コマンドは、ひとつだけ。</h2>
+<p class="lead">プロジェクトを作るのも、ビルドも、テストも、コードの整形も、すべて <code>kirsch</code> コマンドでできます。</p>
+<a href="tools.html">ツールの説明を読む →</a>
+</div>
+<div class="cmds">
+<div><code>kirsch new</code><p>新しいプロジェクトを作ります。</p></div>
+<div><code>kirsch run</code><p>ビルドして、すぐに実行します。</p></div>
+<div><code>kirsch build</code><p>実行ファイルを作ります。<code>--release</code> で速くします。</p></div>
+<div><code>kirsch test</code><p>テストを走らせて、結果を見せます。</p></div>
+<div><code>kirsch fmt</code><p>コードの見た目を整えます。</p></div>
+<div><code>kirsch add</code><p>パッケージや C/C++ のライブラリを足します。</p></div>
+<div><code>kirsch bindgen</code><p>C のヘッダから、kirsch の宣言を作ります。</p></div>
+<div><code>kirsch update</code><p>kirsch を新しい版にします。要る道具もそろえます。</p></div>
+<div><code>gdb / lldb</code><p><code>.ks</code> の行のまま、デバッガで調べられます。</p></div>
+<div><code>VS Code</code><p>色付け、波線、整形、型の表示が使えます。</p></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap split" style="align-items:start">
+<div class="stack">
+<span class="eyebrow">いまの状態</span>
+<h2>いまの版は v0.2 です。</h2>
+<p class="lead">言語の中心になる機能と毎日使うツールに加えて、C++ との連携、並行・並列処理、ゲーム開発向けのライブラリが入りました。</p>
+<a href="roadmap.html">ロードマップを見る →</a>
+</div>
+<div class="stack">
+<div class="note">
+<b>v0.2 でできること</b>
+<p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、標準ライブラリ（文字列・数学・ファイル・テスト・時計）、テスト、整形、デバッガ対応、VS Code 拡張、C++ と C のライブラリの呼び出し、並行・並列処理、窓と Vulkan の同梱ライブラリ。</p>
+</div>
+<div class="note warn">
+<b>まだできないこと</b>
+<p>macOS と Windows への対応、エディタでの補完や定義への移動、C++ のテンプレートをそのまま使うこと。今のところ Linux で動作を確かめています。</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band closing">
+<div class="wrap">
+<svg width="72" height="72" aria-hidden="true"><use href="#kirsch" width="72" height="72"></use></svg>
+<h2>まずは小さく始めよう。</h2>
+<p class="lead">Linux なら、次の 1 行で kirsch と、要るもの（C++ コンパイラ・CMake・vcpkg など）がそろいます。</p>
+<pre class="install"><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
+<p>入れる前に、何を入れるかを表示して確かめます。<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh">スクリプトの中身</a>も読めます。はじめてのプログラムからテストまでは、入門ガイドが順番に案内します。</p>
+<a class="btn btn-main" href="guide.html">はじめる</a>
+</div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
+<span>Kirsch</span>
+</a>
+<nav aria-label="フッター">
+<a href="guide.html">入門ガイド</a>
+<a href="reference.html">リファレンス</a>
+<a href="tools.html">ツール</a>
+<a href="roadmap.html">ロードマップ</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
+</nav>
+<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+</div>
+</footer>
+
+<script src="../site.js"></script>
+</body>
+</html>

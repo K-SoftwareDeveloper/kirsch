@@ -3,6 +3,7 @@
 #include "driver/deps.hpp"
 #include "driver/manifest.hpp"
 #include "driver/vcpkg.hpp"
+#include "i18n/i18n.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -79,40 +80,41 @@ std::optional<std::string> package_line(const AddRequest& request, const Manifes
                                         diag::DiagnosticEngine& diagnostics) {
     if (!is_valid_package_name(request.name)) {
         diagnostics.report(
-            invalid(std::format("パッケージの名前 `{}` が正しくない", request.name))
-                .note("英小文字・数字・`_` で、英小文字で始める（予約語は使えない）"));
+            invalid(i18n::format("パッケージの名前 `{}` が正しくない", request.name))
+                .note(i18n::tr("英小文字・数字・`_` で、英小文字で始める（予約語は使えない）")));
         return std::nullopt;
     }
     if (std::ranges::any_of(manifest.dependencies,
                             [&](const Dependency& d) { return d.name == request.name; })) {
         diagnostics.report(invalid(
-            std::format("依存 `{}` はすでに kirsch.toml の [dependencies] にある", request.name)));
+            i18n::format("依存 `{}` はすでに kirsch.toml の [dependencies] にある", request.name)));
         return std::nullopt;
     }
     if (request.git.empty() == request.path.empty()) {
         if (request.git.empty()) {
             diagnostics.report(
-                invalid(std::format("依存 `{}` の取得元がない", request.name))
-                    .note("kirsch パッケージの置き場所はまだないので、名前だけでは取得できない")
-                    .help(std::format("`kirsch add {0} --git <URL>` か `kirsch add {0} --path "
-                                      "<ディレクトリ>` と書く。C/C++ ライブラリなら "
-                                      "`kirsch add --cpp {0}`",
-                                      request.name)));
+                invalid(i18n::format("依存 `{}` の取得元がない", request.name))
+                    .note(i18n::tr(
+                        "kirsch パッケージの置き場所はまだないので、名前だけでは取得できない"))
+                    .help(i18n::format("`kirsch add {0} --git <URL>` か `kirsch add {0} --path "
+                                       "<ディレクトリ>` と書く。C/C++ ライブラリなら "
+                                       "`kirsch add --cpp {0}`",
+                                       request.name)));
         } else {
-            diagnostics.report(invalid("`--git` と `--path` は一緒に書けない"));
+            diagnostics.report(invalid(i18n::tr("`--git` と `--path` は一緒に書けない")));
         }
         return std::nullopt;
     }
     const int refs = (request.rev.empty() ? 0 : 1) + (request.tag.empty() ? 0 : 1) +
                      (request.branch.empty() ? 0 : 1);
     if (refs > 1 || (refs > 0 && request.git.empty())) {
-        diagnostics.report(
-            invalid("`--rev` / `--tag` / `--branch` は、`--git` と一緒にどれか 1 つだけ書ける"));
+        diagnostics.report(invalid(
+            i18n::tr("`--rev` / `--tag` / `--branch` は、`--git` と一緒にどれか 1 つだけ書ける")));
         return std::nullopt;
     }
     if (!request.version.empty() || !request.features.empty()) {
-        diagnostics.report(
-            invalid("`--version` と `--features` は C/C++ ライブラリ（`--cpp`）にだけ書ける"));
+        diagnostics.report(invalid(
+            i18n::tr("`--version` と `--features` は C/C++ ライブラリ（`--cpp`）にだけ書ける")));
         return std::nullopt;
     }
     if (!request.path.empty()) {
@@ -134,21 +136,22 @@ std::optional<std::string> cpp_line(const std::filesystem::path& root, const Add
                                     const Manifest& manifest, diag::DiagnosticEngine& diagnostics) {
     if (!request.git.empty() || !request.path.empty() || !request.rev.empty() ||
         !request.tag.empty() || !request.branch.empty()) {
-        diagnostics.report(invalid("C/C++ ライブラリ（`--cpp`）は vcpkg から取得するので、"
-                                   "`--git` / `--path` などは書けない"));
+        diagnostics.report(invalid(i18n::tr("C/C++ ライブラリ（`--cpp`）は vcpkg から取得するので、"
+                                            "`--git` / `--path` などは書けない")));
         return std::nullopt;
     }
     if (!is_valid_port_name(request.name)) {
         diagnostics.report(
-            invalid(std::format("C/C++ ライブラリの名前 `{}` が正しくない", request.name))
-                .note("vcpkg のライブラリの名前（英小文字・数字を `-` でつないだもの）を書く"));
+            invalid(i18n::format("C/C++ ライブラリの名前 `{}` が正しくない", request.name))
+                .note(i18n::tr(
+                    "vcpkg のライブラリの名前（英小文字・数字を `-` でつないだもの）を書く")));
         return std::nullopt;
     }
     if (std::ranges::any_of(manifest.cpp_dependencies,
                             [&](const CppDependency& d) { return d.name == request.name; })) {
         diagnostics.report(invalid(
-            std::format("C/C++ ライブラリ `{}` はすでに kirsch.toml の [cpp.dependencies] にある",
-                        request.name)));
+            i18n::format("C/C++ ライブラリ `{}` はすでに kirsch.toml の [cpp.dependencies] にある",
+                         request.name)));
         return std::nullopt;
     }
     std::string version = request.version;
@@ -159,8 +162,8 @@ std::optional<std::string> cpp_line(const std::filesystem::path& root, const Add
         if (!std::filesystem::is_directory(*vcpkg / "ports" / request.name, ec)) {
             diagnostics.report(
                 Diagnostic::error(Code::CppDependencyFailed,
-                                  std::format("vcpkg にライブラリ `{}` がない", request.name))
-                    .help("ライブラリの名前は https://vcpkg.io/en/packages で探せる"));
+                                  i18n::format("vcpkg にライブラリ `{}` がない", request.name))
+                    .help(i18n::tr("ライブラリの名前は https://vcpkg.io/en/packages で探せる")));
             return std::nullopt;
         }
         if (version.empty()) {
@@ -267,12 +270,14 @@ std::optional<std::string> add_dependency(const std::filesystem::path& root,
 
     // 足した後の kirsch.toml が読めることを確かめる
     diag::DiagnosticEngine check;
-    const auto id = sources.add_file(path.string() + "（書き換えた後）", text);
+    const auto id = sources.add_file(path.string() + i18n::tr("（書き換えた後）"), text);
     if (!id || !parse_manifest(sources.file(*id), check)) {
         diagnostics.report(
-            invalid("kirsch.toml に依存を加えられない（加えると kirsch.toml が正しくなくなる）")
-                .note(std::format("加えようとした行: {}", *line))
-                .help("kirsch.toml に手で書き加える"));
+            invalid(
+                i18n::tr(
+                    "kirsch.toml に依存を加えられない（加えると kirsch.toml が正しくなくなる）"))
+                .note(i18n::format("加えようとした行: {}", *line))
+                .help(i18n::tr("kirsch.toml に手で書き加える")));
         return std::nullopt;
     }
     std::ofstream out{path, std::ios::binary | std::ios::trunc};
@@ -280,7 +285,7 @@ std::optional<std::string> add_dependency(const std::filesystem::path& root,
     out.close();
     if (!out) {
         diagnostics.report(Diagnostic::error(Code::CannotWriteFile,
-                                             std::format("{} を書き込めない", path.string())));
+                                             i18n::format("{} を書き込めない", path.string())));
         return std::nullopt;
     }
     return line;

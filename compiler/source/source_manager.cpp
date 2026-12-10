@@ -1,5 +1,7 @@
 #include "source/source_manager.hpp"
 
+#include "i18n/i18n.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cerrno>
@@ -54,7 +56,7 @@ std::expected<std::string, LoadError> read_whole_file(const std::string& path) {
     if (!file) {
         return std::unexpected{LoadError{
             .kind = LoadError::Kind::CannotOpen,
-            .message = std::format("ファイルを開けない: {}: {}", path, errno_message(errno)),
+            .message = i18n::format("ファイルを開けない: {}: {}", path, errno_message(errno)),
         }};
     }
 
@@ -66,8 +68,8 @@ std::expected<std::string, LoadError> read_whole_file(const std::string& path) {
         if (contents.size() + n > SourceManager::kMaxFileSize) {
             return std::unexpected{LoadError{
                 .kind = LoadError::Kind::TooLarge,
-                .message = std::format("ファイルが大きすぎる（{} バイトまで）: {}",
-                                       SourceManager::kMaxFileSize, path),
+                .message = i18n::format("ファイルが大きすぎる（{} バイトまで）: {}",
+                                        SourceManager::kMaxFileSize, path),
             }};
         }
         contents.append(buffer.data(), n);
@@ -80,7 +82,7 @@ std::expected<std::string, LoadError> read_whole_file(const std::string& path) {
             error == EISDIR ? LoadError::Kind::CannotOpen : LoadError::Kind::ReadFailed;
         return std::unexpected{LoadError{
             .kind = kind,
-            .message = std::format("ファイルを読めない: {}: {}", path, errno_message(error)),
+            .message = i18n::format("ファイルを読めない: {}: {}", path, errno_message(error)),
         }};
     }
     return contents;
@@ -143,7 +145,8 @@ std::expected<FileId, LoadError> SourceManager::add_file(std::string path, std::
     if (text.size() > kMaxFileSize) {
         return std::unexpected{LoadError{
             .kind = LoadError::Kind::TooLarge,
-            .message = std::format("ファイルが大きすぎる（{} バイトまで）: {}", kMaxFileSize, path),
+            .message =
+                i18n::format("ファイルが大きすぎる（{} バイトまで）: {}", kMaxFileSize, path),
         }};
     }
     if (text.starts_with(kUtf8Bom)) {
@@ -158,9 +161,9 @@ std::expected<FileId, LoadError> SourceManager::add_file(std::string path, std::
         const LineColumn pos = partial.line_column(bad_offset);
         return std::unexpected{LoadError{
             .kind = LoadError::Kind::InvalidUtf8,
-            .message = std::format("UTF-8 として正しくないバイト 0x{:02X} がある: {}:{}:{}",
-                                   static_cast<unsigned char>(text.at(bad_offset)), path, pos.line,
-                                   pos.column),
+            .message = i18n::format("UTF-8 として正しくないバイト 0x{:02X} がある: {}:{}:{}",
+                                    static_cast<unsigned char>(text.at(bad_offset)), path, pos.line,
+                                    pos.column),
         }};
     }
 

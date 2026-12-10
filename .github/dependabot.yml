@@ -1,0 +1,11 @@
+# 依存の更新を知らせる（GitHub Actions は SHA で固定しているので、その更新も Dependabot に任せる）
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: npm
+    directory: /editors/vscode
+    schedule:
+      interval: monthly

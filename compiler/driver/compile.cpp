@@ -3,6 +3,7 @@
 #include "ast/arena.hpp"
 #include "ast/ast.hpp"
 #include "codegen/cpp.hpp"
+#include "i18n/i18n.hpp"
 #include "kir/kir.hpp"
 #include "kir/lower.hpp"
 #include "parser/parser.hpp"
@@ -28,8 +29,8 @@ void check_entry_point(const sema::Analysis& analysis, const source::SourceFile&
     if (main == nullptr) {
         diagnostics.report(
             diag::Diagnostic::error(diag::Code::MissingMain,
-                                    std::format("{} に main 関数がない", file.path()))
-                .help("プログラムは `void main() { ... }` から実行が始まる"));
+                                    i18n::format("{} に main 関数がない", file.path()))
+                .help(i18n::tr("プログラムは `void main() { ... }` から実行が始まる")));
         return;
     }
 
@@ -37,17 +38,18 @@ void check_entry_point(const sema::Analysis& analysis, const source::SourceFile&
     const sema::Type ret = main->return_type();
     if (!ret.is_void() && ret.kind() != sema::TypeKind::I32) {
         const ast::TypeExpr* type = decl.return_type();
-        diagnostics.report(
-            diag::Diagnostic::error(diag::Code::InvalidMain,
-                                    "main 関数の戻り値の型は void か int でなければならない")
-                .primary(type != nullptr ? type->span() : decl.name().span,
-                         std::format("戻り値の型が {} になっている", ret.name()))
-                .note("int の戻り値はプログラムの終了コードになる"));
+        diagnostics.report(diag::Diagnostic::error(
+                               diag::Code::InvalidMain,
+                               i18n::tr("main 関数の戻り値の型は void か int でなければならない"))
+                               .primary(type != nullptr ? type->span() : decl.name().span,
+                                        i18n::format("戻り値の型が {} になっている", ret.name()))
+                               .note(i18n::tr("int の戻り値はプログラムの終了コードになる")));
     }
     if (!decl.params().empty()) {
         diagnostics.report(
-            diag::Diagnostic::error(diag::Code::InvalidMain, "main 関数は引数を受け取れない")
-                .primary(decl.params().front().span, "ここで引数を宣言している"));
+            diag::Diagnostic::error(diag::Code::InvalidMain,
+                                    i18n::tr("main 関数は引数を受け取れない"))
+                .primary(decl.params().front().span, i18n::tr("ここで引数を宣言している")));
     }
 }
 
@@ -240,11 +242,12 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
             }
             if (std::filesystem::weakly_canonical(module_file, ec) == root_canonical) {
                 diagnostics.report(
-                    diag::Diagnostic::error(
-                        diag::Code::ImportCycle,
-                        std::format("入口のモジュール `{}` は import できない", join(written, ".")))
+                    diag::Diagnostic::error(diag::Code::ImportCycle,
+                                            i18n::format("入口のモジュール `{}` は import できない",
+                                                         join(written, ".")))
                         .primary(import.path_span)
-                        .note("入口のモジュールは、ほかのすべてのモジュールを import する側"));
+                        .note(i18n::tr(
+                            "入口のモジュールは、ほかのすべてのモジュールを import する側")));
                 targets.push_back({.module = std::nullopt, .expected_file = display});
                 continue;
             }

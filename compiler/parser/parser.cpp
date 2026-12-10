@@ -1,6 +1,7 @@
 #include "parser/parser.hpp"
 
 #include "diag/code.hpp"
+#include "i18n/i18n.hpp"
 #include "lexer/lexer.hpp"
 #include "lexer/literal.hpp"
 
@@ -232,6 +233,10 @@ bool is_unsupported_keyword(TokenKind kind) {
 // "`;`" のようにバッククォートで囲んだものは、前後の日本語との間に空白を入れる。
 std::string describe_subject(std::string_view description) {
     std::string s{description};
+    // 日本語の文に埋め込むときだけ、` の前後に空白を入れる（英語の文は書式の側で空白を入れる）
+    if (i18n::language() == i18n::Language::English) {
+        return s;
+    }
     if (s.ends_with('`')) {
         s += ' ';
     }
@@ -240,7 +245,7 @@ std::string describe_subject(std::string_view description) {
 
 std::string describe_object(std::string_view description) {
     std::string s = describe_subject(description);
-    if (s.starts_with('`')) {
+    if (i18n::language() != i18n::Language::English && s.starts_with('`')) {
         s.insert(0, 1, ' ');
     }
     return s;
@@ -278,9 +283,10 @@ public:
         while (!at(TokenKind::Eof)) {
             if (at(TokenKind::KwImport)) {
                 if (can_report()) {
-                    report(Diagnostic::error(Code::ExpectedDeclaration,
-                                             "import はファイルの先頭（宣言より前）に書く")
-                               .primary(peek().span));
+                    report(
+                        Diagnostic::error(Code::ExpectedDeclaration,
+                                          i18n::tr("import はファイルの先頭（宣言より前）に書く"))
+                            .primary(peek().span));
                 }
                 if (at_cpp_import()) {
                     parse_cpp_import();
@@ -295,10 +301,11 @@ public:
             }
             if (at(TokenKind::KwExtern)) {
                 if (public_at && can_report()) {
-                    report(Diagnostic::error(Code::ExpectedDeclaration,
-                                             "`public` は `extern cpp` の中の宣言に付ける")
-                               .primary(*public_at)
-                               .help("`extern cpp { public void f(); }` のように書く"));
+                    report(
+                        Diagnostic::error(Code::ExpectedDeclaration,
+                                          i18n::tr("`public` は `extern cpp` の中の宣言に付ける"))
+                            .primary(*public_at)
+                            .help(i18n::tr("`extern cpp { public void f(); }` のように書く")));
                 }
                 parse_extern_block(decls);
                 continue;
@@ -327,9 +334,9 @@ public:
             if (public_at) {
                 if (can_report()) {
                     report(Diagnostic::error(Code::ExpectedDeclaration,
-                                             expected_message("`public` の後に宣言"))
+                                             expected_message(i18n::tr("`public` の後に宣言")))
                                .primary(peek().span)
-                               .secondary(*public_at, "ここで `public` を付けている"));
+                               .secondary(*public_at, i18n::tr("ここで `public` を付けている")));
                 }
                 skip_to_decl_boundary();
                 continue;
@@ -338,10 +345,12 @@ public:
                 if (is_unsupported_keyword(peek().kind)) {
                     report_unsupported_keyword();
                 } else {
-                    report(Diagnostic::error(Code::ExpectedDeclaration, expected_message("宣言"))
-                               .primary(peek().span)
-                               .note("ファイルのトップレベルに書けるのは関数・struct・class・"
-                                     "enum の宣言だけ"));
+                    report(
+                        Diagnostic::error(Code::ExpectedDeclaration,
+                                          expected_message(i18n::tr("宣言")))
+                            .primary(peek().span)
+                            .note(i18n::tr("ファイルのトップレベルに書けるのは関数・struct・class・"
+                                           "enum の宣言だけ")));
                 }
             }
             advance();
@@ -379,9 +388,11 @@ private:
                            header.find_first_of("\"\n<>", system ? 1 : 0) ==
                                (system ? header.size() - 1 : std::string::npos);
         if (!valid) {
-            report(Diagnostic::error(Code::ExpectedToken, "C++ のヘッダの名前が正しくない")
-                       .primary(name.span)
-                       .help("`import cpp \"<vector>\";` か `import cpp \"mylib.hpp\";` と書く"));
+            report(
+                Diagnostic::error(Code::ExpectedToken, i18n::tr("C++ のヘッダの名前が正しくない"))
+                    .primary(name.span)
+                    .help(i18n::tr(
+                        "`import cpp \"<vector>\";` か `import cpp \"mylib.hpp\";` と書く")));
             return std::nullopt;
         }
         return ast::CppInclude{.header = arena_.copy(header), .span = span_from(begin)};
@@ -396,7 +407,7 @@ private:
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`cpp`"))
                            .primary(peek().span)
-                           .help("C++ の宣言は `extern cpp { ... }` の中に書く"));
+                           .help(i18n::tr("C++ の宣言は `extern cpp { ... }` の中に書く")));
             }
             skip_to_decl_boundary();
             return;
@@ -412,10 +423,11 @@ private:
                                           (c >= '0' && c <= '9') || c == '_' || c == ':';
                                });
             if (!valid) {
-                report(Diagnostic::error(Code::ExpectedToken, "C++ の名前空間の名前が正しくない")
+                report(Diagnostic::error(Code::ExpectedToken,
+                                         i18n::tr("C++ の名前空間の名前が正しくない"))
                            .primary(t.span)
-                           .help("`extern cpp \"fmt\" { ... }` のように書く（入れ子は "
-                                 "`\"a::b\"`）"));
+                           .help(i18n::tr("`extern cpp \"fmt\" { ... }` のように書く（入れ子は "
+                                          "`\"a::b\"`）")));
             } else {
                 ns = arena_.copy(name);
             }
@@ -428,7 +440,7 @@ private:
         if (!eat(TokenKind::LBrace)) {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
-                           .primary(peek().span, "ここに `{ C++ の宣言... }` が必要"));
+                           .primary(peek().span, i18n::tr("ここに `{ C++ の宣言... }` が必要")));
             }
             skip_to_decl_boundary();
             return;
@@ -450,12 +462,13 @@ private:
                 decl = parse_function();
             } else {
                 if (can_report()) {
-                    report(Diagnostic::error(Code::ExpectedDeclaration,
-                                             "`extern cpp` の中に書けるのは、関数と struct の"
-                                             "宣言だけ")
-                               .primary(peek().span)
-                               .help("C++ の関数は `f64 sqrt(f64 x);`、C++ の型は "
-                                     "`struct Engine { ... }` と書く"));
+                    report(
+                        Diagnostic::error(Code::ExpectedDeclaration,
+                                          i18n::tr("`extern cpp` の中に書けるのは、関数と struct の"
+                                                   "宣言だけ"))
+                            .primary(peek().span)
+                            .help(i18n::tr("C++ の関数は `f64 sqrt(f64 x);`、C++ の型は "
+                                           "`struct Engine { ... }` と書く")));
                 }
                 advance();
                 skip_to_member_boundary();
@@ -489,7 +502,7 @@ private:
         if (at(TokenKind::Identifier)) {
             name = identifier(advance());
         } else if (can_report()) {
-            report(Diagnostic::error(Code::ExpectedToken, expected_message("定数の名前"))
+            report(Diagnostic::error(Code::ExpectedToken, expected_message(i18n::tr("定数の名前")))
                        .primary(peek().span));
         }
         if (!expect_semicolon()) {
@@ -518,9 +531,10 @@ private:
         };
         if (!at(TokenKind::Identifier)) {
             if (can_report()) {
-                report(Diagnostic::error(Code::ExpectedToken, expected_message("モジュールのパス"))
+                report(Diagnostic::error(Code::ExpectedToken,
+                                         expected_message(i18n::tr("モジュールのパス")))
                            .primary(peek().span)
-                           .help("`import geometry.vec;` のように書く"));
+                           .help(i18n::tr("`import geometry.vec;` のように書く")));
             }
             fail();
             return {
@@ -536,9 +550,9 @@ private:
         while (eat(TokenKind::Dot)) {
             if (!at(TokenKind::Identifier)) {
                 if (can_report()) {
-                    report(
-                        Diagnostic::error(Code::ExpectedToken, expected_message("モジュールの名前"))
-                            .primary(peek().span));
+                    report(Diagnostic::error(Code::ExpectedToken,
+                                             expected_message(i18n::tr("モジュールの名前")))
+                               .primary(peek().span));
                 }
                 fail();
                 return {
@@ -961,8 +975,8 @@ private:
 
     // "式が必要なところに `;` がある" のような文。expected は "式" や "`)`" のような説明。
     [[nodiscard]] std::string expected_message(std::string_view expected) const {
-        return std::format("{}が必要なところに{}がある", describe_subject(expected),
-                           describe_object(lexer::token_kind_description(peek().kind)));
+        return i18n::format("{}が必要なところに{}がある", describe_subject(expected),
+                            describe_object(lexer::token_kind_description(peek().kind)));
     }
 
     void report_expected_token(TokenKind expected) {
@@ -975,8 +989,8 @@ private:
 
     void report_unsupported_keyword() {
         report(Diagnostic::error(Code::UnsupportedSyntax,
-                                 std::format("`{}` にはまだ対応していない",
-                                             lexer::token_kind_spelling(peek().kind)))
+                                 i18n::format("`{}` にはまだ対応していない",
+                                              lexer::token_kind_spelling(peek().kind)))
                    .primary(peek().span));
     }
 
@@ -999,7 +1013,7 @@ private:
         }
         if (can_report()) {
             auto d = Diagnostic::error(Code::ExpectedToken, expected_message("`;`"))
-                         .primary(after_prev(), "ここに `;` が必要");
+                         .primary(after_prev(), i18n::tr("ここに `;` が必要"));
             if (!at(TokenKind::Eof)) {
                 d.secondary(peek().span);
             }
@@ -1028,8 +1042,8 @@ private:
                 Diagnostic::error(Code::ExpectedToken,
                                   expected_message(lexer::token_kind_description(close)))
                     .primary(peek().span)
-                    .secondary(open, std::format("この `{}` に対応する `{}` がない", open_spelling,
-                                                 lexer::token_kind_spelling(close))));
+                    .secondary(open, i18n::format("この `{}` に対応する `{}` がない", open_spelling,
+                                                  lexer::token_kind_spelling(close))));
         }
         if (close == TokenKind::RParen) {
             skip_to_closing_paren(stop_at_semicolon);
@@ -1178,7 +1192,8 @@ private:
         do {
             if (!at(TokenKind::Identifier)) {
                 if (can_report()) {
-                    report(Diagnostic::error(Code::ExpectedToken, expected_message("型引数の名前"))
+                    report(Diagnostic::error(Code::ExpectedToken,
+                                             expected_message(i18n::tr("型引数の名前")))
                                .primary(peek().span));
                 }
                 break;
@@ -1189,8 +1204,9 @@ private:
                 do {
                     if (!at(TokenKind::Identifier)) {
                         if (can_report()) {
-                            report(Diagnostic::error(Code::ExpectedToken,
-                                                     expected_message("制約の interface の名前"))
+                            report(Diagnostic::error(
+                                       Code::ExpectedToken,
+                                       expected_message(i18n::tr("制約の interface の名前")))
                                        .primary(peek().span));
                         }
                         break;
@@ -1203,7 +1219,7 @@ private:
         if (!eat(TokenKind::Greater) && can_report()) {
             report(Diagnostic::error(Code::ExpectedToken, expected_message("`>`"))
                        .primary(peek().span)
-                       .secondary(open, "この `<` を閉じる"));
+                       .secondary(open, i18n::tr("この `<` を閉じる")));
         }
         return arena_.copy(params);
     }
@@ -1237,7 +1253,7 @@ private:
         } else {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
-                           .primary(peek().span, "ここに関数の本体 `{ ... }` が必要"));
+                           .primary(peek().span, i18n::tr("ここに関数の本体 `{ ... }` が必要")));
             }
             // 本体は空とみなし、次の宣言まで読み飛ばす
             body = arena_.make<ast::BlockStmt>(after_prev(), std::span<ast::Stmt*>{});
@@ -1303,10 +1319,10 @@ private:
             unique_begin = advance().span.begin;
             is_unique = at(TokenKind::KwStruct);
             if (!is_unique && can_report()) {
-                report(
-                    Diagnostic::error(Code::ExpectedToken, "`unique` を付けられるのは struct だけ")
-                        .primary(peek().span)
-                        .help("`unique struct 名前 { ... }` と書く"));
+                report(Diagnostic::error(Code::ExpectedToken,
+                                         i18n::tr("`unique` を付けられるのは struct だけ"))
+                           .primary(peek().span)
+                           .help(i18n::tr("`unique struct 名前 { ... }` と書く")));
             }
             if (!at(TokenKind::KwStruct) && !at(TokenKind::KwClass) &&
                 !at(TokenKind::KwInterface)) {
@@ -1330,7 +1346,7 @@ private:
             name = identifier(advance());
         } else if (can_report()) {
             report(Diagnostic::error(Code::ExpectedToken,
-                                     expected_message(std::format("{} の名前", keyword)))
+                                     expected_message(i18n::format("{} の名前", keyword)))
                        .primary(peek().span));
         }
         const std::span<ast::TypeParam> type_params = parse_type_params();
@@ -1341,7 +1357,7 @@ private:
                 if (!at(TokenKind::Identifier)) {
                     if (can_report()) {
                         report(Diagnostic::error(Code::ExpectedToken,
-                                                 expected_message("基底の型の名前"))
+                                                 expected_message(i18n::tr("基底の型の名前")))
                                    .primary(peek().span));
                     }
                     break;
@@ -1357,7 +1373,7 @@ private:
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
                            .primary(peek().span,
-                                    std::format("ここに {} の本体 `{{ ... }}` が必要", keyword)));
+                                    i18n::format("ここに {} の本体 `{{ ... }}` が必要", keyword)));
             }
             skip_to_decl_boundary();
             return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
@@ -1393,7 +1409,7 @@ private:
         if (at(TokenKind::Identifier)) {
             name = identifier(advance());
         } else if (can_report()) {
-            report(Diagnostic::error(Code::ExpectedToken, expected_message("enum の名前"))
+            report(Diagnostic::error(Code::ExpectedToken, expected_message(i18n::tr("enum の名前")))
                        .primary(peek().span));
         }
         std::vector<ast::EnumCaseDecl> cases;
@@ -1401,7 +1417,7 @@ private:
         if (!eat(TokenKind::LBrace)) {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
-                           .primary(peek().span, "ここに enum の本体 `{ ... }` が必要"));
+                           .primary(peek().span, i18n::tr("ここに enum の本体 `{ ... }` が必要")));
             }
             skip_to_decl_boundary();
             return arena_.make<ast::EnumDecl>(span_from(begin), name, arena_.copy(cases));
@@ -1409,10 +1425,12 @@ private:
         while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
             if (!at(TokenKind::Identifier)) {
                 if (can_report()) {
-                    report(Diagnostic::error(Code::ExpectedToken, expected_message("ケースの名前"))
+                    report(Diagnostic::error(Code::ExpectedToken,
+                                             expected_message(i18n::tr("ケースの名前")))
                                .primary(peek().span)
-                               .note("enum の本体にはケース（`Red` や `Circle(float r)`）だけを"
-                                     "書ける"));
+                               .note(i18n::tr(
+                                   "enum の本体にはケース（`Red` や `Circle(float r)`）だけを"
+                                   "書ける")));
                 }
                 skip_to_enum_case_boundary();
                 if (eat(TokenKind::Comma)) {
@@ -1435,7 +1453,7 @@ private:
                         if (!at(TokenKind::Comma) && !at(TokenKind::RParen)) {
                             if (can_report()) {
                                 report(Diagnostic::error(Code::ExpectedToken,
-                                                         expected_message("`,` か `)`"))
+                                                         expected_message(i18n::tr("`,` か `)`")))
                                            .primary(peek().span));
                             }
                             skip_to_param_boundary();
@@ -1520,7 +1538,7 @@ private:
                 report(
                     Diagnostic::error(
                         Code::ExpectedToken,
-                        std::format("デストラクタの名前は `~{}` でなければならない", record_name_))
+                        i18n::format("デストラクタの名前は `~{}` でなければならない", record_name_))
                         .primary(name.span));
             }
             methods.push_back(parse_function_rest(begin, void_type_at(name.span), name,
@@ -1589,7 +1607,7 @@ private:
         if (!at(TokenKind::Identifier)) {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken,
-                                         expected_message("フィールドかメソッドの名前"))
+                                         expected_message(i18n::tr("フィールドかメソッドの名前")))
                            .primary(peek().span));
             }
             skip_to_member_boundary();
@@ -1598,12 +1616,14 @@ private:
         const ast::Identifier name = identifier(advance());
         if (at(TokenKind::LParen) && is_const_field && can_report()) {
             report(
-                Diagnostic::error(Code::UnsupportedSyntax, "メソッドの前に `const` は付けられない")
+                Diagnostic::error(Code::UnsupportedSyntax,
+                                  i18n::tr("メソッドの前に `const` は付けられない"))
                     .primary(const_token.span)
-                    .help("自身を書き換えないメソッドは、引数の後ろに `const` を書く"));
+                    .help(i18n::tr("自身を書き換えないメソッドは、引数の後ろに `const` を書く")));
         }
         if (at(TokenKind::LParen) && is_weak && can_report()) {
-            report(Diagnostic::error(Code::UnsupportedSyntax, "`weak` はフィールドにだけ付けられる")
+            report(Diagnostic::error(Code::UnsupportedSyntax,
+                                     i18n::tr("`weak` はフィールドにだけ付けられる"))
                        .primary(weak.span));
         }
         const std::optional<std::size_t> type_params_length = type_params_length_at(0);
@@ -1705,9 +1725,9 @@ private:
             };
         }
         if (can_report()) {
-            report(Diagnostic::error(Code::ExpectedToken, expected_message("引数の名前"))
+            report(Diagnostic::error(Code::ExpectedToken, expected_message(i18n::tr("引数の名前")))
                        .primary(peek().span)
-                       .help("引数は `int a` のように型と名前の順に書く"));
+                       .help(i18n::tr("引数は `int a` のように型と名前の順に書く")));
         }
         const Span missing = after_prev();
         skip_to_param_boundary();
@@ -1757,7 +1777,8 @@ private:
                 return arena_.make<ast::OptionalTypeExpr>(span_from(begin), type);
             }
             if (at(TokenKind::QuestionQuestion) && can_report()) {
-                report(Diagnostic::error(Code::ExpectedToken, "`T??` のように `?` を重ねて書けない")
+                report(Diagnostic::error(Code::ExpectedToken,
+                                         i18n::tr("`T??` のように `?` を重ねて書けない"))
                            .primary(peek().span));
                 advance();
             }
@@ -1770,7 +1791,7 @@ private:
             if (is_unsupported_keyword(peek().kind)) {
                 report_unsupported_keyword();
             } else {
-                report(Diagnostic::error(Code::ExpectedType, expected_message("型"))
+                report(Diagnostic::error(Code::ExpectedType, expected_message(i18n::tr("型")))
                            .primary(peek().span));
             }
         }
@@ -1818,7 +1839,7 @@ private:
         expect_closing(TokenKind::RParen, open, false);
         const Span whole = span_from(open.begin);
         if (elements.size() < 2) {
-            report(Diagnostic::error(Code::ExpectedType, "タプル型の要素は 2 個以上書く")
+            report(Diagnostic::error(Code::ExpectedType, i18n::tr("タプル型の要素は 2 個以上書く"))
                        .primary(whole));
             return arena_.make<ast::ErrorTypeExpr>(whole);
         }
@@ -1839,7 +1860,7 @@ private:
         if (!eat_closing_angle() && can_report()) {
             report(Diagnostic::error(Code::ExpectedToken, expected_message("`>`"))
                        .primary(peek().span)
-                       .secondary(open, "この `<` を閉じる"));
+                       .secondary(open, i18n::tr("この `<` を閉じる")));
         }
         return arena_.make<ast::GenericTypeExpr>(span_from(name.span.begin), name,
                                                  arena_.copy(args));
@@ -1904,9 +1925,9 @@ private:
     ast::Stmt* parse_empty_stmt() {
         const Token& semi = peek();
         if (can_report()) {
-            report(Diagnostic::error(Code::ExpectedExpression, expected_message("文"))
+            report(Diagnostic::error(Code::ExpectedExpression, expected_message(i18n::tr("文")))
                        .primary(semi.span)
-                       .help("空の文は書けない。何もしないなら `{}` と書く"));
+                       .help(i18n::tr("空の文は書けない。何もしないなら `{}` と書く")));
         }
         advance();
         return arena_.make<ast::ExprStmt>(semi.span, arena_.make<ast::ErrorExpr>(semi.span));
@@ -1921,7 +1942,7 @@ private:
         if (at(TokenKind::Identifier)) {
             name = identifier(advance());
         } else if (!ast::isa<ast::ErrorTypeExpr>(*type) && can_report()) {
-            report(Diagnostic::error(Code::ExpectedToken, expected_message("変数の名前"))
+            report(Diagnostic::error(Code::ExpectedToken, expected_message(i18n::tr("変数の名前")))
                        .primary(peek().span));
         }
         ast::Expr* init = nullptr;
@@ -2023,7 +2044,7 @@ private:
         if (!has_paren && can_report()) {
             report(Diagnostic::error(Code::ExpectedToken, expected_message("`(`"))
                        .primary(peek().span)
-                       .help(std::format("`{}` の条件は `(` と `)` で囲む", text(kw))));
+                       .help(i18n::format("`{}` の条件は `(` と `)` で囲む", text(kw))));
         }
         const bool saved = std::exchange(allow_struct_literal_, has_paren);
         ast::Expr* cond = parse_expr();
@@ -2042,7 +2063,7 @@ private:
         if (!has_paren && can_report()) {
             report(Diagnostic::error(Code::ExpectedToken, expected_message("`(`"))
                        .primary(peek().span)
-                       .help("`for` の後ろは `(初期化; 条件; 更新)` と書く"));
+                       .help(i18n::tr("`for` の後ろは `(初期化; 条件; 更新)` と書く")));
         }
 
         if (looks_like_for_in()) {
@@ -2181,7 +2202,8 @@ private:
                     lhs = parse_tuple_member(lhs);
                     continue;
                 } else if (can_report()) {
-                    report(Diagnostic::error(Code::ExpectedToken, expected_message("メンバの名前"))
+                    report(Diagnostic::error(Code::ExpectedToken,
+                                             expected_message(i18n::tr("メンバの名前")))
                                .primary(peek().span));
                 }
                 lhs = arena_.make<ast::MemberExpr>(span_from(lhs->span().begin), lhs, member,
@@ -2234,9 +2256,10 @@ private:
                 !std::ranges::all_of(part, [](char c) { return c >= '0' && c <= '9'; }) ||
                 (part.size() > 1 && part.front() == '0')) {
                 if (can_report()) {
-                    report(Diagnostic::error(Code::ExpectedToken,
-                                             "タプルの要素は `.0` `.1` のように番号で書く")
-                               .primary(part_span));
+                    report(
+                        Diagnostic::error(Code::ExpectedToken,
+                                          i18n::tr("タプルの要素は `.0` `.1` のように番号で書く"))
+                            .primary(part_span));
                 }
                 object =
                     arena_.make<ast::MemberExpr>(span(object->span().begin, part_span.end), object,
@@ -2374,7 +2397,7 @@ private:
             if (is_unsupported_keyword(t.kind)) {
                 report_unsupported_keyword();
             } else {
-                report(Diagnostic::error(Code::ExpectedExpression, expected_message("式"))
+                report(Diagnostic::error(Code::ExpectedExpression, expected_message(i18n::tr("式")))
                            .primary(t.span));
             }
         }
@@ -2400,9 +2423,9 @@ private:
                     param.name = identifier(advance());
                 } else {
                     if (can_report()) {
-                        report(
-                            Diagnostic::error(Code::ExpectedToken, expected_message("引数の名前"))
-                                .primary(peek().span));
+                        report(Diagnostic::error(Code::ExpectedToken,
+                                                 expected_message(i18n::tr("引数の名前")))
+                                   .primary(peek().span));
                     }
                     param.name = {.name = {}, .span = after_prev()};
                 }
@@ -2456,7 +2479,7 @@ private:
         if (!eat(TokenKind::LBrace)) {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
-                           .primary(peek().span, "ここに match の腕 `{ ... }` が必要"));
+                           .primary(peek().span, i18n::tr("ここに match の腕 `{ ... }` が必要")));
             }
             return arena_.make<ast::MatchExpr>(span_from(kw.span.begin), subject,
                                                arena_.copy(arms));
@@ -2488,7 +2511,7 @@ private:
             if (!eat(TokenKind::Comma) && !at(TokenKind::RBrace)) {
                 if (can_report()) {
                     report(Diagnostic::error(Code::ExpectedToken, expected_message("`,`"))
-                               .primary(after_prev(), "腕の後ろに `,` が必要"));
+                               .primary(after_prev(), i18n::tr("腕の後ろに `,` が必要")));
                 }
                 skip_to_arm_boundary();
                 eat(TokenKind::Comma);
@@ -2536,7 +2559,7 @@ private:
                     if (!at(TokenKind::Identifier)) {
                         if (can_report()) {
                             report(Diagnostic::error(Code::ExpectedToken,
-                                                     expected_message("ケースの名前"))
+                                                     expected_message(i18n::tr("ケースの名前")))
                                        .primary(peek().span));
                         }
                         return arena_.make<ast::ErrorPattern>(span_from(first.span.begin));
@@ -2583,9 +2606,9 @@ private:
                 break;
             case TokenKind::StringHead:
                 if (can_report()) {
-                    report(
-                        Diagnostic::error(Code::ExpectedToken, "パターンの文字列には補間を書けない")
-                            .primary(t.span));
+                    report(Diagnostic::error(Code::ExpectedToken,
+                                             i18n::tr("パターンの文字列には補間を書けない"))
+                               .primary(t.span));
                 }
                 parse_interpolated_string();
                 return arena_.make<ast::ErrorPattern>(span_from(t.span.begin));
@@ -2593,9 +2616,10 @@ private:
                 break;
         }
         if (can_report()) {
-            report(Diagnostic::error(Code::ExpectedToken, expected_message("パターン"))
+            report(Diagnostic::error(Code::ExpectedToken, expected_message(i18n::tr("パターン")))
                        .primary(t.span)
-                       .note("パターンは `_`、名前、ケース（`Circle(r)`）、リテラルのどれか"));
+                       .note(i18n::tr(
+                           "パターンは `_`、名前、ケース（`Circle(r)`）、リテラルのどれか")));
         }
         return arena_.make<ast::ErrorPattern>(after_prev());
     }
@@ -2712,7 +2736,8 @@ private:
                 break;
             }
             if (!at(TokenKind::Error) && can_report()) {
-                report(Diagnostic::error(Code::ExpectedToken, expected_message("補間を閉じる `}`"))
+                report(Diagnostic::error(Code::ExpectedToken,
+                                         expected_message(i18n::tr("補間を閉じる `}`")))
                            .primary(peek().span));
             }
             // 補間の閉じの `}` まで読み飛ばす（内側の文字列リテラルの補間は数えて飛ばす）

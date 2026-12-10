@@ -1,5 +1,7 @@
 #include "driver/toolchain.hpp"
 
+#include "i18n/i18n.hpp"
+
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
 #include <unistd.h>
@@ -76,9 +78,9 @@ std::expected<std::vector<std::string>, diag::Diagnostic> find_cxx() {
             }
             return std::unexpected{
                 diag::Diagnostic::error(diag::Code::CxxCompilerNotFound,
-                                        "C++ コンパイラが見つからない")
-                    .note(std::format("環境変数 CXX に指定された `{}` が見つからない",
-                                      command.front()))};
+                                        i18n::tr("C++ コンパイラが見つからない"))
+                    .note(i18n::format("環境変数 CXX に指定された `{}` が見つからない",
+                                       command.front()))};
         }
     }
     for (const char* name : {"clang++", "g++", "c++"}) {
@@ -87,9 +89,11 @@ std::expected<std::vector<std::string>, diag::Diagnostic> find_cxx() {
         }
     }
     return std::unexpected{
-        diag::Diagnostic::error(diag::Code::CxxCompilerNotFound, "C++ コンパイラが見つからない")
-            .note("PATH に clang++ も g++ も c++ もない")
-            .help("Clang 19 以上か GCC 14 以上をインストールするか、環境変数 CXX で指定する")};
+        diag::Diagnostic::error(diag::Code::CxxCompilerNotFound,
+                                i18n::tr("C++ コンパイラが見つからない"))
+            .note(i18n::tr("PATH に clang++ も g++ も c++ もない"))
+            .help(i18n::tr(
+                "Clang 19 以上か GCC 14 以上をインストールするか、環境変数 CXX で指定する"))};
 }
 
 bool has_runtime(const std::filesystem::path& dir) {
@@ -113,10 +117,10 @@ std::expected<std::filesystem::path, diag::Diagnostic> find_runtime_include() {
         }
         return std::unexpected{
             diag::Diagnostic::error(diag::Code::RuntimeNotFound,
-                                    "kirsch のランタイムライブラリが見つからない")
-                .note(std::format("環境変数 KIRSCH_RUNTIME_INCLUDE に指定された {} に "
-                                  "kirsch/runtime.hpp がない",
-                                  *dir))};
+                                    i18n::tr("kirsch のランタイムライブラリが見つからない"))
+                .note(i18n::format("環境変数 KIRSCH_RUNTIME_INCLUDE に指定された {} に "
+                                   "kirsch/runtime.hpp がない",
+                                   *dir))};
     }
     if (const std::optional<std::filesystem::path> exe = executable_dir()) {
         const std::filesystem::path installed =
@@ -131,8 +135,8 @@ std::expected<std::filesystem::path, diag::Diagnostic> find_runtime_include() {
     }
     return std::unexpected{
         diag::Diagnostic::error(diag::Code::RuntimeNotFound,
-                                "kirsch のランタイムライブラリが見つからない")
-            .help("環境変数 KIRSCH_RUNTIME_INCLUDE に runtime/include のパスを指定する")};
+                                i18n::tr("kirsch のランタイムライブラリが見つからない"))
+            .help(i18n::tr("環境変数 KIRSCH_RUNTIME_INCLUDE に runtime/include のパスを指定する"))};
 }
 
 } // namespace
@@ -156,16 +160,16 @@ run_command(const std::vector<std::string>& args,
     options.env.behavior = reproc::env::extend;
     options.env.extra = reproc::env{extra_env};
     if (const std::error_code ec = process.start(args, options)) {
-        return std::unexpected{std::format("{} を起動できない: {}", args.front(), ec.message())};
+        return std::unexpected{i18n::format("{} を起動できない: {}", args.front(), ec.message())};
     }
     CommandResult result;
     if (const std::error_code ec = reproc::drain(process, reproc::sink::string{result.output},
                                                  reproc::sink::string{result.output})) {
-        return std::unexpected{std::format("{} の出力を読めない: {}", args.front(), ec.message())};
+        return std::unexpected{i18n::format("{} の出力を読めない: {}", args.front(), ec.message())};
     }
     const auto [status, ec] = process.wait(reproc::infinite);
     if (ec) {
-        return std::unexpected{std::format("{} の終了を待てない: {}", args.front(), ec.message())};
+        return std::unexpected{i18n::format("{} の終了を待てない: {}", args.front(), ec.message())};
     }
     result.status = status;
     return result;
@@ -218,6 +222,10 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
             args.emplace_back("-O0");
         }
         args.emplace_back("-I" + toolchain.runtime_include.string());
+        // ランタイムのメッセージ（panic など）の言語（runtime/include/kirsch/lang.hpp）
+        if (i18n::language() == i18n::Language::Japanese) {
+            args.emplace_back("-DKIRSCH_LANG_JA");
+        }
         for (const std::filesystem::path& dir : options.include_dirs) {
             args.emplace_back("-I" + dir.string());
         }
@@ -231,10 +239,11 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
 
     const auto failed = [&](std::string detail) {
         return std::unexpected{
-            diag::Diagnostic::error(diag::Code::CxxCompileFailed,
-                                    "生成した C++ のコンパイルに失敗した（kirsch の内部エラー）")
+            diag::Diagnostic::error(
+                diag::Code::CxxCompileFailed,
+                i18n::tr("生成した C++ のコンパイルに失敗した（kirsch の内部エラー）"))
                 .note(std::move(detail))
-                .help("kirsch のバグなので、元の .ks ファイルを添えて報告してほしい")};
+                .help(i18n::tr("kirsch のバグなので、元の .ks ファイルを添えて報告してほしい"))};
     };
 
     const auto run = [&](const std::vector<std::string>& args)
@@ -245,16 +254,16 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         process_options.redirect.out.type = reproc::redirect::pipe;
         process_options.redirect.err.type = reproc::redirect::pipe;
         if (const std::error_code ec = process.start(args, process_options)) {
-            return failed(std::format("{} を起動できない: {}", args.front(), ec.message()));
+            return failed(i18n::format("{} を起動できない: {}", args.front(), ec.message()));
         }
         std::string out;
         if (const std::error_code ec =
                 reproc::drain(process, reproc::sink::string{out}, reproc::sink::string{out})) {
-            return failed(std::format("C++ コンパイラの出力を読めない: {}", ec.message()));
+            return failed(i18n::format("C++ コンパイラの出力を読めない: {}", ec.message()));
         }
         const auto [status, ec] = process.wait(reproc::infinite);
         if (ec) {
-            return failed(std::format("C++ コンパイラの終了を待てない: {}", ec.message()));
+            return failed(i18n::format("C++ コンパイラの終了を待てない: {}", ec.message()));
         }
         if (status != 0) {
             std::string command;
@@ -264,7 +273,7 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                 }
                 command += arg;
             }
-            return failed(std::format("実行したコマンド: {}\n{}", command, out));
+            return failed(i18n::format("実行したコマンド: {}\n{}", command, out));
         }
         return {};
     };

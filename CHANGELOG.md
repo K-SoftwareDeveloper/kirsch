@@ -1,5 +1,30 @@
 # 変更履歴
 
+## 未リリース
+
+### ツール
+
+- メッセージを英語と日本語で出せるようにした。**既定は英語**（今までは日本語だけ）。kirsch.toml の `[package] lang = "ja"` か、環境変数 `KIRSCH_LANG=ja` で日本語にする。エラー・警告・ヘルプ、言語サーバーの診断とホバー、生成したプログラムの panic が切り替わる（仕様 §11.1）
+- 同梱のライブラリ gfx のエラーの文、install.sh・`kirsch update` の表示、kirsch が生成するファイル（kirsch.lock・CMakeLists.txt・生成した C++・bindgen の出力）のコメント、サンプル（examples/gfx）の表示を英語にした
+- VS Code 拡張: 表示を英語にし、VS Code の表示言語が日本語なら日本語で出すようにした
+- サイト: 英語版を加えた（既定。日本語版は `/kirsch/ja/`）。各ページの右上で切り替えられる
+- `install.sh`: kirsch と、kirsch に要るもの（C++ コンパイラ・CMake・Ninja・git・pkg-config・vcpkg、あると便利な GLFW・Vulkan のドライバ・libclang）をまとめて入れるセットアップのスクリプト。`curl -fsSL …/install.sh | sh` で使う（仕様 §11.5）
+- `kirsch update`: kirsch を最新のリリースに更新する。新しい版に要る道具が足りなければ入れ、vcpkg も新しくする。`--check` で調べるだけ（E0022）
+
+### セキュリティ
+
+- kirsch.toml の依存の `git` / `rev` / `tag` / `branch` に `-` で始まる値を書くと、git がオプションとして読み、ビルドのときに任意のコマンドを実行できた問題を直した（その値を E0010 にし、`git clone` に `--` を付け、git の転送のしかたを https・http・ssh・git・file に絞った）。kirsch.lock のコミットも確かめる（E0017）
+- `[cpp.dependencies]` の名前に `../` を書くと、vcpkg の外のファイルを CMake で読み込ませられた問題を直した（vcpkg・pkg-config の名前と版の形を確かめる。E0010）
+- VS Code 拡張: `kirsch.path` を開いたフォルダの設定で変えられ、他人のリポジトリが起動するコマンドを差し替えられた問題を直した（ユーザー設定だけにした）。信頼していないフォルダでは言語サーバーを起動しない。vscode-languageclient を 12.0.0 にした（minimatch の脆弱性）
+- install.sh: 全体を関数にして、ダウンロードが途中で切れたときに実行されないようにした。ダウンロードする CMake を SHA-256 で確かめる
+- CI の GitHub Actions をコミットの SHA に固定し、Dependabot で更新を知らせるようにした。SECURITY.md（脆弱性の報告のしかた）を加えた
+
+### 同梱のライブラリ
+
+- `gfx.glfw`: 窓に作る描画の文脈を `WindowOptions.api`（`ClientApi.OpenGL`（既定）/ `OpenGLES` / `None`）で選べるようにした。`None` 以外なら窓を開いたときに今の文脈にする。`Window.swap_buffers`・`clear`・`make_context_current`、文脈のバージョン・`vsync` の設定を加えた
+- `gfx.glfw`: 窓のシステム（X11 / Wayland）を `InitOptions.platform` で選べるようにした（GLFW 3.4 以上）
+- 変わったところ: 窓は既定で OpenGL の文脈を作る。Vulkan で描く窓は `WindowOptions{api: glfw.ClientApi.None}` で開く（`Gpu.create_for_window` は文脈のある窓をエラーにする）
+
 ## v0.2.0（2026-12-10）
 
 C++ との連携、並行・並列処理、C のライブラリを扱う機能と、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）を加えた版。

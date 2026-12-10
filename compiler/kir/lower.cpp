@@ -1,5 +1,6 @@
 #include "kir/lower.hpp"
 
+#include "i18n/i18n.hpp"
 #include "kir/flatten.hpp"
 #include "kir/last_use.hpp"
 
@@ -24,7 +25,7 @@ namespace {
 // 前提（意味解析がエラーなく終わっていること）が崩れていた。kirsch のバグなので異常終了する。
 [[noreturn]] void bug(std::string_view message) {
     const std::string text =
-        "kirsch の内部エラー（AST → KIR の変換）: " + std::string{message} + "\n";
+        i18n::tr("kirsch の内部エラー（AST → KIR の変換）: ") + std::string{message} + "\n";
     std::fputs(text.c_str(), stderr);
     std::abort();
 }
@@ -116,7 +117,7 @@ public:
         }
         for (const auto& fn : analysis_.functions()) {
             if (fn->is_duplicate()) {
-                bug("同じ名前の関数が 2 つある");
+                bug(i18n::tr("同じ名前の関数が 2 つある"));
             }
             module_.add_function(declare_function(*fn));
         }
@@ -165,7 +166,7 @@ private:
 
     static Type checked(Type type, std::string_view what) {
         if (type.is_error()) {
-            bug(std::string{what} + "の型が決まっていない");
+            bug(std::string{what} + i18n::tr("の型が決まっていない"));
         }
         return type;
     }
@@ -175,7 +176,7 @@ private:
     // -----------------------------------------------------------------------
 
     Function* declare_function(const sema::Function& fn) {
-        const Type ret = checked(fn.return_type(), "関数の戻り値");
+        const Type ret = checked(fn.return_type(), i18n::tr("関数の戻り値"));
         // トップレベルの関数の名前には、モジュールを表す文字列を付ける（ほかのモジュールの同じ
         // 名前の関数と重ならないように。メソッドは struct の中なので付けない）
         const std::string name =
@@ -208,9 +209,9 @@ private:
             std::vector<Field*> result;
             result.reserve(fields.size());
             for (const sema::Field* field : fields) {
-                auto* kf = make<Field>(arena().copy(field->name()),
-                                       checked(field->type(), "フィールド"), field->is_static(),
-                                       field->index(), field->decl().span, field->is_weak());
+                auto* kf = make<Field>(
+                    arena().copy(field->name()), checked(field->type(), i18n::tr("フィールド")),
+                    field->is_static(), field->index(), field->decl().span, field->is_weak());
                 kf->set_owner(*kst);
                 fields_.emplace(field, kf);
                 result.push_back(kf);
@@ -244,8 +245,8 @@ private:
             std::vector<EnumField> fields;
             fields.reserve(c->fields().size());
             for (std::size_t i = 0; i < c->fields().size(); ++i) {
-                fields.push_back(
-                    {.type = checked(c->fields().at(i), "ケースの値"), .boxed = c->boxed().at(i)});
+                fields.push_back({.type = checked(c->fields().at(i), i18n::tr("ケースの値")),
+                                  .boxed = c->boxed().at(i)});
             }
             cases.push_back({.name = arena().copy(c->name()), .fields = arena().copy(fields)});
         }
@@ -267,7 +268,7 @@ private:
     Field& field_of(const sema::Field& field) const {
         const auto it = fields_.find(&field);
         if (it == fields_.end()) {
-            bug("フィールドが見つからない");
+            bug(i18n::tr("フィールドが見つからない"));
         }
         return *it->second;
     }
@@ -275,7 +276,7 @@ private:
     const Function& function_of(const sema::Function& fn) const {
         const auto it = functions_.find(&fn);
         if (it == functions_.end()) {
-            bug("呼び出す関数が見つからない");
+            bug(i18n::tr("呼び出す関数が見つからない"));
         }
         return *it->second;
     }
@@ -290,10 +291,10 @@ private:
         chain_count_ = 0;
         for (const sema::Variable* var : fn.variables()) {
             if (var->name().name.empty()) {
-                bug("名前のない変数がある");
+                bug(i18n::tr("名前のない変数がある"));
             }
             locals_.push_back(make<Local>(arena().copy(var->name().name),
-                                          checked(var->type(), "変数"), var->is_param(),
+                                          checked(var->type(), i18n::tr("変数")), var->is_param(),
                                           var->index(), var->name().span, var->is_const(),
                                           var->is_ref(), var->is_const_ref()));
         }
@@ -307,7 +308,7 @@ private:
             return; // C++ の関数は宣言だけ（C++ 生成でラッパーを作る）
         }
         if (body == nullptr) {
-            bug("関数の本体がない");
+            bug(i18n::tr("関数の本体がない"));
         }
         std::span<const ast::Stmt* const> stmts = body->stmts();
         if (const ast::CallExpr* super = super_call(stmts)) {
@@ -354,7 +355,7 @@ private:
 
     const Local& local_of(const sema::Variable& var) const {
         if (&var.owner() != function_ || var.index() >= locals_.size()) {
-            bug("ほかの関数の変数を参照している");
+            bug(i18n::tr("ほかの関数の変数を参照している"));
         }
         return *locals_.at(var.index());
     }
@@ -375,7 +376,7 @@ private:
     // if の枝やループの本体。ブロックでなければ、その文だけを含むブロックで包む。
     BlockStmt* lower_as_block(const ast::Stmt* stmt) {
         if (stmt == nullptr) {
-            bug("文がない");
+            bug(i18n::tr("文がない"));
         }
         if (const auto* block = ast::dyn_cast<ast::BlockStmt>(stmt)) {
             return lower_block(*block);
@@ -506,7 +507,7 @@ private:
                 steps.push_back({
                     .case_index = c->index,
                     .field_index = i,
-                    .type = checked(c->fields.at(i), "ケースの値"),
+                    .type = checked(c->fields.at(i), i18n::tr("ケースの値")),
                 });
                 if (Expr* inner = pattern_test(*arg, holder, steps)) {
                     test = make<BinaryExpr>(span, Type{TypeKind::Bool}, BinaryOp::LogicalAnd, test,
@@ -537,7 +538,7 @@ private:
             steps.push_back({
                 .case_index = c->index,
                 .field_index = i,
-                .type = checked(c->fields.at(i), "ケースの値"),
+                .type = checked(c->fields.at(i), i18n::tr("ケースの値")),
             });
             pattern_bindings(*arg, holder, steps, stmts);
             steps.pop_back();
@@ -552,7 +553,7 @@ private:
     std::vector<Stmt*> lower_match_stmts(const ast::MatchExpr& expr, const Local*& result) {
         const sema::Analysis::Match* match = analysis_.match_of(expr);
         if (match == nullptr) {
-            bug("match に変数が対応していない");
+            bug(i18n::tr("match に変数が対応していない"));
         }
         const source::Span span = expr.span();
         const Local& holder = local_of(*match->holder);
@@ -602,13 +603,14 @@ private:
     Expr* lower_try(const ast::TryExpr& expr) {
         const sema::Variable* var = analysis_.try_holder_of(expr);
         if (var == nullptr || function_ == nullptr) {
-            bug("`?` に変数が対応していない");
+            bug(i18n::tr("`?` に変数が対応していない"));
         }
         const source::Span span = expr.span();
         const Local& holder = local_of(*var);
         const Type type = holder.type();
-        const Type ret = lambda_returns_.empty() ? checked(function_->return_type(), "関数の戻り値")
-                                                 : lambda_returns_.back();
+        const Type ret = lambda_returns_.empty()
+                             ? checked(function_->return_type(), i18n::tr("関数の戻り値"))
+                             : lambda_returns_.back();
         const auto ref = [&] { return make<LocalRefExpr>(span, holder); };
         Expr* ok = nullptr;
         Expr* returned = nullptr;
@@ -645,7 +647,7 @@ private:
     Stmt* lower_var_decl(const ast::VarDeclStmt& stmt) {
         const sema::Variable* var = analysis_.variable_of(stmt);
         if (var == nullptr) {
-            bug("変数の宣言に変数が対応していない");
+            bug(i18n::tr("変数の宣言に変数が対応していない"));
         }
         // 初期化式は変数の宣言より前に変換する（`int x = x;` の右辺は外側の x）
         Expr* init = stmt.init() != nullptr ? lower_expr(*stmt.init()) : nullptr;
@@ -657,7 +659,7 @@ private:
     Stmt* lower_if_binding(const ast::IfStmt& stmt) {
         const sema::Analysis::IfBinding* binding = analysis_.if_binding_of(stmt);
         if (binding == nullptr) {
-            bug("`if (T x = ...)` に変数が対応していない");
+            bug(i18n::tr("`if (T x = ...)` に変数が対応していない"));
         }
         const source::Span span = stmt.span();
         const Local& holder = local_of(*binding->holder);
@@ -700,7 +702,7 @@ private:
     Stmt* lower_for_in(const ast::ForInStmt& stmt) {
         const sema::Analysis::ForInVariables* vars = analysis_.for_in_of(stmt);
         if (vars == nullptr) {
-            bug("範囲 for に変数が対応していない");
+            bug(i18n::tr("範囲 for に変数が対応していない"));
         }
         const source::Span span = stmt.span();
         const Local& var = local_of(*vars->var);
@@ -728,7 +730,7 @@ private:
             } else if (iterable->type().is_map()) {
                 // 辞書は、キーのリストと値のリストにしてから取り出す
                 if (vars->map == nullptr || vars->values == nullptr) {
-                    bug("辞書の範囲 for に変数が対応していない");
+                    bug(i18n::tr("辞書の範囲 for に変数が対応していない"));
                 }
                 const Local& map = local_of(*vars->map);
                 outer.push_back(make<LetStmt>(span, map, iterable));
@@ -781,9 +783,9 @@ private:
     Type type_of(const ast::Expr& expr) const {
         const std::optional<Type> type = analysis_.type_of(expr);
         if (!type) {
-            bug("式の型が記録されていない");
+            bug(i18n::tr("式の型が記録されていない"));
         }
-        return checked(*type, "式");
+        return checked(*type, i18n::tr("式"));
     }
 
     // expr を変換する。変換した式の型が、意味解析で決めた型と同じであることも確かめる。
@@ -791,18 +793,19 @@ private:
     Expr* lower_expr(const ast::Expr& expr) {
         Expr* result = lower_expr_unchecked(expr);
         if (result->type() != type_of(expr)) {
-            bug("変換した式の型が意味解析の結果と違う");
+            bug(i18n::tr("変換した式の型が意味解析の結果と違う"));
         }
         if (const std::optional<sema::Type> callback = analysis_.c_callback_of(expr)) {
             // トップレベルの関数を C の関数ポインタとして使う
-            result = make<FunctionRefExpr>(expr.span(), checked(*callback, "式"),
+            result = make<FunctionRefExpr>(expr.span(), checked(*callback, i18n::tr("式")),
                                            kir::cast<FunctionRefExpr>(result)->function());
         }
         if (const std::optional<sema::Type> box = analysis_.box_of(expr)) {
-            result = builtin(expr.span(), checked(*box, "式"), Builtin::Box, {result});
+            result = builtin(expr.span(), checked(*box, i18n::tr("式")), Builtin::Box, {result});
         }
         if (const std::optional<sema::Type> wrap = analysis_.optional_wrap_of(expr)) {
-            return builtin(expr.span(), checked(*wrap, "式"), Builtin::OptionalWrap, {result});
+            return builtin(expr.span(), checked(*wrap, i18n::tr("式")), Builtin::OptionalWrap,
+                           {result});
         }
         return result;
     }
@@ -882,7 +885,7 @@ private:
             case ast::ExprKind::This:
                 return make<ThisExpr>(expr.span(), type_of(expr));
             case ast::ExprKind::Super:
-                bug("super(...) がコンストラクタの最初の文の外にある");
+                bug(i18n::tr("super(...) がコンストラクタの最初の文の外にある"));
             case ast::ExprKind::StructLiteral:
                 return lower_struct_literal(*ast::cast<ast::StructLiteralExpr>(&expr));
             case ast::ExprKind::InterpolatedString: {
@@ -943,7 +946,7 @@ private:
             case ast::ExprKind::Lambda:
                 return lower_lambda(*ast::cast<ast::LambdaExpr>(&expr));
             case ast::ExprKind::Error:
-                bug("構文エラーの跡が残っている");
+                bug(i18n::tr("構文エラーの跡が残っている"));
         }
         std::abort();
     }
@@ -968,11 +971,11 @@ private:
     const sema::Variable& variable_of(const ast::NameExpr& expr) const {
         const std::optional<sema::Symbol> symbol = analysis_.symbol_of(expr);
         if (!symbol) {
-            bug("名前が解決されていない");
+            bug(i18n::tr("名前が解決されていない"));
         }
         const auto* const* var = std::get_if<const sema::Variable*>(&*symbol);
         if (var == nullptr) {
-            bug("変数ではない名前を値として使っている");
+            bug(i18n::tr("変数ではない名前を値として使っている"));
         }
         return **var;
     }
@@ -1029,7 +1032,7 @@ private:
 
     Expr* this_expr(source::Span span) {
         if (function_ == nullptr || !function_->has_this()) {
-            bug("`this` のないところで `this` を使っている");
+            bug(i18n::tr("`this` のないところで `this` を使っている"));
         }
         return make<ThisExpr>(span, function_->owner()->type());
     }
@@ -1037,7 +1040,7 @@ private:
     sema::Member member_of(const ast::MemberExpr& expr) const {
         const std::optional<sema::Member> member = analysis_.member_of(expr);
         if (!member) {
-            bug("メンバが解決されていない");
+            bug(i18n::tr("メンバが解決されていない"));
         }
         return *member;
     }
@@ -1096,7 +1099,7 @@ private:
         const sema::Member member = member_of(expr);
         const auto* const* field = std::get_if<const sema::Field*>(&member);
         if (field == nullptr) {
-            bug("メソッドを値として使っている");
+            bug(i18n::tr("メソッドを値として使っている"));
         }
         if (chain) {
             return finish_chain(
@@ -1256,7 +1259,7 @@ private:
     Expr* lower_struct_literal(const ast::StructLiteralExpr& expr) {
         const std::vector<const sema::Field*>* fields = analysis_.literal_fields_of(expr);
         if (fields == nullptr || fields->size() != expr.inits().size()) {
-            bug("struct のリテラルのフィールドが解決されていない");
+            bug(i18n::tr("struct のリテラルのフィールドが解決されていない"));
         }
         std::vector<FieldValue> values;
         values.reserve(fields->size());
@@ -1282,7 +1285,7 @@ private:
         if (!ast::isa<ast::NameExpr>(*inner) && !ast::isa<ast::MemberExpr>(*inner) &&
             !ast::isa<ast::IndexExpr>(*inner) &&
             (unary == nullptr || unary->op() != ast::UnaryOp::Deref)) {
-            bug("変数でもフィールドでもリストの要素でもないものに代入している");
+            bug(i18n::tr("変数でもフィールドでもリストの要素でもないものに代入している"));
         }
         return lower_lvalue(expr);
     }
@@ -1405,7 +1408,7 @@ private:
         const auto binding = analysis_.call_args_of(expr);
         const std::span<const ast::Param> params = fn.decl().params();
         if (binding.size() != params.size()) {
-            bug("引数の割り当てが記録されていない");
+            bug(i18n::tr("引数の割り当てが記録されていない"));
         }
         std::vector<Expr*> args;
         args.reserve(params.size());
@@ -1415,7 +1418,7 @@ private:
         for (std::uint32_t i = 0; i < expr.args().size(); ++i) {
             const auto it = std::ranges::find(binding, std::optional<std::uint32_t>{i});
             if (it == binding.end()) {
-                bug("割り当てられていない引数がある");
+                bug(i18n::tr("割り当てられていない引数がある"));
             }
             order.push_back(static_cast<std::uint32_t>(it - binding.begin()));
         }
@@ -1442,7 +1445,7 @@ private:
                                  args.args, args.order, std::span<FieldValue>{});
         }
         if (c.fields.size() != expr.args().size()) {
-            bug("暗黙のコンストラクタの引数のフィールドが解決されていない");
+            bug(i18n::tr("暗黙のコンストラクタの引数のフィールドが解決されていない"));
         }
         std::vector<FieldValue> values;
         values.reserve(c.fields.size());
@@ -1459,7 +1462,7 @@ private:
     Expr* lower_lambda(const ast::LambdaExpr& expr) {
         const sema::Analysis::Lambda* info = analysis_.lambda_of(expr);
         if (info == nullptr) {
-            bug("ラムダが意味解析されていない");
+            bug(i18n::tr("ラムダが意味解析されていない"));
         }
         const Type type = type_of(expr);
         std::vector<const Local*> params;
@@ -1543,9 +1546,9 @@ private:
         }
         if (const std::optional<Type> target = analysis_.conversion_of(expr)) {
             if (expr.args().size() != 1) {
-                bug("型変換の引数が 1 つではない");
+                bug(i18n::tr("型変換の引数が 1 つではない"));
             }
-            return make<ConvertExpr>(expr.span(), checked(*target, "型変換"),
+            return make<ConvertExpr>(expr.span(), checked(*target, i18n::tr("型変換")),
                                      lower_expr(*expr.args().front()));
         }
         if (const sema::Analysis::Construction* c = analysis_.construction_of(expr)) {
@@ -1577,7 +1580,7 @@ private:
             const sema::Member resolved = member_of(*member);
             const auto* const* method = std::get_if<const sema::Function*>(&resolved);
             if (method == nullptr) {
-                bug("フィールドを呼び出している");
+                bug(i18n::tr("フィールドを呼び出している"));
             }
             Expr* object = nullptr;
             if (chain) {
@@ -1594,11 +1597,11 @@ private:
         }
         const auto* callee = ast::dyn_cast<ast::NameExpr>(strip_parens(expr.callee()));
         if (callee == nullptr) {
-            bug("名前でないものを呼び出している");
+            bug(i18n::tr("名前でないものを呼び出している"));
         }
         const std::optional<sema::Symbol> symbol = analysis_.symbol_of(*callee);
         if (!symbol) {
-            bug("呼び出す関数の名前が解決されていない");
+            bug(i18n::tr("呼び出す関数の名前が解決されていない"));
         }
         if (const auto* builtin = std::get_if<sema::BuiltinFunction>(&*symbol)) {
             // BuiltinFunction が増えたときに書き漏れを警告させるため、switch で書く
@@ -1610,13 +1613,13 @@ private:
                     return make<BuiltinCallExpr>(expr.span(), type_of(expr), Builtin::Print,
                                                  lower_args(expr));
                 case sema::BuiltinFunction::Native:
-                    bug("標準ライブラリの関数の呼び出しが記録されていない");
+                    bug(i18n::tr("標準ライブラリの関数の呼び出しが記録されていない"));
             }
             std::abort();
         }
         const auto* const* fn = std::get_if<const sema::Function*>(&*symbol);
         if (fn == nullptr) {
-            bug("変数を呼び出している");
+            bug(i18n::tr("変数を呼び出している"));
         }
         if ((*fn)->is_method()) {
             // メソッドの中で名前だけで呼んだメソッド
@@ -1629,7 +1632,7 @@ private:
         }
         const auto it = functions_.find(*fn);
         if (it == functions_.end()) {
-            bug("呼び出す関数が見つからない");
+            bug(i18n::tr("呼び出す関数が見つからない"));
         }
         const CallArgs args = lower_call_args(expr, **fn);
         auto* call = make<CallExpr>(expr.span(), *it->second, args.args, args.order, type_of(expr));

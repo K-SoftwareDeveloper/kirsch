@@ -29,7 +29,9 @@
 #include "driver/manifest.hpp"
 #include "driver/project.hpp"
 #include "driver/toolchain.hpp"
+#include "driver/update.hpp"
 #include "format/format.hpp"
+#include "i18n/i18n.hpp"
 #include "lsp/server.hpp"
 #include "source/source_manager.hpp"
 
@@ -61,6 +63,7 @@ namespace {
 using kirsch::diag::Diagnostic;
 using kirsch::diag::DiagnosticEngine;
 using kirsch::source::SourceManager;
+namespace i18n = kirsch::i18n;
 
 constexpr int kFailure = 1;
 
@@ -120,7 +123,7 @@ private:
 
 Diagnostic cannot_write(const std::filesystem::path& path, std::string_view reason) {
     return Diagnostic::error(kirsch::diag::Code::CannotWriteFile,
-                             std::format("{} を書き込めない", path.string()))
+                             i18n::format("{} を書き込めない", path.string()))
         .note(std::string{reason});
 }
 
@@ -128,12 +131,12 @@ std::expected<void, Diagnostic> write_file(const std::filesystem::path& path,
                                            std::string_view contents) {
     std::ofstream out{path, std::ios::binary | std::ios::trunc};
     if (!out) {
-        return std::unexpected{cannot_write(path, "ファイルを開けない")};
+        return std::unexpected{cannot_write(path, i18n::tr("ファイルを開けない"))};
     }
     out.write(contents.data(), static_cast<std::streamsize>(contents.size()));
     out.close();
     if (!out) {
-        return std::unexpected{cannot_write(path, "書き込みに失敗した")};
+        return std::unexpected{cannot_write(path, i18n::tr("書き込みに失敗した"))};
     }
     return {};
 }
@@ -220,10 +223,10 @@ std::expected<TempDir, int> make_work_dir() {
     auto dir = TempDir::create();
     if (!dir) {
         const SourceManager none;
-        print_diagnostic(
-            Diagnostic::error(kirsch::diag::Code::CannotWriteFile, "一時ディレクトリを作れない")
-                .note(dir.error()),
-            none);
+        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotWriteFile,
+                                           i18n::tr("一時ディレクトリを作れない"))
+                             .note(dir.error()),
+                         none);
         return std::unexpected{kFailure};
     }
     return std::move(*dir);
@@ -256,9 +259,10 @@ std::optional<Project> find_project() {
         const SourceManager none;
         print_diagnostic(
             Diagnostic::error(kirsch::diag::Code::ManifestNotFound,
-                              "kirsch.toml が見つからない（今いるディレクトリとその親）")
-                .help("`kirsch new <name>` でプロジェクトを作るか、`kirsch build file.ks` のように "
-                      ".ks ファイルを渡す"),
+                              i18n::tr("kirsch.toml が見つからない（今いるディレクトリとその親）"))
+                .help(i18n::tr(
+                    "`kirsch new <name>` でプロジェクトを作るか、`kirsch build file.ks` のように "
+                    ".ks ファイルを渡す")),
             none);
         return std::nullopt;
     }
@@ -391,8 +395,9 @@ int run_build(BuildRequest request) {
         if (!request.emit_cpp.empty() || !request.output.empty()) {
             // 使い方の誤り（CLI11 の解析エラーと同じ扱いで、診断コードは付けない）
             std::fputs(
-                "プロジェクトのビルドでは -o と --emit-cpp を使えない（実行ファイルは "
-                "target/debug/ か target/release/ に、生成した C++ は target/gen/ に置く）\n",
+                i18n::tr(
+                    "プロジェクトのビルドでは -o と --emit-cpp を使えない（実行ファイルは "
+                    "target/debug/ か target/release/ に、生成した C++ は target/gen/ に置く）\n"),
                 stderr);
             return kFailure;
         }
@@ -404,8 +409,9 @@ int run_build(BuildRequest request) {
         // プログラムの出力と混ざらないよう、kirsch の報告は標準エラー出力に書く
         std::error_code ec;
         const std::filesystem::path cwd = std::filesystem::current_path(ec);
-        std::println(stderr, "{} をビルドした",
-                     (ec ? *binary : binary->lexically_relative(cwd)).string());
+        std::println(stderr, "{}",
+                     i18n::format("{} をビルドした",
+                                  (ec ? *binary : binary->lexically_relative(cwd)).string()));
         return 0;
     }
     if (request.output.empty()) {
@@ -432,22 +438,22 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
     const SourceManager none;
     if (const std::error_code ec = process.start(command, options)) {
         print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
-                                           "ビルドしたプログラムを起動できない")
+                                           i18n::tr("ビルドしたプログラムを起動できない"))
                              .note(ec.message()),
                          none);
         return kFailure;
     }
     const auto [status, ec] = process.wait(reproc::infinite);
     if (ec) {
-        print_diagnostic(
-            Diagnostic::error(kirsch::diag::Code::CannotRunProgram, "プログラムの終了を待てない")
-                .note(ec.message()),
-            none);
+        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
+                                           i18n::tr("プログラムの終了を待てない"))
+                             .note(ec.message()),
+                         none);
         return kFailure;
     }
     if (status > kReprocSignalOffset) {
         const int signal = status - kReprocSignalOffset;
-        const std::string message = std::format("プログラムがシグナル {} で止まった\n", signal);
+        const std::string message = i18n::format("プログラムがシグナル {} で止まった\n", signal);
         std::fputs(message.c_str(), stderr);
         return 128 + signal;
     }
@@ -494,7 +500,7 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
     const SourceManager none;
     const auto fail = [&](std::string note) {
         print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
-                                           "テストの実行ファイルを実行できない")
+                                           i18n::tr("テストの実行ファイルを実行できない"))
                              .note(std::move(note)),
                          none);
         return kFailure;
@@ -517,11 +523,11 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
         rest.remove_prefix(newline == std::string_view::npos ? rest.size() : newline + 1);
     }
     if (names.empty()) {
-        std::println("テストがない（`void test_名前()` の関数がテストになる）");
+        std::println("{}", i18n::tr("テストがない（`void test_名前()` の関数がテストになる）"));
         return 0;
     }
 
-    std::println("{} 個のテストを走らせる", names.size());
+    std::println("{}", i18n::format("{} 個のテストを走らせる", names.size()));
     std::vector<std::pair<std::string, std::string>> failures;
     for (const std::string& name : names) {
         const auto result = kirsch::driver::run_command({binary.string(), "--run", name}, {});
@@ -532,11 +538,11 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
             std::println("test {} ... ok", name);
             continue;
         }
-        std::println("test {} ... 失敗", name);
+        std::println("{}", i18n::format("test {} ... 失敗", name));
         std::string output = result->output;
         if (result->status > kReprocSignalOffset) {
             output +=
-                std::format("（シグナル {} で止まった）", result->status - kReprocSignalOffset);
+                i18n::format("（シグナル {} で止まった）", result->status - kReprocSignalOffset);
         }
         while (output.ends_with('\n')) {
             output.pop_back();
@@ -546,7 +552,8 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
     for (const auto& [name, output] : failures) {
         std::println("\n---- {} ----\n{}", name, output);
     }
-    std::println("\n結果: {} 個成功、{} 個失敗", names.size() - failures.size(), failures.size());
+    std::println("{}", i18n::format("\n結果: {} 個成功、{} 個失敗", names.size() - failures.size(),
+                                    failures.size()));
     return failures.empty() ? 0 : kFailure;
 }
 
@@ -634,15 +641,15 @@ int run_fmt(std::vector<std::string> files, bool check) {
             failed = true;
             continue;
         }
-        std::println(stderr, "{} を整形した", display(path));
+        std::println(stderr, "{}", i18n::format("{} を整形した", display(path)));
     }
     if (!unformatted.empty()) {
-        Diagnostic d =
-            Diagnostic::error(kirsch::diag::Code::NotFormatted, "整形されていないファイルがある");
+        Diagnostic d = Diagnostic::error(kirsch::diag::Code::NotFormatted,
+                                         i18n::tr("整形されていないファイルがある"));
         for (const std::string& path : unformatted) {
             d.note(path);
         }
-        d.help("`kirsch fmt` で整形する");
+        d.help(i18n::tr("`kirsch fmt` で整形する"));
         const SourceManager none;
         print_diagnostic(d, none);
         failed = true;
@@ -658,7 +665,7 @@ int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
         std::ifstream in{allow_file};
         if (!in) {
             print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotReadFile,
-                                               std::format("{} を読めない", allow_file)),
+                                               i18n::format("{} を読めない", allow_file)),
                              none);
             return kFailure;
         }
@@ -690,7 +697,7 @@ int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
         print_diagnostic(written.error(), none);
         return kFailure;
     }
-    std::println(stderr, "{} を書いた", output);
+    std::println(stderr, "{}", i18n::format("{} を書いた", output));
     return 0;
 }
 
@@ -708,8 +715,9 @@ int run_add(const kirsch::driver::AddRequest& request) {
     if (!line) {
         return kFailure;
     }
-    std::println(stderr, "kirsch.toml の [{}] に `{}` を加えた",
-                 request.cpp ? "cpp.dependencies" : "dependencies", *line);
+    std::println(stderr, "{}",
+                 i18n::format("kirsch.toml の [{}] に `{}` を加えた",
+                              request.cpp ? "cpp.dependencies" : "dependencies", *line));
     return 0;
 }
 
@@ -722,9 +730,20 @@ int run_new(const std::string& name) {
         print_diagnostic(created.error(), none);
         return kFailure;
     }
-    std::println("プロジェクト {} を作った（`cd {}` して `kirsch run` で実行できる）", package,
-                 dir.string());
+    std::println("{}",
+                 i18n::format("プロジェクト {} を作った（`cd {}` して `kirsch run` で実行できる）",
+                              package, dir.string()));
     return 0;
+}
+
+int run_update_command(const kirsch::driver::UpdateRequest& request) {
+    const std::expected<int, Diagnostic> status = kirsch::driver::run_update(request);
+    if (!status) {
+        const SourceManager none;
+        print_diagnostic(status.error(), none);
+        return kFailure;
+    }
+    return *status;
 }
 
 } // namespace
@@ -734,6 +753,14 @@ int run_new(const std::string& name) {
 // 例外を受け止めない方針なので、そのときはプログラムが終了してよい。
 // NOLINTNEXTLINE(misc-const-correctness,bugprone-exception-escape)
 int main(int argc, char** argv) {
+    // メッセージの言語を決める（KIRSCH_LANG、今いるディレクトリのプロジェクトの kirsch.toml の
+    // lang、なければ英語）。kirsch.toml の誤りもその言語で報告するよう、最初に決める
+    {
+        std::error_code ec;
+        kirsch::driver::use_project_language(
+            kirsch::driver::find_project_root(std::filesystem::current_path(ec)));
+    }
+
     CLI::App app{"kirsch: a programming language that compiles to C++23", "kirsch"};
     app.set_version_flag("-V,--version", std::string{"kirsch "} + std::string{kirsch::version});
     app.require_subcommand(1);
@@ -825,6 +852,17 @@ int main(int argc, char** argv) {
     CLI::App* lsp_cmd =
         app.add_subcommand("lsp", "Run the language server (LSP) over stdin and stdout");
 
+    kirsch::driver::UpdateRequest update_request;
+    CLI::App* update_cmd = app.add_subcommand(
+        "update", "Update kirsch to the latest release, and the tools it needs (install.sh)");
+    update_cmd->add_flag("--check", update_request.check,
+                         "Only show whether an update is available and what is missing");
+    update_cmd->add_flag("-y,--yes", update_request.yes, "Install packages without asking");
+    update_cmd->add_flag("--force", update_request.force,
+                         "Rebuild kirsch even if it is up to date");
+    update_cmd->add_option("--version", update_request.version,
+                           "The version to install (v0.3.0, main. default: the latest release)");
+
     // CLI11 は解析エラーを例外で知らせる。kirsch のコードは例外を使わない方針
     // (docs/tech-stack.md §2.1) なので、CLI11 との境界であるここでだけ受け止める。
     CLI11_PARSE(app, argc, argv);
@@ -850,6 +888,9 @@ int main(int argc, char** argv) {
     }
     if (fmt_cmd->parsed()) {
         return run_fmt(fmt_files, fmt_check);
+    }
+    if (update_cmd->parsed()) {
+        return run_update_command(update_request);
     }
     if (lsp_cmd->parsed()) {
         // 標準出力は LSP のメッセージ専用。ほかのものを書かないこと

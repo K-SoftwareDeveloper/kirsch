@@ -16,6 +16,8 @@ target_link_libraries(kirsch_rt_probe PRIVATE
 )
 target_compile_definitions(kirsch_rt_probe PRIVATE
     KIRSCH_OVERFLOW_CHECKS=1
+    # panic のメッセージを日本語で確かめる（runtime/include/kirsch/lang.hpp）
+    KIRSCH_LANG_JA
 )
 target_compile_options(kirsch_rt_probe PRIVATE -fno-exceptions)
 
@@ -27,6 +29,7 @@ add_executable(kirsch_unit_tests
     diag_test.cpp
     driver_test.cpp
     format_test.cpp
+    i18n_test.cpp
     kir_test.cpp
     lexer_test.cpp
     lsp_test.cpp
@@ -83,5 +86,8 @@ target_compile_definitions(kirsch_unit_tests PRIVATE
 )
 add_dependencies(kirsch_unit_tests kirsch_rt_probe)
 
-# TEST_CASE ごとに CTest のテストとして登録する
-catch_discover_tests(kirsch_unit_tests)
+# TEST_CASE ごとに CTest のテストとして登録する。メッセージを確かめるテストが日本語なので、
+# 日本語で走らせる（英語のメッセージは i18n_test.cpp で言語を切り替えて確かめる）
+catch_discover_tests(kirsch_unit_tests
+    PROPERTIES ENVIRONMENT_MODIFICATION "KIRSCH_LANG=set:ja"
+)

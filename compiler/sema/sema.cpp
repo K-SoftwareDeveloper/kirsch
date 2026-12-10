@@ -1,6 +1,7 @@
 #include "sema/sema.hpp"
 
 #include "diag/code.hpp"
+#include "i18n/i18n.hpp"
 
 #include <algorithm>
 #include <array>
@@ -118,6 +119,15 @@ bool is_true_literal(const ast::Expr* expr) {
 
 std::string quoted(Type type) {
     return std::format("`{}`", type.name());
+}
+
+// 「{}{}は〜」のように説明の後ろに続けるときの区切り。日本語では `x` のように ` で終わる
+// 説明の後ろにだけ空白を入れる。英語では語の間なので必ず空白を入れる。
+std::string_view spaced_after(std::string_view what) {
+    if (i18n::language() == i18n::Language::English) {
+        return " ";
+    }
+    return what.ends_with('`') ? " " : "";
 }
 
 // 変数が「必ず代入済み」かの状態。制御の流れの 1 点での状態を表す。
@@ -1257,10 +1267,10 @@ private:
                 }
                 if (!resolved) {
                     report(Diagnostic::error(Code::ModuleNotFound,
-                                             std::format("モジュール `{}` が見つからない", path))
+                                             i18n::format("モジュール `{}` が見つからない", path))
                                .primary(import.path_span)
-                               .note(std::format("モジュール `{}` は {} に書く", path,
-                                                 expected_file)));
+                               .note(i18n::format("モジュール `{}` は {} に書く", path,
+                                                  expected_file)));
                     continue;
                 }
                 const std::uint32_t target = *resolved;
@@ -1273,9 +1283,9 @@ private:
                 }
                 if (target == m) {
                     report(Diagnostic::error(Code::ImportCycle,
-                                             std::format("モジュール `{}` が自分自身を import "
-                                                         "している",
-                                                         path))
+                                             i18n::format("モジュール `{}` が自分自身を import "
+                                                          "している",
+                                                          path))
                                .primary(import.path_span));
                     continue;
                 }
@@ -1292,12 +1302,12 @@ private:
                     report(
                         Diagnostic::error(
                             Code::DuplicateDefinition,
-                            std::format("`{}` という名前のモジュールを 2 つ import している",
-                                        alias.name))
+                            i18n::format("`{}` という名前のモジュールを 2 つ import している",
+                                         alias.name))
                             .primary(import.path_span)
-                            .help(std::format("片方を `import {} {{ ... }};` のように、使う名前を"
-                                              "書く形にする",
-                                              path)));
+                            .help(i18n::format("片方を `import {} {{ ... }};` のように、使う名前を"
+                                               "書く形にする",
+                                               path)));
                 }
             }
         }
@@ -1328,13 +1338,14 @@ private:
                         chain += module_display_name(*it) + " → ";
                     }
                     chain += module_display_name(target);
-                    report(Diagnostic::error(
-                               Code::ImportCycle,
-                               std::format("モジュールの import が循環している: {}", chain))
-                               .primary(at, std::format("ここで `{}` を import して循環になる",
-                                                        module_display_name(target)))
-                               .help("共通に使う宣言を別のモジュールに移して、両方からそれを "
-                                     "import する"));
+                    report(
+                        Diagnostic::error(
+                            Code::ImportCycle,
+                            i18n::format("モジュールの import が循環している: {}", chain))
+                            .primary(at, i18n::format("ここで `{}` を import して循環になる",
+                                                      module_display_name(target)))
+                            .help(i18n::tr("共通に使う宣言を別のモジュールに移して、両方からそれを "
+                                           "import する")));
                 } else if (marks.at(target) == Mark::Unvisited) {
                     visit(target);
                 }
@@ -1384,8 +1395,8 @@ private:
                 if (!owner || owner->module != named.module) {
                     if (functions) {
                         report(Diagnostic::error(Code::UndefinedName,
-                                                 std::format("モジュール `{}` に `{}` がない", path,
-                                                             named.name.name))
+                                                 i18n::format("モジュール `{}` に `{}` がない",
+                                                              path, named.name.name))
                                    .primary(named.name.span));
                     }
                     continue;
@@ -1398,7 +1409,7 @@ private:
                     report(not_public(named.name.span, path, named.name.name, it->second.span));
                     continue;
                 }
-                declare(named.name, it->second.symbol, "名前");
+                declare(named.name, it->second.symbol, i18n::tr("名前"));
             }
         }
     }
@@ -1406,12 +1417,12 @@ private:
     static Diagnostic not_public(Span at, std::string_view module, std::string_view name,
                                  Span declared) {
         return Diagnostic::error(Code::NotPublic,
-                                 std::format("モジュール `{}` の `{}` は public でないので、ほかの"
-                                             "モジュールからは使えない",
-                                             module, name))
+                                 i18n::format("モジュール `{}` の `{}` は public でないので、ほかの"
+                                              "モジュールからは使えない",
+                                              module, name))
             .primary(at)
-            .secondary(declared, "ここで宣言している")
-            .help("ほかのモジュールから使うなら、宣言に `public` を付ける");
+            .secondary(declared, i18n::tr("ここで宣言している"))
+            .help(i18n::tr("ほかのモジュールから使うなら、宣言に `public` を付ける"));
     }
 
     // ---- 標準ライブラリ（stdlib.hpp） --------------------------------------------------
@@ -1421,26 +1432,30 @@ private:
         const std::string path = join_path(import.path);
         if (import.path.size() != 2 || !is_native_module(import.path.back().name)) {
             report(Diagnostic::error(Code::ModuleNotFound,
-                                     std::format("標準ライブラリにモジュール `{}` はない", path))
+                                     i18n::format("標準ライブラリにモジュール `{}` はない", path))
                        .primary(import.path_span)
-                       .note("標準ライブラリのモジュールは `std.math`・`std.io`・`std.string`"));
+                       .note(i18n::tr(
+                           "標準ライブラリのモジュールは `std.math`・`std.io`・`std.string`")));
             return;
         }
         const std::string_view module = import.path.back().name;
         if (module == "string") {
             // 文字列のメソッドは import しなくても使える
             if (import.has_names) {
-                report(Diagnostic::error(Code::UndefinedName,
-                                         "`std.string` から名前は取り込めない（文字列のメソッド"
-                                         "はいつでも使える）")
+                report(Diagnostic::error(
+                           Code::UndefinedName,
+                           i18n::tr("`std.string` から名前は取り込めない（文字列のメソッド"
+                                    "はいつでも使える）"))
                            .primary(import.path_span));
             }
             return;
         }
         if (import.has_names && module == "thread") {
-            report(Diagnostic::error(Code::UndefinedName, "`std.thread` から名前は取り込めない")
+            report(Diagnostic::error(Code::UndefinedName,
+                                     i18n::tr("`std.thread` から名前は取り込めない"))
                        .primary(import.path_span)
-                       .help("`import std.thread;` と書いて `thread.scope(...)` のように使う"));
+                       .help(i18n::tr(
+                           "`import std.thread;` と書いて `thread.scope(...)` のように使う")));
             return;
         }
         if (import.has_names) {
@@ -1459,13 +1474,13 @@ private:
             for (const auto& [name, module] : modules_.at(m).native_names) {
                 const Entry* entry = native_entry(module, name.name);
                 if (entry == nullptr) {
-                    report(Diagnostic::error(
-                               Code::UndefinedName,
-                               std::format("モジュール `std.{}` に `{}` がない", module, name.name))
+                    report(Diagnostic::error(Code::UndefinedName,
+                                             i18n::format("モジュール `std.{}` に `{}` がない",
+                                                          module, name.name))
                                .primary(name.span));
                     continue;
                 }
-                if (declare(name, BuiltinFunction::Native, "名前")) {
+                if (declare(name, BuiltinFunction::Native, i18n::tr("名前"))) {
                     scopes_.back().at(name.name).native = entry->native;
                 }
             }
@@ -1684,14 +1699,14 @@ private:
                 }
                 std::string accepted;
                 for (const NativeFunction* candidate : candidates) {
-                    accepted += accepted.empty() ? "" : "、";
+                    accepted += accepted.empty() ? "" : i18n::tr("、");
                     accepted += std::format("`{}`", candidate->signature);
                 }
                 report(Diagnostic::error(Code::TypeMismatch,
-                                         std::format("`{}` に ({}) は渡せない", name, given))
+                                         i18n::format("`{}` に ({}) は渡せない", name, given))
                            .primary(expr.span())
-                           .note(std::format("受け取れる型: {}", accepted))
-                           .help("整数と小数を混ぜるときは `f64(x)` のように変換する"));
+                           .note(i18n::format("受け取れる型: {}", accepted))
+                           .help(i18n::tr("整数と小数を混ぜるときは `f64(x)` のように変換する")));
                 return record(&expr, TypeKind::Error);
             }
         }
@@ -1759,18 +1774,19 @@ private:
     bool declare(const ast::Identifier& name, Symbol symbol, std::string_view what) {
         if (!modules_.empty() && modules_.at(current_module_).aliases.contains(name.name)) {
             report(Diagnostic::error(Code::DuplicateDefinition,
-                                     std::format("`{}` は import したモジュールの名前なので、{}の"
-                                                 "名前には使えない",
-                                                 name.name, what))
+                                     i18n::format("`{}` は import したモジュールの名前なので、{}の"
+                                                  "名前には使えない",
+                                                  name.name, what))
                        .primary(name.span));
             return false;
         }
         auto& scope = scopes_.back();
         if (const auto found = scope.find(name.name); found != scope.end()) {
-            report(Diagnostic::error(Code::DuplicateDefinition,
-                                     std::format("{} `{}` はすでに宣言されている", what, name.name))
-                       .primary(name.span, "同じ名前をもう一度宣言している")
-                       .secondary(found->second.span, "最初の宣言はここ"));
+            report(
+                Diagnostic::error(Code::DuplicateDefinition,
+                                  i18n::format("{} `{}` はすでに宣言されている", what, name.name))
+                    .primary(name.span, i18n::tr("同じ名前をもう一度宣言している"))
+                    .secondary(found->second.span, i18n::tr("最初の宣言はここ")));
             return false;
         }
         scope.emplace(name.name, Entry{.symbol = symbol, .span = name.span});
@@ -1792,8 +1808,9 @@ private:
                 return TypeKind::Error;
             }
             if (inner.is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "`void?` という型は書けない")
-                           .primary(optional->span()));
+                report(
+                    Diagnostic::error(Code::InvalidVoidType, i18n::tr("`void?` という型は書けない"))
+                        .primary(optional->span()));
                 return TypeKind::Error;
             }
             return result_.optional_type(inner);
@@ -1811,13 +1828,14 @@ private:
                 return TypeKind::Error;
             }
             if (element.is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "配列の要素の型に `void` は使えない")
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("配列の要素の型に `void` は使えない"))
                            .primary(array->element()->span()));
                 return TypeKind::Error;
             }
             if (array->size() == 0 || array->size() > (std::uint64_t{1} << 24U)) {
                 report(Diagnostic::error(Code::UnknownType,
-                                         "配列の要素の数は 1 から 16777216 まで")
+                                         i18n::tr("配列の要素の数は 1 から 16777216 まで"))
                            .primary(array->span()));
                 return TypeKind::Error;
             }
@@ -1832,9 +1850,9 @@ private:
         }
         if (ast::isa<ast::AutoTypeExpr>(*type)) {
             report(Diagnostic::error(Code::CannotInferType,
-                                     "`auto` は変数の宣言と範囲 for の変数にだけ書ける")
+                                     i18n::tr("`auto` は変数の宣言と範囲 for の変数にだけ書ける"))
                        .primary(type->span())
-                       .help("型を書く"));
+                       .help(i18n::tr("型を書く")));
             return TypeKind::Error;
         }
         const auto* named = ast::dyn_cast<ast::NamedTypeExpr>(type);
@@ -1855,18 +1873,18 @@ private:
         }
         if (name == "Mutex" || name == "Atomic" || name == "Channel" ||
             is_thread_name(name, "Handle")) {
-            report(Diagnostic::error(Code::UnknownType, std::format("`{}` には型引数を書く", name))
+            report(Diagnostic::error(Code::UnknownType, i18n::format("`{}` には型引数を書く", name))
                        .primary(named->span())
-                       .help(std::format("`{}<int>` のように書く", name)));
+                       .help(i18n::format("`{}<int>` のように書く", name)));
             return TypeKind::Error;
         }
         if (const Entry* entry = lookup(named->name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                 if ((*st)->is_generic()) {
                     report(Diagnostic::error(Code::InvalidGeneric,
-                                             std::format("`{}` には型引数を書く", name))
+                                             i18n::format("`{}` には型引数を書く", name))
                                .primary(named->span())
-                               .help(std::format("`{}` のように書く", (*st)->type().name())));
+                               .help(i18n::format("`{}` のように書く", (*st)->type().name())));
                     return TypeKind::Error;
                 }
                 return (*st)->type();
@@ -1877,20 +1895,21 @@ private:
         }
         if (is_unsupported_builtin_type_name(name)) {
             report(Diagnostic::error(Code::UnsupportedFeature,
-                                     std::format("型 `{}` にはまだ対応していない", name))
+                                     i18n::format("型 `{}` にはまだ対応していない", name))
                        .primary(named->span())
-                       .note("今使えるのは数値型・`bool`・`char`・`string`・`void` と struct"));
+                       .note(i18n::tr(
+                           "今使えるのは数値型・`bool`・`char`・`string`・`void` と struct")));
             return TypeKind::Error;
         }
         if (name == "List" || name == "Map" || name == "Set") {
-            report(Diagnostic::error(Code::UnknownType, std::format("`{}` には型引数を書く", name))
+            report(Diagnostic::error(Code::UnknownType, i18n::format("`{}` には型引数を書く", name))
                        .primary(named->span())
-                       .help(name == "Map" ? "`Map<string, int>` のように書く"
-                                           : std::format("`{}<int>` のように書く", name)));
+                       .help(name == "Map" ? i18n::tr("`Map<string, int>` のように書く")
+                                           : i18n::format("`{}<int>` のように書く", name)));
             return TypeKind::Error;
         }
-        report(Diagnostic::error(Code::UnknownType, std::format("型 `{}` が見つからない", name))
-                   .primary(named->span(), "この名前の型はない"));
+        report(Diagnostic::error(Code::UnknownType, i18n::format("型 `{}` が見つからない", name))
+                   .primary(named->span(), i18n::tr("この名前の型はない")));
         return TypeKind::Error;
     }
 
@@ -1901,9 +1920,10 @@ private:
         for (const ast::TypeExpr* param : type.params()) {
             const Type t = resolve_type(param);
             if (t.is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "関数型の引数を `void` にできない")
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("関数型の引数を `void` にできない"))
                            .primary(param->span())
-                           .help("引数のない関数型は `fn()` と書く"));
+                           .help(i18n::tr("引数のない関数型は `fn()` と書く")));
                 ok = false;
             }
             ok = ok && !t.is_error();
@@ -1924,19 +1944,20 @@ private:
             for (const Type param : params) {
                 if (!c_type(param)) {
                     report(Diagnostic::error(Code::InvalidExternCpp,
-                                             std::format("C の関数ポインタの引数に {} は使えない",
-                                                         quoted(param)))
+                                             i18n::format("C の関数ポインタの引数に {} は使えない",
+                                                          quoted(param)))
                                .primary(type.params()[i]->span())
-                               .note("使えるのは数値型・`bool`・生ポインタ・`extern cpp` の struct"
-                                     "（文字列は `*const u8`）"));
+                               .note(i18n::tr(
+                                   "使えるのは数値型・`bool`・生ポインタ・`extern cpp` の struct"
+                                   "（文字列は `*const u8`）")));
                     ok = false;
                 }
                 ++i;
             }
             if (!ret.is_void() && !c_type(ret)) {
-                report(Diagnostic::error(Code::InvalidExternCpp,
-                                         std::format("C の関数ポインタの戻り値に {} は使えない",
-                                                     quoted(ret)))
+                report(Diagnostic::error(
+                           Code::InvalidExternCpp,
+                           i18n::format("C の関数ポインタの戻り値に {} は使えない", quoted(ret)))
                            .primary(type.return_type()->span()));
                 ok = false;
             }
@@ -1950,10 +1971,10 @@ private:
     Type require_copyable_part(Type type, Span at) {
         if (!type.is_error() && !Analysis::is_copyable(type)) {
             report(Diagnostic::error(Code::NotCopyable,
-                                     std::format("コピーできない型 {} は、型引数・`T?`・タプルの"
-                                                 "要素にできない（今のところ。List の要素には"
-                                                 "できる）",
-                                                 quoted(type)))
+                                     i18n::format("コピーできない型 {} は、型引数・`T?`・タプルの"
+                                                  "要素にできない（今のところ。List の要素には"
+                                                  "できる）",
+                                                  quoted(type)))
                        .primary(at));
             return TypeKind::Error;
         }
@@ -1967,7 +1988,8 @@ private:
         for (const ast::TypeExpr* element : type.elements()) {
             const Type t = require_copyable_part(resolve_type(element), element->span());
             if (t.is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "タプルの要素を `void` にできない")
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("タプルの要素を `void` にできない"))
                            .primary(element->span()));
                 ok = false;
             }
@@ -1992,8 +2014,8 @@ private:
         const std::size_t count = name == "Map" ? 2 : 1;
         if (args.size() != count) {
             report(Diagnostic::error(Code::UnknownType,
-                                     std::format("`{}` の型引数は {} つだが、{} 個ある", name,
-                                                 count, args.size()))
+                                     i18n::format("`{}` の型引数は {} つだが、{} 個ある", name,
+                                                  count, args.size()))
                        .primary(type.span()));
             return TypeKind::Error;
         }
@@ -2002,12 +2024,14 @@ private:
         }
         const Type key = args.front();
         if (!is_key_type(key)) {
-            report(Diagnostic::error(Code::InvalidKeyType,
-                                     std::format("{} は{}にできない", quoted(key),
-                                                 name == "Map" ? "辞書のキー" : "集合の要素"))
-                       .primary(type.args().front()->span())
-                       .note("使えるのは整数・`char`・`bool`・`string` と、値を持たないケース"
-                             "だけの enum"));
+            report(
+                Diagnostic::error(
+                    Code::InvalidKeyType,
+                    i18n::format("{} は{}にできない", quoted(key),
+                                 name == "Map" ? i18n::tr("辞書のキー") : i18n::tr("集合の要素")))
+                    .primary(type.args().front()->span())
+                    .note(i18n::tr("使えるのは整数・`char`・`bool`・`string` と、値を持たないケース"
+                                   "だけの enum")));
             return TypeKind::Error;
         }
         if (name == "Set") {
@@ -2015,7 +2039,8 @@ private:
         }
         const Type value = args.back();
         if (value.is_void()) {
-            report(Diagnostic::error(Code::InvalidVoidType, "辞書の値の型に `void` は使えない")
+            report(Diagnostic::error(Code::InvalidVoidType,
+                                     i18n::tr("辞書の値の型に `void` は使えない"))
                        .primary(type.args().back()->span()));
             return TypeKind::Error;
         }
@@ -2028,9 +2053,9 @@ private:
         if (args.size() != 2) {
             report(Diagnostic::error(
                        Code::UnknownType,
-                       std::format("`Result` の型引数は 2 つだが、{} 個ある", args.size()))
+                       i18n::format("`Result` の型引数は 2 つだが、{} 個ある", args.size()))
                        .primary(type.span())
-                       .help("`Result<成功の値の型, エラーの値の型>` と書く"));
+                       .help(i18n::tr("`Result<成功の値の型, エラーの値の型>` と書く")));
             return TypeKind::Error;
         }
         const Type ok = args.front();
@@ -2040,7 +2065,7 @@ private:
         }
         if (err.is_void()) {
             report(Diagnostic::error(Code::InvalidVoidType,
-                                     "`Result` のエラーの値の型に `void` は使えない")
+                                     i18n::tr("`Result` のエラーの値の型に `void` は使えない"))
                        .primary(type.args().back()->span()));
             return TypeKind::Error;
         }
@@ -2052,9 +2077,9 @@ private:
                           const std::vector<Type>& args) {
         if (!st.is_generic()) {
             report(Diagnostic::error(Code::InvalidGeneric,
-                                     std::format("`{}` は型引数を取らない", st.name()))
+                                     i18n::format("`{}` は型引数を取らない", st.name()))
                        .primary(type.span())
-                       .help(std::format("`{}` とだけ書く", st.name())));
+                       .help(i18n::format("`{}` とだけ書く", st.name())));
             return TypeKind::Error;
         }
         return instance_of(st, args, type.span(), type.args());
@@ -2066,10 +2091,10 @@ private:
                      std::span<const ast::TypeExpr* const> arg_spans = {}) {
         if (args.size() != st.type_params().size()) {
             report(Diagnostic::error(Code::InvalidGeneric,
-                                     std::format("`{}` の型引数は {} つだが、{} 個ある", st.name(),
-                                                 st.type_params().size(), args.size()))
+                                     i18n::format("`{}` の型引数は {} つだが、{} 個ある", st.name(),
+                                                  st.type_params().size(), args.size()))
                        .primary(at)
-                       .secondary(st.decl().name().span, "ここで宣言している"));
+                       .secondary(st.decl().name().span, i18n::tr("ここで宣言している")));
             return TypeKind::Error;
         }
         if (std::ranges::any_of(args, [](Type t) { return t.is_error(); })) {
@@ -2089,8 +2114,8 @@ private:
     // 型引数 param に arg を与えてよいか（void でなく、制約を満たす）。だめなら報告して false。
     bool check_type_arg(Type arg, Type param, Span at) {
         if (arg.is_void()) {
-            report(
-                Diagnostic::error(Code::InvalidVoidType, "型引数に `void` は使えない").primary(at));
+            report(Diagnostic::error(Code::InvalidVoidType, i18n::tr("型引数に `void` は使えない"))
+                       .primary(at));
             return false;
         }
         if (require_copyable_part(arg, at).is_error() && !arg.is_error()) {
@@ -2098,29 +2123,32 @@ private:
         }
         const TypeNode& node = *param.node();
         const auto unsatisfied = [&](std::string_view constraint, std::string_view why) {
-            report(Diagnostic::error(Code::UnsatisfiedConstraint,
-                                     std::format("{} は型引数 `{}` の制約 `{}` を満たさない",
-                                                 quoted(arg), param.name(), constraint))
-                       .primary(at, std::format("型引数 `{}` の値は {}", param.name(), quoted(arg)))
-                       .note(std::string{why}));
+            report(
+                Diagnostic::error(Code::UnsatisfiedConstraint,
+                                  i18n::format("{} は型引数 `{}` の制約 `{}` を満たさない",
+                                               quoted(arg), param.name(), constraint))
+                    .primary(at, i18n::format("型引数 `{}` の値は {}", param.name(), quoted(arg)))
+                    .note(std::string{why}));
             return false;
         };
         if (node.comparable && !is_comparable(arg)) {
-            return unsatisfied("Comparable",
-                               "`Comparable` を満たすのは数値・`char`・`string` と、`operator<` と "
-                               "`operator==` を定義した struct");
+            return unsatisfied(
+                "Comparable",
+                i18n::tr("`Comparable` を満たすのは数値・`char`・`string` と、`operator<` と "
+                         "`operator==` を定義した struct"));
         }
         if (node.equatable && !is_equatable(arg)) {
-            return unsatisfied("Equatable",
-                               "`Equatable` を満たすのは数値・`bool`・`char`・`string`、値を"
-                               "持たないケースだけの enum と、`operator==` を定義した struct");
+            return unsatisfied(
+                "Equatable",
+                i18n::tr("`Equatable` を満たすのは数値・`bool`・`char`・`string`、値を"
+                         "持たないケースだけの enum と、`operator==` を定義した struct"));
         }
         for (const Struct* iface : node.constraints) {
             if (!satisfies_interface(arg, *iface)) {
                 return unsatisfied(iface->name(),
-                                   std::format("interface `{}` を実装した class / struct の型か、"
-                                               "`{}` 自身の型でなければならない",
-                                               iface->name(), iface->name()));
+                                   i18n::format("interface `{}` を実装した class / struct の型か、"
+                                                "`{}` 自身の型でなければならない",
+                                                iface->name(), iface->name()));
             }
         }
         return true;
@@ -2169,22 +2197,23 @@ private:
         if (name != "List") {
             if (is_unsupported_builtin_type_name(name)) {
                 report(Diagnostic::error(Code::UnsupportedFeature,
-                                         std::format("型 `{}` にはまだ対応していない", name))
+                                         i18n::format("型 `{}` にはまだ対応していない", name))
                            .primary(type.span()));
             } else {
                 report(Diagnostic::error(Code::UnknownType,
-                                         std::format("型引数を取る型 `{}` はない", name))
+                                         i18n::format("型引数を取る型 `{}` はない", name))
                            .primary(type.name().span)
-                           .note("今使えるのは `List<T>`・`Map<K, V>`・`Set<T>`・`Result<T, E>` "
-                                 "だけ"));
+                           .note(i18n::tr(
+                               "今使えるのは `List<T>`・`Map<K, V>`・`Set<T>`・`Result<T, E>` "
+                               "だけ")));
             }
             return TypeKind::Error;
         }
         if (args.size() != 1) {
-            report(
-                Diagnostic::error(Code::UnknownType,
-                                  std::format("`List` の型引数は 1 つだが、{} 個ある", args.size()))
-                    .primary(type.span()));
+            report(Diagnostic::error(
+                       Code::UnknownType,
+                       i18n::format("`List` の型引数は 1 つだが、{} 個ある", args.size()))
+                       .primary(type.span()));
             return TypeKind::Error;
         }
         const Type element = args.front();
@@ -2192,7 +2221,8 @@ private:
             return TypeKind::Error;
         }
         if (element.is_void()) {
-            report(Diagnostic::error(Code::InvalidVoidType, "リストの要素の型に `void` は使えない")
+            report(Diagnostic::error(Code::InvalidVoidType,
+                                     i18n::tr("リストの要素の型に `void` は使えない"))
                        .primary(type.args().front()->span()));
             return TypeKind::Error;
         }
@@ -2224,7 +2254,7 @@ private:
         if (args.size() != 1) {
             report(Diagnostic::error(
                        Code::UnknownType,
-                       std::format("`{}` の型引数は 1 つだが、{} 個ある", name, args.size()))
+                       i18n::format("`{}` の型引数は 1 つだが、{} 個ある", name, args.size()))
                        .primary(whole));
             return TypeKind::Error;
         }
@@ -2234,22 +2264,22 @@ private:
         }
         if (element.is_void() && kind != TypeKind::ThreadHandle) {
             report(Diagnostic::error(Code::InvalidVoidType,
-                                     std::format("`{}` の型引数に `void` は使えない", name))
+                                     i18n::format("`{}` の型引数に `void` は使えない", name))
                        .primary(at));
             return TypeKind::Error;
         }
         if (kind == TypeKind::Atomic && !element.is_integer() && !element.is_bool()) {
             report(Diagnostic::error(Code::InvalidGeneric,
-                                     std::format("`Atomic` の型引数は整数型か `bool` だが、{} "
-                                                 "になっている",
-                                                 quoted(element)))
+                                     i18n::format("`Atomic` の型引数は整数型か `bool` だが、{} "
+                                                  "になっている",
+                                                  quoted(element)))
                        .primary(at)
-                       .help("ほかの型の値は `Mutex<T>` に入れて共有する"));
+                       .help(i18n::tr("ほかの型の値は `Mutex<T>` に入れて共有する")));
             return TypeKind::Error;
         }
         if (kind == TypeKind::Mutex || kind == TypeKind::Channel) {
             std::string message =
-                std::format("`{}` に入れる値は、別のスレッドに渡せる型でなければならない", name);
+                i18n::format("`{}` に入れる値は、別のスレッドに渡せる型でなければならない", name);
             if (!members_declared_) {
                 // struct のフィールドがまだそろっていないので、後で調べる
                 pending_sendable_.push_back(
@@ -2347,12 +2377,12 @@ private:
     // type の値を別のスレッドに渡せないことを報告する（message は 1 行目）。
     void report_not_sendable(Type type, Span at, std::string message) {
         auto d = Diagnostic::error(Code::NotSendable, std::move(message))
-                     .primary(at, std::format("{} の値は別のスレッドに渡せない", quoted(type)))
-                     .note("別のスレッドに渡せるのは、値型（中の値も渡せるもの）・string・"
-                           "コレクション・`shared class`・`Mutex<T>` / `Atomic<T>` / "
-                           "`Channel<T>`");
+                     .primary(at, i18n::format("{} の値は別のスレッドに渡せない", quoted(type)))
+                     .note(i18n::tr("別のスレッドに渡せるのは、値型（中の値も渡せるもの）・string・"
+                                    "コレクション・`shared class`・`Mutex<T>` / `Atomic<T>` / "
+                                    "`Channel<T>`"));
         if (type.is_class() || type.is_struct()) {
-            d.help("スレッドの間で共有するオブジェクトは `shared class` にする");
+            d.help(i18n::tr("スレッドの間で共有するオブジェクトは `shared class` にする"));
         }
         report(std::move(d));
     }
@@ -2513,10 +2543,11 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (!object.is_tuple()) {
-            report(Diagnostic::error(Code::NoSuchMember,
-                                     std::format("{} の値には番号で読む要素がない", quoted(object)))
-                       .primary(expr.member().span)
-                       .note("`.0` `.1` のように番号で読めるのはタプルの要素だけ"));
+            report(
+                Diagnostic::error(Code::NoSuchMember,
+                                  i18n::format("{} の値には番号で読む要素がない", quoted(object)))
+                    .primary(expr.member().span)
+                    .note(i18n::tr("`.0` `.1` のように番号で読めるのはタプルの要素だけ")));
             return record(&expr, TypeKind::Error);
         }
         std::uint32_t index = 0;
@@ -2525,10 +2556,10 @@ private:
         if (ec != std::errc{} || end != name.data() + name.size() ||
             index >= object.elements().size()) {
             report(Diagnostic::error(Code::NoSuchMember,
-                                     std::format("{} には要素 `.{}` がない", quoted(object), name))
+                                     i18n::format("{} には要素 `.{}` がない", quoted(object), name))
                        .primary(expr.member().span)
-                       .note(std::format("要素は `.0` から `.{}` まで",
-                                         object.elements().size() - 1)));
+                       .note(i18n::format("要素は `.0` から `.{}` まで",
+                                          object.elements().size() - 1)));
             return record(&expr, TypeKind::Error);
         }
         result_.tuple_fields_.insert_or_assign(&expr, index);
@@ -2556,10 +2587,10 @@ private:
                             std::span<const ast::TypeExpr* const> explicit_args, Span at) {
         if (!explicit_args.empty() && explicit_args.size() != fn.type_params().size()) {
             report(Diagnostic::error(Code::InvalidGeneric,
-                                     std::format("`{}` の型引数は {} つだが、{} 個ある", fn.name(),
-                                                 fn.type_params().size(), explicit_args.size()))
+                                     i18n::format("`{}` の型引数は {} つだが、{} 個ある", fn.name(),
+                                                  fn.type_params().size(), explicit_args.size()))
                        .primary(at)
-                       .secondary(fn.decl().name().span, "ここで宣言している"));
+                       .secondary(fn.decl().name().span, i18n::tr("ここで宣言している")));
             return false;
         }
         bool ok = true;
@@ -2588,10 +2619,10 @@ private:
             const std::optional<Type>* v = s.find(param);
             if (v == nullptr || !*v) {
                 report(Diagnostic::error(Code::CannotInferType,
-                                         std::format("`{}` の型引数 `{}` を決められない", fn.name(),
-                                                     param.name()))
+                                         i18n::format("`{}` の型引数 `{}` を決められない",
+                                                      fn.name(), param.name()))
                            .primary(expr.span())
-                           .help(std::format("`{}<型>(...)` のように型引数を書く", fn.name())));
+                           .help(i18n::format("`{}<型>(...)` のように型引数を書く", fn.name())));
                 return false;
             }
             if (!check_type_arg(**v, param, expr.span())) {
@@ -2620,9 +2651,9 @@ private:
         result_.function_decls_.emplace(&decl, &fn);
         if (decl.is_const() || decl.is_static()) {
             report(Diagnostic::error(Code::InvalidModifier,
-                                     std::format("`{}` は struct のメソッドにだけ付けられる",
-                                                 decl.is_const() ? "const" : "static"))
-                       .primary(decl.name().span, "トップレベルの関数に付けている"));
+                                     i18n::format("`{}` は struct のメソッドにだけ付けられる",
+                                                  decl.is_const() ? "const" : "static"))
+                       .primary(decl.name().span, i18n::tr("トップレベルの関数に付けている")));
         }
         resolve_signature(fn);
 
@@ -2633,20 +2664,22 @@ private:
             found != scopes_.back().end()) {
             if (const auto* const* primary = std::get_if<const Function*>(&found->second.symbol)) {
                 if (decl.name().name == "main") {
-                    report(Diagnostic::error(Code::DuplicateDefinition,
-                                             "`main` はオーバーロードできない")
-                               .primary(decl.name().span, "同じ名前をもう一度宣言している")
-                               .secondary((*primary)->decl().name().span, "最初の宣言はここ"));
+                    report(
+                        Diagnostic::error(Code::DuplicateDefinition,
+                                          i18n::tr("`main` はオーバーロードできない"))
+                            .primary(decl.name().span, i18n::tr("同じ名前をもう一度宣言している"))
+                            .secondary((*primary)->decl().name().span,
+                                       i18n::tr("最初の宣言はここ")));
                     fn.is_duplicate_ = true;
                     return;
                 }
-                if (!add_overload(**primary, fn, "関数")) {
+                if (!add_overload(**primary, fn, i18n::tr("関数"))) {
                     fn.is_duplicate_ = true;
                 }
                 return;
             }
         }
-        if (declare(decl.name(), &fn, "関数")) {
+        if (declare(decl.name(), &fn, i18n::tr("関数"))) {
             if (current_module_ == 0) {
                 result_.functions_by_name_.emplace(decl.name().name, &fn);
             }
@@ -2660,9 +2693,9 @@ private:
     bool add_overload(const Function& primary, Function& fn, std::string_view what) {
         if (primary.is_generic() || fn.is_generic()) {
             report(Diagnostic::error(Code::InvalidGeneric,
-                                     std::format("ジェネリックな{}はオーバーロードできない", what))
-                       .primary(fn.decl().name().span, "同じ名前をもう一度宣言している")
-                       .secondary(primary.decl().name().span, "最初の宣言はここ"));
+                                     i18n::format("ジェネリックな{}はオーバーロードできない", what))
+                       .primary(fn.decl().name().span, i18n::tr("同じ名前をもう一度宣言している"))
+                       .secondary(primary.decl().name().span, i18n::tr("最初の宣言はここ")));
             return false;
         }
         auto& set = overloads_[&primary];
@@ -2675,10 +2708,11 @@ private:
                     [](const Variable* a, const Variable* b) { return a->type() == b->type(); })) {
                 report(Diagnostic::error(
                            Code::DuplicateDefinition,
-                           std::format("引数の型が同じ{} `{}` がすでにある", what, fn.name()))
-                           .primary(fn.decl().name().span, "同じ引数の型でもう一度宣言している")
-                           .secondary(other->decl().name().span, "最初の宣言はここ")
-                           .note("オーバーロードするには、引数の数か型を変える"));
+                           i18n::format("引数の型が同じ{} `{}` がすでにある", what, fn.name()))
+                           .primary(fn.decl().name().span,
+                                    i18n::tr("同じ引数の型でもう一度宣言している"))
+                           .secondary(other->decl().name().span, i18n::tr("最初の宣言はここ"))
+                           .note(i18n::tr("オーバーロードするには、引数の数か型を変える")));
                 return false;
             }
         }
@@ -2712,13 +2746,14 @@ private:
             ++i;
             if (param.default_value == nullptr) {
                 if (first_default != nullptr && !param.name.name.empty()) {
-                    report(
-                        Diagnostic::error(Code::InvalidDefaultParam,
-                                          std::format("デフォルト引数のある引数より後ろの引数 `{}` "
-                                                      "にデフォルト引数がない",
-                                                      param.name.name))
-                            .primary(param.span, "デフォルト引数が必要")
-                            .secondary(first_default->span, "ここからデフォルト引数がある"));
+                    report(Diagnostic::error(
+                               Code::InvalidDefaultParam,
+                               i18n::format("デフォルト引数のある引数より後ろの引数 `{}` "
+                                            "にデフォルト引数がない",
+                                            param.name.name))
+                               .primary(param.span, i18n::tr("デフォルト引数が必要"))
+                               .secondary(first_default->span,
+                                          i18n::tr("ここからデフォルト引数がある")));
                 }
                 continue;
             }
@@ -2726,16 +2761,17 @@ private:
                 first_default = &param;
             }
             if (fn.op()) {
-                report(Diagnostic::error(Code::InvalidDefaultParam,
-                                         "演算子オーバーロードの引数にデフォルト引数は付けられない")
+                report(Diagnostic::error(
+                           Code::InvalidDefaultParam,
+                           i18n::tr("演算子オーバーロードの引数にデフォルト引数は付けられない"))
                            .primary(param.default_value->span()));
             } else if (param.is_ref) {
                 report(Diagnostic::error(Code::InvalidDefaultParam,
-                                         "ref 引数にデフォルト引数は付けられない")
+                                         i18n::tr("ref 引数にデフォルト引数は付けられない"))
                            .primary(param.default_value->span()));
             }
             flow_ = FlowState{};
-            no_match_context_ = "デフォルト引数";
+            no_match_context_ = i18n::tr("デフォルト引数");
             const Type value = check_expr(param.default_value, type);
             no_match_context_ = {};
             require_type(param.default_value, value, type, param.type->span());
@@ -2753,13 +2789,14 @@ private:
         for (const ast::Param& param : decl.params()) {
             Type type = resolve_type(param.type);
             if (type.is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "引数の型に `void` は使えない")
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("引数の型に `void` は使えない"))
                            .primary(param.type->span()));
                 type = TypeKind::Error;
             }
             if (param.is_escaping && !type.is_function() && !type.is_error()) {
                 report(Diagnostic::error(Code::EscapingValue,
-                                         "`escaping` は関数型の引数にだけ付けられる")
+                                         i18n::tr("`escaping` は関数型の引数にだけ付けられる"))
                            .primary(param.span));
             }
             Variable& var = new_variable(Variable::Kind::Param, param.name, type);
@@ -2796,14 +2833,16 @@ private:
         }
         st.node_.name += '>';
         if (decl.is_interface()) {
-            report(Diagnostic::error(Code::InvalidGeneric, "interface はジェネリックにできない")
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     i18n::tr("interface はジェネリックにできない"))
                        .primary(decl.type_params().front().name.span)
-                       .note("今のところ、ジェネリックにできるのは関数・struct・class だけ"));
+                       .note(i18n::tr(
+                           "今のところ、ジェネリックにできるのは関数・struct・class だけ")));
         } else if (!decl.bases().empty()) {
             report(Diagnostic::error(Code::UnsupportedFeature,
-                                     std::format("ジェネリックな {} はまだ継承・interface の実装が"
-                                                 "できない",
-                                                 decl.is_class() ? "class" : "struct"))
+                                     i18n::format("ジェネリックな {} はまだ継承・interface の実装が"
+                                                  "できない",
+                                                  decl.is_class() ? "class" : "struct"))
                        .primary(decl.bases().front().span));
         }
     }
@@ -2817,9 +2856,9 @@ private:
                 if (params.at(i).name() == decl.name.name) {
                     report(Diagnostic::error(
                                Code::DuplicateDefinition,
-                               std::format("型引数 `{}` はすでに宣言されている", decl.name.name))
-                               .primary(decl.name.span, "同じ名前をもう一度宣言している")
-                               .secondary(nth(decls, i).name.span, "最初の宣言はここ"));
+                               i18n::format("型引数 `{}` はすでに宣言されている", decl.name.name))
+                               .primary(decl.name.span, i18n::tr("同じ名前をもう一度宣言している"))
+                               .secondary(nth(decls, i).name.span, i18n::tr("最初の宣言はここ")));
                 }
             }
             auto node = std::make_unique<TypeNode>();
@@ -2843,10 +2882,10 @@ private:
                     entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
                 if (st != nullptr && (*st)->is_interface()) {
                     if (std::ranges::find(node.constraints, *st) != node.constraints.end()) {
-                        report(
-                            Diagnostic::error(Code::InvalidGeneric,
-                                              std::format("制約 `{}` を 2 回書いている", name.name))
-                                .primary(name.span));
+                        report(Diagnostic::error(
+                                   Code::InvalidGeneric,
+                                   i18n::format("制約 `{}` を 2 回書いている", name.name))
+                                   .primary(name.span));
                         continue;
                     }
                     node.constraints.push_back(*st);
@@ -2856,16 +2895,17 @@ private:
                     node.equatable = true;
                     node.comparable = true;
                 } else {
-                    report(Diagnostic::error(
-                               Code::InvalidGeneric,
-                               st != nullptr
-                                   ? std::format("`{}` は interface ではないので制約にできない",
-                                                 name.name)
-                                   : std::format("制約 `{}` が見つからない", name.name))
-                               .primary(name.span)
-                               .note("制約にできるのは interface と、組み込みの `Equatable`"
-                                     "（`==` で比べられる）・`Comparable`（`<` などでも比べ"
-                                     "られる）"));
+                    report(
+                        Diagnostic::error(
+                            Code::InvalidGeneric,
+                            st != nullptr
+                                ? i18n::format("`{}` は interface ではないので制約にできない",
+                                               name.name)
+                                : i18n::format("制約 `{}` が見つからない", name.name))
+                            .primary(name.span)
+                            .note(i18n::tr("制約にできるのは interface と、組み込みの `Equatable`"
+                                           "（`==` で比べられる）・`Comparable`（`<` などでも比べ"
+                                           "られる）")));
                 }
             }
         }
@@ -2905,17 +2945,18 @@ private:
         }
         if (decl.cases().empty()) {
             report(Diagnostic::error(Code::InvalidEnum,
-                                     std::format("enum `{}` にケースがない", decl.name().name))
+                                     i18n::format("enum `{}` にケースがない", decl.name().name))
                        .primary(decl.name().span)
-                       .help("`enum Color { Red, Green, Blue }` のようにケースを 1 つ以上書く"));
+                       .help(i18n::tr(
+                           "`enum Color { Red, Green, Blue }` のようにケースを 1 つ以上書く")));
         }
         for (const ast::EnumCaseDecl& c : decl.cases()) {
             if (const EnumCase* first = en.find_case(c.name.name)) {
                 report(Diagnostic::error(Code::DuplicateDefinition,
-                                         std::format("`{}` にケース `{}` はすでにある",
-                                                     decl.name().name, c.name.name))
-                           .primary(c.name.span, "同じ名前のケースをもう一度宣言している")
-                           .secondary(first->decl().name.span, "最初の宣言はここ"));
+                                         i18n::format("`{}` にケース `{}` はすでにある",
+                                                      decl.name().name, c.name.name))
+                           .primary(c.name.span, i18n::tr("同じ名前のケースをもう一度宣言している"))
+                           .secondary(first->decl().name.span, i18n::tr("最初の宣言はここ")));
                 continue;
             }
             const auto index = static_cast<std::uint32_t>(en.cases_.size());
@@ -2930,16 +2971,17 @@ private:
                 Type type = resolve_type(field.type);
                 if (type.is_void()) {
                     report(Diagnostic::error(Code::InvalidVoidType,
-                                             "ケースが持つ値の型に `void` は使えない")
+                                             i18n::tr("ケースが持つ値の型に `void` は使えない"))
                                .primary(field.type->span()));
                     type = TypeKind::Error;
                 }
                 if (!type.is_error() && !Analysis::is_copyable(type)) {
-                    report(Diagnostic::error(Code::NotCopyable,
-                                             std::format("コピーできない型 {} の値は、enum のケース"
-                                                         "に持たせられない（今のところ）",
-                                                         quoted(type)))
-                               .primary(field.type->span()));
+                    report(
+                        Diagnostic::error(Code::NotCopyable,
+                                          i18n::format("コピーできない型 {} の値は、enum のケース"
+                                                       "に持たせられない（今のところ）",
+                                                       quoted(type)))
+                            .primary(field.type->span()));
                     type = TypeKind::Error;
                 }
                 c->fields_.push_back(type);
@@ -3108,9 +3150,9 @@ private:
                 it->second);
             report(Diagnostic::error(
                        Code::DuplicateDefinition,
-                       std::format("`{}` にメンバ `{}` はすでにある", st.name(), name.name))
-                       .primary(name.span, "同じ名前のメンバをもう一度宣言している")
-                       .secondary(first, "最初の宣言はここ"));
+                       i18n::format("`{}` にメンバ `{}` はすでにある", st.name(), name.name))
+                       .primary(name.span, i18n::tr("同じ名前のメンバをもう一度宣言している"))
+                       .secondary(first, i18n::tr("最初の宣言はここ")));
         }
         return inserted;
     }
@@ -3120,28 +3162,31 @@ private:
         const std::size_t saved = push_type_params(&st, nullptr);
         for (const ast::FieldDecl& decl : st.decl().fields()) {
             if (st.is_generic() && decl.is_static) {
-                report(Diagnostic::error(Code::UnsupportedFeature,
-                                         "ジェネリックな型にはまだ static フィールドを書けない")
+                report(Diagnostic::error(
+                           Code::UnsupportedFeature,
+                           i18n::tr("ジェネリックな型にはまだ static フィールドを書けない"))
                            .primary(decl.name.span));
             }
             Type type = resolve_type(decl.type);
             if (type.is_void()) {
-                report(
-                    Diagnostic::error(Code::InvalidVoidType, "フィールドの型に `void` は使えない")
-                        .primary(decl.type->span()));
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("フィールドの型に `void` は使えない"))
+                           .primary(decl.type->span()));
                 type = TypeKind::Error;
             }
             if (!type.is_error() && !Analysis::is_copyable(type) && !st.is_class() &&
                 !st.is_unique()) {
                 // コピーできる struct がコピーできない値を持つと、struct のコピーで値が増える
-                report(Diagnostic::error(
-                           Code::NotCopyable,
-                           std::format("コピーできない型 {} のフィールドを持つ struct は、"
-                                       "`unique struct` と宣言する",
-                                       quoted(type)))
-                           .primary(decl.type->span())
-                           .secondary(st.decl().name().span, "ここを `unique struct` にする")
-                           .note("class には、コピーできない値のフィールドをそのまま持たせられる"));
+                report(
+                    Diagnostic::error(
+                        Code::NotCopyable,
+                        i18n::format("コピーできない型 {} のフィールドを持つ struct は、"
+                                     "`unique struct` と宣言する",
+                                     quoted(type)))
+                        .primary(decl.type->span())
+                        .secondary(st.decl().name().span, i18n::tr("ここを `unique struct` にする"))
+                        .note(i18n::tr(
+                            "class には、コピーできない値のフィールドをそのまま持たせられる")));
             }
             auto& list = decl.is_static ? st.static_fields_ : st.fields_;
             auto& field = *st.field_storage_.emplace_back(
@@ -3149,32 +3194,34 @@ private:
             field.access_ = decl.access == ast::Access::Default ? st.default_access() : decl.access;
             if (decl.is_weak && type.is_optional() && type.element().as_struct() != nullptr &&
                 type.element().as_struct()->is_shared()) {
-                report(Diagnostic::error(Code::InvalidWeak, "`shared class` は `weak` で指せない")
+                report(Diagnostic::error(Code::InvalidWeak,
+                                         i18n::tr("`shared class` は `weak` で指せない"))
                            .primary(decl.type->span())
-                           .note("スレッドの間で共有するオブジェクトの弱い参照には、まだ対応して"
-                                 "いない"));
+                           .note(i18n::tr(
+                               "スレッドの間で共有するオブジェクトの弱い参照には、まだ対応して"
+                               "いない")));
             }
             if (decl.is_weak && !type.is_error() &&
                 !(type.is_optional() && type.element().is_class())) {
                 report(
                     Diagnostic::error(Code::InvalidWeak,
-                                      std::format("`weak` を付けられるのは参照型の `T?` だけだが、"
-                                                  "型が {} になっている",
-                                                  quoted(type)))
+                                      i18n::format("`weak` を付けられるのは参照型の `T?` だけだが、"
+                                                   "型が {} になっている",
+                                                   quoted(type)))
                         .primary(decl.type->span())
-                        .note("weak の参照は、対象が壊れると null になるので必ず `T?`")
-                        .help(type.is_class() ? std::format("`weak {}?` と書く", type.name())
-                                              : std::string{"weak を外す"}));
+                        .note(i18n::tr("weak の参照は、対象が壊れると null になるので必ず `T?`"))
+                        .help(type.is_class() ? i18n::format("`weak {}?` と書く", type.name())
+                                              : std::string{i18n::tr("weak を外す")}));
             }
             list.push_back(&field);
             add_member(st, decl.name, &field);
             if (decl.is_static && decl.default_value == nullptr && !st.is_extern()) {
                 report(Diagnostic::error(
                            Code::MissingStaticInitializer,
-                           std::format("static フィールド `{}` に初期値がない", decl.name.name))
-                           .primary(decl.span, "初期値が必要")
-                           .help(std::format("`static {} {} = ...;` のように初期値を書く",
-                                             type.name(), decl.name.name)));
+                           i18n::format("static フィールド `{}` に初期値がない", decl.name.name))
+                           .primary(decl.span, i18n::tr("初期値が必要"))
+                           .help(i18n::format("`static {} {} = ...;` のように初期値を書く",
+                                              type.name(), decl.name.name)));
             }
         }
         for (const ast::FunctionDecl* decl : st.decl().methods()) {
@@ -3195,7 +3242,7 @@ private:
             if (const auto found = st.members_.find(decl->name().name);
                 found != st.members_.end()) {
                 if (const auto* const* primary = std::get_if<const Function*>(&found->second)) {
-                    if (!add_overload(**primary, method, "メソッド")) {
+                    if (!add_overload(**primary, method, i18n::tr("メソッド"))) {
                         method.is_duplicate_ = true;
                     }
                     continue;
@@ -3209,13 +3256,14 @@ private:
     // ジェネリックな型のメソッドと、型引数を持つメソッドに書けないものを報告する。
     void check_generic_method(const Struct& st, const Function& method) {
         if (st.is_generic() && method.op()) {
-            report(Diagnostic::error(Code::UnsupportedFeature,
-                                     "ジェネリックな型にはまだ演算子オーバーロードを書けない")
+            report(Diagnostic::error(
+                       Code::UnsupportedFeature,
+                       i18n::tr("ジェネリックな型にはまだ演算子オーバーロードを書けない"))
                        .primary(method.decl().name().span));
         }
         if (st.is_generic() && method.is_static() && !method.op()) {
             report(Diagnostic::error(Code::UnsupportedFeature,
-                                     "ジェネリックな型にはまだ static メソッドを書けない")
+                                     i18n::tr("ジェネリックな型にはまだ static メソッドを書けない"))
                        .primary(method.decl().name().span));
         }
         if (!method.is_generic()) {
@@ -3223,17 +3271,17 @@ private:
         }
         std::string_view what;
         if (method.kind() != ast::FunctionKind::Normal) {
-            what = method.is_constructor() ? "コンストラクタ" : "デストラクタ";
+            what = method.is_constructor() ? i18n::tr("コンストラクタ") : i18n::tr("デストラクタ");
         } else if (method.op()) {
-            what = "演算子オーバーロード";
+            what = i18n::tr("演算子オーバーロード");
         } else if (method.is_virtual()) {
-            what = "virtual / override のメソッド";
+            what = i18n::tr("virtual / override のメソッド");
         } else if (st.is_interface()) {
-            what = "interface のメソッド";
+            what = i18n::tr("interface のメソッド");
         }
         if (!what.empty()) {
             report(
-                Diagnostic::error(Code::InvalidGeneric, std::format("{}は型引数を持てない", what))
+                Diagnostic::error(Code::InvalidGeneric, i18n::format("{}は型引数を持てない", what))
                     .primary(method.decl().type_params().front().name.span));
         }
     }
@@ -3246,8 +3294,8 @@ private:
                 entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
             if (found == nullptr) {
                 report(Diagnostic::error(Code::UnknownType,
-                                         std::format("型 `{}` が見つからない", name.name))
-                           .primary(name.span, "この名前の型はない"));
+                                         i18n::format("型 `{}` が見つからない", name.name))
+                           .primary(name.span, i18n::tr("この名前の型はない")));
                 continue;
             }
             const Struct& base = **found;
@@ -3255,7 +3303,7 @@ private:
                 if (std::ranges::find(st.interfaces_, &base) != st.interfaces_.end()) {
                     report(Diagnostic::error(
                                Code::InvalidInheritance,
-                               std::format("interface `{}` を 2 回書いている", base.name()))
+                               i18n::format("interface `{}` を 2 回書いている", base.name()))
                                .primary(name.span));
                     continue;
                 }
@@ -3263,28 +3311,30 @@ private:
                 continue;
             }
             if (st.is_interface()) {
-                report(
-                    Diagnostic::error(Code::InvalidInterface, "interface はほかの型を継承できない")
-                        .primary(name.span));
+                report(Diagnostic::error(Code::InvalidInterface,
+                                         i18n::tr("interface はほかの型を継承できない"))
+                           .primary(name.span));
                 continue;
             }
             if (!st.is_class()) {
                 report(Diagnostic::error(Code::InvalidInheritance,
-                                         std::format("struct `{}` は継承できない", st.name()))
+                                         i18n::format("struct `{}` は継承できない", st.name()))
                            .primary(name.span)
-                           .note("struct は値型なので継承しない。継承できるのは class だけ"));
+                           .note(i18n::tr(
+                               "struct は値型なので継承しない。継承できるのは class だけ")));
                 continue;
             }
             if (!base.is_class()) {
                 report(Diagnostic::error(Code::InvalidInheritance,
-                                         std::format("struct `{}` は継承できない", base.name()))
-                           .primary(name.span, "class が継承できるのは class だけ"));
+                                         i18n::format("struct `{}` は継承できない", base.name()))
+                           .primary(name.span, i18n::tr("class が継承できるのは class だけ")));
                 continue;
             }
             if (st.base_ != nullptr) {
-                report(Diagnostic::error(Code::InvalidInheritance, "継承できる class は 1 つだけ")
-                           .primary(name.span, "2 つ目の基底 class")
-                           .note("kirsch の class は単一継承"));
+                report(Diagnostic::error(Code::InvalidInheritance,
+                                         i18n::tr("継承できる class は 1 つだけ"))
+                           .primary(name.span, i18n::tr("2 つ目の基底 class"))
+                           .note(i18n::tr("kirsch の class は単一継承")));
                 continue;
             }
             st.base_ = &base;
@@ -3299,7 +3349,7 @@ private:
                 if (s == st.get() || ++steps > result_.structs_.size()) {
                     report(Diagnostic::error(
                                Code::InvalidInheritance,
-                               std::format("class `{}` の継承が循環している", st->name()))
+                               i18n::format("class `{}` の継承が循環している", st->name()))
                                .primary(st->decl().name().span));
                     st->base_ = nullptr;
                     break;
@@ -3351,15 +3401,17 @@ private:
                 if (!st.is_class()) {
                     report(Diagnostic::error(
                                Code::InvalidModifier,
-                               std::format("`{}` は class のメソッドにだけ付けられる", kw))
+                               i18n::format("`{}` は class のメソッドにだけ付けられる", kw))
                                .primary(decl.name().span));
                     continue;
                 }
                 if (method->is_static() || method->op()) {
-                    report(Diagnostic::error(
-                               Code::InvalidModifier,
-                               std::format("{}に `{}` は付けられない",
-                                           method->is_static() ? "static メソッド" : "演算子", kw))
+                    report(Diagnostic::error(Code::InvalidModifier,
+                                             i18n::format("{}に `{}` は付けられない",
+                                                          method->is_static()
+                                                              ? i18n::tr("static メソッド")
+                                                              : i18n::tr("演算子"),
+                                                          kw))
                                .primary(decl.name().span));
                     continue;
                 }
@@ -3377,16 +3429,18 @@ private:
             }
             if (!decl.is_override()) {
                 if (base_fn != nullptr) {
-                    auto d =
-                        Diagnostic::error(Code::InvalidOverride,
-                                          std::format("基底 class `{}` にメソッド `{}` がある",
-                                                      (*base_fn)->owner()->name(), method->name()));
+                    auto d = Diagnostic::error(
+                        Code::InvalidOverride,
+                        i18n::format("基底 class `{}` にメソッド `{}` がある",
+                                     (*base_fn)->owner()->name(), method->name()));
                     d.primary(decl.name().span)
-                        .secondary((*base_fn)->decl().name().span, "基底 class のメソッドはここ");
+                        .secondary((*base_fn)->decl().name().span,
+                                   i18n::tr("基底 class のメソッドはここ"));
                     if ((*base_fn)->is_virtual()) {
-                        d.help("オーバーライドするなら `override` を付ける");
+                        d.help(i18n::tr("オーバーライドするなら `override` を付ける"));
                     } else {
-                        d.note("virtual でないメソッドはオーバーライドできない。別の名前にする");
+                        d.note(i18n::tr(
+                            "virtual でないメソッドはオーバーライドできない。別の名前にする"));
                     }
                     report(std::move(d));
                 }
@@ -3394,10 +3448,10 @@ private:
             }
             if (base_fn == nullptr) {
                 report(Diagnostic::error(Code::InvalidOverride,
-                                         std::format("オーバーライドする `{}` が基底 class にない",
-                                                     method->name()))
+                                         i18n::format("オーバーライドする `{}` が基底 class にない",
+                                                      method->name()))
                            .primary(decl.name().span)
-                           .help("`override` を外す"));
+                           .help(i18n::tr("`override` を外す")));
                 continue;
             }
             const Function* target = nullptr;
@@ -3409,23 +3463,25 @@ private:
             if (target == nullptr) {
                 report(Diagnostic::error(
                            Code::InvalidOverride,
-                           std::format("引数の型が同じ `{}` が基底 class にない", method->name()))
+                           i18n::format("引数の型が同じ `{}` が基底 class にない", method->name()))
                            .primary(decl.name().span)
-                           .secondary((*base_fn)->decl().name().span, "基底 class のメソッド"));
+                           .secondary((*base_fn)->decl().name().span,
+                                      i18n::tr("基底 class のメソッド")));
                 continue;
             }
             const auto bad = [&](std::string message) {
-                report(Diagnostic::error(Code::InvalidOverride, std::move(message))
-                           .primary(decl.name().span)
-                           .secondary(target->decl().name().span, "基底 class のメソッド"));
+                report(
+                    Diagnostic::error(Code::InvalidOverride, std::move(message))
+                        .primary(decl.name().span)
+                        .secondary(target->decl().name().span, i18n::tr("基底 class のメソッド")));
             };
             if (!target->is_virtual()) {
-                bad(std::format("基底 class の `{}` は virtual ではない", method->name()));
+                bad(i18n::format("基底 class の `{}` は virtual ではない", method->name()));
             } else if (target->return_type() != method->return_type() &&
                        !target->return_type().is_error() && !method->return_type().is_error()) {
-                bad(std::format("戻り値の型が基底 class の `{}` と違う", method->name()));
+                bad(i18n::format("戻り値の型が基底 class の `{}` と違う", method->name()));
             } else if (target->is_const() != method->is_const()) {
-                bad(std::format("const かどうかが基底 class の `{}` と違う", method->name()));
+                bad(i18n::format("const かどうかが基底 class の `{}` と違う", method->name()));
             } else {
                 method->overridden_ = target;
                 // C++ の名前（オーバーロードの通し番号を含む）を基底 class のメソッドとそろえて、
@@ -3450,11 +3506,12 @@ private:
         if (st.constructors_.empty() && !is_default_constructible(*st.base_)) {
             report(
                 Diagnostic::error(Code::InvalidConstructor,
-                                  std::format("`{}` にコンストラクタがない", st.name()))
+                                  i18n::format("`{}` にコンストラクタがない", st.name()))
                     .primary(st.decl().name().span)
-                    .note(std::format("基底 class `{}` は引数なしでは作れない", st.base_->name()))
-                    .help("コンストラクタを書き、最初の文で `super(...);` と書いて基底 class "
-                          "を初期化する"));
+                    .note(i18n::format("基底 class `{}` は引数なしでは作れない", st.base_->name()))
+                    .help(i18n::tr(
+                        "コンストラクタを書き、最初の文で `super(...);` と書いて基底 class "
+                        "を初期化する")));
         }
     }
 
@@ -3463,32 +3520,35 @@ private:
         for (const Field* field : st.field_storage_ | std::views::transform([](const auto& f) {
                                       return static_cast<const Field*>(f.get());
                                   })) {
-            report(Diagnostic::error(Code::InvalidInterface, "interface にはフィールドを書けない")
+            report(Diagnostic::error(Code::InvalidInterface,
+                                     i18n::tr("interface にはフィールドを書けない"))
                        .primary(field->decl().name.span)
-                       .note("interface に書けるのはメソッドの宣言だけ"));
+                       .note(i18n::tr("interface に書けるのはメソッドの宣言だけ")));
         }
         for (const auto& method : st.methods_) {
             const ast::FunctionDecl& decl = method->decl();
             const auto bad = [&](std::string_view what) {
                 report(Diagnostic::error(Code::InvalidInterface,
-                                         std::format("interface には{}を書けない", what))
+                                         i18n::format("interface には{}を書けない", what))
                            .primary(decl.name().span)
-                           .note("interface に書けるのは `void draw() const;` のようなメソッドの"
-                                 "宣言だけ"));
+                           .note(i18n::tr(
+                               "interface に書けるのは `void draw() const;` のようなメソッドの"
+                               "宣言だけ")));
             };
             if (method->kind() != ast::FunctionKind::Normal) {
-                bad(method->is_constructor() ? "コンストラクタ" : "デストラクタ");
+                bad(method->is_constructor() ? i18n::tr("コンストラクタ")
+                                             : i18n::tr("デストラクタ"));
             } else if (method->is_static()) {
-                bad(" static メソッド");
+                bad(i18n::tr(" static メソッド"));
             } else if (method->op()) {
-                bad("演算子オーバーロード");
+                bad(i18n::tr("演算子オーバーロード"));
             } else if (method->is_virtual()) {
-                bad(" virtual / override のメソッド");
+                bad(i18n::tr(" virtual / override のメソッド"));
             } else if (decl.body() != nullptr) {
-                bad("メソッドの本体");
+                bad(i18n::tr("メソッドの本体"));
             } else if (decl.access() != ast::Access::Default &&
                        decl.access() != ast::Access::Public) {
-                bad(" private / protected のメソッド");
+                bad(i18n::tr(" private / protected のメソッド"));
             }
         }
     }
@@ -3517,20 +3577,22 @@ private:
                     report(
                         Diagnostic::error(
                             Code::MissingInterfaceMethod,
-                            std::format("`{}` が interface `{}` のメソッド `{}` を実装していない",
-                                        st.name(), iface->name(), signature(*required)))
+                            i18n::format("`{}` が interface `{}` のメソッド `{}` を実装していない",
+                                         st.name(), iface->name(), signature(*required)))
                             .primary(st.decl().name().span)
-                            .secondary(required->decl().name().span, "interface のメソッドはここ")
-                            .note("引数の型・戻り値の型・const が同じメソッドが必要"));
+                            .secondary(required->decl().name().span,
+                                       i18n::tr("interface のメソッドはここ"))
+                            .note(i18n::tr("引数の型・戻り値の型・const が同じメソッドが必要")));
                     continue;
                 }
                 if (impl->access() != ast::Access::Public) {
-                    report(Diagnostic::error(Code::MissingInterfaceMethod,
-                                             std::format("interface `{}` のメソッド `{}` を実装する"
-                                                         "メソッドは public でなければならない",
-                                                         iface->name(), required->name()))
-                               .primary(impl->decl().name().span)
-                               .help("`public` を付ける"));
+                    report(
+                        Diagnostic::error(Code::MissingInterfaceMethod,
+                                          i18n::format("interface `{}` のメソッド `{}` を実装する"
+                                                       "メソッドは public でなければならない",
+                                                       iface->name(), required->name()))
+                            .primary(impl->decl().name().span)
+                            .help(i18n::tr("`public` を付ける")));
                 }
             }
         }
@@ -3549,11 +3611,11 @@ private:
             },
             inherited);
         report(Diagnostic::error(Code::InvalidInheritance,
-                                 std::format("基底 class `{}` に同じ名前のメンバ `{}` がある",
-                                             st.base_->name(), name.name))
+                                 i18n::format("基底 class `{}` に同じ名前のメンバ `{}` がある",
+                                              st.base_->name(), name.name))
                    .primary(name.span)
-                   .secondary(first, "基底 class のメンバはここ")
-                   .note("フィールドは基底 class のものと同じ名前にできない"));
+                   .secondary(first, i18n::tr("基底 class のメンバはここ"))
+                   .note(i18n::tr("フィールドは基底 class のものと同じ名前にできない")));
     }
 
     // コンストラクタ・デストラクタを class に登録する（名前では引けない）。unique struct は
@@ -3561,29 +3623,32 @@ private:
     void declare_special_member(Struct& st, Function& method) {
         const ast::FunctionDecl& decl = method.decl();
         const bool is_ctor = method.is_constructor();
-        const std::string_view what = is_ctor ? "コンストラクタ" : "デストラクタ";
+        const std::string_view what =
+            is_ctor ? i18n::tr("コンストラクタ") : i18n::tr("デストラクタ");
         if (st.is_interface()) {
             method.is_duplicate_ = true; // check_interface_decl で報告する
             return;
         }
         if (st.is_extern() && !is_ctor) {
-            report(Diagnostic::error(Code::InvalidExternCpp, "C++ の型にはデストラクタを書かない")
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     i18n::tr("C++ の型にはデストラクタを書かない"))
                        .primary(decl.name().span)
-                       .note("C++ の型のデストラクタは、C++ 側で定義したものが使われる"));
+                       .note(i18n::tr("C++ の型のデストラクタは、C++ 側で定義したものが使われる")));
             method.is_duplicate_ = true;
             return;
         }
         if (!st.is_class() && !st.is_extern() && (is_ctor || !st.is_unique())) {
             auto d = Diagnostic::error(Code::InvalidConstructor,
-                                       std::format("struct には{}を書けない", what));
+                                       i18n::format("struct には{}を書けない", what));
             d.primary(decl.name().span);
             if (is_ctor) {
-                d.help(std::format("struct の値は `{}{{...}}` で作る", st.name()));
+                d.help(i18n::format("struct の値は `{}{{...}}` で作る", st.name()));
             } else {
-                d.note("struct は値型なので、暗黙にコピーされる。デストラクタを持てるのは class "
-                       "と unique struct だけ");
-                d.help(std::format("コピーできない値にするなら `unique struct {}` と宣言する",
-                                   st.name()));
+                d.note(i18n::tr(
+                    "struct は値型なので、暗黙にコピーされる。デストラクタを持てるのは class "
+                    "と unique struct だけ"));
+                d.help(i18n::format("コピーできない値にするなら `unique struct {}` と宣言する",
+                                    st.name()));
             }
             report(std::move(d));
             method.is_duplicate_ = true;
@@ -3591,12 +3656,12 @@ private:
         }
         if (decl.is_const()) {
             report(Diagnostic::error(Code::InvalidModifier,
-                                     std::format("{}に `const` は付けられない", what))
+                                     i18n::format("{}に `const` は付けられない", what))
                        .primary(decl.name().span));
         }
         if (is_ctor) {
             if (st.constructors_.empty() ||
-                add_overload(*st.constructors_.front(), method, "コンストラクタ")) {
+                add_overload(*st.constructors_.front(), method, i18n::tr("コンストラクタ"))) {
                 st.constructors_.push_back(&method);
             } else {
                 method.is_duplicate_ = true;
@@ -3604,14 +3669,16 @@ private:
             return;
         }
         if (!method.params().empty()) {
-            report(Diagnostic::error(Code::InvalidConstructor, "デストラクタは引数を取れない")
+            report(Diagnostic::error(Code::InvalidConstructor,
+                                     i18n::tr("デストラクタは引数を取れない"))
                        .primary(decl.name().span));
         }
         if (st.destructor_ != nullptr) {
-            report(Diagnostic::error(Code::DuplicateDefinition,
-                                     std::format("`{}` のデストラクタはすでにある", st.name()))
-                       .primary(decl.name().span, "デストラクタをもう一度宣言している")
-                       .secondary(st.destructor_->decl().name().span, "最初の宣言はここ"));
+            report(
+                Diagnostic::error(Code::DuplicateDefinition,
+                                  i18n::format("`{}` のデストラクタはすでにある", st.name()))
+                    .primary(decl.name().span, i18n::tr("デストラクタをもう一度宣言している"))
+                    .secondary(st.destructor_->decl().name().span, i18n::tr("最初の宣言はここ")));
             method.is_duplicate_ = true;
             return;
         }
@@ -3624,7 +3691,7 @@ private:
         for (const ast::Param& param : decl.params()) {
             if (param.is_ref) {
                 report(Diagnostic::error(Code::InvalidOperatorDecl,
-                                         "演算子オーバーロードの引数は ref にできない")
+                                         i18n::tr("演算子オーバーロードの引数は ref にできない"))
                            .primary(param.span));
             }
         }
@@ -3634,24 +3701,24 @@ private:
                        .primary(decl.name().span, std::move(label)));
         };
         if (method.is_static()) {
-            bad(std::format("`operator{}` は static にできない", ast::op_spelling(op)),
-                "static を付けている");
+            bad(i18n::format("`operator{}` は static にできない", ast::op_spelling(op)),
+                i18n::tr("static を付けている"));
             return;
         }
         const bool unary_ok = op == ast::OverloadableOp::Sub;
         if (arity != 1 && (!unary_ok || arity != 0)) {
-            bad(std::format("`operator{}` の引数は 1 つ{}", ast::op_spelling(op),
-                            unary_ok ? "（単項の `-` なら 0 個）" : ""),
-                std::format("引数が {} 個ある", arity));
+            bad(i18n::format("`operator{}` の引数は 1 つ{}", ast::op_spelling(op),
+                             unary_ok ? i18n::tr("（単項の `-` なら 0 個）") : ""),
+                i18n::format("引数が {} 個ある", arity));
             return;
         }
         const bool comparison = op == ast::OverloadableOp::Eq || op == ast::OverloadableOp::Ne ||
                                 op == ast::OverloadableOp::Lt || op == ast::OverloadableOp::Le ||
                                 op == ast::OverloadableOp::Gt || op == ast::OverloadableOp::Ge;
         if (comparison && !method.return_type().is_bool() && !method.return_type().is_error()) {
-            bad(std::format("`operator{}` の戻り値の型は `bool` でなければならない",
-                            ast::op_spelling(op)),
-                std::format("戻り値の型が {} になっている", quoted(method.return_type())));
+            bad(i18n::format("`operator{}` の戻り値の型は `bool` でなければならない",
+                             ast::op_spelling(op)),
+                i18n::format("戻り値の型が {} になっている", quoted(method.return_type())));
             return;
         }
         for (const auto& other : method.owner()->methods_) {
@@ -3659,11 +3726,11 @@ private:
                 break;
             }
             if (other->op() == op && other->params().size() == arity) {
-                report(Diagnostic::error(
-                           Code::DuplicateDefinition,
-                           std::format("`operator{}` はすでに宣言されている", ast::op_spelling(op)))
-                           .primary(decl.name().span, "同じ演算子をもう一度宣言している")
-                           .secondary(other->decl().name().span, "最初の宣言はここ"));
+                report(Diagnostic::error(Code::DuplicateDefinition,
+                                         i18n::format("`operator{}` はすでに宣言されている",
+                                                      ast::op_spelling(op)))
+                           .primary(decl.name().span, i18n::tr("同じ演算子をもう一度宣言している"))
+                           .secondary(other->decl().name().span, i18n::tr("最初の宣言はここ")));
                 return;
             }
         }
@@ -3689,15 +3756,15 @@ private:
                     }
                     const int s = state[inner];
                     if (s == 1) {
-                        report(
-                            Diagnostic::error(
-                                Code::RecursiveStruct,
-                                std::format("struct `{}` が自分自身を値として含んでいる",
-                                            inner->name()))
-                                .primary(
-                                    field->decl().type->span(),
-                                    std::format("このフィールドの型は {}", quoted(field->type())))
-                                .note("struct は値型なので、自分自身を含むと大きさが決まらない"));
+                        report(Diagnostic::error(
+                                   Code::RecursiveStruct,
+                                   i18n::format("struct `{}` が自分自身を値として含んでいる",
+                                                inner->name()))
+                                   .primary(field->decl().type->span(),
+                                            i18n::format("このフィールドの型は {}",
+                                                         quoted(field->type())))
+                                   .note(i18n::tr(
+                                       "struct は値型なので、自分自身を含むと大きさが決まらない")));
                         break;
                     }
                     if (s == 0) {
@@ -3725,7 +3792,7 @@ private:
                 continue;
             }
             flow_ = FlowState{};
-            no_match_context_ = "フィールドのデフォルト値";
+            no_match_context_ = i18n::tr("フィールドのデフォルト値");
             const Type type = check_expr(value, field->type());
             no_match_context_ = {};
             require_type(value, type, field->type(), field->decl().type->span());
@@ -3763,32 +3830,38 @@ private:
         if (type.is_error() || is_boundary_type(type, allow_void)) {
             return;
         }
-        report(
-            Diagnostic::error(Code::InvalidExternCpp,
-                              std::format("C++ との間では {} の値を受け渡しできない", quoted(type)))
-                .primary(at)
-                .note("受け渡しできるのは、数値型・`bool`・`char`・`string`・生ポインタと、"
-                      "`extern cpp` で宣言した struct")
-                .help("C++ 側に、受け渡しできる型を使う薄いラッパーを書く"));
+        report(Diagnostic::error(
+                   Code::InvalidExternCpp,
+                   i18n::format("C++ との間では {} の値を受け渡しできない", quoted(type)))
+                   .primary(at)
+                   .note(i18n::tr(
+                       "受け渡しできるのは、数値型・`bool`・`char`・`string`・生ポインタと、"
+                       "`extern cpp` で宣言した struct"))
+                   .help(i18n::tr("C++ 側に、受け渡しできる型を使う薄いラッパーを書く")));
     }
 
     // `extern cpp` で宣言した関数（C++ の型のメソッドも）を検査する。
     void check_extern_function(const Function& fn) {
         const ast::FunctionDecl& decl = fn.decl();
         if (decl.body() != nullptr) {
-            report(Diagnostic::error(Code::InvalidExternCpp, "C++ の関数の宣言には本体を書けない")
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     i18n::tr("C++ の関数の宣言には本体を書けない"))
                        .primary(decl.body()->span())
-                       .help("C++ 側で定義した関数の宣言だけを `f64 sqrt(f64 x);` のように書く"));
+                       .help(i18n::tr(
+                           "C++ 側で定義した関数の宣言だけを `f64 sqrt(f64 x);` のように書く")));
         }
         if (!decl.type_params().empty()) {
-            report(Diagnostic::error(Code::InvalidExternCpp, "C++ のテンプレートはまだ宣言できない")
-                       .primary(decl.type_params().front().name.span)
-                       .note("型を決めたものを、型ごとに宣言する（オーバーロードできる）"));
+            report(
+                Diagnostic::error(Code::InvalidExternCpp,
+                                  i18n::tr("C++ のテンプレートはまだ宣言できない"))
+                    .primary(decl.type_params().front().name.span)
+                    .note(i18n::tr("型を決めたものを、型ごとに宣言する（オーバーロードできる）")));
             return;
         }
         if (decl.is_virtual() || decl.is_override()) {
-            report(Diagnostic::error(Code::InvalidExternCpp,
-                                     "C++ の型のメソッドに virtual / override は付けられない")
+            report(Diagnostic::error(
+                       Code::InvalidExternCpp,
+                       i18n::tr("C++ の型のメソッドに virtual / override は付けられない"))
                        .primary(decl.name().span));
         }
         if (!fn.is_constructor()) {
@@ -3811,12 +3884,12 @@ private:
     void check_shared_class(const Struct& st) {
         const ast::StructDecl& decl = st.decl();
         if (st.base() != nullptr && st.base()->is_shared() != st.is_shared()) {
-            report(Diagnostic::error(Code::InvalidSharedClass,
-                                     st.is_shared()
-                                         ? "`shared class` は普通の class を継承できない"
-                                         : "普通の class は `shared class` を継承できない")
+            report(Diagnostic::error(
+                       Code::InvalidSharedClass,
+                       st.is_shared() ? i18n::tr("`shared class` は普通の class を継承できない")
+                                      : i18n::tr("普通の class は `shared class` を継承できない"))
                        .primary(decl.bases().front().span)
-                       .note("shared class どうしでだけ継承できる"));
+                       .note(i18n::tr("shared class どうしでだけ継承できる")));
         }
         if (!st.is_shared()) {
             return;
@@ -3835,19 +3908,20 @@ private:
             if (field->is_const() && is_sendable(type)) {
                 continue;
             }
-            auto d = Diagnostic::error(Code::InvalidSharedClass,
-                                       std::format("`shared class` のフィールド `{}` は、スレッドの"
-                                                   "間で安全でない",
-                                                   field->name()));
+            auto d =
+                Diagnostic::error(Code::InvalidSharedClass,
+                                  i18n::format("`shared class` のフィールド `{}` は、スレッドの"
+                                               "間で安全でない",
+                                               field->name()));
             d.primary(field->decl().span);
             if (!is_sendable(type)) {
-                d.note(std::format("{} の値は別のスレッドに渡せない", quoted(type)));
+                d.note(i18n::format("{} の値は別のスレッドに渡せない", quoted(type)));
             } else {
-                d.note("いくつものスレッドから書き換えられると、データ競合になる");
+                d.note(i18n::tr("いくつものスレッドから書き換えられると、データ競合になる"));
             }
-            d.help(std::format("書き換えないなら `const {} {};`、書き換えるなら "
-                               "`Mutex<{}>` / `Atomic<{}>` に入れる",
-                               type.name(), field->name(), type.name(), type.name()));
+            d.help(i18n::format("書き換えないなら `const {} {};`、書き換えるなら "
+                                "`Mutex<{}>` / `Atomic<{}>` に入れる",
+                                type.name(), field->name(), type.name(), type.name()));
             report(std::move(d));
         }
     }
@@ -3857,13 +3931,14 @@ private:
         const ast::StructDecl& decl = st.decl();
         if (st.is_generic()) {
             report(Diagnostic::error(Code::InvalidExternCpp,
-                                     "C++ のクラステンプレートはまだ宣言できない")
+                                     i18n::tr("C++ のクラステンプレートはまだ宣言できない"))
                        .primary(decl.type_params().front().name.span)
-                       .note("型引数を決めた型を、C++ 側で `using` を使って名前を付けて宣言する"));
+                       .note(i18n::tr(
+                           "型引数を決めた型を、C++ 側で `using` を使って名前を付けて宣言する")));
         }
         if (!decl.bases().empty()) {
             report(Diagnostic::error(Code::InvalidExternCpp,
-                                     "C++ の型には基底の型・interface を書けない")
+                                     i18n::tr("C++ の型には基底の型・interface を書けない"))
                        .primary(decl.bases().front().span));
         }
         for (const Field* field : st.fields()) {
@@ -3875,13 +3950,13 @@ private:
         for (const ast::FieldDecl& field : decl.fields()) {
             if (field.default_value != nullptr) {
                 report(Diagnostic::error(Code::InvalidExternCpp,
-                                         "C++ の型のフィールドにはデフォルト値を書けない")
+                                         i18n::tr("C++ の型のフィールドにはデフォルト値を書けない"))
                            .primary(field.default_value->span())
-                           .note("フィールドの値は C++ 側で決める"));
+                           .note(i18n::tr("フィールドの値は C++ 側で決める")));
             }
             if (field.is_weak) {
                 report(Diagnostic::error(Code::InvalidExternCpp,
-                                         "C++ の型のフィールドに `weak` は付けられない")
+                                         i18n::tr("C++ の型のフィールドに `weak` は付けられない"))
                            .primary(field.span));
             }
         }
@@ -3938,7 +4013,7 @@ private:
         scopes_.emplace_back();
         for (const Variable* param : fn.params_) {
             if (!param->name().name.empty()) {
-                declare(param->name(), param, "引数");
+                declare(param->name(), param, i18n::tr("引数"));
             }
             flow_.set_assigned(param->index(), true);
         }
@@ -3948,10 +4023,11 @@ private:
                 allowed_super_call_ == nullptr && !is_default_constructible(*owner->base_)) {
                 report(Diagnostic::error(
                            Code::InvalidConstructor,
-                           std::format("基底 class `{}` を初期化していない", owner->base_->name()))
+                           i18n::format("基底 class `{}` を初期化していない", owner->base_->name()))
                            .primary(fn.decl().name().span)
-                           .note(std::format("`{}` は引数なしでは作れない", owner->base_->name()))
-                           .help("コンストラクタの最初の文で `super(...);` と書いて初期化する"));
+                           .note(i18n::format("`{}` は引数なしでは作れない", owner->base_->name()))
+                           .help(i18n::tr(
+                               "コンストラクタの最初の文で `super(...);` と書いて初期化する")));
             }
             if (flow_.reachable && fn.is_constructor()) {
                 const Span end{
@@ -3969,10 +4045,10 @@ private:
                 };
                 report(Diagnostic::error(
                            Code::MissingReturn,
-                           std::format("関数 `{}` が値を返さずに終わることがある", fn.name()))
-                           .primary(end, "`return` せずにここに達する")
+                           i18n::format("関数 `{}` が値を返さずに終わることがある", fn.name()))
+                           .primary(end, i18n::tr("`return` せずにここに達する"))
                            .secondary(fn.decl().return_type()->span(),
-                                      std::format("戻り値の型は {}", quoted(fn.return_type_))));
+                                      i18n::format("戻り値の型は {}", quoted(fn.return_type_))));
             }
         }
         scopes_.pop_back();
@@ -4004,13 +4080,14 @@ private:
             return;
         }
         report(Diagnostic::error(Code::UninitializedField,
-                                 std::format("コンストラクタがフィールド {} に代入せずに終わる"
-                                             "ことがある",
-                                             names))
-                   .primary(at, "ここに達するまでに代入していない")
-                   .note("デフォルト値がなく `T?` でもないフィールドには、コンストラクタで必ず"
-                         "代入する")
-                   .help("フィールドにデフォルト値を書くか、コンストラクタで代入する"));
+                                 i18n::format("コンストラクタがフィールド {} に代入せずに終わる"
+                                              "ことがある",
+                                              names))
+                   .primary(at, i18n::tr("ここに達するまでに代入していない"))
+                   .note(i18n::tr(
+                       "デフォルト値がなく `T?` でもないフィールドには、コンストラクタで必ず"
+                       "代入する"))
+                   .help(i18n::tr("フィールドにデフォルト値を書くか、コンストラクタで代入する")));
     }
 
     // コンストラクタの中で、this のフィールドを読む。値の要るフィールドに代入する前なら報告する。
@@ -4020,10 +4097,11 @@ private:
             return;
         }
         report(
-            Diagnostic::error(Code::UninitializedField,
-                              std::format("フィールド `{}` を代入する前に読んでいる", field.name()))
-                .primary(at, "コンストラクタのここでは、まだ値が入っていないことがある")
-                .secondary(field.decl().name.span, "デフォルト値なしで宣言している"));
+            Diagnostic::error(
+                Code::UninitializedField,
+                i18n::format("フィールド `{}` を代入する前に読んでいる", field.name()))
+                .primary(at, i18n::tr("コンストラクタのここでは、まだ値が入っていないことがある"))
+                .secondary(field.decl().name.span, i18n::tr("デフォルト値なしで宣言している")));
         flow_.set_field_assigned(field.index());
     }
 
@@ -4051,13 +4129,14 @@ private:
         }
         const bool is_private = access == ast::Access::Private;
         report(Diagnostic::error(Code::InaccessibleMember,
-                                 std::format("{}{}は {} なので、`{}` の外からは使えない", what,
-                                             what.ends_with('`') ? " " : "",
-                                             is_private ? "private" : "protected", owner.name()))
+                                 i18n::format("{}{}は {} なので、`{}` の外からは使えない", what,
+                                              spaced_after(what),
+                                              is_private ? "private" : "protected", owner.name()))
                    .primary(at)
-                   .secondary(declared, "ここで宣言している")
-                   .note(owner.is_class() ? "class のメンバは、何も書かなければ private"
-                                          : "struct のメンバは、何も書かなければ public"));
+                   .secondary(declared, i18n::tr("ここで宣言している"))
+                   .note(owner.is_class()
+                             ? i18n::tr("class のメンバは、何も書かなければ private")
+                             : i18n::tr("struct のメンバは、何も書かなければ public")));
         return false;
     }
 
@@ -4067,11 +4146,11 @@ private:
                 using T = std::remove_cvref_t<decltype(*m)>;
                 if constexpr (std::is_same_v<T, Field>) {
                     return check_access(m->owner(), m->access(),
-                                        std::format("フィールド `{}`", m->name()), at,
+                                        i18n::format("フィールド `{}`", m->name()), at,
                                         m->decl().name.span);
                 } else {
                     return check_access(*m->owner(), m->access(),
-                                        std::format("メソッド `{}`", m->name()), at,
+                                        i18n::format("メソッド `{}`", m->name()), at,
                                         m->decl().name().span);
                 }
             },
@@ -4151,11 +4230,11 @@ private:
             if (builtin && is_list_function_member(*builtin) &&
                 *builtin != BuiltinMember::ScopeSpawn && !type.is_error() && !type.is_void()) {
                 auto d =
-                    Diagnostic::warning(Code::UnusedValue, std::format("`{}` の結果を使っていない",
-                                                                       callee->member().name))
-                        .primary(expr->span(), "元のリストは変わらない");
+                    Diagnostic::warning(Code::UnusedValue, i18n::format("`{}` の結果を使っていない",
+                                                                        callee->member().name))
+                        .primary(expr->span(), i18n::tr("元のリストは変わらない"));
                 if (*builtin == BuiltinMember::ListSort) {
-                    d.help("並べ替えたリストを使うなら `xs = xs.sort();` と書く");
+                    d.help(i18n::tr("並べ替えたリストを使うなら `xs = xs.sort();` と書く"));
                 }
                 report(std::move(d));
                 return;
@@ -4165,9 +4244,9 @@ private:
             return;
         }
         report(Diagnostic::warning(Code::UnusedResult,
-                                   std::format("{} の値を使っていない", quoted(type)))
-                   .primary(expr->span(), "Err のときのエラーを見落とす")
-                   .help("`?` で呼び出し元に伝えるか、`match` で Err を扱う"));
+                                   i18n::format("{} の値を使っていない", quoted(type)))
+                   .primary(expr->span(), i18n::tr("Err のときのエラーを見落とす"))
+                   .help(i18n::tr("`?` で呼び出し元に伝えるか、`match` で Err を扱う")));
     }
 
     // ブロックの中の文を、今のスコープのまま検査する。
@@ -4194,15 +4273,16 @@ private:
             if (stmt.init() == nullptr) {
                 report(Diagnostic::error(
                            Code::CannotInferType,
-                           std::format("`auto` の変数 `{}` に初期値がない", stmt.name().name))
-                           .primary(stmt.span(), "型を決めるための初期値が必要")
-                           .help("型を書くか、初期値を書く"));
+                           i18n::format("`auto` の変数 `{}` に初期値がない", stmt.name().name))
+                           .primary(stmt.span(), i18n::tr("型を決めるための初期値が必要"))
+                           .help(i18n::tr("型を書くか、初期値を書く")));
             } else {
                 type = check_expr(stmt.init(), std::nullopt);
                 if (type.is_void()) {
-                    report(Diagnostic::error(Code::InvalidVoidType,
-                                             "`void` の値で `auto` の変数を初期化できない")
-                               .primary(stmt.init()->span()));
+                    report(
+                        Diagnostic::error(Code::InvalidVoidType,
+                                          i18n::tr("`void` の値で `auto` の変数を初期化できない"))
+                            .primary(stmt.init()->span()));
                     type = TypeKind::Error;
                 }
                 consume(stmt.init(), type);
@@ -4210,7 +4290,8 @@ private:
         } else {
             type = resolve_type(stmt.type());
             if (type.is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "変数の型に `void` は使えない")
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("変数の型に `void` は使えない"))
                            .primary(stmt.type()->span()));
                 type = TypeKind::Error;
             }
@@ -4227,26 +4308,28 @@ private:
         if (stmt.is_const() && stmt.init() == nullptr) {
             report(
                 Diagnostic::error(Code::ConstWithoutInitializer,
-                                  std::format("const 変数 `{}` に初期値がない", stmt.name().name))
-                    .primary(stmt.span(), "初期値が必要")
-                    .note("const 変数は後から代入できないので、宣言のときに値を決める"));
+                                  i18n::format("const 変数 `{}` に初期値がない", stmt.name().name))
+                    .primary(stmt.span(), i18n::tr("初期値が必要"))
+                    .note(i18n::tr("const 変数は後から代入できないので、宣言のときに値を決める")));
         }
         flow_.set_assigned(var.index(), stmt.init() != nullptr || !flow_.reachable);
         if (!stmt.name().name.empty()) {
-            declare(stmt.name(), &var, "変数");
+            declare(stmt.name(), &var, i18n::tr("変数"));
         }
     }
 
     void check_condition(const ast::Expr* cond) {
         const Type type = check_expr(cond, Type{TypeKind::Bool});
         if (!type.is_error() && !type.is_bool()) {
-            auto d = Diagnostic::error(Code::TypeMismatch, "条件は `bool` でなければならない")
-                         .primary(cond->span(), std::format("この式の型は {}", quoted(type)));
+            auto d =
+                Diagnostic::error(Code::TypeMismatch, i18n::tr("条件は `bool` でなければならない"))
+                    .primary(cond->span(), i18n::format("この式の型は {}", quoted(type)));
             if (type.is_optional()) {
-                d.help("値があるかを調べるなら `x != null`、取り出すなら `if (T v = x)` と書く");
+                d.help(i18n::tr(
+                    "値があるかを調べるなら `x != null`、取り出すなら `if (T v = x)` と書く"));
             } else {
-                d.note("整数を条件にはできない（暗黙の型変換はしない）")
-                    .help("`x != 0` のように比較を書く");
+                d.note(i18n::tr("整数を条件にはできない（暗黙の型変換はしない）"))
+                    .help(i18n::tr("`x != 0` のように比較を書く"));
             }
             report(std::move(d));
         }
@@ -4289,21 +4372,22 @@ private:
         if (value.is_optional()) {
             inner = value.element();
         } else if (!value.is_error()) {
-            report(Diagnostic::error(Code::InvalidOperandType,
-                                     std::format("`if (T x = ...)` で取り出せるのは `T?` の値だが、"
-                                                 "{} の値",
-                                                 quoted(value)))
-                       .primary(stmt.cond()->span(), std::format("この式の型は {}", quoted(value)))
-                       .help("条件を書くなら `if (x == y)` のように `bool` の式にする"));
+            report(
+                Diagnostic::error(Code::InvalidOperandType,
+                                  i18n::format("`if (T x = ...)` で取り出せるのは `T?` の値だが、"
+                                               "{} の値",
+                                               quoted(value)))
+                    .primary(stmt.cond()->span(), i18n::format("この式の型は {}", quoted(value)))
+                    .help(i18n::tr("条件を書くなら `if (x == y)` のように `bool` の式にする")));
         }
         if (declared && !declared->is_error() && !inner.is_error() && *declared != inner) {
             report(
                 Diagnostic::error(Code::TypeMismatch,
-                                  std::format("取り出す値の型は {} だが、変数の型は {}",
-                                              quoted(inner), quoted(*declared)))
+                                  i18n::format("取り出す値の型は {} だが、変数の型は {}",
+                                               quoted(inner), quoted(*declared)))
                     .primary(binding.type()->span())
-                    .secondary(stmt.cond()->span(), std::format("この式の型は {}", quoted(value)))
-                    .help("`auto` と書けば中の型になる"));
+                    .secondary(stmt.cond()->span(), i18n::format("この式の型は {}", quoted(value)))
+                    .help(i18n::tr("`auto` と書けば中の型になる")));
         }
         const Variable& holder =
             new_variable(Variable::Kind::Local, {.name = "optional", .span = stmt.cond()->span()},
@@ -4312,7 +4396,7 @@ private:
             new_variable(Variable::Kind::Local, binding.name(), declared ? *declared : inner);
         flow_.set_assigned(holder.index(), true);
         flow_.set_assigned(var.index(), true);
-        declare(binding.name(), &var, "変数");
+        declare(binding.name(), &var, i18n::tr("変数"));
         result_.if_bindings_.insert_or_assign(&stmt,
                                               Analysis::IfBinding{.var = &var, .holder = &holder});
     }
@@ -4347,14 +4431,14 @@ private:
             const Variable& var = *function_->variables_.at(i);
             auto d = Diagnostic::error(
                 Code::MovedValue,
-                std::format("ループの中で変数 `{}` の所有権を移したまま、次の周回に進みうる",
-                            var.name().name));
+                i18n::format("ループの中で変数 `{}` の所有権を移したまま、次の周回に進みうる",
+                             var.name().name));
             if (const auto it = moved_at_.find(i); it != moved_at_.end()) {
-                d.primary(it->second, "ここで所有権を移している");
+                d.primary(it->second, i18n::tr("ここで所有権を移している"));
             } else {
                 d.primary(var.name().span);
             }
-            d.help("移した後で新しい値を代入するか、移した後は break / return で抜ける");
+            d.help(i18n::tr("移した後で新しい値を代入するか、移した後は break / return で抜ける"));
             report(std::move(d));
             flow_.set_moved(i, false);
         }
@@ -4382,7 +4466,7 @@ private:
         const FlowState after_cond = flow_;
         const Loop loop = check_loop_body(stmt.body(), true);
         if (stmt.step() != nullptr) {
-            no_match_context_ = "for の更新式";
+            no_match_context_ = i18n::tr("for の更新式");
             check_expr(stmt.step(), std::nullopt);
             no_match_context_ = {};
         }
@@ -4398,7 +4482,8 @@ private:
         if (!ast::isa<ast::AutoTypeExpr>(*stmt.type())) {
             declared = resolve_type(stmt.type());
             if (declared->is_void()) {
-                report(Diagnostic::error(Code::InvalidVoidType, "変数の型に `void` は使えない")
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("変数の型に `void` は使えない"))
                            .primary(stmt.type()->span()));
                 declared = TypeKind::Error;
             }
@@ -4423,15 +4508,15 @@ private:
                     report(
                         Diagnostic::error(
                             Code::InvalidOperandType,
-                            std::format("範囲の端は整数でなければならないが、{} の値", quoted(t)))
+                            i18n::format("範囲の端は整数でなければならないが、{} の値", quoted(t)))
                             .primary(e->span()));
                     ok = false;
                 }
             }
             if (ok && l != r) {
                 report(Diagnostic::error(Code::TypeMismatch,
-                                         std::format("範囲の始まりの型 {} と終わりの型 {} が違う",
-                                                     quoted(l), quoted(r)))
+                                         i18n::format("範囲の始まりの型 {} と終わりの型 {} が違う",
+                                                      quoted(l), quoted(r)))
                            .primary(stmt.iterable()->span(), std::format("{}", quoted(l)))
                            .secondary(stmt.range_end()->span(), std::format("{}", quoted(r))));
                 ok = false;
@@ -4459,14 +4544,15 @@ private:
                 first_type = iterable;
                 second_type = TypeKind::I32;
                 if (!Analysis::is_copyable(element)) {
-                    report(
-                        Diagnostic::error(Code::NotCopyable,
-                                          std::format("コピーできない値のリスト {} は、"
-                                                      "`for (... in ...)` で回せない（今のところ）",
-                                                      quoted(iterable)))
-                            .primary(stmt.iterable()->span())
-                            .note("`for` は要素をコピーして変数に入れる")
-                            .help("添字で回す: `for (int i in 0..xs.len) { xs[i].f ... }`"));
+                    report(Diagnostic::error(
+                               Code::NotCopyable,
+                               i18n::format("コピーできない値のリスト {} は、"
+                                            "`for (... in ...)` で回せない（今のところ）",
+                                            quoted(iterable)))
+                               .primary(stmt.iterable()->span())
+                               .note(i18n::tr("`for` は要素をコピーして変数に入れる"))
+                               .help(i18n::tr(
+                                   "添字で回す: `for (int i in 0..xs.len) { xs[i].f ... }`")));
                     element = TypeKind::Error;
                 }
             } else if (iterable.is_set()) {
@@ -4475,11 +4561,11 @@ private:
                 second_type = TypeKind::I32;
             } else if (iterable.is_map()) {
                 if (!stmt.value_name()) {
-                    report(
-                        Diagnostic::error(Code::InvalidOperandType, "辞書はキーと値の組で取り出す")
-                            .primary(stmt.name().span)
-                            .help(std::format("`for (auto ({}, value) in ...)` と書く",
-                                              stmt.name().name)));
+                    report(Diagnostic::error(Code::InvalidOperandType,
+                                             i18n::tr("辞書はキーと値の組で取り出す"))
+                               .primary(stmt.name().span)
+                               .help(i18n::format("`for (auto ({}, value) in ...)` と書く",
+                                                  stmt.name().name)));
                 }
                 element = iterable.key();
                 value_type = iterable.element();
@@ -4487,29 +4573,31 @@ private:
                 second_type = TypeKind::I32;
                 pair_ok = true;
             } else if (!iterable.is_error()) {
-                report(Diagnostic::error(
-                           Code::InvalidOperandType,
-                           std::format("{} の値からは要素を順に取り出せない", quoted(iterable)))
-                           .primary(stmt.iterable()->span(),
-                                    std::format("この式の型は {}", quoted(iterable)))
-                           .note("`for (... in ...)` に使えるのは、リスト・集合・辞書と範囲 "
-                                 "`始まり..終わり`"));
+                report(
+                    Diagnostic::error(
+                        Code::InvalidOperandType,
+                        i18n::format("{} の値からは要素を順に取り出せない", quoted(iterable)))
+                        .primary(stmt.iterable()->span(),
+                                 i18n::format("この式の型は {}", quoted(iterable)))
+                        .note(i18n::tr("`for (... in ...)` に使えるのは、リスト・集合・辞書と範囲 "
+                                       "`始まり..終わり`")));
             } else {
                 pair_ok = true; // エラーは報告済み
             }
         }
         if (!pair_ok) {
-            report(Diagnostic::error(Code::InvalidOperandType,
-                                     "`auto (a, b)` で取り出せるのは、辞書と、要素が 2 個のタプル"
-                                     "のリストだけ")
+            report(Diagnostic::error(
+                       Code::InvalidOperandType,
+                       i18n::tr("`auto (a, b)` で取り出せるのは、辞書と、要素が 2 個のタプル"
+                                "のリストだけ"))
                        .primary(stmt.value_name()->span));
         }
         if (declared && !declared->is_error() && !element.is_error() && *declared != element) {
             report(Diagnostic::error(Code::TypeMismatch,
-                                     std::format("ループ変数の型は {} だが、要素の型は {}",
-                                                 quoted(*declared), quoted(element)))
+                                     i18n::format("ループ変数の型は {} だが、要素の型は {}",
+                                                  quoted(*declared), quoted(element)))
                        .primary(stmt.type()->span())
-                       .help("`auto` と書けば要素の型になる"));
+                       .help(i18n::tr("`auto` と書けば要素の型になる")));
         }
         const Type var_type = declared ? *declared : element;
 
@@ -4528,14 +4616,14 @@ private:
             flow_.set_assigned(v->index(), true);
         }
         if (!stmt.name().name.empty()) {
-            declare(stmt.name(), &var, "変数");
+            declare(stmt.name(), &var, i18n::tr("変数"));
         }
         Analysis::ForInVariables vars{.var = &var, .first = &first, .second = &second};
         if (tuple_pair) {
             Variable& value = new_variable(Variable::Kind::Local, *stmt.value_name(), value_type);
             value.is_const_ = true;
             flow_.set_assigned(value.index(), true);
-            declare(*stmt.value_name(), &value, "変数");
+            declare(*stmt.value_name(), &value, i18n::tr("変数"));
             vars.value_var = &value;
             vars.tuple_pair = true;
         } else if (stmt.value_name() && value_type.kind() != TypeKind::Error) {
@@ -4550,7 +4638,7 @@ private:
             flow_.set_assigned(map.index(), true);
             flow_.set_assigned(values.index(), true);
             flow_.set_assigned(value.index(), true);
-            declare(*stmt.value_name(), &value, "変数");
+            declare(*stmt.value_name(), &value, i18n::tr("変数"));
             vars.value_var = &value;
             vars.values = &values;
             vars.map = &map;
@@ -4574,9 +4662,10 @@ private:
                               ast::isa<ast::ContinueStmt>(*body));
         if (body != nullptr && !is_jump && !ast::isa<ast::ExprStmt>(*body) &&
             !ast::isa<ast::BlockStmt>(*body)) {
-            report(Diagnostic::error(Code::InvalidDefer, "`defer` の後ろには式文かブロックを書く")
+            report(Diagnostic::error(Code::InvalidDefer,
+                                     i18n::tr("`defer` の後ろには式文かブロックを書く"))
                        .primary(body->span())
-                       .help("いくつかの文を実行するなら `defer { ... }` と書く"));
+                       .help(i18n::tr("いくつかの文を実行するなら `defer { ... }` と書く")));
             return;
         }
         const FlowState saved_flow = flow_;
@@ -4592,9 +4681,10 @@ private:
 
     void check_return(const ast::ReturnStmt& stmt) {
         if (defer_depth_ > 0) {
-            report(Diagnostic::error(Code::InvalidDefer, "`defer` の中では `return` を使えない")
+            report(Diagnostic::error(Code::InvalidDefer,
+                                     i18n::tr("`defer` の中では `return` を使えない"))
                        .primary(stmt.span())
-                       .note("defer の本体は、スコープを抜ける途中で実行する"));
+                       .note(i18n::tr("defer の本体は、スコープを抜ける途中で実行する")));
             if (stmt.value() != nullptr) {
                 check_expr(stmt.value(), std::nullopt);
             }
@@ -4609,15 +4699,16 @@ private:
         if (stmt.value() == nullptr) {
             if (!ret.is_void() && !ret.is_error()) {
                 report(
-                    Diagnostic::error(Code::InvalidReturn, "`return` に値がない")
-                        .primary(stmt.span(), std::format("{} の値を返す必要がある", quoted(ret)))
-                        .secondary(ret_expr->span(), "戻り値の型はここで決めている"));
+                    Diagnostic::error(Code::InvalidReturn, i18n::tr("`return` に値がない"))
+                        .primary(stmt.span(), i18n::format("{} の値を返す必要がある", quoted(ret)))
+                        .secondary(ret_expr->span(), i18n::tr("戻り値の型はここで決めている")));
             }
         } else if (ret.is_void()) {
             check_expr(stmt.value(), std::nullopt);
-            report(Diagnostic::error(Code::InvalidReturn, "戻り値が `void` の関数で値を返している")
-                       .primary(stmt.value()->span(), "この値は返せない")
-                       .secondary(ret_expr->span(), "戻り値の型はここで決めている"));
+            report(Diagnostic::error(Code::InvalidReturn,
+                                     i18n::tr("戻り値が `void` の関数で値を返している"))
+                       .primary(stmt.value()->span(), i18n::tr("この値は返せない"))
+                       .secondary(ret_expr->span(), i18n::tr("戻り値の型はここで決めている")));
         } else {
             const Type value = check_expr(stmt.value(), ret);
             require_type(stmt.value(), value, ret, ret_expr->span());
@@ -4636,7 +4727,7 @@ private:
             if (stmt.value() != nullptr) {
                 type = check_expr(stmt.value(), std::nullopt);
                 if (type.is_void()) {
-                    report(Diagnostic::error(Code::InvalidReturn, "`void` の値は返せない")
+                    report(Diagnostic::error(Code::InvalidReturn, i18n::tr("`void` の値は返せない"))
                                .primary(stmt.value()->span()));
                     type = TypeKind::Error;
                 }
@@ -4651,18 +4742,18 @@ private:
         if (stmt.value() == nullptr) {
             if (!ret.is_void() && !ret.is_error()) {
                 auto d =
-                    Diagnostic::error(Code::InvalidReturn, "`return` に値がない")
-                        .primary(stmt.span(), std::format("{} の値を返す必要がある", quoted(ret)));
+                    Diagnostic::error(Code::InvalidReturn, i18n::tr("`return` に値がない"))
+                        .primary(stmt.span(), i18n::format("{} の値を返す必要がある", quoted(ret)));
                 if (ctx.return_declared) {
-                    d.secondary(*ctx.return_declared, "戻り値の型はここで決まった");
+                    d.secondary(*ctx.return_declared, i18n::tr("戻り値の型はここで決まった"));
                 }
                 report(std::move(d));
             }
         } else if (ret.is_void()) {
             check_expr(stmt.value(), std::nullopt);
-            report(
-                Diagnostic::error(Code::InvalidReturn, "戻り値が `void` のラムダで値を返している")
-                    .primary(stmt.value()->span(), "この値は返せない"));
+            report(Diagnostic::error(Code::InvalidReturn,
+                                     i18n::tr("戻り値が `void` のラムダで値を返している"))
+                       .primary(stmt.value()->span(), i18n::tr("この値は返せない")));
         } else {
             const Type value = check_expr(stmt.value(), ret);
             require_type(stmt.value(), value, ret, ctx.return_declared);
@@ -4674,16 +4765,16 @@ private:
         const bool is_break = stmt.kind() == ast::StmtKind::Break;
         if (loops_.empty() && defer_depth_ > 0) {
             report(Diagnostic::error(Code::InvalidDefer,
-                                     std::format("`defer` の中から外のループへ `{}` できない",
-                                                 is_break ? "break" : "continue"))
+                                     i18n::format("`defer` の中から外のループへ `{}` できない",
+                                                  is_break ? "break" : "continue"))
                        .primary(stmt.span())
-                       .note("defer の本体は、スコープを抜ける途中で実行する"));
+                       .note(i18n::tr("defer の本体は、スコープを抜ける途中で実行する")));
             return;
         }
         if (loops_.empty()) {
             report(Diagnostic::error(Code::JumpOutsideLoop,
-                                     std::format("`{}` はループの中でしか使えない",
-                                                 is_break ? "break" : "continue"))
+                                     i18n::format("`{}` はループの中でしか使えない",
+                                                  is_break ? "break" : "continue"))
                        .primary(stmt.span()));
         } else if (is_break) {
             loops_.back().breaks.add(flow_);
@@ -4767,11 +4858,13 @@ private:
                 name != nullptr ? result_.symbol_of(*name) : std::nullopt;
             const auto* const* fn = symbol ? std::get_if<const Function*>(&*symbol) : nullptr;
             if (fn == nullptr || (*fn)->is_method()) {
-                report(Diagnostic::error(Code::TypeMismatch,
-                                         std::format("{} には、トップレベルの関数の名前を書く",
-                                                     quoted(expected)))
-                           .primary(expr->span())
-                           .note("C の関数ポインタは、キャプチャのある関数（ラムダなど）を指せない"));
+                report(
+                    Diagnostic::error(
+                        Code::TypeMismatch,
+                        i18n::format("{} には、トップレベルの関数の名前を書く", quoted(expected)))
+                        .primary(expr->span())
+                        .note(i18n::tr(
+                            "C の関数ポインタは、キャプチャのある関数（ラムダなど）を指せない")));
                 return;
             }
             result_.c_callbacks_.insert_or_assign(expr, expected);
@@ -4805,19 +4898,20 @@ private:
             record_conversion(expr, actual, expected);
             return;
         }
-        auto d = Diagnostic::error(Code::TypeMismatch, "型が一致しない")
-                     .primary(expr->span(), std::format("{} が必要だが、この式の型は {}",
-                                                        quoted(expected), quoted(actual)));
+        auto d = Diagnostic::error(Code::TypeMismatch, i18n::tr("型が一致しない"))
+                     .primary(expr->span(), i18n::format("{} が必要だが、この式の型は {}",
+                                                         quoted(expected), quoted(actual)));
         if (declared) {
-            d.secondary(*declared, std::format("ここで {} と決めている", quoted(expected)));
+            d.secondary(*declared, i18n::format("ここで {} と決めている", quoted(expected)));
         }
         if (actual.is_optional() && actual.element() == expected) {
-            d.note(std::format("{} の値は `null` のことがある", quoted(actual)));
-            d.help("値がないときの値を `x ?? 0` のように書くか、`if (T v = x)` で取り出す");
+            d.note(i18n::format("{} の値は `null` のことがある", quoted(actual)));
+            d.help(
+                i18n::tr("値がないときの値を `x ?? 0` のように書くか、`if (T v = x)` で取り出す"));
         }
         if (actual.is_numeric() && expected.is_numeric()) {
-            d.note("数値型どうしでも暗黙の型変換はしない");
-            d.help(std::format("変換するなら `{}(...)` と書く", expected.name()));
+            d.note(i18n::tr("数値型どうしでも暗黙の型変換はしない"));
+            d.help(i18n::format("変換するなら `{}(...)` と書く", expected.name()));
         }
         report(std::move(d));
     }
@@ -4870,10 +4964,11 @@ private:
                 if (original_hint && original_hint->is_error()) {
                     return record(expr, TypeKind::Error); // 型のエラーは報告済み
                 }
-                report(Diagnostic::error(Code::CannotInferType, "`null` の型を決められない")
-                           .primary(expr->span())
-                           .note("`null` は `T?` の値が要る所にだけ書ける")
-                           .help("`int? x = null;` のように型の決まる所に書く"));
+                report(
+                    Diagnostic::error(Code::CannotInferType, i18n::tr("`null` の型を決められない"))
+                        .primary(expr->span())
+                        .note(i18n::tr("`null` は `T?` の値が要る所にだけ書ける"))
+                        .help(i18n::tr("`int? x = null;` のように型の決まる所に書く")));
                 return record(expr, TypeKind::Error);
             case ast::ExprKind::StringLiteral:
                 return record(expr, TypeKind::String);
@@ -4911,9 +5006,10 @@ private:
             case ast::ExprKind::Super:
                 report(
                     Diagnostic::error(Code::UnsupportedFeature,
-                                      "`super` は `super(...);` の形でだけ使える")
+                                      i18n::tr("`super` は `super(...);` の形でだけ使える"))
                         .primary(expr->span())
-                        .note("派生 class のコンストラクタの最初の文で、基底 class を初期化する"));
+                        .note(i18n::tr(
+                            "派生 class のコンストラクタの最初の文で、基底 class を初期化する")));
                 return record(expr, TypeKind::Error);
             case ast::ExprKind::StructLiteral:
                 return check_struct_literal(*ast::cast<ast::StructLiteralExpr>(expr),
@@ -4924,9 +5020,9 @@ private:
                 // ref 引数でないところの `ref x`（ref 引数に渡すものは check_arg で調べる）
                 const auto* ref = ast::cast<ast::RefExpr>(expr);
                 report(Diagnostic::error(Code::InvalidRefArgument,
-                                         "`ref` を付けられるのは ref 引数に渡す値だけ")
-                           .primary(ref->span(), "この引数は ref 引数ではない")
-                           .help("`ref` を外す"));
+                                         i18n::tr("`ref` を付けられるのは ref 引数に渡す値だけ"))
+                           .primary(ref->span(), i18n::tr("この引数は ref 引数ではない"))
+                           .help(i18n::tr("`ref` を外す")));
                 check_expr(ref->inner(), std::nullopt);
                 return record(expr, TypeKind::Error);
             }
@@ -4957,10 +5053,10 @@ private:
         if (!float_fits(lit.value(), type)) {
             report(Diagnostic::error(
                        Code::FloatOutOfRange,
-                       std::format("浮動小数リテラルの値が {} の範囲に収まらない", quoted(type)))
+                       i18n::format("浮動小数リテラルの値が {} の範囲に収まらない", quoted(type)))
                        .primary(lit.span(),
-                                std::format("{}{} は {} で表せない（無限大になる）",
-                                            negated ? "-" : "", lit.value(), quoted(type))));
+                                i18n::format("{}{} は {} で表せない（無限大になる）",
+                                             negated ? "-" : "", lit.value(), quoted(type))));
         }
         return record(&lit, type);
     }
@@ -4977,12 +5073,12 @@ private:
             auto d =
                 Diagnostic::error(
                     Code::IntegerOutOfRange,
-                    std::format("整数リテラルの値が {} の範囲に収まらない", quoted(type)))
-                    .primary(lit.span(), std::format("{}{} は {} に入らない", negated ? "-" : "",
-                                                     lit.value(), quoted(type)));
+                    i18n::format("整数リテラルの値が {} の範囲に収まらない", quoted(type)))
+                    .primary(lit.span(), i18n::format("{}{} は {} に入らない", negated ? "-" : "",
+                                                      lit.value(), quoted(type)));
             if (lit.suffix() == lexer::NumericSuffix::None && !hint) {
-                d.help("型を決める場所がなければ `i32` になる。`10i64` "
-                       "のようにサフィックスで型を書ける");
+                d.help(i18n::tr("型を決める場所がなければ `i32` になる。`10i64` "
+                                "のようにサフィックスで型を書ける"));
             }
             report(std::move(d));
         }
@@ -5006,7 +5102,7 @@ private:
             return record(&expr, (*var)->type());
         }
         if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
-            if (!check_implicit_this(expr.name(), std::format("フィールド `{}`", expr.name().name),
+            if (!check_implicit_this(expr.name(), i18n::format("フィールド `{}`", expr.name().name),
                                      **field)) {
                 return record(&expr, TypeKind::Error);
             }
@@ -5017,18 +5113,18 @@ private:
             const std::string_view first =
                 (*en)->cases().empty() ? std::string_view{"Case"} : (*en)->cases().front()->name();
             report(Diagnostic::error(Code::TypeAsValue,
-                                     std::format("型 `{}` は値として使えない", (*en)->name()))
-                       .primary(expr.span(), "型を値として使っている")
-                       .help(std::format("ケースは `{}.{}` のように書く", (*en)->name(), first)));
+                                     i18n::format("型 `{}` は値として使えない", (*en)->name()))
+                       .primary(expr.span(), i18n::tr("型を値として使っている"))
+                       .help(i18n::format("ケースは `{}.{}` のように書く", (*en)->name(), first)));
             return record(&expr, TypeKind::Error);
         }
         if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
             report(Diagnostic::error(Code::TypeAsValue,
-                                     std::format("型 `{}` は値として使えない", (*st)->name()))
-                       .primary(expr.span(), "型を値として使っている")
+                                     i18n::format("型 `{}` は値として使えない", (*st)->name()))
+                       .primary(expr.span(), i18n::tr("型を値として使っている"))
                        .help((*st)->is_class()
-                                 ? std::format("値を作るなら `{}(...)` と書く", (*st)->name())
-                                 : std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
+                                 ? i18n::format("値を作るなら `{}(...)` と書く", (*st)->name())
+                                 : i18n::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
             return record(&expr, TypeKind::Error);
         }
         if (const auto* const* fn = std::get_if<const Function*>(&entry->symbol)) {
@@ -5039,12 +5135,13 @@ private:
                 return record(&expr, *type);
             }
         }
-        report(Diagnostic::error(Code::FunctionAsValue,
-                                 std::format("関数 `{}` は値として使えない", expr.name().name))
-                   .primary(expr.span(), "関数を値として使っている")
-                   .help(std::format("呼び出すなら `{}(...)` と書く", expr.name().name))
-                   .note("値として使えるのは、オーバーロードしていない、ジェネリックでない "
-                         "トップレベルの関数（ref 引数のないもの）だけ"));
+        report(
+            Diagnostic::error(Code::FunctionAsValue,
+                              i18n::format("関数 `{}` は値として使えない", expr.name().name))
+                .primary(expr.span(), i18n::tr("関数を値として使っている"))
+                .help(i18n::format("呼び出すなら `{}(...)` と書く", expr.name().name))
+                .note(i18n::tr("値として使えるのは、オーバーロードしていない、ジェネリックでない "
+                               "トップレベルの関数（ref 引数のないもの）だけ")));
         return record(&expr, TypeKind::Error);
     }
 
@@ -5095,12 +5192,12 @@ private:
         if (chain.size() > 1) {
             report(
                 Diagnostic::error(Code::NotCopyable,
-                                  std::format("{} の値はコピーできないので、ラムダの中のラムダには"
-                                              "キャプチャできない（今のところ）",
-                                              quoted(var.type())))
+                                  i18n::format("{} の値はコピーできないので、ラムダの中のラムダには"
+                                               "キャプチャできない（今のところ）",
+                                               quoted(var.type())))
                     .primary(expr.span())
-                    .note("外側のラムダがキャプチャした値は、ラムダを呼ぶたびに使うので"
-                          "移せない"));
+                    .note(i18n::tr("外側のラムダがキャプチャした値は、ラムダを呼ぶたびに使うので"
+                                   "移せない")));
             return;
         }
         chain.front()->owned_captures.push_back({.var = &var, .at = expr.span()});
@@ -5115,7 +5212,7 @@ private:
             }
             if (!ctx.scoped_reason) {
                 ctx.scoped_reason =
-                    std::format("escaping でない引数 `{}` を使っている", var.name().name);
+                    i18n::format("escaping でない引数 `{}` を使っている", var.name().name);
                 ctx.scoped_at = expr.span();
             }
         }
@@ -5123,16 +5220,17 @@ private:
             return;
         }
         report(Diagnostic::error(Code::EscapingValue,
-                                 std::format("escaping でない引数 `{}` は、呼ぶか、escaping でない"
-                                             "関数型の引数に渡すことしかできない",
-                                             var.name().name))
-                   .primary(expr.span(), "関数の外に持ち出しうる")
-                   .secondary(var.name().span, "ここで引数として宣言している")
-                   .note("関数型の引数は、関数の中でだけ使うものとみなす（ref でキャプチャした"
-                         "ラムダを渡せるように）")
-                   .help(std::format("フィールドに入れる・返すなど関数の外に持ち出すなら、"
-                                     "`escaping fn(...) {}` と書く",
-                                     var.name().name)));
+                                 i18n::format("escaping でない引数 `{}` は、呼ぶか、escaping でない"
+                                              "関数型の引数に渡すことしかできない",
+                                              var.name().name))
+                   .primary(expr.span(), i18n::tr("関数の外に持ち出しうる"))
+                   .secondary(var.name().span, i18n::tr("ここで引数として宣言している"))
+                   .note(i18n::tr(
+                       "関数型の引数は、関数の中でだけ使うものとみなす（ref でキャプチャした"
+                       "ラムダを渡せるように）"))
+                   .help(i18n::format("フィールドに入れる・返すなど関数の外に持ち出すなら、"
+                                      "`escaping fn(...) {}` と書く",
+                                      var.name().name)));
     }
 
     // 検査中のラムダの中で自身（this）を使った。
@@ -5154,9 +5252,9 @@ private:
             return true;
         }
         report(Diagnostic::error(Code::ThisOutsideMethod,
-                                 std::format("static メソッドの中では{} を使えない", what))
-                   .primary(name.span, "`this` がないところで使っている")
-                   .note("static メソッドは値に対してではなく、型に対して呼ぶ"));
+                                 i18n::format("static メソッドの中では{} を使えない", what))
+                   .primary(name.span, i18n::tr("`this` がないところで使っている"))
+                   .note(i18n::tr("static メソッドは値に対してではなく、型に対して呼ぶ")));
         return false;
     }
 
@@ -5167,8 +5265,8 @@ private:
         }
         report(Diagnostic::error(Code::ThisOutsideMethod,
                                  function_ != nullptr && function_->is_method()
-                                     ? "static メソッドの中では `this` を使えない"
-                                     : "`this` はメソッドの中でしか使えない")
+                                     ? i18n::tr("static メソッドの中では `this` を使えない")
+                                     : i18n::tr("`this` はメソッドの中でしか使えない"))
                    .primary(expr.span()));
         return record(&expr, TypeKind::Error);
     }
@@ -5915,11 +6013,11 @@ private:
                         report(
                             Diagnostic::error(
                                 Code::StaticMemberMismatch,
-                                std::format("`{}` は static メンバではないので、型からは使えない",
-                                            name.name))
+                                i18n::format("`{}` は static メンバではないので、型からは使えない",
+                                             name.name))
                                 .primary(name.span)
-                                .help(std::format("`{}` の値に対して `値.{}` と書く", (*st)->name(),
-                                                  name.name)));
+                                .help(i18n::format("`{}` の値に対して `値.{}` と書く",
+                                                   (*st)->name(), name.name)));
                         return std::nullopt;
                     }
                     if (!check_member_access(*member, name.span)) {
@@ -5944,12 +6042,15 @@ private:
         if (expr.is_optional()) {
             // `a?.b`: a の中の値のメンバ
             if (!object.is_optional()) {
-                report(Diagnostic::error(Code::InvalidOperandType, "`?.` は `T?` の値にだけ使える")
-                           .primary(expr.object()->span(),
-                                    std::format("この式の型は {}", quoted(object)))
-                           .help(object.is_result()
-                                     ? "Ok の値のメンバは、`?` で取り出してから `(x?).m` と書く"
-                                     : "null にならない値には `.` を使う"));
+                report(
+                    Diagnostic::error(Code::InvalidOperandType,
+                                      i18n::tr("`?.` は `T?` の値にだけ使える"))
+                        .primary(expr.object()->span(),
+                                 i18n::format("この式の型は {}", quoted(object)))
+                        .help(object.is_result()
+                                  ? i18n::tr(
+                                        "Ok の値のメンバは、`?` で取り出してから `(x?).m` と書く")
+                                  : i18n::tr("null にならない値には `.` を使う")));
                 return std::nullopt;
             }
             object = object.element();
@@ -5963,12 +6064,14 @@ private:
                 !usable_without_copy(*builtin)) {
                 report(Diagnostic::error(
                            Code::NotCopyable,
-                           std::format("コピーできない値のリスト {} では、`{}` は使えない"
-                                       "（今のところ）",
-                                       quoted(object), name.name))
+                           i18n::format("コピーできない値のリスト {} では、`{}` は使えない"
+                                        "（今のところ）",
+                                        quoted(object), name.name))
                            .primary(name.span)
-                           .note("使えるのは `len` / `push` / `pop` / `clear` と、添字での読み書き")
-                           .help("要素は `xs[i].f` のように添字で読むか、`pop()` で取り出す"));
+                           .note(i18n::tr(
+                               "使えるのは `len` / `push` / `pop` / `clear` と、添字での読み書き"))
+                           .help(i18n::tr(
+                               "要素は `xs[i].f` のように添字で読むか、`pop()` で取り出す")));
                 return std::nullopt;
             }
             result_.builtin_members_.insert_or_assign(&expr, *builtin);
@@ -5991,11 +6094,11 @@ private:
             };
         }
         if (st == nullptr) {
-            report(Diagnostic::error(Code::NoSuchMember, std::format("{} にはメンバ `{}` がない",
-                                                                     quoted(object), name.name))
+            report(Diagnostic::error(Code::NoSuchMember, i18n::format("{} にはメンバ `{}` がない",
+                                                                      quoted(object), name.name))
                        .primary(name.span)
                        .secondary(expr.object()->span(),
-                                  std::format("この式の型は {}", quoted(object))));
+                                  i18n::format("この式の型は {}", quoted(object))));
             return std::nullopt;
         }
         const std::optional<Member> member = st->find_member(name.name);
@@ -6006,9 +6109,9 @@ private:
         if (member_is_static(*member)) {
             report(Diagnostic::error(
                        Code::StaticMemberMismatch,
-                       std::format("`{}` は static メンバなので、型の名前から使う", name.name))
+                       i18n::format("`{}` は static メンバなので、型の名前から使う", name.name))
                        .primary(name.span)
-                       .help(std::format("`{}.{}` と書く", st->name(), name.name)));
+                       .help(i18n::format("`{}.{}` と書く", st->name(), name.name)));
             return std::nullopt;
         }
         if (!check_member_access(*member, name.span)) {
@@ -6036,9 +6139,9 @@ private:
             }
             if (found) {
                 report(Diagnostic::error(Code::AmbiguousCall,
-                                         std::format("メソッド `{}` は制約の interface `{}` と "
-                                                     "`{}` の両方にある",
-                                                     name.name, found_in->name(), iface->name()))
+                                         i18n::format("メソッド `{}` は制約の interface `{}` と "
+                                                      "`{}` の両方にある",
+                                                      name.name, found_in->name(), iface->name()))
                            .primary(name.span));
                 return std::nullopt;
             }
@@ -6048,9 +6151,9 @@ private:
         if (!found) {
             auto d = Diagnostic::error(
                 Code::NoSuchMember,
-                std::format("型引数 {} の値にはメンバ `{}` がない", quoted(object), name.name));
+                i18n::format("型引数 {} の値にはメンバ `{}` がない", quoted(object), name.name));
             d.primary(name.span).note(
-                "型引数の値のメソッドは、制約に書いた interface のものだけを呼べる");
+                i18n::tr("型引数の値のメソッドは、制約に書いた interface のものだけを呼べる"));
             report(std::move(d));
             return std::nullopt;
         }
@@ -6089,9 +6192,9 @@ private:
         const EnumCase* c = en.find_case(name.name);
         if (c == nullptr) {
             report(
-                Diagnostic::error(Code::NoSuchMember, std::format("enum `{}` にケース `{}` はない",
-                                                                  en.name(), name.name))
-                    .primary(name.span, "この名前のケースはない"));
+                Diagnostic::error(Code::NoSuchMember, i18n::format("enum `{}` にケース `{}` はない",
+                                                                   en.name(), name.name))
+                    .primary(name.span, i18n::tr("この名前のケースはない")));
         }
         return c;
     }
@@ -6107,9 +6210,9 @@ private:
         if (c->fields().empty()) {
             report(Diagnostic::error(
                        Code::ArgumentCountMismatch,
-                       std::format("ケース `{}` は値を持たないので、`()` は付けない", c->name()))
+                       i18n::format("ケース `{}` は値を持たないので、`()` は付けない", c->name()))
                        .primary(expr.span())
-                       .help(std::format("`{}.{}` と書く", en.name(), c->name())));
+                       .help(i18n::format("`{}.{}` と書く", en.name(), c->name())));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -6147,14 +6250,14 @@ private:
     Type check_match(const ast::MatchExpr& expr, std::optional<Type> hint, bool is_stmt) {
         if (!no_match_context_.empty()) {
             report(Diagnostic::error(Code::InvalidMatchArm,
-                                     std::format("{}には `match` を書けない", no_match_context_))
+                                     i18n::format("{}には `match` を書けない", no_match_context_))
                        .primary(expr.span())
-                       .help("関数の本体で値を求めて、変数に入れておく"));
+                       .help(i18n::tr("関数の本体で値を求めて、変数に入れておく")));
             return record(&expr, TypeKind::Error);
         }
         Type subject = check_expr(expr.subject(), std::nullopt);
         if (subject.is_void()) {
-            report(Diagnostic::error(Code::InvalidVoidType, "`void` の値は照合できない")
+            report(Diagnostic::error(Code::InvalidVoidType, i18n::tr("`void` の値は照合できない"))
                        .primary(expr.subject()->span()));
             subject = TypeKind::Error;
         }
@@ -6186,9 +6289,11 @@ private:
                 pattern_error = true;
             } else if (!pattern_error) {
                 if (!is_useful(rows, row, types)) {
-                    report(Diagnostic::warning(Code::UnreachablePattern, "この腕には到達しない")
-                               .primary(arm.pattern->span(), "前の腕がこの値をすべて受け取る")
-                               .help("腕を消すか、前の腕より上に移す"));
+                    report(Diagnostic::warning(Code::UnreachablePattern,
+                                               i18n::tr("この腕には到達しない"))
+                               .primary(arm.pattern->span(),
+                                        i18n::tr("前の腕がこの値をすべて受け取る"))
+                               .help(i18n::tr("腕を消すか、前の腕より上に移す")));
                 }
                 rows.push_back(std::move(row));
             }
@@ -6200,13 +6305,14 @@ private:
                         .begin = arm.block->span().end - std::min(arm.block->span().size(), 1U),
                         .end = arm.block->span().end,
                     };
-                    report(Diagnostic::error(Code::InvalidMatchArm,
-                                             "値を求める match の腕のブロックが、値を求めずに"
-                                             "終わることがある")
-                               .primary(end, "ここに達する")
-                               .note("ブロックの腕は値を持たない。`return` / `break` / "
-                                     "`continue` で抜ける必要がある")
-                               .help("値を求めるなら `パターン => 式` と書く"));
+                    report(
+                        Diagnostic::error(Code::InvalidMatchArm,
+                                          i18n::tr("値を求める match の腕のブロックが、値を求めずに"
+                                                   "終わることがある"))
+                            .primary(end, i18n::tr("ここに達する"))
+                            .note(i18n::tr("ブロックの腕は値を持たない。`return` / `break` / "
+                                           "`continue` で抜ける必要がある"))
+                            .help(i18n::tr("値を求めるなら `パターン => 式` と書く")));
                 }
             } else if (is_stmt) {
                 warn_unused_result(arm.value, check_expr(arm.value, std::nullopt));
@@ -6251,11 +6357,12 @@ private:
                 const std::string example = space_text(missing->front(), subject);
                 report(
                     Diagnostic::error(Code::NonExhaustiveMatch,
-                                      std::format("match が `{}` の場合を網羅していない", example))
+                                      i18n::format("match が `{}` の場合を網羅していない", example))
                         .primary(expr.subject()->span(),
-                                 std::format("値が `{}` のときに当てはまる腕がない", example))
-                        .help(example == "_" ? "残りの場合を受け取る `_ => ...` の腕を加える"
-                                             : "その場合の腕を書くか、`_ => ...` の腕を加える"));
+                                 i18n::format("値が `{}` のときに当てはまる腕がない", example))
+                        .help(example == "_"
+                                  ? i18n::tr("残りの場合を受け取る `_ => ...` の腕を加える")
+                                  : i18n::tr("その場合の腕を書くか、`_ => ...` の腕を加える")));
             }
         }
 
@@ -6279,10 +6386,10 @@ private:
         if (!no_match_context_.empty() || defer_depth_ > 0) {
             report(Diagnostic::error(Code::InvalidTry,
                                      defer_depth_ > 0
-                                         ? std::string{"`defer` の中では `?` を使えない"}
-                                         : std::format("{}には `?` を書けない", no_match_context_))
+                                         ? std::string{i18n::tr("`defer` の中では `?` を使えない")}
+                                         : i18n::format("{}には `?` を書けない", no_match_context_))
                        .primary(expr.span())
-                       .note("`?` は関数から値を返すことがある"));
+                       .note(i18n::tr("`?` は関数から値を返すことがある")));
             check_expr(expr.operand(), std::nullopt);
             return record(&expr, TypeKind::Error);
         }
@@ -6292,9 +6399,9 @@ private:
         }
         if (!operand.is_result() && !operand.is_optional()) {
             report(Diagnostic::error(Code::InvalidOperandType,
-                                     "`?` は `Result<T, E>` か `T?` の値にだけ使える")
+                                     i18n::tr("`?` は `Result<T, E>` か `T?` の値にだけ使える"))
                        .primary(expr.operand()->span(),
-                                std::format("この式の型は {}", quoted(operand))));
+                                i18n::format("この式の型は {}", quoted(operand))));
             return record(&expr, TypeKind::Error);
         }
         Type ret = function_->return_type_;
@@ -6305,10 +6412,11 @@ private:
         if (!lambda_stack_.empty()) {
             const LambdaContext& ctx = lambda_stack_.back();
             if (!ctx.return_type) {
-                report(Diagnostic::error(Code::InvalidTry,
-                                         "戻り値の型が決まっていないラムダの中では `?` を使えない")
+                report(Diagnostic::error(
+                           Code::InvalidTry,
+                           i18n::tr("戻り値の型が決まっていないラムダの中では `?` を使えない"))
                            .primary(expr.span())
-                           .help("ラムダを関数型の決まった所（引数・変数）に置く"));
+                           .help(i18n::tr("ラムダを関数型の決まった所（引数・変数）に置く")));
                 return record(&expr, TypeKind::Error);
             }
             ret = *ctx.return_type;
@@ -6317,27 +6425,30 @@ private:
         if (!ret.is_error()) {
             std::optional<Diagnostic> d;
             if (operand.is_result() && !ret.is_result()) {
-                d = Diagnostic::error(Code::InvalidTry, "戻り値が `Result` でない関数では、"
-                                                        "`Result` の値に `?` を使えない")
-                        .primary(expr.span(), "Err ならここで関数から返す")
-                        .help("戻り値の型を `Result<..., E>` にするか、`match` で Err を扱う");
+                d = Diagnostic::error(Code::InvalidTry,
+                                      i18n::tr("戻り値が `Result` でない関数では、"
+                                               "`Result` の値に `?` を使えない"))
+                        .primary(expr.span(), i18n::tr("Err ならここで関数から返す"))
+                        .help(i18n::tr(
+                            "戻り値の型を `Result<..., E>` にするか、`match` で Err を扱う"));
             } else if (operand.is_result() && ret.key() != operand.key()) {
                 d = Diagnostic::error(Code::InvalidTry,
-                                      std::format("{} の Err を、戻り値が {} の関数から返せない",
-                                                  quoted(operand), quoted(ret)))
+                                      i18n::format("{} の Err を、戻り値が {} の関数から返せない",
+                                                   quoted(operand), quoted(ret)))
                         .primary(expr.span(),
-                                 std::format("エラーの値の型は {}", quoted(operand.key())))
-                        .note("`?` はエラーの値を変換しない")
-                        .help("`match` で Err を取り出して、戻り値のエラーの値に変換する");
+                                 i18n::format("エラーの値の型は {}", quoted(operand.key())))
+                        .note(i18n::tr("`?` はエラーの値を変換しない"))
+                        .help(
+                            i18n::tr("`match` で Err を取り出して、戻り値のエラーの値に変換する"));
             } else if (operand.is_optional() && !ret.is_optional()) {
-                d = Diagnostic::error(Code::InvalidTry, "戻り値が `T?` でない関数では、"
-                                                        "`T?` の値に `?` を使えない")
-                        .primary(expr.span(), "null ならここで関数から null を返す")
-                        .help("戻り値の型を `U?` にするか、`if (T x = opt)` で取り出す");
+                d = Diagnostic::error(Code::InvalidTry, i18n::tr("戻り値が `T?` でない関数では、"
+                                                                 "`T?` の値に `?` を使えない"))
+                        .primary(expr.span(), i18n::tr("null ならここで関数から null を返す"))
+                        .help(i18n::tr("戻り値の型を `U?` にするか、`if (T x = opt)` で取り出す"));
             }
             if (d) {
                 if (ret_span) {
-                    d->secondary(*ret_span, std::format("戻り値の型は {}", quoted(ret)));
+                    d->secondary(*ret_span, i18n::format("戻り値の型は {}", quoted(ret)));
                 }
                 report(std::move(*d));
             }
@@ -6359,10 +6470,11 @@ private:
         const std::optional<Type> expected =
             hint && hint->is_function() ? hint : std::optional<Type>{};
         if (!no_match_context_.empty() || function_ == nullptr) {
-            report(Diagnostic::error(Code::InvalidLambda, std::format("{}にはラムダを書けない",
-                                                                      no_match_context_.empty()
-                                                                          ? std::string_view{"ここ"}
-                                                                          : no_match_context_))
+            report(Diagnostic::error(Code::InvalidLambda,
+                                     i18n::format("{}にはラムダを書けない",
+                                                  no_match_context_.empty()
+                                                      ? std::string_view{i18n::tr("ここ")}
+                                                      : no_match_context_))
                        .primary(expr.span()));
             return record(&expr, TypeKind::Error);
         }
@@ -6392,9 +6504,9 @@ private:
         const bool arity_mismatch = expected && expected->params().size() != expr.params().size();
         if (arity_mismatch) {
             report(Diagnostic::error(Code::InvalidLambda,
-                                     std::format("ラムダの引数は {} 個だが、{} の値の引数は {} 個",
-                                                 expr.params().size(), quoted(*expected),
-                                                 expected->params().size()))
+                                     i18n::format("ラムダの引数は {} 個だが、{} の値の引数は {} 個",
+                                                  expr.params().size(), quoted(*expected),
+                                                  expected->params().size()))
                        .primary(expr.span()));
         }
         // 引数と本体の一番外側は同じスコープ（関数と同じ）
@@ -6407,7 +6519,8 @@ private:
             if (p.type != nullptr) {
                 type = resolve_type(p.type);
                 if (type.is_void()) {
-                    report(Diagnostic::error(Code::InvalidVoidType, "引数の型を `void` にできない")
+                    report(Diagnostic::error(Code::InvalidVoidType,
+                                             i18n::tr("引数の型を `void` にできない"))
                                .primary(p.type->span()));
                     type = TypeKind::Error;
                 }
@@ -6418,24 +6531,24 @@ private:
                 report(
                     Diagnostic::error(
                         Code::CannotInferType,
-                        std::format("ラムダの引数 `{}` の型を決められない", p.name.name))
+                        i18n::format("ラムダの引数 `{}` の型を決められない", p.name.name))
                         .primary(p.span)
-                        .help(std::format("`(int {}) => ...` のように型を書くか、関数型の決まった"
-                                          "所（引数・変数）に置く",
-                                          p.name.name)));
+                        .help(i18n::format("`(int {}) => ...` のように型を書くか、関数型の決まった"
+                                           "所（引数・変数）に置く",
+                                           p.name.name)));
             }
             ok = ok && !type.is_error();
             Variable& var = new_variable(Variable::Kind::Param, p.name, type);
             flow_.set_assigned(var.index(), true);
             if (!p.name.name.empty()) {
-                declare(p.name, &var, "引数");
+                declare(p.name, &var, i18n::tr("引数"));
             }
             info.params.push_back(&var);
             param_types.push_back(type);
         }
 
         if (!expr.captures().empty()) {
-            ctx.scoped_reason = "`[ref ...]` でキャプチャしている";
+            ctx.scoped_reason = i18n::tr("`[ref ...]` でキャプチャしている");
             ctx.scoped_at = expr.captures().front().span;
         }
         lambda_stack_.push_back(ctx);
@@ -6463,21 +6576,23 @@ private:
                     .begin = block->span().end - std::min(block->span().size(), 1U),
                     .end = block->span().end,
                 };
-                report(
-                    Diagnostic::error(Code::MissingReturn, "ラムダが値を返さずに終わることがある")
-                        .primary(end, "`return` せずにここに達する")
-                        .note(std::format("戻り値の型は {}", quoted(*c.return_type))));
+                report(Diagnostic::error(Code::MissingReturn,
+                                         i18n::tr("ラムダが値を返さずに終わることがある"))
+                           .primary(end, i18n::tr("`return` せずにここに達する"))
+                           .note(i18n::format("戻り値の型は {}", quoted(*c.return_type))));
             }
         }
         const Type ret = lambda_stack_.back().return_type.value_or(TypeKind::Error);
         if (const auto& reason = lambda_stack_.back().scoped_reason; reason && !scoped_ok) {
-            report(
-                Diagnostic::error(Code::EscapingValue, "このラムダは関数の外に持ち出せない")
-                    .primary(lambda_stack_.back().scoped_at, *reason)
-                    .note("このラムダは、escaping でない関数型の引数に直接渡すか、その場で"
-                          "呼ぶことしかできない（変数に入れる・返す・escaping な引数に渡すと、"
-                          "キャプチャした変数より長生きしうる）")
-                    .help("状態を共有したまま持ち出すなら、状態を class に入れてキャプチャする"));
+            report(Diagnostic::error(Code::EscapingValue,
+                                     i18n::tr("このラムダは関数の外に持ち出せない"))
+                       .primary(lambda_stack_.back().scoped_at, *reason)
+                       .note(i18n::tr(
+                           "このラムダは、escaping でない関数型の引数に直接渡すか、その場で"
+                           "呼ぶことしかできない（変数に入れる・返す・escaping な引数に渡すと、"
+                           "キャプチャした変数より長生きしうる）"))
+                       .help(i18n::tr(
+                           "状態を共有したまま持ち出すなら、状態を class に入れてキャプチャする")));
         }
         scoped_ok_ = saved_scoped_ok;
         const std::vector<LambdaContext::OwnedCapture> owned =
@@ -6508,19 +6623,20 @@ private:
                 report(Diagnostic::error(
                            Code::InvalidCapture,
                            entry == nullptr
-                               ? std::format("変数 `{}` が見つからない", capture.name.name)
-                               : std::format("`{}` はローカル変数でも引数でもないので ref で"
-                                             "キャプチャできない",
-                                             capture.name.name))
+                               ? i18n::format("変数 `{}` が見つからない", capture.name.name)
+                               : i18n::format("`{}` はローカル変数でも引数でもないので ref で"
+                                              "キャプチャできない",
+                                              capture.name.name))
                            .primary(capture.name.span)
-                           .note("ref でキャプチャできるのは、外側の関数のローカル変数と引数だけ"));
+                           .note(i18n::tr(
+                               "ref でキャプチャできるのは、外側の関数のローカル変数と引数だけ")));
                 continue;
             }
             const Variable& var = **found;
             if (std::ranges::any_of(info.captures, [&](const auto& c) { return c.var == &var; })) {
                 report(Diagnostic::error(
                            Code::InvalidCapture,
-                           std::format("`{}` を 2 回キャプチャしている", capture.name.name))
+                           i18n::format("`{}` を 2 回キャプチャしている", capture.name.name))
                            .primary(capture.span));
                 continue;
             }
@@ -6529,12 +6645,12 @@ private:
                 std::ranges::none_of(lambda_stack_.back().info->captures,
                                      [&](const auto& c) { return c.var == &var && c.by_ref; })) {
                 report(Diagnostic::error(Code::InvalidCapture,
-                                         std::format("外側のラムダがコピーしてキャプチャした変数 "
-                                                     "`{}` は ref でキャプチャできない",
-                                                     capture.name.name))
+                                         i18n::format("外側のラムダがコピーしてキャプチャした変数 "
+                                                      "`{}` は ref でキャプチャできない",
+                                                      capture.name.name))
                            .primary(capture.span)
-                           .help(std::format("外側のラムダでも `[ref {}]` と書く",
-                                             capture.name.name)));
+                           .help(i18n::format("外側のラムダでも `[ref {}]` と書く",
+                                              capture.name.name)));
                 continue;
             }
             info.captures.push_back({.var = &var, .by_ref = true});
@@ -6554,9 +6670,9 @@ private:
             if (const auto* ref = ast::dyn_cast<ast::RefExpr>(arg)) {
                 check_expr(ref->inner(), std::nullopt);
                 report(Diagnostic::error(Code::InvalidRefArgument,
-                                         "関数型の値には `ref` を付けて渡せない")
+                                         i18n::tr("関数型の値には `ref` を付けて渡せない"))
                            .primary(arg->span())
-                           .note("関数型の引数は値で受け取る"));
+                           .note(i18n::tr("関数型の引数は値で受け取る")));
                 continue;
             }
             const Type type = check_expr(arg, param);
@@ -6589,10 +6705,10 @@ private:
             const std::uint32_t index = name == "Ok" ? 0 : 1;
             if (!result_fields(type, index).empty()) {
                 report(Diagnostic::error(Code::InvalidPattern,
-                                         std::format("ケース `{}` は値を持つ", name))
+                                         i18n::format("ケース `{}` は値を持つ", name))
                            .primary(pattern.span())
-                           .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
-                                             name)));
+                           .help(i18n::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
+                                              name)));
                 return {};
             }
             result_.result_pattern_cases_.insert_or_assign(&pattern, index);
@@ -6602,10 +6718,10 @@ private:
             if (const EnumCase* c = type.as_enum()->find_case(pattern.name().name)) {
                 if (!c->fields().empty()) {
                     report(Diagnostic::error(Code::InvalidPattern,
-                                             std::format("ケース `{}` は値を持つ", c->name()))
+                                             i18n::format("ケース `{}` は値を持つ", c->name()))
                                .primary(pattern.span())
-                               .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
-                                                 c->name())));
+                               .help(i18n::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
+                                                  c->name())));
                     return {};
                 }
                 result_.pattern_cases_.insert_or_assign(&pattern, c);
@@ -6616,7 +6732,7 @@ private:
         Variable& var = new_variable(Variable::Kind::Local, pattern.name(), type);
         var.is_const_ = true;
         flow_.set_assigned(var.index(), true);
-        declare(pattern.name(), &var, "変数");
+        declare(pattern.name(), &var, i18n::tr("変数"));
         result_.pattern_vars_.insert_or_assign(&pattern, &var);
         return {};
     }
@@ -6627,15 +6743,15 @@ private:
         const auto* neg = ast::dyn_cast<ast::UnaryExpr>(value);
         const ast::Expr* literal = neg != nullptr ? neg->operand() : value;
         if (ast::isa<ast::FloatLiteralExpr>(*literal)) {
-            report(Diagnostic::error(Code::InvalidPattern, "浮動小数はパターンに書けない")
+            report(Diagnostic::error(Code::InvalidPattern, i18n::tr("浮動小数はパターンに書けない"))
                        .primary(pattern.span())
-                       .help("`if` で範囲を比べる"));
+                       .help(i18n::tr("`if` で範囲を比べる")));
             return {};
         }
         if (ast::isa<ast::NullLiteralExpr>(*literal)) {
-            report(Diagnostic::error(Code::InvalidPattern, "`null` はパターンに書けない")
+            report(Diagnostic::error(Code::InvalidPattern, i18n::tr("`null` はパターンに書けない"))
                        .primary(pattern.span())
-                       .help("`T?` の値は `if (T x = opt)` で取り出す"));
+                       .help(i18n::tr("`T?` の値は `if (T x = opt)` で取り出す")));
             return {};
         }
         const Type actual = check_expr(value, type);
@@ -6643,11 +6759,11 @@ private:
             return {};
         }
         if (actual != type) {
-            report(
-                Diagnostic::error(Code::InvalidPattern,
-                                  std::format("{} の値を {} のパターンと照合できない", quoted(type),
-                                              quoted(actual)))
-                    .primary(pattern.span(), std::format("このパターンの型は {}", quoted(actual))));
+            report(Diagnostic::error(Code::InvalidPattern,
+                                     i18n::format("{} の値を {} のパターンと照合できない",
+                                                  quoted(type), quoted(actual)))
+                       .primary(pattern.span(),
+                                i18n::format("このパターンの型は {}", quoted(actual))));
             return {};
         }
         if (const auto* b = ast::dyn_cast<ast::BoolLiteralExpr>(literal)) {
@@ -6669,9 +6785,9 @@ private:
         const std::string_view name = pattern.name().name;
         if (name != "Ok" && name != "Err") {
             report(Diagnostic::error(Code::NoSuchMember,
-                                     std::format("{} にケース `{}` はない", quoted(type), name))
-                       .primary(pattern.name().span, "この名前のケースはない")
-                       .note("`Result` のケースは `Ok` と `Err`"));
+                                     i18n::format("{} にケース `{}` はない", quoted(type), name))
+                       .primary(pattern.name().span, i18n::tr("この名前のケースはない"))
+                       .note(i18n::tr("`Result` のケースは `Ok` と `Err`")));
             for (const ast::Pattern* arg : pattern.args()) {
                 check_pattern(arg, TypeKind::Error, ids);
             }
@@ -6681,16 +6797,17 @@ private:
         const std::vector<Type> fields = result_fields(type, index);
         if (!fields.empty() && !pattern.has_parens()) {
             report(
-                Diagnostic::error(Code::InvalidPattern, std::format("ケース `{}` は値を持つ", name))
+                Diagnostic::error(Code::InvalidPattern,
+                                  i18n::format("ケース `{}` は値を持つ", name))
                     .primary(pattern.span())
-                    .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）", name)));
+                    .help(i18n::format("`{}(...)` と書く（値を使わないなら `_` を書く）", name)));
             return {};
         }
         if (pattern.args().size() != fields.size()) {
             report(
                 Diagnostic::error(Code::ArgumentCountMismatch,
-                                  std::format("ケース `{}` は {} 個の値を持つが、パターンは {} 個",
-                                              name, fields.size(), pattern.args().size()))
+                                  i18n::format("ケース `{}` は {} 個の値を持つが、パターンは {} 個",
+                                               name, fields.size(), pattern.args().size()))
                     .primary(pattern.span()));
             for (const ast::Pattern* arg : pattern.args()) {
                 check_pattern(arg, TypeKind::Error, ids);
@@ -6724,7 +6841,7 @@ private:
                 entry != nullptr ? std::get_if<const Enum*>(&entry->symbol) : nullptr;
             if (named == nullptr) {
                 report(Diagnostic::error(Code::UndefinedName,
-                                         std::format("enum `{}` が見つからない", name->name))
+                                         i18n::format("enum `{}` が見つからない", name->name))
                            .primary(name->span));
                 return skip_args();
             }
@@ -6733,8 +6850,8 @@ private:
             }
             if (*named != en) {
                 report(Diagnostic::error(Code::InvalidPattern,
-                                         std::format("{} の値を enum `{}` のケースと照合できない",
-                                                     quoted(type), (*named)->name()))
+                                         i18n::format("{} の値を enum `{}` のケースと照合できない",
+                                                      quoted(type), (*named)->name()))
                            .primary(pattern.span()));
                 return skip_args();
             }
@@ -6743,42 +6860,42 @@ private:
             if (!type.is_error()) {
                 report(Diagnostic::error(
                            Code::InvalidPattern,
-                           std::format("{} の値をケースのパターンと照合できない", quoted(type)))
+                           i18n::format("{} の値をケースのパターンと照合できない", quoted(type)))
                            .primary(pattern.span())
-                           .note("ケースのパターンは enum の値にだけ書ける"));
+                           .note(i18n::tr("ケースのパターンは enum の値にだけ書ける")));
             }
             return skip_args();
         }
         const EnumCase* c = en->find_case(pattern.name().name);
         if (c == nullptr) {
             report(
-                Diagnostic::error(Code::NoSuchMember, std::format("enum `{}` にケース `{}` はない",
-                                                                  en->name(), pattern.name().name))
-                    .primary(pattern.name().span, "この名前のケースはない"));
+                Diagnostic::error(Code::NoSuchMember, i18n::format("enum `{}` にケース `{}` はない",
+                                                                   en->name(), pattern.name().name))
+                    .primary(pattern.name().span, i18n::tr("この名前のケースはない")));
             return skip_args();
         }
         if (c->fields().empty() && pattern.has_parens()) {
             report(Diagnostic::error(
                        Code::InvalidPattern,
-                       std::format("ケース `{}` は値を持たないので、`()` は付けない", c->name()))
+                       i18n::format("ケース `{}` は値を持たないので、`()` は付けない", c->name()))
                        .primary(pattern.span()));
             return skip_args();
         }
         if (!c->fields().empty() && !pattern.has_parens()) {
             report(Diagnostic::error(Code::InvalidPattern,
-                                     std::format("ケース `{}` は値を持つ", c->name()))
+                                     i18n::format("ケース `{}` は値を持つ", c->name()))
                        .primary(pattern.span())
-                       .help(std::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
-                                         c->name())));
+                       .help(i18n::format("`{}(...)` と書く（値を使わないなら `_` を書く）",
+                                          c->name())));
             return {};
         }
         if (pattern.args().size() != c->fields().size()) {
-            report(
-                Diagnostic::error(Code::ArgumentCountMismatch,
-                                  std::format("ケース `{}` は {} 個の値を持つが、パターンは {} 個",
-                                              c->name(), c->fields().size(), pattern.args().size()))
-                    .primary(pattern.span())
-                    .secondary(c->decl().span, "ケースはここで宣言している"));
+            report(Diagnostic::error(
+                       Code::ArgumentCountMismatch,
+                       i18n::format("ケース `{}` は {} 個の値を持つが、パターンは {} 個", c->name(),
+                                    c->fields().size(), pattern.args().size()))
+                       .primary(pattern.span())
+                       .secondary(c->decl().span, i18n::tr("ケースはここで宣言している")));
             return skip_args();
         }
         result_.pattern_cases_.insert_or_assign(&pattern, c);
@@ -6807,11 +6924,11 @@ private:
             return;
         }
         report(Diagnostic::error(Code::AssignToReadOnly,
-                                 std::format("`?.` の後ろでは、値型の値を書き換えるメソッド `{}` "
-                                             "は呼べない",
-                                             callee.member().name))
-                   .primary(callee.member().span, "このメソッドは const ではない")
-                   .help("`if (T x = opt) { ... }` で取り出してから書き換える"));
+                                 i18n::format("`?.` の後ろでは、値型の値を書き換えるメソッド `{}` "
+                                              "は呼べない",
+                                              callee.member().name))
+                   .primary(callee.member().span, i18n::tr("このメソッドは const ではない"))
+                   .help(i18n::tr("`if (T x = opt) { ... }` で取り出してから書き換える")));
     }
 
     static bool member_is_static(const Member& member) {
@@ -6819,9 +6936,9 @@ private:
     }
 
     void report_no_member(const ast::MemberExpr& expr, Type type) {
-        report(Diagnostic::error(Code::NoSuchMember, std::format("{} にメンバ `{}` がない",
-                                                                 quoted(type), expr.member().name))
-                   .primary(expr.member().span, "この名前のフィールド・メソッドはない"));
+        report(Diagnostic::error(Code::NoSuchMember, i18n::format("{} にメンバ `{}` がない",
+                                                                  quoted(type), expr.member().name))
+                   .primary(expr.member().span, i18n::tr("この名前のフィールド・メソッドはない")));
     }
 
     // 値として使うメンバの参照（フィールドを読む）。is_target なら代入先として使う（読まない）。
@@ -6837,9 +6954,9 @@ private:
             if (!c->fields().empty()) {
                 report(Diagnostic::error(
                            Code::ArgumentCountMismatch,
-                           std::format("ケース `{}` は値を持つので、値を渡して作る", c->name()))
+                           i18n::format("ケース `{}` は値を持つので、値を渡して作る", c->name()))
                            .primary(expr.span())
-                           .help(std::format("`{}.{}(...)` と書く", en->name(), c->name())));
+                           .help(i18n::format("`{}.{}(...)` と書く", en->name(), c->name())));
                 return record(&expr, TypeKind::Error);
             }
             result_.enum_cases_.insert_or_assign(&expr, c);
@@ -6853,9 +6970,9 @@ private:
         if (resolved->native != nullptr || (builtin && builtin_info(*builtin).is_method)) {
             report(Diagnostic::error(
                        Code::FunctionAsValue,
-                       std::format("メソッド `{}` は値として使えない", expr.member().name))
-                       .primary(expr.member().span, "メソッドを値として使っている")
-                       .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
+                       i18n::format("メソッド `{}` は値として使えない", expr.member().name))
+                       .primary(expr.member().span, i18n::tr("メソッドを値として使っている"))
+                       .help(i18n::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
             return record(&expr, TypeKind::Error);
         }
         if (builtin) {
@@ -6872,9 +6989,9 @@ private:
         }
         report(
             Diagnostic::error(Code::FunctionAsValue,
-                              std::format("メソッド `{}` は値として使えない", expr.member().name))
-                .primary(expr.member().span, "メソッドを値として使っている")
-                .help(std::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
+                              i18n::format("メソッド `{}` は値として使えない", expr.member().name))
+                .primary(expr.member().span, i18n::tr("メソッドを値として使っている"))
+                .help(i18n::format("呼び出すなら `{}(...)` と書く", expr.member().name)));
         return record(&expr, TypeKind::Error);
     }
 
@@ -6909,10 +7026,10 @@ private:
             std::ranges::any_of(args, [](const FieldArg& a) { return a.name == nullptr; });
         if (any_named && any_positional) {
             report(Diagnostic::error(Code::InvalidStructLiteral,
-                                     "位置で指定する値と名前で指定する値は混ぜられない")
+                                     i18n::tr("位置で指定する値と名前で指定する値は混ぜられない"))
                        .primary(whole)
-                       .help(std::format("すべて `{}` のように名前で書くか、すべて位置で書く",
-                                         example)));
+                       .help(i18n::format("すべて `{}` のように名前で書くか、すべて位置で書く",
+                                          example)));
             check_field_args_without_types(args);
             return std::nullopt;
         }
@@ -6928,31 +7045,31 @@ private:
                 if (index < st.fields_.size()) {
                     field = st.fields_.at(index);
                 } else if (index == st.fields_.size()) {
-                    report(
-                        Diagnostic::error(Code::InvalidStructLiteral,
-                                          std::format("`{}` のフィールドは {} 個だが、値が多すぎる",
-                                                      st.name(), st.fields_.size()))
-                            .primary(arg.value->span(), "余分な値"));
+                    report(Diagnostic::error(
+                               Code::InvalidStructLiteral,
+                               i18n::format("`{}` のフィールドは {} 個だが、値が多すぎる",
+                                            st.name(), st.fields_.size()))
+                               .primary(arg.value->span(), i18n::tr("余分な値")));
                 }
             } else {
                 const std::optional<Member> member = st.find_member(arg.name->name);
                 const auto* const* f = member ? std::get_if<const Field*>(&*member) : nullptr;
                 if (f == nullptr || (*f)->is_static()) {
                     report(Diagnostic::error(Code::NoSuchMember,
-                                             std::format("`{}` にフィールド `{}` がない", st.name(),
-                                                         arg.name->name))
+                                             i18n::format("`{}` にフィールド `{}` がない",
+                                                          st.name(), arg.name->name))
                                .primary(arg.name->span));
                 } else if (std::ranges::find(targets, *f) != targets.end()) {
                     report(Diagnostic::error(
                                Code::InvalidStructLiteral,
-                               std::format("フィールド `{}` を 2 回指定している", arg.name->name))
+                               i18n::format("フィールド `{}` を 2 回指定している", arg.name->name))
                                .primary(arg.name->span));
                 } else {
                     field = *f;
                 }
             }
             if (field != nullptr && check_field_access &&
-                !check_access(st, field->access(), std::format("フィールド `{}`", field->name()),
+                !check_access(st, field->access(), i18n::format("フィールド `{}`", field->name()),
                               arg.name != nullptr ? arg.name->span : arg.value->span(),
                               field->decl().name.span)) {
                 field = nullptr;
@@ -7014,9 +7131,10 @@ private:
                 names += std::format("`{}`", name);
             }
             report(Diagnostic::error(Code::InvalidStructLiteral,
-                                     std::format("フィールド {} の値がない", names))
+                                     i18n::format("フィールド {} の値がない", names))
                        .primary(whole)
-                       .note("デフォルト値がなく `T?` でもないフィールドは、必ず値を指定する"));
+                       .note(i18n::tr(
+                           "デフォルト値がなく `T?` でもないフィールドは、必ず値を指定する")));
             ok = false;
         }
         if (!ok) {
@@ -7075,10 +7193,10 @@ private:
                     return TypeKind::Error;
                 }
                 report(Diagnostic::error(Code::CannotInferType,
-                                         std::format("`{}` の型引数 `{}` を決められない", st.name(),
-                                                     param.name()))
+                                         i18n::format("`{}` の型引数 `{}` を決められない",
+                                                      st.name(), param.name()))
                            .primary(at)
-                           .help(std::format("`{}<型>` のように型引数を書く", st.name())));
+                           .help(i18n::format("`{}<型>` のように型引数を書く", st.name())));
                 return TypeKind::Error;
             }
             args.push_back(**v);
@@ -7100,37 +7218,38 @@ private:
             entry != nullptr ? std::get_if<const Struct*>(&entry->symbol) : nullptr;
         if (found == nullptr) {
             report(Diagnostic::error(Code::UnknownType,
-                                     std::format("struct `{}` が見つからない", type_name))
-                       .primary(expr.type_name().span, "この名前の struct はない"));
+                                     i18n::format("struct `{}` が見つからない", type_name))
+                       .primary(expr.type_name().span, i18n::tr("この名前の struct はない")));
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
         const Struct& st = **found;
         if (st.is_extern() && !st.constructors().empty()) {
-            report(
-                Diagnostic::error(Code::InvalidStructLiteral,
-                                  std::format("コンストラクタを宣言した C++ の型 `{}` は "
-                                              "`{{...}}` では作れない",
-                                              st.name()))
-                    .primary(expr.type_name().span)
-                    .help(std::format("宣言したコンストラクタで `{}(...)` と作る", st.name())));
+            report(Diagnostic::error(Code::InvalidStructLiteral,
+                                     i18n::format("コンストラクタを宣言した C++ の型 `{}` は "
+                                                  "`{{...}}` では作れない",
+                                                  st.name()))
+                       .primary(expr.type_name().span)
+                       .help(i18n::format("宣言したコンストラクタで `{}(...)` と作る", st.name())));
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
         if (st.is_class() || st.is_interface()) {
-            report(Diagnostic::error(Code::InvalidStructLiteral,
-                                     std::format("{} `{}` は `{{...}}` では作れない",
-                                                 st.is_class() ? "class" : "interface", st.name()))
-                       .primary(expr.type_name().span)
-                       .help(st.is_class()
-                                 ? std::format("class のオブジェクトは `{}(...)` で作る", st.name())
-                                 : std::string{"interface を実装した class / struct の値を作る"}));
+            report(
+                Diagnostic::error(Code::InvalidStructLiteral,
+                                  i18n::format("{} `{}` は `{{...}}` では作れない",
+                                               st.is_class() ? "class" : "interface", st.name()))
+                    .primary(expr.type_name().span)
+                    .help(st.is_class()
+                              ? i18n::format("class のオブジェクトは `{}(...)` で作る", st.name())
+                              : std::string{
+                                    i18n::tr("interface を実装した class / struct の値を作る")}));
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
         }
         if (!expr.type_args().empty() && !st.is_generic()) {
             report(Diagnostic::error(Code::InvalidGeneric,
-                                     std::format("`{}` は型引数を取らない", st.name()))
+                                     i18n::format("`{}` は型引数を取らない", st.name()))
                        .primary(expr.type_name().span));
             check_field_args_without_types(args);
             return record(&expr, TypeKind::Error);
@@ -7172,14 +7291,15 @@ private:
     // 派生 class のコンストラクタの最初の文 `super(...)`。
     Type check_super_call(const ast::CallExpr& expr) {
         if (&expr != allowed_super_call_) {
-            report(Diagnostic::error(Code::InvalidConstructor,
-                                     "`super(...)` は派生 class のコンストラクタの最初の文にだけ"
-                                     "書ける")
+            report(Diagnostic::error(
+                       Code::InvalidConstructor,
+                       i18n::tr("`super(...)` は派生 class のコンストラクタの最初の文にだけ"
+                                "書ける"))
                        .primary(expr.callee()->span()));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
-        no_match_context_ = "`super(...)` の引数";
+        no_match_context_ = i18n::tr("`super(...)` の引数");
         std::optional<Analysis::Construction> c =
             bind_construction(expr, *function_->owner()->base_);
         no_match_context_ = {};
@@ -7197,11 +7317,11 @@ private:
         if (cls.constructors_.empty() && cls.is_extern()) {
             report(Diagnostic::error(
                        Code::InvalidExternCpp,
-                       std::format("C++ の型 `{}` のコンストラクタを宣言していない", cls.name()))
+                       i18n::format("C++ の型 `{}` のコンストラクタを宣言していない", cls.name()))
                        .primary(expr.callee()->span())
-                       .secondary(cls.decl().name().span, "ここで宣言している")
-                       .help(std::format("`extern cpp` の struct の中に `{}(引数...);` と書く",
-                                         cls.name())));
+                       .secondary(cls.decl().name().span, i18n::tr("ここで宣言している"))
+                       .help(i18n::format("`extern cpp` の struct の中に `{}(引数...);` と書く",
+                                          cls.name())));
             check_args_without_types(expr);
             return std::nullopt;
         }
@@ -7209,13 +7329,13 @@ private:
             if (cls.base_ != nullptr && !is_default_constructible(*cls.base_)) {
                 report(Diagnostic::error(
                            Code::InvalidConstructor,
-                           std::format("`{}` には暗黙のコンストラクタがない", cls.name()))
+                           i18n::format("`{}` には暗黙のコンストラクタがない", cls.name()))
                            .primary(expr.callee()->span())
-                           .note(std::format("基底 class `{}` は引数なしでは作れない",
-                                             cls.base_->name()))
-                           .help(std::format("`{}` にコンストラクタを書き、`super(...);` で基底 "
-                                             "class を初期化する",
-                                             cls.name())));
+                           .note(i18n::format("基底 class `{}` は引数なしでは作れない",
+                                              cls.base_->name()))
+                           .help(i18n::format("`{}` にコンストラクタを書き、`super(...);` で基底 "
+                                              "class を初期化する",
+                                              cls.name())));
                 check_args_without_types(expr);
                 return std::nullopt;
             }
@@ -7226,9 +7346,10 @@ private:
             }
             for (const FieldArg& arg : args) {
                 if (const auto* ref = ast::dyn_cast<ast::RefExpr>(arg.value)) {
-                    report(Diagnostic::error(Code::InvalidRefArgument,
-                                             "`ref` を付けられるのは ref 引数に渡す値だけ")
-                               .primary(ref->span()));
+                    report(
+                        Diagnostic::error(Code::InvalidRefArgument,
+                                          i18n::tr("`ref` を付けられるのは ref 引数に渡す値だけ"))
+                            .primary(ref->span()));
                     check_args_without_types(expr);
                     return std::nullopt;
                 }
@@ -7249,7 +7370,7 @@ private:
             return std::nullopt;
         }
         check_unsafe_call(*ctor, expr.span());
-        if (!check_access(cls, ctor->access(), "コンストラクタ", expr.callee()->span(),
+        if (!check_access(cls, ctor->access(), i18n::tr("コンストラクタ"), expr.callee()->span(),
                           ctor->decl().name().span)) {
             return std::nullopt;
         }
@@ -7277,10 +7398,10 @@ private:
     void report_undefined(const ast::NameExpr& expr) {
         const std::string_view name = expr.name().name;
         Diagnostic diagnostic =
-            Diagnostic::error(Code::UndefinedName, std::format("`{}` が見つからない", name))
-                .primary(expr.span(), "この名前の変数・関数は宣言されていない");
+            Diagnostic::error(Code::UndefinedName, i18n::format("`{}` が見つからない", name))
+                .primary(expr.span(), i18n::tr("この名前の変数・関数は宣言されていない"));
         if (name != "string" && is_native_module(name)) {
-            diagnostic.help(std::format("標準ライブラリを使うなら `import std.{};` を書く", name));
+            diagnostic.help(i18n::format("標準ライブラリを使うなら `import std.{};` を書く", name));
         }
         report(std::move(diagnostic));
     }
@@ -7297,13 +7418,13 @@ private:
         }
         auto d = Diagnostic::error(
                      Code::MovedValue,
-                     std::format("変数 `{}` は所有権を移した後なので使えない", var.name().name))
-                     .primary(expr.span(), "移した後に使っている");
+                     i18n::format("変数 `{}` は所有権を移した後なので使えない", var.name().name))
+                     .primary(expr.span(), i18n::tr("移した後に使っている"));
         if (const auto it = moved_at_.find(var.index()); it != moved_at_.end()) {
-            d.secondary(it->second, "ここで所有権を移している");
+            d.secondary(it->second, i18n::tr("ここで所有権を移している"));
         }
-        d.note(std::format("{} の値はコピーできないので、代入・引数などに使うと所有権が移る",
-                           quoted(var.type())));
+        d.note(i18n::format("{} の値はコピーできないので、代入・引数などに使うと所有権が移る",
+                            quoted(var.type())));
         report(std::move(d));
         flow_.set_moved(var.index(), false); // 同じ流れで続けて報告しない
     }
@@ -7319,9 +7440,9 @@ private:
         const auto cannot = [&](std::string what, std::optional<std::string> help) {
             auto d = Diagnostic::error(
                          Code::NotCopyable,
-                         std::format("{} の値はコピーできないので、{}からは所有権を移せない",
-                                     quoted(type), what))
-                         .primary(e->span(), "コピーしている");
+                         i18n::format("{} の値はコピーできないので、{}からは所有権を移せない",
+                                      quoted(type), what))
+                         .primary(e->span(), i18n::tr("コピーしている"));
             if (help) {
                 d.help(*help);
             }
@@ -7338,16 +7459,17 @@ private:
             case ast::ExprKind::Name:
                 break;
             case ast::ExprKind::Member:
-                cannot("フィールド", "値を取り出すなら、メソッドで所有権ごと返すようにする");
+                cannot(i18n::tr("フィールド"),
+                       i18n::tr("値を取り出すなら、メソッドで所有権ごと返すようにする"));
                 return;
             case ast::ExprKind::Index:
-                cannot("リストの要素", "リストから取り出すなら `pop()` を使う");
+                cannot(i18n::tr("リストの要素"), i18n::tr("リストから取り出すなら `pop()` を使う"));
                 return;
             case ast::ExprKind::This:
                 cannot("`this` ", std::nullopt);
                 return;
             default:
-                cannot("この式", std::nullopt);
+                cannot(i18n::tr("この式"), std::nullopt);
                 return;
         }
         const auto& name = *ast::cast<ast::NameExpr>(e);
@@ -7355,7 +7477,7 @@ private:
         const auto* const* var = symbol ? std::get_if<const Variable*>(&*symbol) : nullptr;
         if (var == nullptr) {
             cannot(std::format("`{}` ", name.name().name),
-                   "値を取り出すなら、メソッドで所有権ごと返すようにする");
+                   i18n::tr("値を取り出すなら、メソッドで所有権ごと返すようにする"));
             return;
         }
         const Variable& v = **var;
@@ -7377,24 +7499,26 @@ private:
     // 変数 v から所有権を移せないなら、その理由。
     [[nodiscard]] std::optional<MoveBlocker> move_blocker(const Variable& v) const {
         if (&v.owner() != function_ || captured_by_copy(v)) {
-            return MoveBlocker{.what = "ラムダがキャプチャした変数", .help = std::nullopt};
+            return MoveBlocker{.what = i18n::tr("ラムダがキャプチャした変数"),
+                               .help = std::nullopt};
         }
         if (v.is_const_ref()) {
             return MoveBlocker{
-                .what = std::format("const ref 引数 `{}` ", v.name().name),
-                .help = "所有権ごと受け取るなら、`const ref` を付けずに値で受け取る",
+                .what = i18n::format("const ref 引数 `{}` ", v.name().name),
+                .help = i18n::tr("所有権ごと受け取るなら、`const ref` を付けずに値で受け取る"),
             };
         }
         if (v.is_ref()) {
             return MoveBlocker{
-                .what = std::format("ref 引数 `{}` ", v.name().name),
-                .help = "呼び出し元の変数を書き換えるだけにする（新しい値の代入はできる）",
+                .what = i18n::format("ref 引数 `{}` ", v.name().name),
+                .help =
+                    i18n::tr("呼び出し元の変数を書き換えるだけにする（新しい値の代入はできる）"),
             };
         }
         if (v.is_const()) {
             return MoveBlocker{
-                .what = std::format("const 変数 `{}` ", v.name().name),
-                .help = "所有権を移す変数には const を付けない",
+                .what = i18n::format("const 変数 `{}` ", v.name().name),
+                .help = i18n::tr("所有権を移す変数には const を付けない"),
             };
         }
         return std::nullopt;
@@ -7406,12 +7530,13 @@ private:
         if (const auto it = stmt_uses_.find(v.index()); it != stmt_uses_.end() && it->second > 1) {
             report(Diagnostic::error(
                        Code::MovedValue,
-                       std::format("変数 `{}` を同じ文の中で使ってから所有権を移している",
-                                   v.name().name))
-                       .primary(at, "ここで所有権を移している")
-                       .note("所有権を移す変数は、同じ文の中でほかに使えない（評価の順によっては"
-                             "移した後に使うことになる）")
-                       .help("先に使う部分を別の文にして、変数に入れておく"));
+                       i18n::format("変数 `{}` を同じ文の中で使ってから所有権を移している",
+                                    v.name().name))
+                       .primary(at, i18n::tr("ここで所有権を移している"))
+                       .note(i18n::tr(
+                           "所有権を移す変数は、同じ文の中でほかに使えない（評価の順によっては"
+                           "移した後に使うことになる）"))
+                       .help(i18n::tr("先に使う部分を別の文にして、変数に入れておく")));
             return false;
         }
         flow_.set_moved(v.index(), true);
@@ -7426,9 +7551,9 @@ private:
         if (const std::optional<MoveBlocker> blocker = move_blocker(v)) {
             auto d = Diagnostic::error(
                          Code::NotCopyable,
-                         std::format("{} の値はコピーできないので、{}からは所有権を移せない",
-                                     quoted(v.type()), blocker->what))
-                         .primary(capture.at, "ラムダにキャプチャして所有権を移している");
+                         i18n::format("{} の値はコピーできないので、{}からは所有権を移せない",
+                                      quoted(v.type()), blocker->what))
+                         .primary(capture.at, i18n::tr("ラムダにキャプチャして所有権を移している"));
             if (blocker->help) {
                 d.help(*blocker->help);
             }
@@ -7447,10 +7572,10 @@ private:
             reported_uninitialized_.push_back(&var);
             report(Diagnostic::error(
                        Code::UninitializedVariable,
-                       std::format("変数 `{}` を代入する前に読んでいる", var.name().name))
-                       .primary(expr.span(), "ここでは値が入っていないことがある")
-                       .secondary(var.name().span, "初期値なしで宣言している")
-                       .help("宣言のときに初期値を書くか、読む前に必ず代入する"));
+                       i18n::format("変数 `{}` を代入する前に読んでいる", var.name().name))
+                       .primary(expr.span(), i18n::tr("ここでは値が入っていないことがある"))
+                       .secondary(var.name().span, i18n::tr("初期値なしで宣言している"))
+                       .help(i18n::tr("宣言のときに初期値を書くか、読む前に必ず代入する")));
         }
         // 同じ流れの上で、続けて同じエラーを出さない
         flow_.set_assigned(var.index(), true);
@@ -7500,7 +7625,7 @@ private:
     [[nodiscard]] static ReadOnly captured_this(Span span) {
         return ReadOnly{
             .span = span,
-            .what = "ラムダがキャプチャした `this`（struct の値のコピー）",
+            .what = i18n::tr("ラムダがキャプチャした `this`（struct の値のコピー）"),
             .declared = std::nullopt,
             .is_capture = true,
         };
@@ -7516,7 +7641,7 @@ private:
     [[nodiscard]] static ReadOnly const_field(Span span, const Field& field) {
         return ReadOnly{
             .span = span,
-            .what = std::format("const のフィールド `{}`", field.name()),
+            .what = i18n::format("const のフィールド `{}`", field.name()),
             .declared = field.decl().name.span,
         };
     }
@@ -7534,7 +7659,8 @@ private:
                 if (captured_by_copy(**var)) {
                     return ReadOnly{
                         .span = name->span(),
-                        .what = std::format("ラムダがキャプチャした変数 `{}`", (*var)->name().name),
+                        .what =
+                            i18n::format("ラムダがキャプチャした変数 `{}`", (*var)->name().name),
                         .declared = (*var)->name().span,
                         .is_capture = true,
                     };
@@ -7542,14 +7668,14 @@ private:
                 if ((*var)->is_const()) {
                     return ReadOnly{
                         .span = name->span(),
-                        .what = std::format("const 変数 `{}`", (*var)->name().name),
+                        .what = i18n::format("const 変数 `{}`", (*var)->name().name),
                         .declared = (*var)->name().span,
                     };
                 }
                 if ((*var)->is_param() && !(*var)->is_ref()) {
                     return ReadOnly{
                         .span = name->span(),
-                        .what = std::format("引数 `{}`", (*var)->name().name),
+                        .what = i18n::format("引数 `{}`", (*var)->name().name),
                         .declared = (*var)->name().span,
                         .is_param = true,
                     };
@@ -7564,7 +7690,7 @@ private:
                 function_->is_const()) {
                 return ReadOnly{
                     .span = name->span(),
-                    .what = "const メソッドの中の `this`",
+                    .what = i18n::tr("const メソッドの中の `this`"),
                     .declared = std::nullopt,
                 };
             }
@@ -7580,7 +7706,7 @@ private:
             if (function_ != nullptr && function_->is_const()) {
                 return ReadOnly{
                     .span = e->span(),
-                    .what = "const メソッドの中の `this`",
+                    .what = i18n::tr("const メソッドの中の `this`"),
                     .declared = std::nullopt,
                 };
             }
@@ -7609,7 +7735,7 @@ private:
             if (pointer && pointer->is_const_pointer()) {
                 return ReadOnly{
                     .span = unary->operand()->span(),
-                    .what = std::format("{} の指す値", quoted(*pointer)),
+                    .what = i18n::format("{} の指す値", quoted(*pointer)),
                     .declared = std::nullopt,
                 };
             }
@@ -7629,7 +7755,7 @@ private:
             function_->is_const()) {
             return ReadOnly{
                 .span = e->span(),
-                .what = "const メソッドの中の `this`",
+                .what = i18n::tr("const メソッドの中の `this`"),
                 .declared = std::nullopt,
             };
         }
@@ -7640,38 +7766,40 @@ private:
     // メソッドを呼んだときのメソッド名。
     void report_read_only(const ReadOnly& ro, Span target, const ast::Identifier* method) {
         // `x` のように ` で終わる説明の後ろにだけ空白を入れる
-        const std::string_view sep = ro.what.ends_with('`') ? " " : "";
+        const std::string_view sep = spaced_after(ro.what);
         auto d = Diagnostic::error(
             Code::AssignToReadOnly,
             method == nullptr
-                ? std::format("{}{}は書き換えられない", ro.what, sep)
-                : std::format("{}{}に対して、自身を書き換えるメソッド `{}` は呼べない", ro.what,
-                              sep, method->name));
+                ? i18n::format("{}{}は書き換えられない", ro.what, sep)
+                : i18n::format("{}{}に対して、自身を書き換えるメソッド `{}` は呼べない", ro.what,
+                               sep, method->name));
         d.primary(method == nullptr ? target : method->span,
-                  method == nullptr ? "読み取り専用の値を書き換えている"
-                                    : "このメソッドは const ではない");
+                  method == nullptr ? i18n::tr("読み取り専用の値を書き換えている")
+                                    : i18n::tr("このメソッドは const ではない"));
         if (ro.span != target || method != nullptr) {
-            d.secondary(ro.span, "読み取り専用");
+            d.secondary(ro.span, i18n::tr("読み取り専用"));
         }
         if (ro.declared) {
-            const char* label = "ここで const として宣言している";
+            const char* label = i18n::tr("ここで const として宣言している");
             if (ro.is_capture) {
-                label = "ここで宣言している";
+                label = i18n::tr("ここで宣言している");
             } else if (ro.is_param) {
-                label = "ここで引数として宣言している";
+                label = i18n::tr("ここで引数として宣言している");
             }
             d.secondary(*ro.declared, label);
         }
         if (ro.is_capture) {
-            d.note("ラムダは外側の変数の値をコピーしてキャプチャするので、書き換えても外側の変数"
-                   "は変わらない（class のオブジェクトの中身は共有するので書き換えられる）");
-            d.help("外側の変数を書き換えるなら `[ref x]` でキャプチャする。状態を共有するなら "
-                   "class に入れる");
+            d.note(i18n::tr(
+                "ラムダは外側の変数の値をコピーしてキャプチャするので、書き換えても外側の変数"
+                "は変わらない（class のオブジェクトの中身は共有するので書き換えられる）"));
+            d.help(i18n::tr(
+                "外側の変数を書き換えるなら `[ref x]` でキャプチャする。状態を共有するなら "
+                "class に入れる"));
         } else if (ro.is_param) {
-            d.note("`ref` の付かない引数は読み取り専用");
-            d.help("書き換えたいなら、ローカル変数にコピーしてから使う");
+            d.note(i18n::tr("`ref` の付かない引数は読み取り専用"));
+            d.help(i18n::tr("書き換えたいなら、ローカル変数にコピーしてから使う"));
         } else if (method != nullptr) {
-            d.note("`const` の付いていないメソッドは自身を書き換える");
+            d.note(i18n::tr("`const` の付いていないメソッドは自身を書き換える"));
         }
         report(std::move(d));
     }
@@ -7697,8 +7825,10 @@ private:
         } else {
             const Type type = check_expr(target, std::nullopt);
             if (!type.is_error()) {
-                report(Diagnostic::error(Code::InvalidAssignmentTarget, "この式には代入できない")
-                           .primary(target->span(), "代入できるのは変数とフィールドだけ"));
+                report(
+                    Diagnostic::error(Code::InvalidAssignmentTarget,
+                                      i18n::tr("この式には代入できない"))
+                        .primary(target->span(), i18n::tr("代入できるのは変数とフィールドだけ")));
             }
             return std::nullopt;
         }
@@ -7736,7 +7866,7 @@ private:
             };
         }
         if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
-            if (!check_implicit_this(name.name(), std::format("フィールド `{}`", name.name().name),
+            if (!check_implicit_this(name.name(), i18n::format("フィールド `{}`", name.name().name),
                                      **field)) {
                 return std::nullopt;
             }
@@ -7748,20 +7878,23 @@ private:
                 .is_weak = (*field)->is_weak(),
             };
         }
-        const std::string_view what =
-            std::holds_alternative<const Struct*>(entry->symbol) ? "型" : "関数";
+        const std::string_view what = std::holds_alternative<const Struct*>(entry->symbol)
+                                          ? i18n::tr("型")
+                                          : i18n::tr("関数");
         report(Diagnostic::error(Code::InvalidAssignmentTarget,
-                                 std::format("{} `{}` には代入できない", what, name.name().name))
-                   .primary(name.span(), "代入できるのは変数とフィールドだけ"));
+                                 i18n::format("{} `{}` には代入できない", what, name.name().name))
+                   .primary(name.span(), i18n::tr("代入できるのは変数とフィールドだけ")));
         return std::nullopt;
     }
 
     std::optional<Place> place_of_member(const ast::MemberExpr& member) {
         if (member.is_optional()) {
             check_member(member, true);
-            report(Diagnostic::error(Code::InvalidAssignmentTarget, "`?.` の式には代入できない")
+            report(Diagnostic::error(Code::InvalidAssignmentTarget,
+                                     i18n::tr("`?.` の式には代入できない"))
                        .primary(member.span())
-                       .help("`if (T x = opt) { x.f = ...; }` のように取り出してから代入する"));
+                       .help(i18n::tr(
+                           "`if (T x = opt) { x.f = ...; }` のように取り出してから代入する")));
             return std::nullopt;
         }
         const Type type = check_member(member, true);
@@ -7769,20 +7902,22 @@ private:
             return std::nullopt;
         }
         if (result_.tuple_field_of(member)) {
-            report(Diagnostic::error(Code::AssignToReadOnly, "タプルの要素は書き換えられない")
+            report(Diagnostic::error(Code::AssignToReadOnly,
+                                     i18n::tr("タプルの要素は書き換えられない"))
                        .primary(member.span())
-                       .help("新しいタプルを作って変数ごと入れ替える"));
+                       .help(i18n::tr("新しいタプルを作って変数ごと入れ替える")));
             return std::nullopt;
         }
         if (result_.builtin_member_of(member)) {
             report(Diagnostic::error(Code::AssignToReadOnly,
-                                     std::format("`{}` は書き換えられない", member.member().name))
-                       .primary(member.member().span, "読み取り専用のメンバ"));
+                                     i18n::format("`{}` は書き換えられない", member.member().name))
+                       .primary(member.member().span, i18n::tr("読み取り専用のメンバ")));
             return std::nullopt;
         }
         if (result_.enum_case_of(member) != nullptr) {
-            report(Diagnostic::error(Code::InvalidAssignmentTarget, "enum のケースには代入できない")
-                       .primary(member.span(), "代入できるのは変数とフィールドだけ"));
+            report(Diagnostic::error(Code::InvalidAssignmentTarget,
+                                     i18n::tr("enum のケースには代入できない"))
+                       .primary(member.span(), i18n::tr("代入できるのは変数とフィールドだけ")));
             return std::nullopt;
         }
         const std::optional<Member> m = result_.member_of(member);
@@ -7796,9 +7931,9 @@ private:
         if (!(*field)->is_static() && !(object && object->is_class()) &&
             !is_place_expr(member.object())) {
             report(Diagnostic::error(Code::InvalidAssignmentTarget,
-                                     "一時的な値のフィールドには代入できない")
+                                     i18n::tr("一時的な値のフィールドには代入できない"))
                        .primary(member.span())
-                       .help("値をいったん変数に入れてから書き換える"));
+                       .help(i18n::tr("値をいったん変数に入れてから書き換える")));
             return std::nullopt;
         }
         const bool via_this =
@@ -7819,10 +7954,10 @@ private:
         }
         // 一時的な値（関数の戻り値など）の要素には代入できない
         if (!is_place_expr(index.object())) {
-            report(
-                Diagnostic::error(Code::InvalidAssignmentTarget, "一時的な値の要素には代入できない")
-                    .primary(index.span())
-                    .help("値をいったん変数に入れてから書き換える"));
+            report(Diagnostic::error(Code::InvalidAssignmentTarget,
+                                     i18n::tr("一時的な値の要素には代入できない"))
+                       .primary(index.span())
+                       .help(i18n::tr("値をいったん変数に入れてから書き換える")));
             return std::nullopt;
         }
         return Place{.type = type, .var = nullptr, .declared = std::nullopt};
@@ -7865,10 +8000,11 @@ private:
         if (unsafe_depth_ > 0) {
             return true;
         }
-        report(Diagnostic::error(Code::RequiresUnsafe,
-                                 std::format("{}は `unsafe` の中でしか使えない", what))
-                   .primary(at)
-                   .help("`unsafe { ... }` で囲む（安全であることは書いた人が保証する）"));
+        report(
+            Diagnostic::error(Code::RequiresUnsafe,
+                              i18n::format("{}は `unsafe` の中でしか使えない", what))
+                .primary(at)
+                .help(i18n::tr("`unsafe { ... }` で囲む（安全であることは書いた人が保証する）")));
         return false;
     }
 
@@ -7894,10 +8030,10 @@ private:
         const std::string name =
             fn.is_constructor() ? std::string{fn.owner()->name()} : std::string{fn.name()};
         if (fn.decl().is_unsafe()) {
-            require_unsafe(at, std::format("unsafe 関数 `{}` の呼び出し", name));
+            require_unsafe(at, i18n::format("unsafe 関数 `{}` の呼び出し", name));
         } else {
             require_unsafe(at,
-                           std::format("生ポインタを受け渡す C++ の関数 `{}` の呼び出し", name));
+                           i18n::format("生ポインタを受け渡す C++ の関数 `{}` の呼び出し", name));
         }
     }
 
@@ -7926,12 +8062,13 @@ private:
         if (type.is_error()) {
             return record(&expr, TypeKind::Error);
         }
-        require_unsafe(expr.span(), "`&` でのアドレスの取得");
+        require_unsafe(expr.span(), i18n::tr("`&` でのアドレスの取得"));
         if (!is_addressable(expr.operand())) {
-            report(Diagnostic::error(Code::InvalidPointer,
-                                     "`&` でアドレスを取れるのは変数・フィールド・`*p` だけ")
-                       .primary(expr.operand()->span(), "一時的な値のアドレスは取れない")
-                       .help("値をいったん変数に入れてから、そのアドレスを取る"));
+            report(
+                Diagnostic::error(Code::InvalidPointer,
+                                  i18n::tr("`&` でアドレスを取れるのは変数・フィールド・`*p` だけ"))
+                    .primary(expr.operand()->span(), i18n::tr("一時的な値のアドレスは取れない"))
+                    .help(i18n::tr("値をいったん変数に入れてから、そのアドレスを取る")));
             return record(&expr, TypeKind::Error);
         }
         const bool is_const = read_only_root(expr.operand()).has_value();
@@ -7944,22 +8081,22 @@ private:
         if (type.is_error()) {
             return record(&expr, TypeKind::Error);
         }
-        require_unsafe(expr.span(), "`*` での参照外し");
+        require_unsafe(expr.span(), i18n::tr("`*` での参照外し"));
         if (!type.is_pointer()) {
-            report(
-                Diagnostic::error(Code::InvalidPointer,
-                                  std::format("`*` で参照外しできるのは生ポインタだけだが、{} "
-                                              "の値",
-                                              quoted(type)))
-                    .primary(expr.operand()->span(), std::format("この式の型は {}", quoted(type))));
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     i18n::format("`*` で参照外しできるのは生ポインタだけだが、{} "
+                                                  "の値",
+                                                  quoted(type)))
+                       .primary(expr.operand()->span(),
+                                i18n::format("この式の型は {}", quoted(type))));
             return record(&expr, TypeKind::Error);
         }
         if (type.element().is_void()) {
-            report(
-                Diagnostic::error(Code::InvalidPointer,
-                                  std::format("{} は参照外しできない", quoted(type)))
-                    .primary(expr.operand()->span())
-                    .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     i18n::format("{} は参照外しできない", quoted(type)))
+                       .primary(expr.operand()->span())
+                       .help(i18n::tr(
+                           "`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う")));
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, type.element());
@@ -7968,9 +8105,9 @@ private:
     // `cast<T>(x)`（unsafe の中だけ）。ポインタどうしと、ポインタと整数の間で変換する。
     Type check_cast(const ast::CallExpr& expr, const ast::NameExpr& callee) {
         if (callee.type_args().size() != 1) {
-            report(Diagnostic::error(Code::InvalidConversion, "`cast` には型を 1 つ書く")
+            report(Diagnostic::error(Code::InvalidConversion, i18n::tr("`cast` には型を 1 つ書く"))
                        .primary(callee.span())
-                       .help("`cast<*u8>(p)` のように書く"));
+                       .help(i18n::tr("`cast<*u8>(p)` のように書く")));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -7985,16 +8122,17 @@ private:
         if (from.is_error() || target.is_error()) {
             return record(&expr, TypeKind::Error);
         }
-        require_unsafe(expr.span(), "`cast` での変換");
+        require_unsafe(expr.span(), i18n::tr("`cast` での変換"));
         const bool ok = (from.is_pointer() && (target.is_pointer() || target.is_integer())) ||
                         (from.is_integer() && target.is_pointer());
         if (!ok) {
             report(Diagnostic::error(Code::InvalidConversion,
-                                     std::format("`cast` で {} を {} に変換できない", quoted(from),
-                                                 quoted(target)))
-                       .primary(arg->span(), std::format("この式の型は {}", quoted(from)))
-                       .note("`cast` で変換できるのは、ポインタどうしと、ポインタと整数の間だけ")
-                       .help("数値の変換は `i64(x)` のように書く"));
+                                     i18n::format("`cast` で {} を {} に変換できない", quoted(from),
+                                                  quoted(target)))
+                       .primary(arg->span(), i18n::format("この式の型は {}", quoted(from)))
+                       .note(i18n::tr(
+                           "`cast` で変換できるのは、ポインタどうしと、ポインタと整数の間だけ"))
+                       .help(i18n::tr("数値の変換は `i64(x)` のように書く")));
             return record(&expr, TypeKind::Error);
         }
         result_.conversions_.insert_or_assign(&expr, target);
@@ -8056,11 +8194,11 @@ private:
                 if (!type.is_signed_integer() && !type.is_float()) {
                     auto d =
                         Diagnostic::error(Code::InvalidOperandType,
-                                          std::format("単項の `-` は {} に使えない", quoted(type)))
+                                          i18n::format("単項の `-` は {} に使えない", quoted(type)))
                             .primary(expr.operand()->span(),
-                                     std::format("この式の型は {}", quoted(type)));
+                                     i18n::format("この式の型は {}", quoted(type)));
                     if (type.is_unsigned_integer()) {
-                        d.note("単項の `-` は符号付きの整数型と浮動小数型にだけ使える");
+                        d.note(i18n::tr("単項の `-` は符号付きの整数型と浮動小数型にだけ使える"));
                     }
                     report(std::move(d));
                     return record(&expr, TypeKind::Error);
@@ -8142,9 +8280,9 @@ private:
 
     void report_missing_operator(const ast::Expr* operand, std::string_view op, Type type) {
         report(Diagnostic::error(Code::InvalidOperandType,
-                                 std::format("`{}` は {} に使えない", op, quoted(type)))
-                   .primary(operand->span(), std::format("この式の型は {}", quoted(type)))
-                   .help(std::format("`{}` に `operator{}` を定義すると使える", type.name(), op)));
+                                 i18n::format("`{}` は {} に使えない", op, quoted(type)))
+                   .primary(operand->span(), i18n::format("この式の型は {}", quoted(type)))
+                   .help(i18n::format("`{}` に `operator{}` を定義すると使える", type.name(), op)));
     }
 
     // 演算子オーバーロードを呼ぶ二項演算。method の引数の型に右辺を合わせる。
@@ -8158,8 +8296,8 @@ private:
 
     void report_invalid_operand(const ast::Expr* operand, std::string_view op, Type type) {
         report(Diagnostic::error(Code::InvalidOperandType,
-                                 std::format("`{}` は {} に使えない", op, quoted(type)))
-                   .primary(operand->span(), std::format("この式の型は {}", quoted(type))));
+                                 i18n::format("`{}` は {} に使えない", op, quoted(type)))
+                   .primary(operand->span(), i18n::format("この式の型は {}", quoted(type))));
     }
 
     // 二項演算の両辺の型を決める。片方だけがサフィックスのない整数リテラルなら、
@@ -8196,10 +8334,10 @@ private:
             return true;
         }
         report(Diagnostic::error(Code::TypeMismatch,
-                                 std::format("`{}` の両辺の型が違う", ast::op_spelling(expr.op())))
-                   .primary(expr.rhs()->span(), std::format("この式の型は {}", quoted(r)))
-                   .secondary(expr.lhs()->span(), std::format("この式の型は {}", quoted(l)))
-                   .note("暗黙の型変換はしないので、両辺を同じ型にする"));
+                                 i18n::format("`{}` の両辺の型が違う", ast::op_spelling(expr.op())))
+                   .primary(expr.rhs()->span(), i18n::format("この式の型は {}", quoted(r)))
+                   .secondary(expr.lhs()->span(), i18n::format("この式の型は {}", quoted(l)))
+                   .note(i18n::tr("暗黙の型変換はしないので、両辺を同じ型にする")));
         return false;
     }
 
@@ -8223,16 +8361,16 @@ private:
             report(
                 Diagnostic::error(
                     Code::InvalidOperandType,
-                    std::format("`??` の左辺は `T?` の値でなければならないが、{} の値", quoted(l)))
-                    .primary(expr.lhs()->span(), std::format("この式の型は {}", quoted(l))));
+                    i18n::format("`??` の左辺は `T?` の値でなければならないが、{} の値", quoted(l)))
+                    .primary(expr.lhs()->span(), i18n::format("この式の型は {}", quoted(l))));
             return record(&expr, TypeKind::Error);
         }
         if (r != l && r != l.element()) {
             report(Diagnostic::error(Code::TypeMismatch,
-                                     std::format("`??` の右辺は {} か {} の値でなければならない",
-                                                 quoted(l.element()), quoted(l)))
-                       .primary(expr.rhs()->span(), std::format("この式の型は {}", quoted(r)))
-                       .secondary(expr.lhs()->span(), std::format("この式の型は {}", quoted(l))));
+                                     i18n::format("`??` の右辺は {} か {} の値でなければならない",
+                                                  quoted(l.element()), quoted(l)))
+                       .primary(expr.rhs()->span(), i18n::format("この式の型は {}", quoted(r)))
+                       .secondary(expr.lhs()->span(), i18n::format("この式の型は {}", quoted(l))));
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, r);
@@ -8252,12 +8390,13 @@ private:
         if (is_null_literal(value)) {
             check_expr(null, std::nullopt); // 型を決められないことを報告する
         } else if (!type.is_error()) {
-            report(Diagnostic::error(
-                       Code::InvalidOperandType,
-                       std::format("`null` と比べられるのは `T?` の値と生ポインタだけだが、{} の値",
-                                   quoted(type)))
-                       .primary(value->span(), std::format("この式の型は {}", quoted(type)))
-                       .note(std::format("{} の値は `null` にならない", quoted(type))));
+            report(
+                Diagnostic::error(
+                    Code::InvalidOperandType,
+                    i18n::format("`null` と比べられるのは `T?` の値と生ポインタだけだが、{} の値",
+                                 quoted(type)))
+                    .primary(value->span(), i18n::format("この式の型は {}", quoted(type)))
+                    .note(i18n::format("{} の値は `null` にならない", quoted(type))));
         }
         return record(&expr, TypeKind::Error);
     }
@@ -8300,7 +8439,7 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (expr.op() != ast::BinaryOp::Eq && expr.op() != ast::BinaryOp::Ne) {
-            require_unsafe(expr.span(), "ポインタの大小の比較");
+            require_unsafe(expr.span(), i18n::tr("ポインタの大小の比較"));
         }
         return record(&expr, TypeKind::Bool);
     }
@@ -8315,13 +8454,13 @@ private:
                                    l.is_pointer() ? l : r);
             return record(&expr, TypeKind::Error);
         }
-        require_unsafe(expr.span(), "ポインタ演算");
+        require_unsafe(expr.span(), i18n::tr("ポインタ演算"));
         if (l.element().is_void()) {
-            report(
-                Diagnostic::error(Code::InvalidPointer,
-                                  std::format("{} にはポインタ演算を使えない", quoted(l)))
-                    .primary(expr.lhs()->span())
-                    .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     i18n::format("{} にはポインタ演算を使えない", quoted(l)))
+                       .primary(expr.lhs()->span())
+                       .help(i18n::tr(
+                           "`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う")));
             return record(&expr, TypeKind::Error);
         }
         if (r.is_integer()) {
@@ -8517,11 +8656,12 @@ private:
         if (type.is_pointer() &&
             (binary_op == ast::BinaryOp::Add || binary_op == ast::BinaryOp::Sub)) {
             // `p += n`（ポインタ演算。unsafe の中だけ）
-            require_unsafe(expr.span(), "ポインタ演算");
+            require_unsafe(expr.span(), i18n::tr("ポインタ演算"));
             if (type.element().is_void()) {
-                report(Diagnostic::error(Code::InvalidPointer,
-                                         std::format("{} にはポインタ演算を使えない", quoted(type)))
-                           .primary(expr.target()->span()));
+                report(
+                    Diagnostic::error(Code::InvalidPointer,
+                                      i18n::format("{} にはポインタ演算を使えない", quoted(type)))
+                        .primary(expr.target()->span()));
                 return record(&expr, TypeKind::Error);
             }
             if (!value.is_error() && !value.is_integer()) {
@@ -8541,12 +8681,12 @@ private:
                 report(
                     Diagnostic::error(
                         Code::TypeMismatch,
-                        std::format("`operator{}` の戻り値の型が {} ではないので `{}` は使えない",
-                                    ast::op_spelling(binary_op), quoted(type),
-                                    ast::op_spelling(op)))
+                        i18n::format("`operator{}` の戻り値の型が {} ではないので `{}` は使えない",
+                                     ast::op_spelling(binary_op), quoted(type),
+                                     ast::op_spelling(op)))
                         .primary(expr.span())
                         .secondary(method->decl().return_type()->span(),
-                                   std::format("戻り値の型は {}", quoted(method->return_type()))));
+                                   i18n::format("戻り値の型は {}", quoted(method->return_type()))));
                 return record(&expr, TypeKind::Error);
             }
             return record(&expr, type);
@@ -8604,27 +8744,30 @@ private:
         const ast::Expr* inner = strip_parens(ref.inner());
         if (ast::isa<ast::IndexExpr>(*inner)) {
             check_expr(ref.inner(), std::nullopt);
-            report(Diagnostic::error(Code::InvalidRefArgument, "リストの要素は ref で渡せない")
+            report(Diagnostic::error(Code::InvalidRefArgument,
+                                     i18n::tr("リストの要素は ref で渡せない"))
                        .primary(ref.inner()->span())
-                       .note("呼び出した先でリストを書き換えると、要素を指す参照が無効になりうる")
-                       .help("要素を変数に入れて ref で渡し、後でリストに書き戻す"));
+                       .note(i18n::tr(
+                           "呼び出した先でリストを書き換えると、要素を指す参照が無効になりうる"))
+                       .help(i18n::tr("要素を変数に入れて ref で渡し、後でリストに書き戻す")));
             return record(&ref, TypeKind::Error);
         }
         if (!ast::isa<ast::NameExpr>(*inner) && !ast::isa<ast::MemberExpr>(*inner)) {
             const Type type = check_expr(ref.inner(), std::nullopt);
             if (!type.is_error()) {
                 report(Diagnostic::error(Code::InvalidRefArgument,
-                                         "ref で渡せるのは変数とフィールドだけ")
-                           .primary(ref.inner()->span(), "変数でもフィールドでもない")
-                           .note("ref 引数は呼び出し元の変数を書き換える"));
+                                         i18n::tr("ref で渡せるのは変数とフィールドだけ"))
+                           .primary(ref.inner()->span(), i18n::tr("変数でもフィールドでもない"))
+                           .note(i18n::tr("ref 引数は呼び出し元の変数を書き換える")));
             }
             return record(&ref, TypeKind::Error);
         }
         const std::optional<Place> place = check_place(ref.inner(), true);
         if (place && place->is_weak) {
-            report(Diagnostic::error(Code::InvalidWeak, "`weak` のフィールドは ref で渡せない")
+            report(Diagnostic::error(Code::InvalidWeak,
+                                     i18n::tr("`weak` のフィールドは ref で渡せない"))
                        .primary(ref.inner()->span())
-                       .help("値を変数に入れて ref で渡し、後でフィールドに書き戻す"));
+                       .help(i18n::tr("値を変数に入れて ref で渡し、後でフィールドに書き戻す")));
             return record(&ref, TypeKind::Error);
         }
         return record(&ref, place ? place->type : Type{TypeKind::Error});
@@ -8646,10 +8789,11 @@ private:
             expected = substitute(param.type(), *subst);
             if (has_unbound(expected, *subst)) {
                 if (!actual.is_error()) {
-                    report(Diagnostic::error(Code::CannotInferType,
-                                             std::format("引数 `{}` の型 {} の型引数を決められない",
-                                                         param.name().name, quoted(param.type())))
-                               .primary(arg->span()));
+                    report(
+                        Diagnostic::error(Code::CannotInferType,
+                                          i18n::format("引数 `{}` の型 {} の型引数を決められない",
+                                                       param.name().name, quoted(param.type())))
+                            .primary(arg->span()));
                 }
                 return false;
             }
@@ -8660,10 +8804,11 @@ private:
             check_expr(arg, std::nullopt);
             report(Diagnostic::error(
                        Code::InvalidRefArgument,
-                       std::format("ref 引数 `{}` には `ref` を付けて渡す", param.name().name))
-                       .primary(arg->span(), "`ref` がない")
-                       .secondary(decl.span, "ref 引数")
-                       .help("呼び出し元の変数が書き換わることがわかるように、`ref x` と書く"));
+                       i18n::format("ref 引数 `{}` には `ref` を付けて渡す", param.name().name))
+                       .primary(arg->span(), i18n::tr("`ref` がない"))
+                       .secondary(decl.span, i18n::tr("ref 引数"))
+                       .help(i18n::tr(
+                           "呼び出し元の変数が書き換わることがわかるように、`ref x` と書く")));
             return;
         }
         if (ref != nullptr && !param.is_ref()) {
@@ -8676,14 +8821,14 @@ private:
                 return;
             }
             if (!type.is_error() && !expected.is_error() && type != expected) {
-                report(
-                    Diagnostic::error(
-                        Code::TypeMismatch,
-                        std::format("ref 引数 `{}` の型は {} だが、{} の値を渡している",
-                                    param.name().name, quoted(expected), quoted(type)))
-                        .primary(ref->inner()->span(), std::format("この式の型は {}", quoted(type)))
-                        .secondary(decl.type->span(), "ここで型を決めている")
-                        .note("ref 引数には同じ型の変数しか渡せない"));
+                report(Diagnostic::error(
+                           Code::TypeMismatch,
+                           i18n::format("ref 引数 `{}` の型は {} だが、{} の値を渡している",
+                                        param.name().name, quoted(expected), quoted(type)))
+                           .primary(ref->inner()->span(),
+                                    i18n::format("この式の型は {}", quoted(type)))
+                           .secondary(decl.type->span(), i18n::tr("ここで型を決めている"))
+                           .note(i18n::tr("ref 引数には同じ型の変数しか渡せない")));
             }
             return;
         }
@@ -8754,10 +8899,12 @@ private:
             if (!target || !target->is_error()) {
                 report(
                     Diagnostic::error(Code::CannotInferType,
-                                      std::format("`{}(...)` の Result の型を決められない", name))
+                                      i18n::format("`{}(...)` の Result の型を決められない", name))
                         .primary(expr.span())
-                        .note("`Ok(...)` / `Err(...)` は `Result<T, E>` の値が要る所にだけ書ける")
-                        .help("`Result<int, string> r = Ok(1);` のように型の決まる所に書く"));
+                        .note(i18n::tr(
+                            "`Ok(...)` / `Err(...)` は `Result<T, E>` の値が要る所にだけ書ける"))
+                        .help(i18n::tr(
+                            "`Result<int, string> r = Ok(1);` のように型の決まる所に書く")));
             }
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
@@ -8772,8 +8919,8 @@ private:
             report(Diagnostic::error(
                        Code::ArgumentCountMismatch,
                        fields.empty()
-                           ? std::format("{} の `Ok()` には値を渡さない", quoted(*target))
-                           : std::format("`{}(...)` には値を 1 つ渡す", name))
+                           ? i18n::format("{} の `Ok()` には値を渡さない", quoted(*target))
+                           : i18n::format("`{}(...)` には値を 1 つ渡す", name))
                        .primary(expr.span()));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
@@ -8808,8 +8955,8 @@ private:
                 return check_value_call(expr, type);
             }
             if (!type.is_error()) {
-                report(Diagnostic::error(Code::NotCallable, "この式は呼び出せない")
-                           .primary(expr.callee()->span(), "呼び出せるのは関数だけ"));
+                report(Diagnostic::error(Code::NotCallable, i18n::tr("この式は呼び出せない"))
+                           .primary(expr.callee()->span(), i18n::tr("呼び出せるのは関数だけ")));
             }
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
@@ -8837,7 +8984,7 @@ private:
             if (!generic) {
                 report(
                     Diagnostic::error(Code::InvalidGeneric,
-                                      std::format("`{}` は型引数を取らない", callee->name().name))
+                                      i18n::format("`{}` は型引数を取らない", callee->name().name))
                         .primary(callee->span()));
                 check_args_without_types(expr);
                 return record(&expr, TypeKind::Error);
@@ -8868,9 +9015,9 @@ private:
                 return record(&expr, TypeKind::Error);
             }
             report(Diagnostic::error(Code::NotCallable,
-                                     std::format("変数 `{}` は呼び出せない", callee->name().name))
-                       .primary(callee->span(), "関数ではない")
-                       .secondary((*var)->name().span, "ここで変数として宣言している"));
+                                     i18n::format("変数 `{}` は呼び出せない", callee->name().name))
+                       .primary(callee->span(), i18n::tr("関数ではない"))
+                       .secondary((*var)->name().span, i18n::tr("ここで変数として宣言している")));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -8884,17 +9031,17 @@ private:
                 return check_value_call(expr, type);
             }
             report(
-                Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",
-                                                                 callee->name().name))
-                    .primary(callee->span(), "関数ではない"));
+                Diagnostic::error(Code::NotCallable, i18n::format("フィールド `{}` は呼び出せない",
+                                                                  callee->name().name))
+                    .primary(callee->span(), i18n::tr("関数ではない")));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
         if (const auto* const* en = std::get_if<const Enum*>(&entry->symbol)) {
             report(Diagnostic::error(Code::NotCallable,
-                                     std::format("enum `{}` は呼び出せない", (*en)->name()))
+                                     i18n::format("enum `{}` は呼び出せない", (*en)->name()))
                        .primary(callee->span())
-                       .help(std::format("値は `{}.ケースの名前` のように書く", (*en)->name())));
+                       .help(i18n::format("値は `{}.ケースの名前` のように書く", (*en)->name())));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -8902,9 +9049,9 @@ private:
             if ((*st)->is_interface()) {
                 report(Diagnostic::error(
                            Code::InvalidInterface,
-                           std::format("interface `{}` のオブジェクトは作れない", (*st)->name()))
+                           i18n::format("interface `{}` のオブジェクトは作れない", (*st)->name()))
                            .primary(callee->span())
-                           .help("interface を実装した class / struct の値を作る"));
+                           .help(i18n::tr("interface を実装した class / struct の値を作る")));
                 check_args_without_types(expr);
                 return record(&expr, TypeKind::Error);
             }
@@ -8912,9 +9059,9 @@ private:
                 return check_construction(expr, **st, *callee, hint);
             }
             report(Diagnostic::error(Code::NotCallable,
-                                     std::format("struct `{}` は呼び出せない", (*st)->name()))
+                                     i18n::format("struct `{}` は呼び出せない", (*st)->name()))
                        .primary(callee->span())
-                       .help(std::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
+                       .help(i18n::format("値を作るなら `{}{{...}}` と書く", (*st)->name())));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -8928,9 +9075,9 @@ private:
         const Function& primary = *std::get<const Function*>(entry->symbol);
         if (primary.decl().is_constant()) {
             report(Diagnostic::error(Code::NotCallable,
-                                     std::format("定数 `{}` は呼び出せない", primary.name()))
+                                     i18n::format("定数 `{}` は呼び出せない", primary.name()))
                        .primary(callee->span())
-                       .help(std::format("値として `{}` と書く", primary.name())));
+                       .help(i18n::format("値として `{}` と書く", primary.name())));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -8987,9 +9134,10 @@ private:
         } else if (hint && hint->kind() == kind) {
             type = *hint;
         } else if (kind == TypeKind::Channel) {
-            report(Diagnostic::error(Code::CannotInferType, "`Channel` の要素の型を決められない")
+            report(Diagnostic::error(Code::CannotInferType,
+                                     i18n::tr("`Channel` の要素の型を決められない"))
                        .primary(callee.span())
-                       .help("`Channel<int>()` のように型を書く"));
+                       .help(i18n::tr("`Channel<int>()` のように型を書く")));
             return record(&expr, TypeKind::Error);
         } else {
             // 引数の型から決める（`Mutex(0)`）
@@ -9042,10 +9190,10 @@ private:
     bool check_implicit_this_call(const ast::Identifier& name, const Function& method) {
         if (function_ == nullptr || !function_->has_this()) {
             report(Diagnostic::error(Code::ThisOutsideMethod,
-                                     std::format("static メソッドの中では、static でないメソッド "
-                                                 "`{}` を呼べない",
-                                                 name.name))
-                       .primary(name.span, "`this` がないところで呼んでいる"));
+                                     i18n::format("static メソッドの中では、static でないメソッド "
+                                                  "`{}` を呼べない",
+                                                  name.name))
+                       .primary(name.span, i18n::tr("`this` がないところで呼んでいる")));
             return false;
         }
         note_this_use();
@@ -9053,7 +9201,7 @@ private:
             report_read_only(
                 ReadOnly{
                     .span = name.span,
-                    .what = "const メソッドの中の `this`",
+                    .what = i18n::tr("const メソッドの中の `this`"),
                     .declared = std::nullopt,
                 },
                 name.span, &name);
@@ -9084,10 +9232,10 @@ private:
         }
         if (resolved->builtin) {
             report(Diagnostic::error(Code::NotCallable,
-                                     std::format("`{}` は呼び出せない", callee.member().name))
-                       .primary(callee.member().span, "メソッドではない")
-                       .help(std::format("値を読むなら `()` を付けずに `.{}` と書く",
-                                         callee.member().name)));
+                                     i18n::format("`{}` は呼び出せない", callee.member().name))
+                       .primary(callee.member().span, i18n::tr("メソッドではない"))
+                       .help(i18n::format("値を読むなら `()` を付けずに `.{}` と書く",
+                                          callee.member().name)));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -9097,9 +9245,9 @@ private:
             // 関数型のフィールドの値を呼ぶ `obj.handler(1)`
             if (callee.is_optional()) {
                 report(Diagnostic::error(Code::NotCallable,
-                                         "関数型のフィールドは `?.` を使って呼べない")
+                                         i18n::tr("関数型のフィールドは `?.` を使って呼べない"))
                            .primary(callee.span())
-                           .help("`if (T x = opt)` で値を取り出してから呼ぶ"));
+                           .help(i18n::tr("`if (T x = opt)` で値を取り出してから呼ぶ")));
                 check_args_without_types(expr);
                 return record(&expr, TypeKind::Error);
             }
@@ -9112,9 +9260,9 @@ private:
         }
         if (method == nullptr) {
             report(
-                Diagnostic::error(Code::NotCallable, std::format("フィールド `{}` は呼び出せない",
-                                                                 callee.member().name))
-                    .primary(callee.member().span, "メソッドではない"));
+                Diagnostic::error(Code::NotCallable, i18n::format("フィールド `{}` は呼び出せない",
+                                                                  callee.member().name))
+                    .primary(callee.member().span, i18n::tr("メソッドではない")));
             check_args_without_types(expr);
             return record(&expr, TypeKind::Error);
         }
@@ -9149,7 +9297,7 @@ private:
         const BuiltinMemberInfo& info = builtin_info(member);
         const std::vector<Type> params = builtin_params(member, object);
         if (member == BuiltinMember::PointerReadCString) {
-            require_unsafe(expr.span(), "`read_c_string` でのポインタの指す先の読み取り");
+            require_unsafe(expr.span(), i18n::tr("`read_c_string` でのポインタの指す先の読み取り"));
         }
         if (!reject_named_args(expr, info.name) ||
             !check_arg_count(expr, info.name, params.size(), std::nullopt)) {
@@ -9164,9 +9312,9 @@ private:
         }
         if (member == BuiltinMember::ListContains && !is_equatable(object.element())) {
             report(Diagnostic::error(Code::InvalidOperandType,
-                                     std::format("{} の要素は `==` で比べられないので `contains` "
-                                                 "は使えない",
-                                                 quoted(object)))
+                                     i18n::format("{} の要素は `==` で比べられないので `contains` "
+                                                  "は使えない",
+                                                  quoted(object)))
                        .primary(callee.member().span));
             return record(&expr, TypeKind::Error);
         }
@@ -9219,8 +9367,8 @@ private:
         }
         if (!type.is_function() || type.params().size() != hint.params().size()) {
             report(Diagnostic::error(Code::TypeMismatch,
-                                     std::format("`{}` には関数 `{}` を渡すが、この式の型は {}",
-                                                 method, shape, quoted(type)))
+                                     i18n::format("`{}` には関数 `{}` を渡すが、この式の型は {}",
+                                                  method, shape, quoted(type)))
                        .primary(arg->span()));
             return TypeKind::Error;
         }
@@ -9266,9 +9414,10 @@ private:
                              std::nullopt);
                 if (fn.return_type().is_void()) {
                     report(Diagnostic::error(Code::TypeMismatch,
-                                             "`map` に渡す関数は値を返さなければならない")
+                                             i18n::tr("`map` に渡す関数は値を返さなければならない"))
                                .primary(args.front()->span())
-                               .help("要素ごとに処理するだけなら `for (auto x in xs)` と書く"));
+                               .help(i18n::tr(
+                                   "要素ごとに処理するだけなら `for (auto x in xs)` と書く")));
                     return finish(TypeKind::Error);
                 }
                 return finish(result_.list_type(fn.return_type()));
@@ -9300,7 +9449,8 @@ private:
                     return finish(TypeKind::Error);
                 }
                 if (acc.is_void()) {
-                    report(Diagnostic::error(Code::TypeMismatch, "初期値に `void` の値は置けない")
+                    report(Diagnostic::error(Code::TypeMismatch,
+                                             i18n::tr("初期値に `void` の値は置けない"))
                                .primary(init->span()));
                     return finish(TypeKind::Error);
                 }
@@ -9319,11 +9469,12 @@ private:
                     if (!is_comparable(element)) {
                         report(Diagnostic::error(
                                    Code::InvalidOperandType,
-                                   std::format("{} の要素は `<` で比べられないので、引数なしの "
-                                               "`sort()` は使えない",
-                                               quoted(object)))
+                                   i18n::format("{} の要素は `<` で比べられないので、引数なしの "
+                                                "`sort()` は使えない",
+                                                quoted(object)))
                                    .primary(callee.member().span)
-                                   .help("比べ方を `xs.sort((a, b) => a.x < b.x)` のように渡す"));
+                                   .help(i18n::tr(
+                                       "比べ方を `xs.sort((a, b) => a.x < b.x)` のように渡す")));
                         return finish(TypeKind::Error);
                     }
                     return finish(object);
@@ -9345,9 +9496,9 @@ private:
                 }
                 if (!other.is_list()) {
                     report(
-                        Diagnostic::error(
-                            Code::TypeMismatch,
-                            std::format("`zip` にはリストを渡すが、この式の型は {}", quoted(other)))
+                        Diagnostic::error(Code::TypeMismatch,
+                                          i18n::format("`zip` にはリストを渡すが、この式の型は {}",
+                                                       quoted(other)))
                             .primary(args.front()->span()));
                     return finish(TypeKind::Error);
                 }
@@ -9389,8 +9540,8 @@ private:
                 if (!ret.is_error() && !is_sendable(ret)) {
                     report_not_sendable(
                         ret, args.front()->span(),
-                        "spawn したスレッドの結果は、別のスレッドに渡せる型でなければ"
-                        "ならない");
+                        i18n::tr("spawn したスレッドの結果は、別のスレッドに渡せる型でなければ"
+                                 "ならない"));
                     return finish(TypeKind::Error);
                 }
                 return finish(result_.sync_type(TypeKind::ThreadHandle, ret));
@@ -9402,9 +9553,9 @@ private:
                 if (!is_sendable(element)) {
                     report_not_sendable(
                         element, callee.object()->span(),
-                        std::format("`{}` はリストの要素を別のスレッドで使うので、"
-                                    "要素は別のスレッドに渡せる型でなければならない",
-                                    info.name));
+                        i18n::format("`{}` はリストの要素を別のスレッドで使うので、"
+                                     "要素は別のスレッドに渡せる型でなければならない",
+                                     info.name));
                     check_args_without_types(expr);
                     return finish(TypeKind::Error);
                 }
@@ -9437,16 +9588,19 @@ private:
                     require_type(fn_arg, fn, result_.function_type(std::array{element}, ret),
                                  std::nullopt);
                     if (ret.is_void()) {
-                        report(Diagnostic::error(Code::TypeMismatch,
-                                                 "`par_map` に渡す関数は値を返さなければならない")
+                        report(Diagnostic::error(
+                                   Code::TypeMismatch,
+                                   i18n::tr("`par_map` に渡す関数は値を返さなければならない"))
                                    .primary(fn_arg->span())
-                                   .help("要素ごとに処理するだけなら `par_for_each` を使う"));
+                                   .help(i18n::tr(
+                                       "要素ごとに処理するだけなら `par_for_each` を使う")));
                         return finish(TypeKind::Error);
                     }
                     if (!is_sendable(ret)) {
-                        report_not_sendable(ret, fn_arg->span(),
-                                            "`par_map` の結果の要素は、別のスレッドに渡せる型で"
-                                            "なければならない");
+                        report_not_sendable(
+                            ret, fn_arg->span(),
+                            i18n::tr("`par_map` の結果の要素は、別のスレッドに渡せる型で"
+                                     "なければならない"));
                         return finish(TypeKind::Error);
                     }
                     return finish(result_.list_type(ret));
@@ -9480,20 +9634,22 @@ private:
                 if (capture.by_ref) {
                     report(Diagnostic::error(
                                Code::NotSendable,
-                               std::format("`{}` に渡すラムダは `[ref {}]` でキャプチャできない",
-                                           method, capture.var->name().name))
+                               i18n::format("`{}` に渡すラムダは `[ref {}]` でキャプチャできない",
+                                            method, capture.var->name().name))
                                .primary(lambda->span())
-                               .note("別のスレッドから外側の変数を書き換えると、データ競合になる")
-                               .help("結果は戻り値で返すか、`Mutex<T>` / `Atomic<T>` を使う"));
+                               .note(i18n::tr(
+                                   "別のスレッドから外側の変数を書き換えると、データ競合になる"))
+                               .help(i18n::tr(
+                                   "結果は戻り値で返すか、`Mutex<T>` / `Atomic<T>` を使う")));
                     continue;
                 }
                 const Type type = capture.var->type();
                 if (!type.is_error() && !is_sendable(type)) {
                     report_not_sendable(
                         type, lambda->span(),
-                        std::format("`{}` に渡すラムダがキャプチャした変数 `{}` は、別のスレッドに"
-                                    "渡せない",
-                                    method, capture.var->name().name));
+                        i18n::format("`{}` に渡すラムダがキャプチャした変数 `{}` は、別のスレッドに"
+                                     "渡せない",
+                                     method, capture.var->name().name));
                 }
             }
             if (info->captures_this && function_ != nullptr && function_->owner() != nullptr) {
@@ -9501,8 +9657,8 @@ private:
                 if (!is_sendable(self)) {
                     report_not_sendable(
                         self, lambda->span(),
-                        std::format("`{}` に渡すラムダが使う `this` は、別のスレッドに渡せない",
-                                    method));
+                        i18n::format("`{}` に渡すラムダが使う `this` は、別のスレッドに渡せない",
+                                     method));
                 }
             }
             return;
@@ -9514,10 +9670,11 @@ private:
             }
         }
         report(Diagnostic::error(Code::NotSendable,
-                                 std::format("`{}` には、ラムダか関数の名前を直接渡す", method))
+                                 i18n::format("`{}` には、ラムダか関数の名前を直接渡す", method))
                    .primary(arg->span())
-                   .note("関数型の値は、何をキャプチャしているかわからないので、別のスレッドに"
-                         "渡せない"));
+                   .note(i18n::tr(
+                       "関数型の値は、何をキャプチャしているかわからないので、別のスレッドに"
+                       "渡せない")));
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,
@@ -9526,14 +9683,14 @@ private:
         if (actual == expected) {
             return true;
         }
-        auto d =
-            Diagnostic::error(
-                Code::ArgumentCountMismatch,
-                std::format("`{}` の引数は {} 個だが、{} 個渡している", name, expected, actual))
-                .primary(expr.span(),
-                         std::format("引数が {}", actual < expected ? "足りない" : "多すぎる"));
+        auto d = Diagnostic::error(Code::ArgumentCountMismatch,
+                                   i18n::format("`{}` の引数は {} 個だが、{} 個渡している", name,
+                                                expected, actual))
+                     .primary(expr.span(),
+                              i18n::format("引数が {}", actual < expected ? i18n::tr("足りない")
+                                                                          : i18n::tr("多すぎる")));
         if (declared) {
-            d.secondary(*declared, "関数はここで宣言している");
+            d.secondary(*declared, i18n::tr("関数はここで宣言している"));
         }
         report(std::move(d));
         return false;
@@ -9552,10 +9709,11 @@ private:
                     first_named = name;
                 }
             } else if (first_named != nullptr) {
-                report(Diagnostic::error(Code::InvalidNamedArgument,
-                                         "名前付き引数より後ろに、名前のない引数は書けない")
-                           .primary(expr.arg(i)->span(), "名前のない引数")
-                           .secondary(first_named->span, "ここから名前付き引数"));
+                report(
+                    Diagnostic::error(Code::InvalidNamedArgument,
+                                      i18n::tr("名前付き引数より後ろに、名前のない引数は書けない"))
+                        .primary(expr.arg(i)->span(), i18n::tr("名前のない引数"))
+                        .secondary(first_named->span, i18n::tr("ここから名前付き引数")));
                 return false;
             }
         }
@@ -9567,7 +9725,7 @@ private:
         for (std::size_t i = 0; i < expr.args().size(); ++i) {
             if (const ast::Identifier* arg_name = expr.arg_name(i)) {
                 report(Diagnostic::error(Code::InvalidNamedArgument,
-                                         std::format("`{}` には名前付き引数を使えない", name))
+                                         i18n::format("`{}` には名前付き引数を使えない", name))
                            .primary(arg_name->span));
                 return false;
             }
@@ -9603,12 +9761,14 @@ private:
             if (name == nullptr) {
                 if (i >= params.size()) {
                     if (report_errors) {
-                        report(Diagnostic::error(Code::ArgumentCountMismatch,
-                                                 std::format("`{}` の引数は最大 {} 個だが、{} "
-                                                             "個渡している",
-                                                             fn.name(), params.size(), args.size()))
-                                   .primary(expr.span(), "引数が多すぎる")
-                                   .secondary(fn.decl().name().span, "関数はここで宣言している"));
+                        report(
+                            Diagnostic::error(Code::ArgumentCountMismatch,
+                                              i18n::format("`{}` の引数は最大 {} 個だが、{} "
+                                                           "個渡している",
+                                                           fn.name(), params.size(), args.size()))
+                                .primary(expr.span(), i18n::tr("引数が多すぎる"))
+                                .secondary(fn.decl().name().span,
+                                           i18n::tr("関数はここで宣言している")));
                     }
                     return std::nullopt;
                 }
@@ -9620,10 +9780,11 @@ private:
             if (param == params.end()) {
                 if (report_errors) {
                     report(Diagnostic::error(Code::InvalidNamedArgument,
-                                             std::format("`{}` に `{}` という名前の引数はない",
-                                                         fn.name(), name->name))
-                               .primary(name->span, "この名前の引数はない")
-                               .secondary(fn.decl().name().span, "関数はここで宣言している"));
+                                             i18n::format("`{}` に `{}` という名前の引数はない",
+                                                          fn.name(), name->name))
+                               .primary(name->span, i18n::tr("この名前の引数はない"))
+                               .secondary(fn.decl().name().span,
+                                          i18n::tr("関数はここで宣言している")));
                 }
                 ok = false;
                 continue;
@@ -9631,10 +9792,11 @@ private:
             auto& slot = binding.at(static_cast<std::size_t>(param - params.begin()));
             if (slot) {
                 if (report_errors) {
-                    report(Diagnostic::error(Code::InvalidNamedArgument,
-                                             std::format("引数 `{}` を 2 回渡している", name->name))
-                               .primary(name->span, "2 回目")
-                               .secondary(expr.arg(*slot)->span(), "1 回目"));
+                    report(
+                        Diagnostic::error(Code::InvalidNamedArgument,
+                                          i18n::format("引数 `{}` を 2 回渡している", name->name))
+                            .primary(name->span, i18n::tr("2 回目"))
+                            .secondary(expr.arg(*slot)->span(), i18n::tr("1 回目")));
                 }
                 ok = false;
                 continue;
@@ -9649,10 +9811,10 @@ private:
             if (!binding.at(j) && param.default_value == nullptr) {
                 if (report_errors) {
                     report(Diagnostic::error(Code::ArgumentCountMismatch,
-                                             std::format("`{}` の引数 `{}` を渡していない",
-                                                         fn.name(), param.name.name))
-                               .primary(expr.span(), "引数が足りない")
-                               .secondary(param.span, "デフォルト引数のない引数"));
+                                             i18n::format("`{}` の引数 `{}` を渡していない",
+                                                          fn.name(), param.name.name))
+                               .primary(expr.span(), i18n::tr("引数が足りない"))
+                               .secondary(param.span, i18n::tr("デフォルト引数のない引数")));
                 }
                 return std::nullopt;
             }
@@ -9821,12 +9983,12 @@ private:
         if (viable.empty()) {
             auto d =
                 Diagnostic::error(Code::NoMatchingOverload,
-                                  std::format("引数の数や名前が合う `{}` がない", primary.name()))
+                                  i18n::format("引数の数や名前が合う `{}` がない", primary.name()))
                     .primary(expr.span(),
-                             std::format("引数を {} 個渡している", expr.args().size()));
+                             i18n::format("引数を {} 個渡している", expr.args().size()));
             for (const Function* candidate : candidates) {
                 d.secondary(candidate->decl().name().span,
-                            std::format("候補: {}", signature(*candidate)));
+                            i18n::format("候補: {}", signature(*candidate)));
             }
             report(std::move(d));
             check_args_without_types(expr);
@@ -9914,9 +10076,9 @@ private:
                 } else if (literals.at(i)->is_null) {
                     s += "null";
                 } else if (literals.at(i)->integer != nullptr) {
-                    s += "整数リテラル";
+                    s += i18n::tr("整数リテラル");
                 } else {
-                    s += "浮動小数リテラル";
+                    s += i18n::tr("浮動小数リテラル");
                 }
             }
             return s;
@@ -9925,23 +10087,23 @@ private:
             auto d =
                 best.empty()
                     ? Diagnostic::error(Code::NoMatchingOverload,
-                                        std::format("引数の型が合う `{}` がない", primary.name()))
+                                        i18n::format("引数の型が合う `{}` がない", primary.name()))
                     : Diagnostic::error(
                           Code::AmbiguousCall,
-                          std::format("どの `{}` を呼ぶか決められない", primary.name()));
-            d.primary(expr.span(), std::format("引数の型は ({})", arg_types()));
+                          i18n::format("どの `{}` を呼ぶか決められない", primary.name()));
+            d.primary(expr.span(), i18n::format("引数の型は ({})", arg_types()));
             if (best.empty()) {
                 for (const auto& [candidate, binding] : viable) {
                     d.secondary(candidate->decl().name().span,
-                                std::format("候補: {}", signature(*candidate)));
+                                i18n::format("候補: {}", signature(*candidate)));
                 }
             } else {
                 for (const std::size_t c : best) {
                     const Function& candidate = *viable.at(c).first;
                     d.secondary(candidate.decl().name().span,
-                                std::format("候補: {}", signature(candidate)));
+                                i18n::format("候補: {}", signature(candidate)));
                 }
-                d.help("`i64(1)` のように型変換を書くと、呼ぶ関数を決められる");
+                d.help(i18n::tr("`i64(1)` のように型変換を書くと、呼ぶ関数を決められる"));
             }
             report(std::move(d));
             check_literals_without_types();
@@ -9988,14 +10150,14 @@ private:
         if (!ok) {
             auto d = Diagnostic::error(
                          Code::InvalidConversion,
-                         std::format("{} は {} に変換できない", quoted(from), quoted(target)))
-                         .primary(arg->span(), std::format("この式の型は {}", quoted(from)))
-                         .note("変換できるのは数値型どうしと、`char` と整数型の間だけ");
+                         i18n::format("{} は {} に変換できない", quoted(from), quoted(target)))
+                         .primary(arg->span(), i18n::format("この式の型は {}", quoted(from)))
+                         .note(i18n::tr("変換できるのは数値型どうしと、`char` と整数型の間だけ"));
             if (from.is_bool() && target.is_numeric()) {
-                d.help("`b ? 1 : 0` のように条件で書き分ける");
+                d.help(i18n::tr("`b ? 1 : 0` のように条件で書き分ける"));
             }
             if (from.is_pointer() || target.is_pointer()) {
-                d.help("ポインタの変換は、unsafe の中で `cast<型>(x)` と書く");
+                d.help(i18n::tr("ポインタの変換は、unsafe の中で `cast<型>(x)` と書く"));
             }
             report(std::move(d));
             return record(&expr, TypeKind::Error);
@@ -10023,9 +10185,9 @@ private:
             }
             const Type type = require_copyable_part(check_expr(e, std::nullopt), e->span());
             if (type.is_void()) {
-                report(
-                    Diagnostic::error(Code::InvalidVoidType, "タプルの要素に `void` の値は置けない")
-                        .primary(e->span()));
+                report(Diagnostic::error(Code::InvalidVoidType,
+                                         i18n::tr("タプルの要素に `void` の値は置けない"))
+                           .primary(e->span()));
                 ok = false;
             }
             ok = ok && !type.is_error();
@@ -10051,9 +10213,9 @@ private:
             }
             report(Diagnostic::error(
                        Code::TypeMismatch,
-                       std::format("{} が必要だが、リストのリテラルを書いている", quoted(*hint)))
+                       i18n::format("{} が必要だが、リストのリテラルを書いている", quoted(*hint)))
                        .primary(expr.span())
-                       .help("辞書のリテラルは `[\"a\": 1, \"b\": 2]` のように書く"));
+                       .help(i18n::tr("辞書のリテラルは `[\"a\": 1, \"b\": 2]` のように書く")));
             for (const ast::Expr* e : elements) {
                 check_expr(e, std::nullopt);
             }
@@ -10074,11 +10236,11 @@ private:
             }
             if (!elements.empty() && elements.size() != hint->array_size()) {
                 report(Diagnostic::error(Code::TypeMismatch,
-                                         std::format("{} の要素は {} 個だが、{} 個書いている",
-                                                     quoted(*hint), hint->array_size(),
-                                                     elements.size()))
+                                         i18n::format("{} の要素は {} 個だが、{} 個書いている",
+                                                      quoted(*hint), hint->array_size(),
+                                                      elements.size()))
                            .primary(expr.span())
-                           .help("すべて 0 にするなら `[]` と書く"));
+                           .help(i18n::tr("すべて 0 にするなら `[]` と書く")));
                 return record(&expr, TypeKind::Error);
             }
             return record(&expr, *hint);
@@ -10086,10 +10248,10 @@ private:
         std::optional<Type> element = hint ? std::optional<Type>{hint->element()} : std::nullopt;
         if (elements.empty()) {
             if (!element) {
-                report(
-                    Diagnostic::error(Code::CannotInferType, "空のリストの要素の型を決められない")
-                        .primary(expr.span())
-                        .help("`List<int> xs = [];` のように型を書く"));
+                report(Diagnostic::error(Code::CannotInferType,
+                                         i18n::tr("空のリストの要素の型を決められない"))
+                           .primary(expr.span())
+                           .help(i18n::tr("`List<int> xs = [];` のように型を書く")));
                 return record(&expr, TypeKind::Error);
             }
             return record(&expr, *hint);
@@ -10140,15 +10302,17 @@ private:
         const Type value = check_expr(entries.front().value, std::nullopt);
         bool ok = !key.is_error() && !value.is_error();
         if (ok && !is_key_type(key)) {
-            report(Diagnostic::error(Code::InvalidKeyType,
-                                     std::format("{} は辞書のキーにできない", quoted(key)))
-                       .primary(entries.front().key->span())
-                       .note("使えるのは整数・`char`・`bool`・`string` と、値を持たないケース"
-                             "だけの enum"));
+            report(
+                Diagnostic::error(Code::InvalidKeyType,
+                                  i18n::format("{} は辞書のキーにできない", quoted(key)))
+                    .primary(entries.front().key->span())
+                    .note(i18n::tr("使えるのは整数・`char`・`bool`・`string` と、値を持たないケース"
+                                   "だけの enum")));
             ok = false;
         }
         if (ok && value.is_void()) {
-            report(Diagnostic::error(Code::InvalidVoidType, "辞書の値の型に `void` は使えない")
+            report(Diagnostic::error(Code::InvalidVoidType,
+                                     i18n::tr("辞書の値の型に `void` は使えない"))
                        .primary(entries.front().value->span()));
             ok = false;
         }
@@ -10179,12 +10343,12 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (!object.is_list() && !object.is_array()) {
-            auto d =
-                Diagnostic::error(Code::InvalidOperandType,
-                                  std::format("{} の値は添字で読めない", quoted(object)))
-                    .primary(expr.object()->span(), std::format("この式の型は {}", quoted(object)));
+            auto d = Diagnostic::error(Code::InvalidOperandType,
+                                       i18n::format("{} の値は添字で読めない", quoted(object)))
+                         .primary(expr.object()->span(),
+                                  i18n::format("この式の型は {}", quoted(object)));
             if (object.is_string()) {
-                d.note("文字列の添字アクセスにはまだ対応していない");
+                d.note(i18n::tr("文字列の添字アクセスにはまだ対応していない"));
             }
             report(std::move(d));
             return record(&expr, TypeKind::Error);
@@ -10192,7 +10356,7 @@ private:
         if (!index.is_integer()) {
             report(Diagnostic::error(
                        Code::InvalidOperandType,
-                       std::format("添字は整数でなければならないが、{} の値", quoted(index)))
+                       i18n::format("添字は整数でなければならないが、{} の値", quoted(index)))
                        .primary(expr.index()->span()));
             return record(&expr, TypeKind::Error);
         }
@@ -10210,18 +10374,19 @@ private:
                 type.kind() != TypeKind::String) {
                 report(
                     Diagnostic::error(Code::InvalidInterpolation,
-                                      std::format("{} の値は文字列に補間できない", quoted(type)))
-                        .primary(hole.value->span(), std::format("この式の型は {}", quoted(type)))
-                        .note("補間できるのは数値・`bool`・`char`・`string` だけ"));
+                                      i18n::format("{} の値は文字列に補間できない", quoted(type)))
+                        .primary(hole.value->span(), i18n::format("この式の型は {}", quoted(type)))
+                        .note(i18n::tr("補間できるのは数値・`bool`・`char`・`string` だけ")));
                 continue;
             }
             if (const std::optional<std::string> error = format_spec_error(hole.spec, type)) {
-                report(Diagnostic::error(Code::InvalidFormatSpec,
-                                         std::format("書式指定 `{}` が正しくない", hole.spec))
-                           .primary(hole.spec_span, *error)
-                           .note("書式指定は `[[埋める文字]揃え][符号][0][幅][.精度][型]`。"
-                                 "揃えは `<` `>` `^`、型は整数なら `d` `x` `X` `b` `o`、"
-                                 "浮動小数なら `f` `e` `E` `g` `G`"));
+                report(
+                    Diagnostic::error(Code::InvalidFormatSpec,
+                                      i18n::format("書式指定 `{}` が正しくない", hole.spec))
+                        .primary(hole.spec_span, *error)
+                        .note(i18n::tr("書式指定は `[[埋める文字]揃え][符号][0][幅][.精度][型]`。"
+                                       "揃えは `<` `>` `^`、型は整数なら `d` `x` `X` `b` `o`、"
+                                       "浮動小数なら `f` `e` `E` `g` `G`")));
             }
         }
         return record(&expr, TypeKind::String);
@@ -10250,7 +10415,7 @@ private:
         if (fill_length > 0 && fill_length < spec.size() && is_align(spec.at(fill_length))) {
             const std::string_view fill = spec.substr(0, fill_length);
             if (fill == "{" || fill == "}") {
-                return "`{` と `}` は埋める文字にできない";
+                return i18n::tr("`{` と `}` は埋める文字にできない");
             }
             i = fill_length + 1;
         } else if (!spec.empty() && is_align(spec.front())) {
@@ -10259,13 +10424,13 @@ private:
         const bool numeric = type.is_numeric();
         if (i < spec.size() && (spec.at(i) == '+' || spec.at(i) == '-' || spec.at(i) == ' ')) {
             if (!numeric) {
-                return std::format("符号の指定は数値にだけ使える（値の型は {}）", quoted(type));
+                return i18n::format("符号の指定は数値にだけ使える（値の型は {}）", quoted(type));
             }
             ++i;
         }
         if (i < spec.size() && spec.at(i) == '0') {
             if (!numeric) {
-                return std::format("`0` 埋めは数値にだけ使える（値の型は {}）", quoted(type));
+                return i18n::format("`0` 埋めは数値にだけ使える（値の型は {}）", quoted(type));
             }
             ++i;
         }
@@ -10278,19 +10443,19 @@ private:
         };
         constexpr std::size_t kMaxDigits = 3;
         if (digits() > kMaxDigits) {
-            return "幅は 3 桁まで";
+            return i18n::tr("幅は 3 桁まで");
         }
         if (i < spec.size() && spec.at(i) == '.') {
             ++i;
             const std::size_t n = digits();
             if (n == 0) {
-                return "`.` の後に精度の数字が必要";
+                return i18n::tr("`.` の後に精度の数字が必要");
             }
             if (n > kMaxDigits) {
-                return "精度は 3 桁まで";
+                return i18n::tr("精度は 3 桁まで");
             }
             if (!type.is_float()) {
-                return std::format("精度は浮動小数にだけ使える（値の型は {}）", quoted(type));
+                return i18n::format("精度は浮動小数にだけ使える（値の型は {}）", quoted(type));
             }
         }
         if (i < spec.size()) {
@@ -10303,15 +10468,15 @@ private:
             }
             if (!allowed.contains(t)) {
                 if (allowed.empty()) {
-                    return std::format("{} の値には型の指定を使えない", quoted(type));
+                    return i18n::format("{} の値には型の指定を使えない", quoted(type));
                 }
-                return std::format("型の指定 `{}` は {} に使えない", spec.substr(i, 1),
-                                   quoted(type));
+                return i18n::format("型の指定 `{}` は {} に使えない", spec.substr(i, 1),
+                                    quoted(type));
             }
             ++i;
         }
         if (i != spec.size()) {
-            return std::format("`{}` を書式指定として読めない", spec.substr(i));
+            return i18n::format("`{}` を書式指定として読めない", spec.substr(i));
         }
         return std::nullopt;
     }
@@ -10325,10 +10490,10 @@ private:
                 !type.is_char() && type.kind() != TypeKind::String) {
                 report(
                     Diagnostic::error(Code::InvalidOperandType,
-                                      std::format("`{}` に {} の値は渡せない", name, quoted(type)))
-                        .primary(arg->span(), std::format("この式の型は {}", quoted(type)))
-                        .note(std::format("`{}` に渡せるのは数値・`bool`・`char`・`string` だけ",
-                                          name)));
+                                      i18n::format("`{}` に {} の値は渡せない", name, quoted(type)))
+                        .primary(arg->span(), i18n::format("この式の型は {}", quoted(type)))
+                        .note(i18n::format("`{}` に渡せるのは数値・`bool`・`char`・`string` だけ",
+                                           name)));
             }
         }
         return record(&expr, TypeKind::Void);

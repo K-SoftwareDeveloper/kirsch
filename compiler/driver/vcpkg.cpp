@@ -2,6 +2,7 @@
 
 #include "driver/deps.hpp"
 #include "driver/toolchain.hpp"
+#include "i18n/i18n.hpp"
 
 #include <cstdio>
 #include <filesystem>
@@ -67,7 +68,7 @@ std::expected<std::string, Diagnostic> run(const std::vector<std::string>& args,
         }
         return std::unexpected{
             vcpkg_failed(std::move(message))
-                .note(std::format("実行したコマンド: {}\n{}", command, result->output))};
+                .note(i18n::format("実行したコマンド: {}\n{}", command, result->output))};
     }
     return std::move(result->output);
 }
@@ -145,16 +146,16 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     const bool from_env = env_value("VCPKG_ROOT").has_value();
     const std::optional<std::filesystem::path> found = vcpkg_root();
     if (!found) {
-        return std::unexpected{vcpkg_failed("vcpkg の置き場所を決められない")
-                                   .note("環境変数 HOME も VCPKG_ROOT も設定されていない")
-                                   .help("VCPKG_ROOT に vcpkg のディレクトリを設定する")};
+        return std::unexpected{vcpkg_failed(i18n::tr("vcpkg の置き場所を決められない"))
+                                   .note(i18n::tr("環境変数 HOME も VCPKG_ROOT も設定されていない"))
+                                   .help(i18n::tr("VCPKG_ROOT に vcpkg のディレクトリを設定する"))};
     }
     const std::filesystem::path root = std::filesystem::absolute(*found);
     const std::optional<std::filesystem::path> git = find_in_path("git");
     if (!git) {
         return std::unexpected{
-            vcpkg_failed("git が見つからない（vcpkg でライブラリを用意するのに使う）")
-                .help("git をインストールする")};
+            vcpkg_failed(i18n::tr("git が見つからない（vcpkg でライブラリを用意するのに使う）"))
+                .help(i18n::tr("git をインストールする"))};
     }
 
     std::error_code ec;
@@ -162,15 +163,15 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
         if (from_env) {
             return std::unexpected{
                 vcpkg_failed(
-                    std::format("VCPKG_ROOT（{}）が vcpkg のディレクトリではない", root.string()))
-                    .note("scripts/buildsystems/vcpkg.cmake がない")};
+                    i18n::format("VCPKG_ROOT（{}）が vcpkg のディレクトリではない", root.string()))
+                    .note(i18n::tr("scripts/buildsystems/vcpkg.cmake がない"))};
         }
         if (std::filesystem::exists(root, ec)) {
             return std::unexpected{
-                vcpkg_failed(std::format("{} が vcpkg のディレクトリではない", root.string()))
-                    .help("このディレクトリを消すと、次のビルドで vcpkg を取得し直す")};
+                vcpkg_failed(i18n::format("{} が vcpkg のディレクトリではない", root.string()))
+                    .help(i18n::tr("このディレクトリを消すと、次のビルドで vcpkg を取得し直す"))};
         }
-        progress(std::format("vcpkg を取得している（{}）", root.string()));
+        progress(i18n::format("vcpkg を取得している（{}）", root.string()));
         std::filesystem::create_directories(root.parent_path(), ec);
         if (auto cloned = run(
                 {
@@ -180,15 +181,16 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
                     std::string{kVcpkgRepository},
                     root.string(),
                 },
-                "vcpkg を取得できない");
+                i18n::tr("vcpkg を取得できない"));
             !cloned) {
             return std::unexpected{std::move(cloned.error())};
         }
     }
     if (!std::filesystem::is_regular_file(root / "vcpkg", ec)) {
-        progress("vcpkg を準備している（bootstrap-vcpkg.sh）");
-        if (auto bootstrapped = run({(root / "bootstrap-vcpkg.sh").string(), "-disableMetrics"},
-                                    "vcpkg を準備できない（bootstrap-vcpkg.sh が失敗した）");
+        progress(i18n::tr("vcpkg を準備している（bootstrap-vcpkg.sh）"));
+        if (auto bootstrapped =
+                run({(root / "bootstrap-vcpkg.sh").string(), "-disableMetrics"},
+                    i18n::tr("vcpkg を準備できない（bootstrap-vcpkg.sh が失敗した）"));
             !bootstrapped) {
             return std::unexpected{std::move(bootstrapped.error())};
         }
@@ -202,7 +204,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     std::string baseline = std::move(*locked);
     if (baseline.empty()) {
         auto head = run({git->string(), "-C", root.string(), "rev-parse", "HEAD"},
-                        "vcpkg のコミットを調べられない");
+                        i18n::tr("vcpkg のコミットを調べられない"));
         if (!head) {
             return std::unexpected{std::move(head.error())};
         }
@@ -217,7 +219,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
             return result && result->status == 0;
         };
         if (!has_commit()) {
-            progress("vcpkg を更新している（kirsch.lock のベースラインを取得する）");
+            progress(i18n::tr("vcpkg を更新している（kirsch.lock のベースラインを取得する）"));
             const auto fetched = run_command({
                 git->string(),
                 "-C",
@@ -228,10 +230,11 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
             });
             if (!fetched || fetched->status != 0 || !has_commit()) {
                 return std::unexpected{
-                    vcpkg_failed(std::format("kirsch.lock の vcpkg のベースライン {} が、vcpkg"
-                                             "（{}）にない",
-                                             baseline, root.string()))
-                        .help("kirsch.lock の [cpp] を消すと、手元の vcpkg のコミットで決め直す")};
+                    vcpkg_failed(i18n::format("kirsch.lock の vcpkg のベースライン {} が、vcpkg"
+                                              "（{}）にない",
+                                              baseline, root.string()))
+                        .help(i18n::tr(
+                            "kirsch.lock の [cpp] を消すと、手元の vcpkg のコミットで決め直す"))};
             }
         }
     }
@@ -242,9 +245,9 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     for (const CppDependency& dep : manifest.cpp_dependencies) {
         if (!std::filesystem::is_directory(root / "ports" / dep.name, ec)) {
             return std::unexpected{
-                vcpkg_failed(std::format("vcpkg にライブラリ `{}` がない", dep.name))
-                    .note("kirsch.toml の [cpp.dependencies] に書いた名前")
-                    .help("ライブラリの名前は https://vcpkg.io/en/packages で探せる")};
+                vcpkg_failed(i18n::format("vcpkg にライブラリ `{}` がない", dep.name))
+                    .note(i18n::tr("kirsch.toml の [cpp.dependencies] に書いた名前"))
+                    .help(i18n::tr("ライブラリの名前は https://vcpkg.io/en/packages で探せる"))};
         }
         setup.ports.push_back(dep.name);
     }

@@ -6,20 +6,22 @@ import gfx.vulkan;
 import std.io;
 
 vulkan.Shader load_shader(vulkan.Gpu gpu, string path) {
-    List<u8> spirv = io.read_bytes(path).expect("{path} を読めない（プロジェクトのディレクトリで実行する）");
-    return gpu.create_shader(spirv).expect("シェーダを作れない");
+    List<u8> spirv = io.read_bytes(path).expect("cannot read {path} (run this from the project directory)");
+    return gpu.create_shader(spirv).expect("cannot create the shader");
 }
 
 void main() {
-    glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
-    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓を開けない");
-    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan を使えない");
+    glfw.Glfw g = glfw.Glfw.init().expect("cannot initialize GLFW");
+    // Vulkan で描く窓は、OpenGL の文脈を作らずに開く
+    glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+    glfw.Window w = g.open_window(800, 600, "triangle", options).expect("cannot open the window");
+    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("cannot use Vulkan");
     println("GPU: {gpu.device_name()}");
 
     vulkan.Shader vertex = load_shader(gpu, "shaders/triangle.vert.spv");
     vulkan.Shader fragment = load_shader(gpu, "shaders/triangle.frag.spv");
-    vulkan.Swapchain swapchain = gpu.create_swapchain().expect("スワップチェーンを作れない");
-    vulkan.Pipeline pipeline = swapchain.create_pipeline(vertex, fragment).expect("パイプラインを作れない");
+    vulkan.Swapchain swapchain = gpu.create_swapchain().expect("cannot create the swapchain");
+    vulkan.Pipeline pipeline = swapchain.create_pipeline(vertex, fragment).expect("cannot create the pipeline");
 
     vulkan.Color background = vulkan.Color{0.08, 0.08, 0.12};
     while (!w.should_close()) {
@@ -28,6 +30,6 @@ void main() {
             w.set_should_close(true);
         }
         swapchain.render(background, (vulkan.Frame frame) => frame.draw(pipeline, 3))
-            .expect("描画に失敗した");
+            .expect("drawing failed");
     }
 }

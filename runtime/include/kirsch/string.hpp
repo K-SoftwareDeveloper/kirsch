@@ -8,6 +8,7 @@
 // - 文字列リテラルは String::literal() で作り、静的な領域をそのまま指す（ヒープを使わない）。
 #pragma once
 
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 
 #include <array>
@@ -156,7 +157,7 @@ public:
     [[nodiscard]] static String concat(std::string_view a, std::string_view b) {
         if (a.size() > std::numeric_limits<std::size_t>::max() / 2 ||
             b.size() > std::numeric_limits<std::size_t>::max() / 2) {
-            panic("文字列が長すぎる");
+            panic(KIRSCH_MSG("文字列が長すぎる", "string is too long"));
         }
         String s;
         s.size_ = a.size() + b.size();
@@ -179,7 +180,7 @@ private:
     // size バイトのバッファを確保して block_ に入れ、バイト列を書く場所を返す。
     char* allocate(std::size_t size) {
         if (size > std::numeric_limits<std::size_t>::max() - sizeof(Block)) {
-            panic("文字列が長すぎる");
+            panic(KIRSCH_MSG("文字列が長すぎる", "string is too long"));
         }
         void* memory = ::operator new(sizeof(Block) + size);
         block_ = new (memory) Block{};
@@ -213,7 +214,7 @@ private:
 [[nodiscard]] inline std::int32_t len(const String& s,
                                       std::source_location loc = std::source_location::current()) {
     if (s.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        panic("長さが int に収まらない", loc);
+        panic(KIRSCH_MSG("長さが int に収まらない", "length does not fit in int"), loc);
     }
     return static_cast<std::int32_t>(s.size());
 }

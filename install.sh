@@ -1,0 +1,642 @@
+#!/bin/sh
+# kirsch のセットアップと更新。
+#
+# 初めて入れるとき（kirsch に要るもの: C++ コンパイラ・CMake・Ninja・git・vcpkg など も入れる）:
+#
+#   curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
+#
+# 更新は `kirsch update`（このスクリプトを --update 付きで呼ぶ）。オプションは --help。
+#
+# 入れる場所:
+#   <prefix>/bin/kirsch, <prefix>/share/kirsch/   prefix は --prefix（既定は ~/.local）
+#   ~/.kirsch/src     kirsch のソース（git の clone）
+#   ~/.kirsch/build   kirsch のビルド
+#   ~/.kirsch/vcpkg   vcpkg（環境変数 VCPKG_ROOT があればそちらを使う）
+#   ~/.kirsch/tools   パッケージマネージャーの CMake が古いときに入れる CMake
+#   ~/.kirsch/env     PATH などを設定するシェルのスクリプト（必要なときだけ ~/.bashrc などから読む）
+# ~/.kirsch は環境変数 KIRSCH_HOME で変えられる。
+#
+# 全体を main という関数にして、最後の行で呼ぶ。`curl | sh` でダウンロードが途中で切れても、
+# 途中までのスクリプトが実行されないようにするため。
+set -eu
+
+main() {
+
+REPO_URL=${KIRSCH_REPO:-https://github.com/K-SoftwareDeveloper/kirsch.git}
+VCPKG_URL=https://github.com/microsoft/vcpkg.git
+KIRSCH_HOME=${KIRSCH_HOME:-$HOME/.kirsch}
+
+# kirsch のビルドと、kirsch が生成した C++ のコンパイルに要る版
+CMAKE_MIN=3.25
+GCC_MIN=14
+CLANG_MIN=19
+# パッケージマネージャーの CMake が古いときに入れる版と、その SHA-256（Kitware の
+# cmake-<版>-SHA-256.txt の値。ダウンロードしたものを確かめる）
+CMAKE_DOWNLOAD=3.31.6
+CMAKE_SHA256_X86_64=5a1133ff103c71eb5120e2cc3de922733e7d8a26a98ae716397e8676adb367bf
+CMAKE_SHA256_AARCH64=b4cc788d63112b2749b40627e719eb5d3b8ed8f00c36d77189f4019cfe64bc9e
+
+prefix=$HOME/.local
+mode=install
+check_only=0
+assume_yes=0
+force=0
+modify_path=1
+extras=1
+version=""
+source_dir=""
+current=""
+
+usage() {
+    cat <<'EOF'
+Set up (first time) and update kirsch
+
+Usage: install.sh [options]
+
+  --prefix <dir>      Where to install kirsch (default: ~/.local)
+  --version <ver>     Version to install (e.g. v0.2.0, main. default: the latest release)
+  --source <dir>      Build kirsch from this directory instead of downloading the source
+  --minimal           Skip optional packages (GLFW, Vulkan drivers, libclang)
+  --no-modify-path    Do not edit ~/.bashrc and similar files
+  -y, --yes           Install packages without asking
+  --force             Rebuild even if the version is the same
+  --check             Install nothing; only show available updates and missing tools
+  --update            Run as an update (used by kirsch update)
+  --current <ver>     The current kirsch version (passed by kirsch update)
+  -h, --help          Show this help
+
+Environment: KIRSCH_HOME (default: ~/.kirsch), VCPKG_ROOT, CXX, KIRSCH_REPO (the repository to download from)
+EOF
+}
+
+say() {
+    printf '==> %s\n' "$*"
+}
+
+warn() {
+    printf 'warning: %s\n' "$*" >&2
+}
+
+die() {
+    printf 'error: %s\n' "$*" >&2
+    exit 1
+}
+
+need_value() {
+    [ $# -ge 2 ] || die "$1 needs a value"
+}
+
+while [ $# -gt 0 ]; do
+    case $1 in
+    --prefix)
+        need_value "$@"
+        prefix=$2
+        shift
+        ;;
+    --version)
+        need_value "$@"
+        version=$2
+        shift
+        ;;
+    --source)
+        need_value "$@"
+        source_dir=$2
+        shift
+        ;;
+    --current)
+        need_value "$@"
+        current=$2
+        shift
+        ;;
+    --minimal) extras=0 ;;
+    --no-modify-path) modify_path=0 ;;
+    -y | --yes) assume_yes=1 ;;
+    --force) force=1 ;;
+    --check) check_only=1 ;;
+    --update) mode=update ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    *) die "unknown option: $1 (see --help)" ;;
+    esac
+    shift
+done
+
+[ -n "${HOME:-}" ] || die "the HOME environment variable is not set"
+case $(uname -s) in
+Linux) ;;
+*) die "only Linux is supported for now ($(uname -s))" ;;
+esac
+
+# ---- 小さな道具 ----
+
+have() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+# a >= b（版の比較。sort -V を使う）
+version_ge() {
+    [ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n 1)" = "$2" ]
+}
+
+# 確かめる。--yes か、端末がないとき（--check 以外）は進める。
+confirm() {
+    if [ "$assume_yes" -eq 1 ]; then
+        return 0
+    fi
+    if ! (: </dev/tty) 2>/dev/null; then
+        die "no terminal to ask for confirmation; run with --yes"
+    fi
+    printf '%s [Y/n] ' "$1"
+    read -r answer </dev/tty || answer=n
+    case $answer in
+    '' | y | Y | yes | YES) return 0 ;;
+    *) return 1 ;;
+    esac
+}
+
+# root でなければ sudo を付けて実行する
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif have sudo; then
+        sudo "$@"
+    else
+        die "root privileges are needed (sudo not found): $*"
+    fi
+}
+
+# ---- パッケージマネージャー ----
+
+pm=""
+if have pacman; then
+    pm=pacman
+elif have apt-get; then
+    pm=apt
+elif have dnf; then
+    pm=dnf
+elif have zypper; then
+    pm=zypper
+fi
+
+# 役目（compiler など）ごとのパッケージの名前
+packages_for() {
+    case $pm:$1 in
+    pacman:base) echo "git curl zip unzip tar pkgconf ninja cmake" ;;
+    pacman:gcc) echo "gcc" ;;
+    pacman:clang) echo "clang" ;;
+    pacman:cmake) echo "cmake" ;;
+    pacman:extras) echo "glfw vulkan-icd-loader clang" ;;
+    apt:base) echo "git curl zip unzip tar pkg-config ninja-build cmake build-essential" ;;
+    apt:gcc) echo "g++-$GCC_MIN" ;;
+    apt:clang) echo "clang-$CLANG_MIN" ;;
+    apt:cmake) echo "cmake" ;;
+    apt:extras) echo "libglfw3-dev libvulkan1 mesa-vulkan-drivers libclang-$CLANG_MIN-dev" ;;
+    dnf:base) echo "git curl zip unzip tar pkgconf-pkg-config ninja-build cmake gcc-c++ perl" ;;
+    dnf:gcc) echo "gcc-c++" ;;
+    dnf:clang) echo "clang" ;;
+    dnf:cmake) echo "cmake" ;;
+    dnf:extras) echo "glfw-devel vulkan-loader mesa-vulkan-drivers clang-devel" ;;
+    zypper:base) echo "git curl zip unzip tar pkg-config ninja cmake gcc-c++" ;;
+    zypper:gcc) echo "gcc$GCC_MIN-c++" ;;
+    zypper:clang) echo "clang$CLANG_MIN" ;;
+    zypper:cmake) echo "cmake" ;;
+    zypper:extras) echo "libglfw-devel libvulkan1 Mesa-vulkan-device clang$CLANG_MIN-devel" ;;
+    *) echo "" ;;
+    esac
+}
+
+apt_updated=0
+
+# パッケージを入れる（あれば新しくする）。入れられなければ 1 を返す。
+pm_install() {
+    [ $# -gt 0 ] || return 0
+    case $pm in
+    pacman) as_root pacman -S --needed --noconfirm "$@" ;;
+    apt)
+        if [ "$apt_updated" -eq 0 ]; then
+            as_root env DEBIAN_FRONTEND=noninteractive apt-get update -q || return 1
+            apt_updated=1
+        fi
+        as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -q "$@"
+        ;;
+    dnf) as_root dnf install -y "$@" ;;
+    zypper) as_root zypper --non-interactive install "$@" ;;
+    *) return 1 ;;
+    esac
+}
+
+# パッケージを 1 つずつ入れる（ないパッケージがあっても、ほかは入れる）。
+pm_install_each() {
+    for package in "$@"; do
+        pm_install "$package" || warn "could not install $package"
+    done
+}
+
+# ---- 道具を調べる ----
+
+# コンパイラの主な版（14 など）
+compiler_major() {
+    "$1" -dumpversion 2>/dev/null | cut -d. -f1
+}
+
+compiler_kind() {
+    if "$1" --version 2>/dev/null | head -n 1 | grep -qi clang; then
+        echo clang
+    else
+        echo gcc
+    fi
+}
+
+compiler_ok() {
+    have "$1" || return 1
+    major=$(compiler_major "$1")
+    [ -n "$major" ] || return 1
+    if [ "$(compiler_kind "$1")" = clang ]; then
+        [ "$major" -ge "$CLANG_MIN" ]
+    else
+        [ "$major" -ge "$GCC_MIN" ]
+    fi
+}
+
+# 使える C++ コンパイラを探す（CXX → clang++ → g++ → 版付きの名前）
+find_cxx() {
+    for candidate in ${CXX:-} clang++ g++ clang++-21 clang++-20 clang++-19 g++-16 g++-15 g++-14; do
+        if compiler_ok "$candidate"; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# kirsch が CXX なしで選ぶコンパイラ（compiler/driver/toolchain.cpp の find_cxx と同じ順）
+default_cxx() {
+    for candidate in clang++ g++ c++; do
+        if have "$candidate"; then
+            echo "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# C++ コンパイラに合う C コンパイラ（vcpkg のライブラリのビルドに使う）
+c_compiler_for() {
+    case $1 in
+    *clang++*) printf '%s\n' "$1" | sed 's/clang++/clang/' ;;
+    *g++*) printf '%s\n' "$1" | sed 's/g++/gcc/' ;;
+    *) echo cc ;;
+    esac
+}
+
+find_cmake() {
+    for candidate in "$KIRSCH_HOME/bin/cmake" cmake; do
+        if have "$candidate"; then
+            found=$("$candidate" --version 2>/dev/null | head -n 1 | sed 's/[^0-9.]*//')
+            if [ -n "$found" ] && version_ge "$found" "$CMAKE_MIN"; then
+                echo "$candidate"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+cmake_version() {
+    "$1" --version 2>/dev/null | head -n 1 | sed 's/[^0-9.]*//'
+}
+
+missing_base() {
+    for tool in git curl zip unzip tar pkg-config ninja; do
+        have "$tool" || printf '%s ' "$tool"
+    done
+}
+
+# 足りないものを表示する（--check）。足りなければ 1 を返す。
+report_tools() {
+    ok=0
+    if cxx=$(find_cxx); then
+        say "C++ compiler: $cxx ($(compiler_kind "$cxx") $(compiler_major "$cxx"))"
+    else
+        say "C++ compiler: missing (needs Clang $CLANG_MIN+ or GCC $GCC_MIN+)"
+        ok=1
+    fi
+    if cmake=$(find_cmake); then
+        say "CMake: $(cmake_version "$cmake")"
+    else
+        say "CMake: missing (needs $CMAKE_MIN+)"
+        ok=1
+    fi
+    missing=$(missing_base)
+    if [ -n "$missing" ]; then
+        say "also missing: $missing"
+        ok=1
+    fi
+    if [ ! -f "$(vcpkg_root)/vcpkg" ]; then
+        say "vcpkg: not installed yet (will be installed in $(vcpkg_root))"
+    fi
+    return "$ok"
+}
+
+# ---- 道具を入れる ----
+
+download_cmake() {
+    arch=$(uname -m)
+    case $arch in
+    x86_64) expected=$CMAKE_SHA256_X86_64 ;;
+    aarch64) expected=$CMAKE_SHA256_AARCH64 ;;
+    *) die "cannot install CMake $CMAKE_MIN+ (install CMake for $arch yourself)" ;;
+    esac
+    have sha256sum || die "sha256sum not found (cannot verify the downloaded CMake)"
+    name=cmake-$CMAKE_DOWNLOAD-linux-$arch
+    say "installing CMake $CMAKE_DOWNLOAD in $KIRSCH_HOME/tools"
+    mkdir -p "$KIRSCH_HOME/tools" "$KIRSCH_HOME/bin"
+    archive=$KIRSCH_HOME/tools/$name.tar.gz
+    curl -fsSL --proto '=https' --tlsv1.2 -o "$archive" \
+        "https://github.com/Kitware/CMake/releases/download/v$CMAKE_DOWNLOAD/$name.tar.gz"
+    actual=$(sha256sum "$archive" | cut -d ' ' -f 1)
+    if [ "$actual" != "$expected" ]; then
+        rm -f "$archive"
+        die "SHA-256 of the downloaded CMake does not match ($actual)"
+    fi
+    tar -xzf "$archive" -C "$KIRSCH_HOME/tools"
+    rm -f "$archive"
+    for tool in cmake ctest cpack; do
+        ln -sf "$KIRSCH_HOME/tools/$name/bin/$tool" "$KIRSCH_HOME/bin/$tool"
+    done
+}
+
+ensure_tools() {
+    to_install=""
+    missing=$(missing_base)
+    if [ -n "$missing" ]; then
+        to_install=$(packages_for base)
+    fi
+    if ! find_cxx >/dev/null; then
+        to_install="$to_install $(packages_for gcc)"
+    fi
+    if ! find_cmake >/dev/null; then
+        to_install="$to_install $(packages_for cmake)"
+    fi
+    # なくてもよいものは、初めて入れるときだけ入れる（--minimal で入れなかった人に、更新の
+    # たびに聞かないように）
+    if [ "$extras" -eq 1 ] && [ "$mode" = install ]; then
+        if ! pkg-config --exists glfw3 2>/dev/null || ! have clang; then
+            to_install="$to_install $(packages_for extras)"
+        fi
+    fi
+    # 重複を除く（空白だけなら空になる）
+    # shellcheck disable=SC2086
+    to_install=$(printf '%s\n' $to_install | awk 'NF && !seen[$0]++' | tr '\n' ' ')
+    to_install=${to_install% }
+
+    if [ -n "$to_install" ]; then
+        if [ -z "$pm" ]; then
+            die "no package manager (pacman, apt, dnf, zypper) found. Install these yourself: a C++ compiler (Clang $CLANG_MIN+ or GCC $GCC_MIN+), CMake $CMAKE_MIN+, Ninja, git, curl, zip, unzip, tar, pkg-config"
+        fi
+        say "installing these packages ($pm): $to_install"
+        confirm "Continue?" || die "cancelled"
+        # まとめて入れる。失敗したら（ないパッケージがあるなど）1 つずつ
+        # shellcheck disable=SC2086
+        pm_install $to_install || pm_install_each $to_install
+    fi
+
+    # ディストリビューションの既定の版が古いとき
+    if ! find_cxx >/dev/null; then
+        # shellcheck disable=SC2046
+        pm_install_each $(packages_for clang)
+    fi
+    find_cxx >/dev/null ||
+        die "could not install Clang $CLANG_MIN+ or GCC $GCC_MIN+. Install one yourself, set CXX to it, and run again"
+    if ! find_cmake >/dev/null; then
+        download_cmake
+    fi
+    find_cmake >/dev/null || die "could not install CMake $CMAKE_MIN+"
+    missing=$(missing_base)
+    [ -z "$missing" ] || die "could not install: $missing"
+}
+
+# ---- vcpkg ----
+
+vcpkg_root() {
+    if [ -n "${VCPKG_ROOT:-}" ]; then
+        echo "$VCPKG_ROOT"
+    else
+        echo "$KIRSCH_HOME/vcpkg"
+    fi
+}
+
+ensure_vcpkg() {
+    root=$(vcpkg_root)
+    if [ ! -f "$root/scripts/buildsystems/vcpkg.cmake" ]; then
+        if [ -e "$root" ] && [ -n "$(ls -A "$root" 2>/dev/null)" ]; then
+            die "$root is not a vcpkg directory"
+        fi
+        say "fetching vcpkg ($root)"
+        mkdir -p "$(dirname "$root")"
+        git clone --quiet "$VCPKG_URL" "$root"
+    elif [ "$mode" = update ] && [ -d "$root/.git" ]; then
+        say "updating vcpkg ($root)"
+        before=$(git -C "$root" rev-parse HEAD)
+        if git -C "$root" pull --ff-only --quiet; then
+            if [ "$before" != "$(git -C "$root" rev-parse HEAD)" ]; then
+                rm -f "$root/vcpkg"
+            fi
+        else
+            warn "could not update vcpkg ($root may have local changes); using it as is"
+        fi
+    fi
+    if [ ! -x "$root/vcpkg" ]; then
+        say "preparing vcpkg (bootstrap-vcpkg.sh)"
+        "$root/bootstrap-vcpkg.sh" -disableMetrics >/dev/null
+    fi
+}
+
+# ---- kirsch の版 ----
+
+latest_release() {
+    git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null |
+        sed 's#.*refs/tags/##' |
+        grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
+        sort -V |
+        tail -n 1
+}
+
+installed_version() {
+    if [ -x "$prefix/bin/kirsch" ]; then
+        "$prefix/bin/kirsch" --version 2>/dev/null | sed -n 's/^kirsch //p'
+    fi
+}
+
+# このスクリプトがソースツリーの中にあれば、そのディレクトリ
+script_source_tree() {
+    case $0 in
+    */install.sh | install.sh) ;;
+    *) return 1 ;;
+    esac
+    dir=$(cd "$(dirname "$0")" && pwd)
+    if [ -f "$dir/CMakeLists.txt" ] && [ -f "$dir/compiler/driver/main.cpp" ]; then
+        echo "$dir"
+        return 0
+    fi
+    return 1
+}
+
+# ---- --check ----
+
+if [ "$check_only" -eq 1 ]; then
+    [ -n "$current" ] || current=$(installed_version)
+    latest=$(latest_release) || true
+    if [ -z "$latest" ]; then
+        warn "could not look up the latest release ($REPO_URL)"
+    elif [ -z "$current" ]; then
+        say "kirsch is not installed yet (latest: ${latest#v})"
+    elif version_ge "v${current#v}" "$latest"; then
+        say "kirsch $current is up to date"
+    else
+        say "a new kirsch version is available: ${current#v} → ${latest#v} (run kirsch update)"
+    fi
+    if report_tools; then
+        say "all tools kirsch needs are installed"
+    else
+        say "some tools are missing (install them with kirsch update or install.sh)"
+    fi
+    exit 0
+fi
+
+# ---- 入れる ----
+
+if [ "$mode" = install ]; then
+    say "setting up kirsch (prefix: $prefix)"
+else
+    say "updating kirsch (prefix: $prefix)"
+fi
+
+ensure_tools
+ensure_vcpkg
+
+cxx=$(find_cxx)
+cmake=$(find_cmake)
+
+# 入れる版とソース
+if [ -z "$source_dir" ] && [ -z "$version" ] && [ "$mode" = install ]; then
+    source_dir=$(script_source_tree) || source_dir=""
+fi
+if [ -n "$source_dir" ]; then
+    source_dir=$(cd "$source_dir" && pwd)
+    target=$(grep -A 3 '^project(kirsch' "$source_dir/CMakeLists.txt" |
+        sed -n 's/.*VERSION \([0-9][0-9.]*\).*/\1/p' | head -n 1)
+    [ -n "$target" ] || target=unknown
+else
+    if [ -z "$version" ]; then
+        version=$(latest_release) || true
+        [ -n "$version" ] || die "could not look up the latest release ($REPO_URL)"
+    fi
+    target=${version#v}
+fi
+
+installed=${current:-$(installed_version)}
+build_kirsch=1
+if [ "$force" -eq 0 ] && [ -n "$installed" ] && [ "$version" != main ] &&
+    [ "$target" != unknown ] && version_ge "$installed" "$target"; then
+    say "kirsch $installed is up to date ($target); not rebuilding (use --force to rebuild)"
+    build_kirsch=0
+fi
+
+if [ "$build_kirsch" -eq 1 ] && [ -z "$source_dir" ]; then
+    source_dir=$KIRSCH_HOME/src
+    if [ ! -d "$source_dir/.git" ]; then
+        say "fetching the kirsch source ($source_dir)"
+        mkdir -p "$KIRSCH_HOME"
+        git clone --quiet "$REPO_URL" "$source_dir"
+    fi
+    git -C "$source_dir" remote set-url origin "$REPO_URL"
+    git -C "$source_dir" fetch --quiet --tags --force origin
+    if [ "$version" = main ]; then
+        git -C "$source_dir" checkout --quiet --detach origin/main
+    else
+        git -C "$source_dir" checkout --quiet --detach "refs/tags/$version"
+    fi
+
+    # 新しい版のスクリプトで続ける（新しい版で要るものが変わったときのため）
+    if [ "$mode" = update ] && [ -z "${KIRSCH_INSTALL_REEXEC:-}" ] &&
+        [ -f "$source_dir/install.sh" ] && ! cmp -s "$0" "$source_dir/install.sh"; then
+        set -- --update --prefix "$prefix" --source "$source_dir"
+        [ -z "$current" ] || set -- "$@" --current "$current"
+        [ "$assume_yes" -eq 0 ] || set -- "$@" --yes
+        [ "$force" -eq 0 ] || set -- "$@" --force
+        [ "$modify_path" -eq 1 ] || set -- "$@" --no-modify-path
+        [ "$extras" -eq 1 ] || set -- "$@" --minimal
+        KIRSCH_INSTALL_REEXEC=1 exec sh "$source_dir/install.sh" "$@"
+    fi
+fi
+
+if [ "$build_kirsch" -eq 1 ]; then
+    build_dir=$KIRSCH_HOME/build
+    # 前のビルドが別のソース（clone したディレクトリなど）のものなら作り直す
+    if [ -f "$build_dir/CMakeCache.txt" ] &&
+        ! grep -qxF "CMAKE_HOME_DIRECTORY:INTERNAL=$source_dir" "$build_dir/CMakeCache.txt"; then
+        rm -rf "$build_dir"
+    fi
+    say "building kirsch $target ($cxx; this takes a few minutes)"
+    CXX=$cxx CC=$(c_compiler_for "$cxx") "$cmake" -S "$source_dir" -B "$build_dir" -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE="$(vcpkg_root)/scripts/buildsystems/vcpkg.cmake" \
+        -DCMAKE_CXX_COMPILER="$cxx" \
+        -DKIRSCH_BUILD_TESTS=OFF >/dev/null
+    "$cmake" --build "$build_dir"
+    say "installing kirsch ($prefix)"
+    "$cmake" --install "$build_dir" --prefix "$prefix" >/dev/null
+fi
+
+# ---- 環境変数 ----
+
+env_lines=""
+path_dirs=""
+case ":$PATH:" in
+*":$prefix/bin:"*) ;;
+*) path_dirs="$prefix/bin" ;;
+esac
+case $cmake in
+"$KIRSCH_HOME"/*) path_dirs="$path_dirs $KIRSCH_HOME/bin" ;;
+esac
+for dir in $path_dirs; do
+    env_lines="${env_lines}case \":\$PATH:\" in *\":$dir:\"*) ;; *) export PATH=\"$dir:\$PATH\" ;; esac
+"
+done
+# kirsch が CXX なしで選ぶコンパイラが古いときは、使えるものを CXX にする
+if [ -z "${CXX:-}" ] && [ "$(default_cxx || true)" != "$cxx" ]; then
+    env_lines="${env_lines}export CXX=\"$cxx\"
+"
+fi
+
+if [ -n "$env_lines" ]; then
+    mkdir -p "$KIRSCH_HOME"
+    {
+        echo "# Written by the kirsch install.sh (rewritten by kirsch update)."
+        printf '%s' "$env_lines"
+    } >"$KIRSCH_HOME/env"
+    line=". \"$KIRSCH_HOME/env\""
+    if [ "$modify_path" -eq 1 ]; then
+        for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
+            if [ -f "$rc" ] && ! grep -qF "$line" "$rc"; then
+                printf '\n# kirsch\n%s\n' "$line" >>"$rc"
+                say "added \"$line\" to $rc"
+            fi
+        done
+    fi
+    say "open a new shell, or run \"$line\", to use kirsch"
+elif [ -f "$KIRSCH_HOME/env" ]; then
+    # 前に書いたものが要らなくなった（~/.bashrc などから読むので、ファイルは残す）
+    echo "# Written by the kirsch install.sh (rewritten by kirsch update)." >"$KIRSCH_HOME/env"
+fi
+
+if [ "$build_kirsch" -eq 1 ]; then
+    say "installed kirsch $target ($prefix/bin/kirsch)"
+fi
+say "done"
+}
+
+main "$@"

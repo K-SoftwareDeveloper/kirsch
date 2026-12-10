@@ -1,5 +1,7 @@
 #include "bindgen/bindgen.hpp"
 
+#include "i18n/i18n.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -131,13 +133,14 @@ struct Clang {
             }
         }
         if (handle == nullptr) {
-            return "libclang が見つからない（環境変数 KIRSCH_LIBCLANG で場所を指定できる）";
+            return i18n::tr(
+                "libclang が見つからない（環境変数 KIRSCH_LIBCLANG で場所を指定できる）");
         }
 // NOLINTBEGIN(bugprone-macro-parentheses)
 #define KIRSCH_CLANG_LOAD(name)                                                                    \
     name = reinterpret_cast<decltype(&::name)>(dlsym(handle, #name));                              \
     if (name == nullptr) {                                                                         \
-        return std::format("libclang に関数 {} がない（古い libclang かもしれない）", #name);      \
+        return i18n::format("libclang に関数 {} がない（古い libclang かもしれない）", #name);     \
     }
         KIRSCH_CLANG_FUNCTIONS(KIRSCH_CLANG_LOAD)
 #undef KIRSCH_CLANG_LOAD
@@ -263,8 +266,8 @@ public:
             &tu);
         if (code != CXError_Success || tu == nullptr) {
             clang_.clang_disposeIndex(index);
-            return std::unexpected{failed(std::format("{} を読めない（libclang の誤り {}）",
-                                                      options_.header, static_cast<int>(code)))};
+            return std::unexpected{failed(i18n::format("{} を読めない（libclang の誤り {}）",
+                                                       options_.header, static_cast<int>(code)))};
         }
         std::string errors;
         for (unsigned i = 0; i < clang_.clang_getNumDiagnostics(tu); ++i) {
@@ -280,9 +283,9 @@ public:
             clang_.clang_disposeTranslationUnit(tu);
             clang_.clang_disposeIndex(index);
             return std::unexpected{
-                failed(std::format("{} を読めない", options_.header))
+                failed(i18n::format("{} を読めない", options_.header))
                     .note(errors)
-                    .help("インクルードパスは `--clang-arg -I<ディレクトリ>` で足す")};
+                    .help(i18n::tr("インクルードパスは `--clang-arg -I<ディレクトリ>` で足す"))};
         }
         collect(clang_.clang_getTranslationUnitCursor(tu));
         std::string out = emit();
@@ -667,16 +670,17 @@ private:
                 }
                 const std::string field = spelling(c);
                 if (field.empty() || is_keyword(field)) {
-                    skipped += std::format("        // {}: 名前を kirsch で使えない\n", field);
+                    skipped +=
+                        std::format("        // {}: the name cannot be used in kirsch\n", field);
                     return;
                 }
                 if (clang_.clang_Cursor_isBitField(c) != 0) {
-                    skipped += std::format("        // {}: ビットフィールド\n", field);
+                    skipped += std::format("        // {}: bit field\n", field);
                     return;
                 }
                 const std::optional<std::string> type = map(clang_.clang_getCursorType(c), {});
                 if (!type) {
-                    skipped += std::format("        // {}: 型を書き出せない\n", field);
+                    skipped += std::format("        // {}: the type cannot be expressed\n", field);
                     return;
                 }
                 fields += std::format("        {} {};\n", *type, field);
@@ -694,12 +698,12 @@ private:
         const std::string name = spelling(c);
         const CXType type = clang_.clang_getCursorType(c);
         if (clang_.clang_isFunctionTypeVariadic(type) != 0) {
-            return std::format("    // {}: 可変長引数の関数\n", name);
+            return std::format("    // {}: variadic function\n", name);
         }
         const std::optional<std::string> ret =
             map(clang_.clang_getCursorResultType(c), {.boundary = true});
         if (!ret) {
-            return std::format("    // {}: 戻り値の型を書き出せない\n", name);
+            return std::format("    // {}: the return type cannot be expressed\n", name);
         }
         std::string params;
         const int n = clang_.clang_Cursor_getNumArguments(c);
@@ -708,7 +712,7 @@ private:
             const std::optional<std::string> t =
                 map(clang_.clang_getCursorType(arg), {.boundary = true});
             if (!t) {
-                return std::format("    // {}: 引数の型を書き出せない\n", name);
+                return std::format("    // {}: a parameter type cannot be expressed\n", name);
             }
             std::string arg_name = spelling(arg);
             if (arg_name.empty() || is_keyword(arg_name)) {
@@ -773,22 +777,22 @@ private:
         }
         const std::string import =
             options_.import_header.empty() ? options_.header : options_.import_header;
-        std::string out =
-            std::format("// このファイルは kirsch bindgen が {} から生成した。編集しないこと。\n"
-                        "//\n"
-                        "// 生の層: 生ポインタを受け渡す関数は unsafe の中でだけ呼べる。\n"
-                        "\n"
-                        "import cpp \"{}\";\n"
-                        "\n"
-                        "extern cpp {{\n",
-                        options_.header, import);
+        std::string out = std::format(
+            "// Generated by kirsch bindgen from {}. Do not edit.\n"
+            "//\n"
+            "// Raw layer: functions that pass raw pointers can only be called inside unsafe.\n"
+            "\n"
+            "import cpp \"{}\";\n"
+            "\n"
+            "extern cpp {{\n",
+            options_.header, import);
         if (!constants.empty()) {
-            out += "    // ---- 定数 ----\n" + constants + "\n";
+            out += "    // ---- Constants ----\n" + constants + "\n";
         }
         if (!records.empty()) {
-            out += "    // ---- 型 ----\n" + records + "\n";
+            out += "    // ---- Types ----\n" + records + "\n";
         }
-        out += "    // ---- 関数 ----\n" + functions + "}\n";
+        out += "    // ---- Functions ----\n" + functions + "}\n";
         return out;
     }
 };
@@ -802,15 +806,15 @@ std::expected<std::string, diag::Diagnostic> generate(const Options& options) {
     Clang clang;
     if (const std::optional<std::string> error = clang.load()) {
         return std::unexpected{failed(*error).help(
-            "libclang をインストールする（Arch: clang、Ubuntu: libclang-dev）")};
+            i18n::tr("libclang をインストールする（Arch: clang、Ubuntu: libclang-dev）"))};
     }
     return Generator{clang, options}.run();
 #else
     static_cast<void>(options);
     return std::unexpected{
-        failed("この kirsch は bindgen を使えない")
-            .note("kirsch をビルドしたときに libclang のヘッダ（clang-c/Index.h）"
-                  "がなかった")};
+        failed(i18n::tr("この kirsch は bindgen を使えない"))
+            .note(i18n::tr("kirsch をビルドしたときに libclang のヘッダ（clang-c/Index.h）"
+                           "がなかった"))};
 #endif
 }
 

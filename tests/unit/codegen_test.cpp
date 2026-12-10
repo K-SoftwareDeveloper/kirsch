@@ -142,6 +142,8 @@ RunResult compile_and_run(std::string text, bool release = false) {
         "-Wconversion",
         "-Wsign-conversion",
         "-Werror",
+        // panic のメッセージを日本語で確かめる（runtime/include/kirsch/lang.hpp）
+        "-DKIRSCH_LANG_JA",
         "-I",
         KIRSCH_RT_INCLUDE_DIR,
         source.string(),

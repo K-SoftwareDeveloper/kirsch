@@ -1,31 +1,52 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch 言語リファレンス</title>
-<meta name="claude:search" content="プログラミング言語 kirsch v0.2 の言語リファレンス。字句、型、変数、関数、演算子、制御構文、match、struct、class、unique struct、interface、enum、ジェネリクス、ラムダ、エラー処理、モジュール、標準ライブラリ、ツールを、表とコード例で一覧にした辞書のようなページ。">
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>kirsch language reference</title>
+<meta name="description" content="The language reference for the kirsch programming language. Lexical structure, types, functions, control flow, match, struct, class, interface, enum, generics, lambdas, error handling, modules, the standard library, C++ interop and the bundled libraries, in tables and code examples.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0B0006" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FBF7F8" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/reference.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/reference.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/reference.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/reference.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="kirsch">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="kirsch language reference">
+<meta property="og:description" content="The language reference for the kirsch programming language. Lexical structure, types, functions, control flow, match, struct, class, interface, enum, generics, lambdas, error handling, modules, the standard library, C++ interop and the bundled libraries, in tables and code examples.">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/reference.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&amp;family=Noto+Sans+JP:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#main">本文へ移動</a>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<a class="brand" href="index.html" aria-label="kirsch home">
 <svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
 <span>Kirsch</span>
 </a>
-<nav class="site-nav" aria-label="メイン">
-<a href="guide.html">入門ガイド</a>
-<a href="reference.html" aria-current="page">リファレンス</a>
-<a href="tools.html">ツール</a>
-<a href="roadmap.html">ロードマップ</a>
+<nav class="site-nav" aria-label="Main">
+<a href="guide.html">Guide</a>
+<a href="reference.html" aria-current="page">Reference</a>
+<a href="tools.html">Tools</a>
+<a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
-<button type="button" class="theme-btn" aria-label="テーマを切り替える">
+<a class="lang-switch" href="ja/reference.html" hreflang="ja" lang="ja">日本語</a>
+<button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
@@ -36,41 +57,41 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">ドキュメント · v0.2</span>
-<h1>言語リファレンス</h1>
-<p class="lead">kirsch の機能を種類ごとにまとめた、辞書のようなページです。知りたいところだけを拾い読みできます。はじめての人は、先に <a href="guide.html">入門ガイド</a> を読むと分かりやすくなります。</p>
+<span class="eyebrow">Documentation · v0.2</span>
+<h1>Language reference</h1>
+<p class="lead">A dictionary-like page that groups kirsch features by kind. Skim just the parts you need. If you are new, reading the <a href="guide.html">guide</a> first will make it easier.</p>
 </div>
 </section>
 
 <div class="wrap doc">
-<nav class="toc" aria-label="目次">
+<nav class="toc" aria-label="Contents">
 <details open>
-<summary>目次を開く</summary>
-<b>目次</b>
+<summary>Open contents</summary>
+<b>Contents</b>
 <ol>
-<li><a href="#lexical">字句（書き方の決まり）</a></li>
-<li><a href="#types">型</a></li>
-<li><a href="#variables">変数</a></li>
-<li><a href="#functions">関数</a></li>
-<li><a href="#operators">演算子</a></li>
-<li><a href="#control">制御構文</a></li>
+<li><a href="#lexical">Lexical structure</a></li>
+<li><a href="#types">Types</a></li>
+<li><a href="#variables">Variables</a></li>
+<li><a href="#functions">Functions</a></li>
+<li><a href="#operators">Operators</a></li>
+<li><a href="#control">Control flow</a></li>
 <li><a href="#match">match</a></li>
 <li><a href="#struct">struct</a></li>
 <li><a href="#class">class</a></li>
 <li><a href="#unique">unique struct</a></li>
 <li><a href="#interface">interface</a></li>
 <li><a href="#enum">enum</a></li>
-<li><a href="#generics">ジェネリクス</a></li>
-<li><a href="#lambda">ラムダと関数型</a></li>
-<li><a href="#errors">エラー処理</a></li>
-<li><a href="#modules">モジュール</a></li>
-<li><a href="#builtins">組み込み関数と標準ライブラリ</a></li>
-<li><a href="#tools">ツール</a></li>
-<li><a href="#cpp">C++ 連携と unsafe</a></li>
-<li><a href="#c-libs">C のライブラリ</a></li>
-<li><a href="#threads">並行・並列処理</a></li>
-<li><a href="#gfx">同梱のライブラリ（gfx）</a></li>
-<li><a href="#not-yet">まだ使えないもの</a></li>
+<li><a href="#generics">Generics</a></li>
+<li><a href="#lambda">Lambdas and function types</a></li>
+<li><a href="#errors">Error handling</a></li>
+<li><a href="#modules">Modules</a></li>
+<li><a href="#builtins">Built-in functions and the standard library</a></li>
+<li><a href="#tools">Tools</a></li>
+<li><a href="#cpp">C++ interop and unsafe</a></li>
+<li><a href="#c-libs">C libraries</a></li>
+<li><a href="#threads">Concurrency and parallelism</a></li>
+<li><a href="#gfx">Bundled library (gfx)</a></li>
+<li><a href="#not-yet">Not available yet</a></li>
 </ol>
 </details>
 </nav>
@@ -78,30 +99,30 @@
 <article class="prose">
 
 <section id="lexical">
-<h2><span class="n">01</span>字句（書き方の決まり）</h2>
-<p>ソースファイルの文字や記号の決まりです。</p>
+<h2><span class="n">01</span>Lexical structure</h2>
+<p>The rules for characters and symbols in source files.</p>
 <ul>
-<li>ファイルは UTF-8 で保存し、拡張子は <code>.ks</code> にします。文は <code>;</code> で終わります。</li>
-<li>コメント: <code>// 行の終わりまで</code>、<code>/* 範囲（入れ子にできる） */</code>、<code>/// ドキュメント用</code>。</li>
-<li>名前（識別子）に使える文字: 英字か <code>_</code> で始まり、英数字と <code>_</code> が続くもの。</li>
+<li>Save files as UTF-8 with the <code>.ks</code> extension. Statements end with <code>;</code>.</li>
+<li>Comments: <code>// to the end of the line</code>, <code>/* a range (can nest) */</code>, <code>/// for documentation</code>.</li>
+<li>Names (identifiers): start with a letter or <code>_</code>, followed by letters, digits and <code>_</code>.</li>
 </ul>
 <div class="table">
 <table>
-<thead><tr><th>書けるもの</th><th>例</th><th>説明</th></tr></thead>
+<thead><tr><th>Form</th><th>Example</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>整数</td><td><code>42</code> <code>0xFF</code> <code>0b1010</code> <code>1_000_000</code></td><td>16 進数、2 進数も書ける。<code>_</code> で桁を区切れる</td></tr>
-<tr><td>小数</td><td><code>3.14</code> <code>1e-9</code></td><td><code>e</code> は 10 の何乗か</td></tr>
-<tr><td>型を決めた数</td><td><code>10u8</code> <code>2.0f32</code></td><td>後ろに型の名前を付ける</td></tr>
-<tr><td>文字列</td><td><code>"hello"</code></td><td><code>\n</code>（改行）<code>\t</code> <code>\\</code> <code>\"</code> <code>\{</code> <code>\u{1F600}</code> などが使える</td></tr>
-<tr><td>値の埋め込み</td><td><code>"x = {x}"</code> <code>"{pi:.2}"</code></td><td><code>{}</code> の中の式の値が入る。<code>:.2</code> は小数点以下 2 桁</td></tr>
-<tr><td>raw 文字列</td><td><code>r"C:\path"</code></td><td><code>\</code> をそのままの文字として扱う</td></tr>
-<tr><td>複数行の文字列</td><td><code>"""..."""</code></td><td>改行をそのまま含められる</td></tr>
-<tr><td>文字</td><td><code>'a'</code> <code>'あ'</code></td><td>Unicode の 1 文字</td></tr>
+<tr><td>Integers</td><td><code>42</code> <code>0xFF</code> <code>0b1010</code> <code>1_000_000</code></td><td>Hex and binary too. <code>_</code> separates digits</td></tr>
+<tr><td>Floats</td><td><code>3.14</code> <code>1e-9</code></td><td><code>e</code> is a power of 10</td></tr>
+<tr><td>Typed numbers</td><td><code>10u8</code> <code>2.0f32</code></td><td>Append the type name</td></tr>
+<tr><td>Strings</td><td><code>"hello"</code></td><td><code>\n</code> (newline), <code>\t</code>, <code>\\</code>, <code>\"</code>, <code>\{</code>, <code>\u{1F600}</code> and more</td></tr>
+<tr><td>Interpolation</td><td><code>"x = {x}"</code> <code>"{pi:.2}"</code></td><td>The value of the expression in <code>{}</code> is inserted. <code>:.2</code> means two digits after the point</td></tr>
+<tr><td>Raw strings</td><td><code>r"C:\path"</code></td><td><code>\</code> is an ordinary character</td></tr>
+<tr><td>Multi-line strings</td><td><code>"""..."""</code></td><td>Can contain newlines as they are</td></tr>
+<tr><td>Chars</td><td><code>'a'</code> <code>'あ'</code></td><td>A single Unicode character</td></tr>
 </tbody>
 </table>
 </div>
-<h3>予約語</h3>
-<p>次の言葉は kirsch が使うので、変数や関数の名前にはできません。</p>
+<h3>Keywords</h3>
+<p>These words are used by kirsch and cannot be used as names of variables or functions.</p>
 <pre><code>auto break case class const continue default defer else enum escaping
 extern false fn for if import in interface match module null override
 panic private protected public ref return self shared static struct
@@ -109,112 +130,112 @@ super this true unique unsafe virtual weak while</code></pre>
 </section>
 
 <section id="types">
-<h2><span class="n">02</span>型</h2>
-<p>型は「その値がどんな種類のものか」を表します。</p>
+<h2><span class="n">02</span>Types</h2>
+<p>A type says what kind of thing a value is.</p>
 <div class="table">
 <table>
-<thead><tr><th>種類</th><th>型</th><th>説明</th></tr></thead>
+<thead><tr><th>Kind</th><th>Type</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td>整数</td><td><code>i8 i16 i32 i64</code><br><code>u8 u16 u32 u64</code><br><code>int</code> <code>uint</code> <code>isize</code> <code>usize</code></td><td>数字はビット数。<code>u</code> はマイナスのない整数。<code>int</code> は <code>i32</code>、<code>uint</code> は <code>u32</code> と同じ</td></tr>
-<tr><td>小数</td><td><code>f32 f64</code> <code>float</code> <code>double</code></td><td><code>float</code> は <code>f32</code>、<code>double</code> は <code>f64</code> と同じ</td></tr>
-<tr><td>真偽</td><td><code>bool</code></td><td><code>true</code> か <code>false</code></td></tr>
-<tr><td>文字</td><td><code>char</code></td><td>Unicode の 1 文字</td></tr>
-<tr><td>文字列</td><td><code>string</code></td><td>UTF-8。中身は変わらない（新しい文字列を作って使う）</td></tr>
-<tr><td>なし</td><td><code>void</code></td><td>関数が何も返さないとき</td></tr>
-<tr><td>固定長の配列</td><td><code>f32[3]</code></td><td>数の決まった並び。<code>[1.0, 2.0, 3.0]</code>、<code>v[i]</code>、<code>len</code></td></tr>
-<tr><td>タプル</td><td><code>(int, string)</code></td><td>値をいくつか並べたもの。<code>(1, "a")</code>、取り出しは <code>t.0</code> <code>t.1</code></td></tr>
-<tr><td>null を許す型</td><td><code>T?</code></td><td>値がないこと（null）も入れられる</td></tr>
-<tr><td>コレクション</td><td><code>List&lt;T&gt;</code> <code>Map&lt;K, V&gt;</code> <code>Set&lt;T&gt;</code></td><td>リスト、辞書、集合</td></tr>
-<tr><td>結果</td><td><code>Result&lt;T, E&gt;</code></td><td>成功（<code>Ok</code>）か失敗（<code>Err</code>）</td></tr>
-<tr><td>関数</td><td><code>fn(int, string) -&gt; bool</code> <code>fn()</code></td><td>関数を値として持つときの型</td></tr>
+<tr><td>Integers</td><td><code>i8 i16 i32 i64</code><br><code>u8 u16 u32 u64</code><br><code>int</code> <code>uint</code> <code>isize</code> <code>usize</code></td><td>The number is the bit width. <code>u</code> means unsigned. <code>int</code> is <code>i32</code>, and <code>uint</code> is <code>u32</code></td></tr>
+<tr><td>Floats</td><td><code>f32 f64</code> <code>float</code> <code>double</code></td><td><code>float</code> is <code>f32</code>, and <code>double</code> is <code>f64</code></td></tr>
+<tr><td>Boolean</td><td><code>bool</code></td><td><code>true</code> or <code>false</code></td></tr>
+<tr><td>Chars</td><td><code>char</code></td><td>A single Unicode character</td></tr>
+<tr><td>Strings</td><td><code>string</code></td><td>UTF-8. Immutable (operations create new strings)</td></tr>
+<tr><td>Nothing</td><td><code>void</code></td><td>When a function returns nothing</td></tr>
+<tr><td>Fixed-size arrays</td><td><code>f32[3]</code></td><td>A sequence of a fixed length. <code>[1.0, 2.0, 3.0]</code>, <code>v[i]</code>, <code>len</code></td></tr>
+<tr><td>Tuples</td><td><code>(int, string)</code></td><td>Several values side by side. <code>(1, "a")</code>; access with <code>t.0</code> <code>t.1</code></td></tr>
+<tr><td>Nullable types</td><td><code>T?</code></td><td>Can also hold “no value” (null)</td></tr>
+<tr><td>Collections</td><td><code>List&lt;T&gt;</code> <code>Map&lt;K, V&gt;</code> <code>Set&lt;T&gt;</code></td><td>Lists, maps and sets</td></tr>
+<tr><td>Results</td><td><code>Result&lt;T, E&gt;</code></td><td>Success (<code>Ok</code>) or failure (<code>Err</code>)</td></tr>
+<tr><td>Function</td><td><code>fn(int, string) -&gt; bool</code> <code>fn()</code></td><td>The type of a function held as a value</td></tr>
 </tbody>
 </table>
 </div>
-<h3>数の型のきまり</h3>
+<h3>Rules for numeric types</h3>
 <ul>
-<li><strong>型は勝手に変わりません。</strong> <code>i64(x)</code>、<code>f64(n)</code>、<code>int(3.9)</code> のように変換を書きます。<code>int(3.9)</code> は 0 の方へ切り捨てて <code>3</code> です。入りきらない値への変換はプログラムを止めます（panic）。</li>
-<li>数をそのまま書いたもの（リテラル）は、置いた場所の型になります。<code>i64 x = 10;</code> の <code>10</code> は <code>i64</code> です。</li>
-<li>整数の計算があふれたとき: ふだんのビルドでは panic、<code>--release</code> では値が一周します。0 での割り算はいつでも panic です。</li>
+<li><strong>Types never change on their own.</strong> Write conversions like <code>i64(x)</code>, <code>f64(n)</code> and <code>int(3.9)</code>. <code>int(3.9)</code> truncates toward zero to <code>3</code>. Converting to a type that cannot hold the value stops the program (panic).</li>
+<li>Numbers written directly (literals) take the type of where they are placed. The <code>10</code> in <code>i64 x = 10;</code> is an <code>i64</code>.</li>
+<li>On integer overflow: ordinary builds panic, and <code>--release</code> builds wrap around. Division by zero always panics.</li>
 </ul>
-<h3>値型と参照型</h3>
-<p><code>struct</code>、<code>enum</code>、組み込みの型、コレクションは<strong>値型</strong>です。代入するとコピーになります（大きなものでも、書き換えるまでは中身を共有するので軽く済みます）。<code>class</code> は<strong>参照型</strong>です。代入すると同じものを共有し、参照カウントで自動的に片付きます。</p>
+<h3>Value types and reference types</h3>
+<p><code>struct</code>, <code>enum</code>, built-in types and collections are <strong>value types</strong>. Assignment makes a copy (even large ones are cheap, since contents are shared until modified). <code>class</code> is a <strong>reference type</strong>. Assignment shares the same object, which is cleaned up automatically by reference counting.</p>
 </section>
 
 <section id="variables">
-<h2><span class="n">03</span>変数</h2>
+<h2><span class="n">03</span>Variables</h2>
 <pre><code class="ks">int x = 10;
-auto y = 3.14;              // 型を自動で決める（f64）
-const string name = "k";    // 書き換えられない
-int z;                      // 宣言だけ。使う前に必ず値を入れる（コンパイラが確かめる）</code></pre>
+auto y = 3.14;              // the type is inferred (f64)
+const string name = "k";    // cannot be changed
+int z;                      // declaration only; must be assigned before use (checked by the compiler)</code></pre>
 <ul>
-<li><code>const</code> を付けた値型の変数では、自分を書き換えるメソッドを呼べません。</li>
-<li><code>const</code> を付けた参照型の変数は、別のオブジェクトを指すことはできませんが、オブジェクトの中身は書き換えられます。</li>
+<li>On a <code>const</code> variable of a value type, methods that modify it cannot be called.</li>
+<li>A <code>const</code> variable of a reference type cannot point to another object, but the object's contents can be modified.</li>
 </ul>
 </section>
 
 <section id="functions">
-<h2><span class="n">04</span>関数</h2>
+<h2><span class="n">04</span>Functions</h2>
 <pre><code class="ks">int add(int a, int b) { return a + b; }
-int square(int x) =&gt; x * x;                    // 中身が式 1 つなら =&gt; で書ける
+int square(int x) =&gt; x * x;                    // a single-expression body can use =&gt;
 void connect(string host, int port = 80, bool tls = false) { ... }
-connect("example.com", tls: true);             // 名前付きの引数</code></pre>
+connect("example.com", tls: true);             // named argument</code></pre>
 <ul>
-<li>名前が同じで引数の違う関数を、いくつも書けます（オーバーロード）。</li>
-<li>引数にはデフォルト値を付けられます。呼ぶときは名前を付けて渡せます。</li>
+<li>You can write several functions with the same name and different parameters (overloading).</li>
+<li>Parameters can have default values. Arguments can be passed by name.</li>
 </ul>
-<h3>引数の受け取り方</h3>
+<h3>How parameters are received</h3>
 <div class="table">
 <table>
-<thead><tr><th>書き方</th><th>意味</th></tr></thead>
+<thead><tr><th>Syntax</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>T x</code></td><td>読むだけで受け取る。コピーするかどうかはコンパイラが決める。<code>unique struct</code> なら持ち主ごと受け取る</td></tr>
-<tr><td><code>ref T x</code></td><td>呼び出し元の変数を書き換える。呼ぶ側も <code>f(ref a)</code> と書く</td></tr>
-<tr><td><code>const ref T x</code></td><td>借りて読むだけ（主に <code>unique struct</code> 用）</td></tr>
+<tr><td><code>T x</code></td><td>Received read-only. The compiler decides whether to copy. A <code>unique struct</code> is received along with its ownership</td></tr>
+<tr><td><code>ref T x</code></td><td>Modifies the caller's variable. The caller writes <code>f(ref a)</code> too</td></tr>
+<tr><td><code>const ref T x</code></td><td>Borrowed for reading only (mainly for <code>unique struct</code>)</td></tr>
 </tbody>
 </table>
 </div>
 </section>
 
 <section id="operators">
-<h2><span class="n">05</span>演算子</h2>
+<h2><span class="n">05</span>Operators</h2>
 <div class="table">
 <table>
-<thead><tr><th>種類</th><th>演算子</th></tr></thead>
+<thead><tr><th>Kind</th><th>Operators</th></tr></thead>
 <tbody>
-<tr><td>計算</td><td><code>+ - * / %</code>（<code>%</code> は割った余り）</td></tr>
-<tr><td>比べる</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td></tr>
-<tr><td>論理</td><td><code>&amp;&amp;</code>（かつ）<code>||</code>（または）<code>!</code>（ではない）</td></tr>
-<tr><td>ビット</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td></tr>
-<tr><td>代入</td><td><code>= += -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code>、<code>++ --</code></td></tr>
-<tr><td>null</td><td><code>a ?? b</code>（a が null なら b）、<code>a?.b</code>（a が null なら null）</td></tr>
-<tr><td>範囲</td><td><code>0..10</code>（0 から 9 まで。<code>for</code> の中で使う）</td></tr>
-<tr><td>文字列</td><td><code>+</code> でつなげる</td></tr>
+<tr><td>Arithmetic</td><td><code>+ - * / %</code> (<code>%</code> is the remainder)</td></tr>
+<tr><td>Comparison</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td></tr>
+<tr><td>Logic</td><td><code>&amp;&amp;</code> (and), <code>||</code> (or), <code>!</code> (not)</td></tr>
+<tr><td>Bitwise</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td></tr>
+<tr><td>Assignment</td><td><code>= += -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code>, <code>++ --</code></td></tr>
+<tr><td>null</td><td><code>a ?? b</code> (b if a is null), <code>a?.b</code> (null if a is null)</td></tr>
+<tr><td>Ranges</td><td><code>0..10</code> (0 through 9; used in <code>for</code>)</td></tr>
+<tr><td>Strings</td><td>Concatenate with <code>+</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>struct には <code>operator+</code>、<code>operator==</code>、<code>operator&lt;</code> などを定義して、自分の型でも演算子を使えるようにできます。</p>
+<p>Structs can define <code>operator+</code>, <code>operator==</code>, <code>operator&lt;</code> and so on, so operators work on your own types too.</p>
 </section>
 
 <section id="control">
-<h2><span class="n">06</span>制御構文</h2>
+<h2><span class="n">06</span>Control flow</h2>
 <pre><code class="ks">if (x &gt; 0) { ... } else if (x == 0) { ... } else { ... }
 while (cond) { ... }
-for (int i = 0; i &lt; 10; i++) { ... }       // C と同じ書き方
-for (auto item in list) { ... }            // リストの中身を順に
-for (auto i in 0..10) { ... }              // 0 から 9 まで
-for (auto (k, v) in map) { ... }           // 辞書のキーと値を分けて受け取る
-for (auto (i, x) in list.enumerate()) { ... }   // 番号と値
-if (File f = maybe_file) { ... }           // null でなければ取り出す
-defer cleanup();                           // ブロックを抜けるときに実行する</code></pre>
+for (int i = 0; i &lt; 10; i++) { ... }       // same as C
+for (auto item in list) { ... }            // each item of a list
+for (auto i in 0..10) { ... }              // 0 through 9
+for (auto (k, v) in map) { ... }           // keys and values of a map
+for (auto (i, x) in list.enumerate()) { ... }   // index and value
+if (File f = maybe_file) { ... }           // take it out if not null
+defer cleanup();                           // run when leaving the block</code></pre>
 <ul>
-<li><code>break</code>（ループを抜ける）、<code>continue</code>（次の回へ）、<code>return</code>（関数を抜ける）は C++ と同じです。</li>
-<li><code>defer</code> は、ブロックを抜けるときに実行したい後片付けを書きます。いくつか書いたときは、後に書いたものから順に実行します。</li>
+<li><code>break</code> (leave the loop), <code>continue</code> (next iteration) and <code>return</code> (leave the function) work as in C++.</li>
+<li><code>defer</code> holds cleanup to run when leaving the block. With several, the later ones run first.</li>
 </ul>
 </section>
 
 <section id="match">
 <h2><span class="n">07</span>match</h2>
-<p>値の形によって処理を分けます。式としても文としても使えます。</p>
+<p>Branches on the shape of a value. Usable both as an expression and as a statement.</p>
 <pre><code class="ks">f64 area = match (shape) {
     Circle(r) =&gt; math.pi() * r * r,
     Rect(w, h) =&gt; w * h,
@@ -226,18 +247,18 @@ match (code) {
     _ =&gt; println("error"),
 }</code></pre>
 <ul>
-<li><strong>書き漏れはエラーになります。</strong> 当てはまる腕（<code>=&gt;</code> の行）がない場合があると、その値の例を添えてエラーにします。決して当てはまらない腕は警告になります。</li>
-<li>パターンに書けるもの: enum のケース <code>Circle(r)</code>、名前 <code>x</code>（何にでも当てはまり、値が入る）、<code>_</code>（何にでも当てはまる）、整数・文字・文字列・<code>true</code>/<code>false</code>。入れ子にもできます。</li>
+<li><strong>Missing cases are errors.</strong> If some value matches no arm (a <code>=&gt;</code> line), the error shows an example of that value. Arms that can never match are warnings.</li>
+<li>Patterns can be: enum cases <code>Circle(r)</code>, names <code>x</code> (match anything and bind the value), <code>_</code> (matches anything), integers, chars, strings and <code>true</code>/<code>false</code>. They can be nested.</li>
 </ul>
 </section>
 
 <section id="struct">
 <h2><span class="n">08</span>struct</h2>
-<p>値をまとめた、コピーされる型です。</p>
+<p>A type that groups values and is copied.</p>
 <pre><code class="ks">struct Vec2 {
     f64 x = 0.0;
     f64 y = 0.0;
-    static int created = 0;                // 型に 1 つだけある変数
+    static int created = 0;                // one variable per type
 
     f64 length() const =&gt; math.sqrt(x * x + y * y);
     void scale(f64 k) { x *= k; y *= k; }
@@ -245,17 +266,17 @@ match (code) {
 };
 
 Vec2 v = Vec2{3.0, 4.0};
-Vec2 w = Vec2{y: 1.0};       // 名前を付けて作る（書かないフィールドはデフォルト値）</code></pre>
+Vec2 w = Vec2{y: 1.0};       // create by name (omitted fields get default values)</code></pre>
 <ul>
-<li>メンバは、何も書かなければ外から見えます（<code>public</code>）。</li>
-<li>デストラクタ（片付けのときに動く処理）は持てません。必要なら <a href="#unique"><code>unique struct</code></a> を使います。</li>
-<li>自分を書き換えないメソッドには <code>const</code> を付けます。<code>const</code> のメソッドでフィールドを書き換えるとエラーです。</li>
+<li>Members are visible from outside unless marked otherwise (<code>public</code>).</li>
+<li>Structs cannot have destructors (code that runs on cleanup). Use <a href="#unique"><code>unique struct</code></a> if you need one.</li>
+<li>Mark methods that do not modify the struct with <code>const</code>. Modifying a field in a <code>const</code> method is an error.</li>
 </ul>
 </section>
 
 <section id="class">
 <h2><span class="n">09</span>class</h2>
-<p>共有される型です。オブジェクトは、指している変数がなくなったときに自動で片付きます。</p>
+<p>A shared type. Objects are cleaned up automatically when no variable points to them.</p>
 <pre><code class="ks">class Shape {
     protected string label;
     public Shape(string label) { this.label = label; }
@@ -272,32 +293,32 @@ class Circle : Shape {
     ~Circle() { println("drop {label}"); }
 };
 
-Shape s = Circle(1.0);       // new は書かない
+Shape s = Circle(1.0);       // no new
 println(s.area());</code></pre>
 <ul>
-<li>メンバは、何も書かなければ外から見えません（<code>private</code>）。<code>public</code>、<code>protected</code>（継承した class からは見える）、<code>private</code> を使い分けます。</li>
-<li>継承できるのは 1 つの class だけです。メソッドはそのままでは上書きできず、上書きを許すメソッドに <code>virtual</code>、上書きする側に <code>override</code> を付けます。</li>
-<li><code>~名前()</code> はデストラクタです。最後の参照がなくなった瞬間に動きます。</li>
-<li>お互いを指し合うと片付かないので、片方を <code>weak T?</code> にします。<code>weak</code> の参照は相手を生かしておかず、相手が片付くと null になります。ふだんのビルドでは、片付かずに残ったオブジェクトをプログラムの終わりに報告します。</li>
+<li>Members are hidden from outside unless marked (<code>private</code>). Use <code>public</code>, <code>protected</code> (visible to derived classes) and <code>private</code>.</li>
+<li>A class can inherit from only one class. Methods cannot be overridden by default: mark the ones that allow it with <code>virtual</code>, and the overriding ones with <code>override</code>.</li>
+<li><code>~Name()</code> is the destructor. It runs the moment the last reference goes away.</li>
+<li>Objects that point to each other are never cleaned up, so make one side <code>weak T?</code>. A <code>weak</code> reference does not keep its target alive and becomes null when the target is cleaned up. Ordinary builds report objects left uncleaned at the end of the program.</li>
 </ul>
 </section>
 
 <section id="unique">
 <h2><span class="n">10</span>unique struct</h2>
-<p>コピーできない値型です。ファイルのように「持ち主がひとりだけ」であるべきものに使います。デストラクタを持てます。</p>
+<p>A value type that cannot be copied. Use it for things that should have exactly one owner, such as files. It can have a destructor.</p>
 <pre><code class="ks">unique struct Handle {
     int fd;
     ~Handle() { close(fd); }
 };
 
 Handle h = Handle{open("a.txt")};
-Handle g = h;        // 持ち主が g に移る。h はもう使えない</code></pre>
-<p>代入、関数への受け渡し、<code>return</code> のときに、それ以降使わない変数から持ち主が移ります（C++ の <code>std::move</code> は書きません）。移したあとの変数を使うとエラーになります。</p>
+Handle g = h;        // ownership moves to g; h can no longer be used</code></pre>
+<p>On assignment, passing to a function and <code>return</code>, ownership moves out of variables that are not used afterwards (you never write C++'s <code>std::move</code>). Using a variable after it has been moved is an error.</p>
 </section>
 
 <section id="interface">
 <h2><span class="n">11</span>interface</h2>
-<p>「このメソッドを持っている」という約束を表します。</p>
+<p>Describes a promise: “this has these methods”.</p>
 <pre><code class="ks">interface Drawable {
     void draw() const;
 };
@@ -309,12 +330,12 @@ class Sprite : Drawable {
 void render(List&lt;Drawable&gt; items) {
     for (auto d in items) { d.draw(); }
 }</code></pre>
-<p>struct も class も interface を実装できます。interface はジェネリクスの制約（受け付ける型の条件）にも使えます。</p>
+<p>Both structs and classes can implement interfaces. Interfaces can also be used as generic constraints (conditions on accepted types).</p>
 </section>
 
 <section id="enum">
 <h2><span class="n">12</span>enum</h2>
-<p>「いくつかの種類のうち、どれか 1 つ」を表す型です。種類ごとに値を持たせられます。</p>
+<p>A type that is “one of several kinds”. Each kind can carry values.</p>
 <pre><code class="ks">enum Color { Red, Green, Blue };
 
 enum Token {
@@ -325,12 +346,12 @@ enum Token {
 
 Color c = Color.Red;
 Token t = Token.Num(42);</code></pre>
-<p>中の値を取り出すには <a href="#match"><code>match</code></a> を使います。</p>
+<p>Use <a href="#match"><code>match</code></a> to take out the values inside.</p>
 </section>
 
 <section id="generics">
-<h2><span class="n">13</span>ジェネリクス</h2>
-<p>型を引数にして、いろいろな型に使える関数や型を書けます。</p>
+<h2><span class="n">13</span>Generics</h2>
+<p>Functions and types can take types as parameters and work with many types.</p>
 <pre><code class="ks">T largest&lt;T: Comparable&gt;(List&lt;T&gt; xs) { ... }
 
 struct Pair&lt;A, B&gt; {
@@ -343,18 +364,18 @@ class Stack&lt;T&gt; {
     public void push(T v) { items.push(v); }
 };
 
-auto p = Pair{1, "a"};          // 型は自動で決まる
+auto p = Pair{1, "a"};          // the types are inferred
 Stack&lt;int&gt; s = Stack();</code></pre>
 <ul>
-<li>使う型ごとにコードが作られるので、実行するときの余計な重さはありません。</li>
-<li><code>T: Comparable</code> のように、受け付ける型の条件（制約）を書けます。<code>Equatable</code>（<code>==</code> で比べられる）、<code>Comparable</code>（<code>&lt;</code> と <code>==</code> で比べられる）、interface が使えます。<code>T: A + B</code> でつなげられます。</li>
-<li>制約は、関数を書いた時点で確かめます。C++ のテンプレートのように、使った場所で長いエラーが出ることはありません。</li>
+<li>Code is generated for each type used, so there is no extra runtime cost.</li>
+<li>Write conditions on accepted types (constraints), like <code>T: Comparable</code>. <code>Equatable</code> (comparable with <code>==</code>), <code>Comparable</code> (comparable with <code>&lt;</code> and <code>==</code>) and interfaces can be used. Combine them with <code>T: A + B</code>.</li>
+<li>Constraints are checked where the function is written. Unlike C++ templates, you never get long errors at the place of use.</li>
 </ul>
 </section>
 
 <section id="lambda">
-<h2><span class="n">14</span>ラムダと関数型</h2>
-<p>名前のない小さな関数（ラムダ）を、値として渡せます。</p>
+<h2><span class="n">14</span>Lambdas and function types</h2>
+<p>Small unnamed functions (lambdas) can be passed as values.</p>
 <pre><code class="ks">auto doubled = list.map((int x) =&gt; x * 2);
 auto evens = list.filter((x) =&gt; x % 2 == 0);
 fn(int) -&gt; int f = (x) =&gt; x + 1;
@@ -363,99 +384,100 @@ println(f(1));
 int total = 0;
 list.for_each([ref total](int x) { total += x; });</code></pre>
 <ul>
-<li>ラムダの外の変数は、そのまま使えます（値型はコピーされて読むだけ、class は共有）。書き換えるときは <code>[ref x]</code> と書きます。</li>
-<li><code>[ref x]</code> のラムダは、その場ですぐ使われる引数（<code>for_each</code> や <code>map</code> など）にだけ渡せます。ラムダを保存しておく関数の引数には <code>escaping</code> を付けます。</li>
+<li>Variables outside a lambda can be used as they are (value types are copied and read-only; classes are shared). To modify them, write <code>[ref x]</code>.</li>
+<li>A lambda with <code>[ref x]</code> can only be passed to parameters that use it on the spot (such as <code>for_each</code> and <code>map</code>). Mark parameters of functions that store lambdas with <code>escaping</code>.</li>
 </ul>
-<h3>リストのメソッド</h3>
-<p><code>map</code> <code>filter</code> <code>reduce(init, f)</code> <code>sort()</code> <code>sort(less)</code> <code>find</code> <code>any</code> <code>all</code> <code>zip</code> <code>enumerate</code> <code>for_each</code>。どれも元のリストを変えずに、新しい値を返します。</p>
+<h3>List methods</h3>
+<p><code>map</code> <code>filter</code> <code>reduce(init, f)</code> <code>sort()</code> <code>sort(less)</code> <code>find</code> <code>any</code> <code>all</code> <code>zip</code> <code>enumerate</code> <code>for_each</code>. None of them change the original list; they return new values.</p>
 </section>
 
 <section id="errors">
-<h2><span class="n">15</span>エラー処理</h2>
+<h2><span class="n">15</span>Error handling</h2>
 <pre><code class="ks">Result&lt;Config, string&gt; load(string path) {
-    string text = io.read_file(path)?;    // 失敗ならここで Err を返す
+    string text = io.read_file(path)?;    // on failure, return the Err here
     return parse(text);
 }</code></pre>
 <ul>
-<li>例外はありません（<code>throw</code> / <code>try</code> / <code>catch</code> はない）。</li>
-<li><code>Result&lt;T, E&gt;</code> の値は <code>Ok(v)</code> か <code>Err(e)</code> です。</li>
-<li><code>?</code> は、失敗ならその <code>Err</code> をそのまま返します。戻り値が <code>Result</code> の関数の中で使えます。<code>T?</code> に付けた <code>?</code> は、null ならそのまま null を返します。</li>
-<li>戻り値の <code>Result</code> を使わずに捨てると、警告が出ます。</li>
+<li>There are no exceptions (no <code>throw</code> / <code>try</code> / <code>catch</code>).</li>
+<li>A <code>Result&lt;T, E&gt;</code> value is either <code>Ok(v)</code> or <code>Err(e)</code>.</li>
+<li><code>?</code> returns the <code>Err</code> as is on failure. It can be used in functions that return <code>Result</code>. A <code>?</code> on a <code>T?</code> returns null as is when the value is null.</li>
+<li>Discarding a returned <code>Result</code> without using it gives a warning.</li>
 </ul>
-<h3>中身の取り出し方</h3>
+<h3>Taking out the contents</h3>
 <div class="table">
 <table>
-<thead><tr><th>型</th><th>メソッド</th></tr></thead>
+<thead><tr><th>Type</th><th>Methods</th></tr></thead>
 <tbody>
 <tr><td><code>Result</code></td><td><code>is_ok()</code> <code>is_err()</code> <code>unwrap()</code> <code>unwrap_err()</code> <code>expect(msg)</code> <code>unwrap_or(v)</code></td></tr>
-<tr><td><code>T?</code></td><td><code>unwrap()</code> <code>expect(msg)</code>、<code>??</code></td></tr>
+<tr><td><code>T?</code></td><td><code>unwrap()</code> <code>expect(msg)</code>, <code>??</code></td></tr>
 </tbody>
 </table>
 </div>
 <h3>panic</h3>
-<p>リストの範囲の外を読む、<code>unwrap()</code> で中身がない、計算があふれる、といった回復できない誤りは panic になります。メッセージと <code>.ks</code> の行を表示し、終了コード 101 でプログラムが止まります。自分で止めたいときは <code>expect(msg)</code> などを使います（<code>panic("...")</code> という文はまだ書けません）。</p>
+<p>Unrecoverable mistakes, such as reading outside a list, <code>unwrap()</code> on nothing or overflowing calculations, cause a panic. It shows a message and the <code>.ks</code> line, and the program stops with exit code 101. To stop on purpose, use <code>expect(msg)</code> and the like (a <code>panic("...")</code> statement is not available yet).</p>
 </section>
 
 <section id="modules">
-<h2><span class="n">16</span>モジュール</h2>
-<pre><code class="ks">import geometry.vec;                // vec.Vec2、vec.dot(...) のように使う
-import geometry.vec { Vec2, dot };  // Vec2、dot(...) のようにそのまま使う
+<h2><span class="n">16</span>Modules</h2>
+<pre><code class="ks">import geometry.vec;                // use as vec.Vec2, vec.dot(...)
+import geometry.vec { Vec2, dot };  // use as Vec2, dot(...) directly
 import std.math;
 
-public struct Vec2 { ... }          // public を付けたものだけが外から見える</code></pre>
+public struct Vec2 { ... }          // only what is marked public is visible outside</code></pre>
 <ul>
-<li>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.ks</code> は <code>geometry.vec</code> になります。ヘッダファイルはありません。</li>
-<li><code>import</code> はファイルの先頭に書きます。モジュールどうしがぐるりと import し合うとエラーになります。</li>
+<li>Each file is a module. <code>src/geometry/vec.ks</code> becomes <code>geometry.vec</code>. There are no header files.</li>
+<li><code>import</code> goes at the top of the file. Modules that import each other in a circle are an error.</li>
 </ul>
 </section>
 
 <section id="builtins">
-<h2><span class="n">17</span>組み込み関数と標準ライブラリ</h2>
+<h2><span class="n">17</span>Built-in functions and the standard library</h2>
 <div class="table">
 <table>
-<thead><tr><th>対象</th><th>使えるもの</th></tr></thead>
+<thead><tr><th>Area</th><th>Available</th></tr></thead>
 <tbody>
-<tr><td>出力</td><td><code>println(x)</code>（改行あり）<code>print(x)</code>（改行なし）。整数・小数・<code>bool</code>・<code>char</code>・<code>string</code> を書く</td></tr>
-<tr><td>文字列</td><td><code>len</code> <code>split</code> <code>contains</code> <code>chars</code> <code>trim</code> <code>starts_with</code> <code>ends_with</code> <code>find</code> <code>replace</code> <code>to_upper</code> <code>to_lower</code> <code>repeat</code> <code>slice</code> <code>lines</code> <code>is_empty</code> <code>parse_int</code> <code>parse_float</code>、<code>List&lt;string&gt;</code> の <code>join</code></td></tr>
-<tr><td>文字</td><td><code>is_digit</code> <code>is_alpha</code> <code>is_whitespace</code> <code>to_upper</code> <code>to_lower</code> <code>to_string</code></td></tr>
-<tr><td><code>List&lt;T&gt;</code></td><td><code>len</code> <code>push</code> <code>pop</code> <code>clear</code> <code>contains</code>、<code>xs[i]</code>、<a href="#lambda">関数を受け取るメソッド</a></td></tr>
-<tr><td><code>Map&lt;K, V&gt;</code></td><td><code>m[k]</code>（ないと panic）、<code>m[k] = v</code>、<code>get</code>（<code>V?</code> を返す）<code>contains</code> <code>remove</code> <code>clear</code> <code>keys</code> <code>values</code> <code>len</code>。書き方は <code>["a": 1]</code>、空は <code>[]</code></td></tr>
-<tr><td><code>Set&lt;T&gt;</code></td><td><code>insert</code> <code>contains</code> <code>remove</code> <code>clear</code> <code>items</code> <code>len</code>。書き方は <code>[1, 2]</code></td></tr>
+<tr><td>Output</td><td><code>println(x)</code> (with newline), <code>print(x)</code> (without). Writes integers, floats, <code>bool</code>, <code>char</code> and <code>string</code></td></tr>
+<tr><td>Strings</td><td><code>len</code> <code>split</code> <code>contains</code> <code>chars</code> <code>trim</code> <code>starts_with</code> <code>ends_with</code> <code>find</code> <code>replace</code> <code>to_upper</code> <code>to_lower</code> <code>repeat</code> <code>slice</code> <code>lines</code> <code>is_empty</code> <code>parse_int</code> <code>parse_float</code>, and <code>join</code> on <code>List&lt;string&gt;</code></td></tr>
+<tr><td>Chars</td><td><code>is_digit</code> <code>is_alpha</code> <code>is_whitespace</code> <code>to_upper</code> <code>to_lower</code> <code>to_string</code></td></tr>
+<tr><td><code>List&lt;T&gt;</code></td><td><code>len</code> <code>push</code> <code>pop</code> <code>clear</code> <code>contains</code>, <code>xs[i]</code>, <a href="#lambda">methods that take functions</a></td></tr>
+<tr><td><code>Map&lt;K, V&gt;</code></td><td><code>m[k]</code> (panics if missing), <code>m[k] = v</code>, <code>get</code> (returns <code>V?</code>), <code>contains</code> <code>remove</code> <code>clear</code> <code>keys</code> <code>values</code> <code>len</code>. Written <code>["a": 1]</code>; empty is <code>[]</code></td></tr>
+<tr><td><code>Set&lt;T&gt;</code></td><td><code>insert</code> <code>contains</code> <code>remove</code> <code>clear</code> <code>items</code> <code>len</code>. Written <code>[1, 2]</code></td></tr>
 <tr><td><code>std.math</code></td><td><code>sqrt</code> <code>pow</code> <code>exp</code> <code>log</code> <code>log10</code> <code>sin</code> <code>cos</code> <code>tan</code> <code>atan2</code> <code>floor</code> <code>ceil</code> <code>round</code> <code>abs</code> <code>min</code> <code>max</code> <code>pi</code></td></tr>
-<tr><td><code>std.io</code></td><td><code>read_file</code> <code>write_file</code> <code>append_file</code> <code>read_bytes</code> <code>write_bytes</code>（<code>Result&lt;…, string&gt;</code> を返す）、<code>file_exists</code> <code>read_line</code> <code>eprintln</code></td></tr>
-<tr><td>バイト列</td><td><code>s.bytes()</code> / <code>s.c_bytes()</code>（<code>List&lt;u8&gt;</code>。<code>c_bytes</code> は最後に 0）、<code>List&lt;u8&gt;</code> の <code>utf8()</code>（<code>string?</code>）</td></tr>
-<tr><td><code>std.time</code></td><td><code>monotonic</code>（秒、<code>f64</code>）<code>millis</code>（<code>i64</code>）<code>sleep(秒)</code></td></tr>
-<tr><td><code>std.thread</code></td><td><code>thread.scope</code> <code>spawn</code> <code>join</code>（<a href="#threads">並行・並列処理</a>）</td></tr>
-<tr><td><code>std.test</code></td><td><code>assert</code> <code>assert_eq</code> <code>assert_ne</code> <code>fail</code>（<code>kirsch test</code> で使う）</td></tr>
+<tr><td><code>std.io</code></td><td><code>read_file</code> <code>write_file</code> <code>append_file</code> <code>read_bytes</code> <code>write_bytes</code> (return <code>Result&lt;…, string&gt;</code>), <code>file_exists</code> <code>read_line</code> <code>eprintln</code></td></tr>
+<tr><td>Bytes</td><td><code>s.bytes()</code> / <code>s.c_bytes()</code> (<code>List&lt;u8&gt;</code>; <code>c_bytes</code> ends with 0), <code>utf8()</code> on <code>List&lt;u8&gt;</code> (<code>string?</code>)</td></tr>
+<tr><td><code>std.time</code></td><td><code>monotonic</code> (seconds, <code>f64</code>), <code>millis</code> (<code>i64</code>), <code>sleep(seconds)</code></td></tr>
+<tr><td><code>std.thread</code></td><td><code>thread.scope</code> <code>spawn</code> <code>join</code> (<a href="#threads">concurrency and parallelism</a>)</td></tr>
+<tr><td><code>std.test</code></td><td><code>assert</code> <code>assert_eq</code> <code>assert_ne</code> <code>fail</code> (used with <code>kirsch test</code>)</td></tr>
 </tbody>
 </table>
 </div>
-<p>文字列のメソッドは import なしで使えます。<code>std.math</code>、<code>std.io</code>、<code>std.test</code> は <code>import</code> してから、<code>math.sqrt(2.0)</code> のようにモジュール名を付けて呼びます。</p>
+<p>String methods need no import. <code>std.math</code>, <code>std.io</code> and <code>std.test</code> are imported first and called with the module name, like <code>math.sqrt(2.0)</code>.</p>
 </section>
 
 <section id="tools">
-<h2><span class="n">18</span>ツール</h2>
+<h2><span class="n">18</span>Tools</h2>
 <div class="table">
 <table>
-<thead><tr><th>コマンド</th><th>すること</th></tr></thead>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>kirsch new &lt;name&gt;</code></td><td>プロジェクトを作る</td></tr>
-<tr><td><code>kirsch build [file.ks] [--release]</code></td><td>ビルドする</td></tr>
-<tr><td><code>kirsch run [file.ks] [--release] [-- 引数...]</code></td><td>ビルドして実行する</td></tr>
-<tr><td><code>kirsch test [file.ks] [名前]</code></td><td>テストを走らせる</td></tr>
-<tr><td><code>kirsch fmt [files...] [--check]</code></td><td>コードを整える</td></tr>
-<tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>kirsch のパッケージを足す</td></tr>
-<tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>vcpkg の C/C++ ライブラリを足す</td></tr>
-<tr><td><code>kirsch bindgen &lt;ヘッダ&gt;</code></td><td>C のヘッダから宣言を作る</td></tr>
+<tr><td><code>kirsch new &lt;name&gt;</code></td><td>Create a project</td></tr>
+<tr><td><code>kirsch build [file.ks] [--release]</code></td><td>Build</td></tr>
+<tr><td><code>kirsch run [file.ks] [--release] [-- args...]</code></td><td>Build and run</td></tr>
+<tr><td><code>kirsch test [file.ks] [name]</code></td><td>Run tests</td></tr>
+<tr><td><code>kirsch fmt [files...] [--check]</code></td><td>Format code</td></tr>
+<tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>Add a kirsch package</td></tr>
+<tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>Add a vcpkg C/C++ library</td></tr>
+<tr><td><code>kirsch bindgen &lt;header&gt;</code></td><td>Generate declarations from a C header</td></tr>
+<tr><td><code>kirsch update [--check]</code></td><td>Update kirsch to the latest release (and the tools it needs, if necessary)</td></tr>
 </tbody>
 </table>
 </div>
-<p>くわしい使い方、<code>kirsch.toml</code> の書き方、デバッガの使い方は <a href="tools.html">ツールのページ</a> にあります。</p>
+<p>Detailed usage, how to write <code>kirsch.toml</code> and how to use the debugger are on the <a href="tools.html">tools page</a>.</p>
 </section>
 
 <section id="cpp">
-<h2><span class="n">19</span>C++ 連携と unsafe</h2>
-<p>C++ のヘッダを <code>import cpp</code> で読み込み、使う関数と型を <code>extern cpp</code> に書くと、kirsch から呼べます。</p>
+<h2><span class="n">19</span>C++ interop and unsafe</h2>
+<p>Include C++ headers with <code>import cpp</code> and write the functions and types you use in <code>extern cpp</code> to call them from kirsch.</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 import cpp "&lt;fmt/format.h&gt;";
 
@@ -464,7 +486,7 @@ extern cpp "std" {
 }
 
 extern cpp "fmt" {
-    struct format_int {             // C++ の型（kirsch では値型）
+    struct format_int {             // a C++ type (a value type in kirsch)
         format_int(i64 value);
         string str() const;
     }
@@ -475,51 +497,51 @@ void main() {
     println(format_int(42).str());
 }</code></pre>
 <ul>
-<li>受け渡しできる型は、数の型、<code>bool</code>、<code>char</code>、<code>string</code>、生のポインタ、<code>extern cpp</code> の struct です。</li>
-<li>C++ の関数が例外を投げたときは、境界で受け止めて panic します（呼んだ <code>.ks</code> の行を表示します）。</li>
-<li>プロジェクトの <code>src/</code> にある <code>.cpp</code> は、一緒にコンパイルされます。テンプレートを使うライブラリは、ここに型を決めた薄い関数を書いて使います。</li>
-<li>vcpkg のライブラリは <code>[cpp.dependencies]</code> に書きます（<code>kirsch add --cpp fmt</code>）。</li>
+<li>Types that can be passed: numeric types, <code>bool</code>, <code>char</code>, <code>string</code>, raw pointers and <code>extern cpp</code> structs.</li>
+<li>When a C++ function throws an exception, it is caught at the boundary and causes a panic (showing the <code>.ks</code> line that called it).</li>
+<li><code>.cpp</code> files in the project's <code>src/</code> are compiled together. For template-based libraries, write thin functions with concrete types there and use those.</li>
+<li>vcpkg libraries go in <code>[cpp.dependencies]</code> (<code>kirsch add --cpp fmt</code>).</li>
 </ul>
-<p><code>unsafe { ... }</code> の中では、生のポインタ <code>*T</code> / <code>*const T</code> を使った低いレベルの操作ができます。</p>
+<p>Inside <code>unsafe { ... }</code>, low-level operations with raw pointers <code>*T</code> / <code>*const T</code> are allowed.</p>
 <pre><code class="ks">unsafe {
     i32 x = 10;
-    *i32 p = &amp;x;           // アドレスを取る
-    *p = 20;               // 指す先を書き換える
-    *i32 q = p + 1;        // ポインタの計算
+    *i32 p = &amp;x;           // take the address
+    *p = 20;               // write through the pointer
+    *i32 q = p + 1;        // pointer arithmetic
 }</code></pre>
-<p>生のポインタを受け渡す C++ の関数と、<code>unsafe</code> を付けた関数は、<code>unsafe</code> の中でだけ呼べます。</p>
+<p>C++ functions that pass raw pointers, and functions marked <code>unsafe</code>, can only be called inside <code>unsafe</code>.</p>
 </section>
 
 <section id="c-libs">
-<h2><span class="n">20</span>C のライブラリ</h2>
-<p>C で書かれたライブラリ（GLFW や Vulkan など）を使うための書き方です。</p>
+<h2><span class="n">20</span>C libraries</h2>
+<p>How to use libraries written in C (such as GLFW and Vulkan).</p>
 <pre><code class="ks">extern cpp {
-    const i32 GLFW_KEY_ESCAPE;                          // 定数（C のマクロや enum の値）
+    const i32 GLFW_KEY_ESCAPE;                          // a constant (a C macro or enum value)
     struct Event { u32 mode; f32[2] pos; extern fn(i32) on; }
-    void set_callback(extern fn(u32, i32) -&gt; i32 cb);   // C の関数ポインタ
+    void set_callback(extern fn(u32, i32) -&gt; i32 cb);   // a C function pointer
 }
 
 i32 on_event(u32 mode, i32 value) =&gt; value * 2;
 
 void main() {
-    Event e = Event{mode: 1, pos: [1.0, 2.0]};   // 書かなかったフィールドは 0
+    Event e = Event{mode: 1, pos: [1.0, 2.0]};   // omitted fields are 0
     set_callback(on_event);
 }</code></pre>
 <ul>
-<li>C の enum は、kirsch では整数（<code>u32</code> など）として扱います。</li>
-<li>固定長の配列 <code>T[N]</code> は、C の構造体の配列のフィールドに使えます。</li>
-<li>コールバックに渡せるのは、トップレベルの関数です（ラムダは渡せません）。</li>
-<li>バイト列とポインタのやりとりには <code>xs.as_ptr()</code>、<code>s.c_bytes()</code>（最後に 0 が付く）、<code>p.read_c_string()</code>（<code>unsafe</code>）を使います。</li>
-<li><code>kirsch bindgen</code> を使うと、C のヘッダからこの宣言を自動で作れます（<a href="tools.html#overview">ツールのページ</a>）。</li>
+<li>C enums are treated as integers (<code>u32</code> and so on) in kirsch.</li>
+<li>Fixed-size arrays <code>T[N]</code> can be used for array fields of C structs.</li>
+<li>Only top-level functions can be passed as callbacks (not lambdas).</li>
+<li>To exchange bytes and pointers, use <code>xs.as_ptr()</code>, <code>s.c_bytes()</code> (with a trailing 0) and <code>p.read_c_string()</code> (<code>unsafe</code>).</li>
+<li><code>kirsch bindgen</code> generates these declarations from C headers automatically (see the <a href="tools.html#overview">tools page</a>).</li>
 </ul>
 </section>
 
 <section id="threads">
-<h2><span class="n">21</span>並行・並列処理</h2>
-<p>スレッドは <code>thread.scope</code> の中で起動します。スコープを抜けるときに、すべてのスレッドが終わるのを待ちます。別のスレッドに渡してはいけない値（ふつうの class など）を渡すとコンパイルエラーになるので、データの取り合いで値が壊れることがありません。</p>
+<h2><span class="n">21</span>Concurrency and parallelism</h2>
+<p>Threads are started inside <code>thread.scope</code>. Leaving the scope waits for all threads to finish. Passing a value that must not cross threads (such as an ordinary class) is a compile error, so data races never corrupt values.</p>
 <pre><code class="ks">import std.thread;
 
-shared class Counter {                  // 別のスレッドと共有できる class
+shared class Counter {                  // a class that can be shared with other threads
     public Atomic&lt;int&gt; total = Atomic&lt;int&gt;(0);
 }
 
@@ -535,51 +557,53 @@ void main() {
     List&lt;int&gt; squares = [1, 2, 3].par_map((int x) =&gt; x * x);
 }</code></pre>
 <ul>
-<li><code>Mutex&lt;T&gt;</code>（<code>get</code> / <code>set</code> / <code>update(f)</code>）、<code>Atomic&lt;T&gt;</code>（<code>load</code> / <code>store</code> / <code>fetch_add</code> など）、<code>Channel&lt;T&gt;</code>（<code>send</code> / <code>receive</code> / <code>close</code>）。</li>
-<li>並列版のメソッド: <code>par_map</code>、<code>par_filter</code>、<code>par_for_each</code>、<code>par_reduce</code>。結果の順番は、ふつうの版と同じです。</li>
+<li><code>Mutex&lt;T&gt;</code> (<code>get</code> / <code>set</code> / <code>update(f)</code>), <code>Atomic&lt;T&gt;</code> (<code>load</code> / <code>store</code> / <code>fetch_add</code> and more), <code>Channel&lt;T&gt;</code> (<code>send</code> / <code>receive</code> / <code>close</code>).</li>
+<li>Parallel methods: <code>par_map</code>, <code>par_filter</code>, <code>par_for_each</code>, <code>par_reduce</code>. The order of results is the same as the ordinary versions.</li>
 </ul>
 </section>
 
 <section id="gfx">
-<h2><span class="n">22</span>同梱のライブラリ（gfx）</h2>
-<p>kirsch には、窓を開く GLFW と、GPU で描く Vulkan のライブラリが付いています。<code>kirsch.toml</code> に書かなくても、import すれば使えます。<code>unsafe</code> は書かなくてかまいません。GLFW は OS のパッケージで入れておきます（Ubuntu: <code>libglfw3-dev</code>、Arch: <code>glfw</code>）。</p>
+<h2><span class="n">22</span>Bundled library (gfx)</h2>
+<p>kirsch comes with libraries for opening windows (GLFW) and drawing with the GPU (Vulkan). Just import them; nothing goes in <code>kirsch.toml</code>, and you do not need to write <code>unsafe</code>. Install GLFW with your OS packages (Ubuntu: <code>libglfw3-dev</code>, Arch: <code>glfw</code>).</p>
 <pre><code class="ks">import gfx.glfw;
 import gfx.vulkan;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓");
+    // windows drawn with Vulkan are opened without an OpenGL context
+    glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+    glfw.Window w = g.open_window(800, 600, "triangle", options).expect("window");
     vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
     vulkan.Swapchain swapchain = gpu.create_swapchain().expect("swapchain");
-    // pipeline = swapchain.create_pipeline(頂点シェーダ, フラグメントシェーダ) ...
+    // pipeline = swapchain.create_pipeline(vertex shader, fragment shader) ...
     while (!w.should_close()) {
         g.poll_events();
         swapchain.render(vulkan.Color{0.1, 0.1, 0.1}, (vulkan.Frame f) =&gt; f.draw(pipeline, 3))
-            .expect("描画");
+            .expect("draw");
     }
 }</code></pre>
 <div class="table">
 <table>
-<thead><tr><th>モジュール</th><th>主なもの</th></tr></thead>
+<thead><tr><th>Module</th><th>Main APIs</th></tr></thead>
 <tbody>
-<tr><td><code>gfx.glfw</code></td><td><code>Glfw.init()</code>、<code>open_window</code>、<code>poll_events</code> / <code>wait_events</code>、<code>time</code>。<code>Window</code> の <code>should_close</code> <code>is_key_down</code> <code>is_mouse_down</code> <code>cursor_pos</code> <code>size</code> <code>set_title</code></td></tr>
-<tr><td><code>gfx.vulkan</code></td><td><code>Gpu.create_for_window</code> / <code>create_headless</code>、<code>create_shader</code>（SPIR-V）、<code>create_swapchain</code>、<code>create_render_target</code>、<code>create_pipeline</code>、<code>render</code>、<code>Frame.draw</code>、<code>read_pixels</code></td></tr>
-<tr><td><code>gfx.raw.glfw</code> / <code>gfx.raw.vk</code></td><td>生の層（<code>unsafe</code> の中で使う）</td></tr>
+<tr><td><code>gfx.glfw</code></td><td><code>Glfw.init(InitOptions)</code> (window system: <code>Platform.Any</code> / <code>X11</code> / <code>Wayland</code>), <code>open_window(w, h, title, WindowOptions)</code> (context: <code>ClientApi.OpenGL</code> / <code>OpenGLES</code> / <code>None</code>), <code>poll_events</code> / <code>wait_events</code>, <code>time</code>. On <code>Window</code>: <code>should_close</code> <code>swap_buffers</code> <code>clear</code> <code>is_key_down</code> <code>is_mouse_down</code> <code>cursor_pos</code> <code>size</code> <code>set_title</code></td></tr>
+<tr><td><code>gfx.vulkan</code></td><td><code>Gpu.create_for_window</code> / <code>create_headless</code>, <code>create_shader</code> (SPIR-V), <code>create_swapchain</code>, <code>create_render_target</code>, <code>create_pipeline</code>, <code>render</code>, <code>Frame.draw</code>, <code>read_pixels</code></td></tr>
+<tr><td><code>gfx.raw.glfw</code> / <code>gfx.raw.vk</code></td><td>Raw layer (used inside <code>unsafe</code>)</td></tr>
 </tbody>
 </table>
 </div>
-<p>三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。</p>
+<p>A sample that draws a triangle is in <code>examples/gfx/triangle/</code> in the repository.</p>
 </section>
 
 <section id="not-yet">
-<h2><span class="n">23</span>まだ使えないもの</h2>
-<p>次のものは言語の設計にはありますが、まだ使えません。これから入る予定です。</p>
+<h2><span class="n">23</span>Not available yet</h2>
+<p>The following are in the language design but not available yet. They are planned.</p>
 <ul>
-<li>C++ のヘッダから宣言を自動で読み込むこと（<code>import cpp</code> だけで使うこと）と、C++ のテンプレートをそのまま使うこと</li>
-<li>match の <code>|</code> パターン（<code>1 | 2 =&gt;</code>）と、小数のパターン</li>
-<li><code>panic("...")</code> の文（予約語だけがある）</li>
+<li>Reading declarations from C++ headers automatically (using them with just <code>import cpp</code>), and using C++ templates directly</li>
+<li><code>|</code> patterns in match (<code>1 | 2 =&gt;</code>) and float patterns</li>
+<li>A <code>panic("...")</code> statement (only the keyword exists)</li>
 </ul>
-<p>予定は <a href="roadmap.html">ロードマップ</a> にまとめています。</p>
+<p>Plans are in the <a href="roadmap.html">roadmap</a>.</p>
 </section>
 
 </article>
@@ -588,18 +612,19 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<a class="brand" href="index.html" aria-label="kirsch home">
 <svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
 <span>Kirsch</span>
 </a>
-<nav aria-label="フッター">
-<a href="guide.html">入門ガイド</a>
-<a href="reference.html">リファレンス</a>
-<a href="tools.html">ツール</a>
-<a href="roadmap.html">ロードマップ</a>
+<nav aria-label="Footer">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="tools.html">Tools</a>
+<a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>kirsch is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

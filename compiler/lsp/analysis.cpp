@@ -194,6 +194,8 @@ AnalysisResult Analyzer::analyze(const std::filesystem::path& path,
     std::vector<driver::Package> packages;
     std::filesystem::path root_file = file;
     const auto root = driver::find_project_root(file.parent_path());
+    // 診断・ホバーの言語は、そのファイルのプロジェクトの kirsch.toml の lang で決める
+    driver::use_project_language(root);
     const std::filesystem::path src_dir =
         root ? normal_absolute(*root / "src") : std::filesystem::path{};
     if (root && is_inside(file, src_dir)) {

@@ -1,5 +1,7 @@
 #include "lexer/token.hpp"
 
+#include "i18n/i18n.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -147,26 +149,26 @@ std::string_view token_kind_spelling(TokenKind kind) {
 std::string_view token_kind_description(TokenKind kind) {
     switch (kind) {
         case TokenKind::Eof:
-            return "ファイルの終わり";
+            return i18n::tr("ファイルの終わり");
         case TokenKind::Error:
-            return "正しくない字句";
+            return i18n::tr("正しくない字句");
         case TokenKind::Identifier:
-            return "識別子";
+            return i18n::tr("識別子");
         case TokenKind::IntegerLiteral:
-            return "整数リテラル";
+            return i18n::tr("整数リテラル");
         case TokenKind::FloatLiteral:
-            return "浮動小数リテラル";
+            return i18n::tr("浮動小数リテラル");
         case TokenKind::StringLiteral:
-            return "文字列リテラル";
+            return i18n::tr("文字列リテラル");
         case TokenKind::StringHead:
-            return "文字列リテラルの始まり";
+            return i18n::tr("文字列リテラルの始まり");
         case TokenKind::StringMiddle:
         case TokenKind::StringTail:
-            return "文字列補間の `}`";
+            return i18n::tr("文字列補間の `}`");
         case TokenKind::FormatSpec:
-            return "書式指定";
+            return i18n::tr("書式指定");
         case TokenKind::CharLiteral:
-            return "文字リテラル";
+            return i18n::tr("文字リテラル");
         default:
             break;
     }

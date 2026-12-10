@@ -7,6 +7,7 @@
 // - キーがないときに `m[k]` で読むと panic。
 #pragma once
 
+#include "kirsch/lang.hpp"
 #include "kirsch/list.hpp"
 #include "kirsch/panic.hpp"
 
@@ -47,7 +48,7 @@ public:
                 return it->second;
             }
         }
-        panic("辞書にキーがない", loc);
+        panic(KIRSCH_MSG("辞書にキーがない", "key not found in map"), loc);
     }
 
     // `m[k]` を書き換えるための参照（`m[k] += 1` など）。キーがなければ panic。ほかと共有して
@@ -55,7 +56,7 @@ public:
     [[nodiscard]] V& at_mut(const K& key,
                             std::source_location loc = std::source_location::current()) {
         if (!contains(key)) {
-            panic("辞書にキーがない", loc);
+            panic(KIRSCH_MSG("辞書にキーがない", "key not found in map"), loc);
         }
         return mutable_data().find(key)->second;
     }
@@ -200,7 +201,7 @@ template <typename K, typename V>
 [[nodiscard]] std::int32_t len(const Map<K, V>& map,
                                std::source_location loc = std::source_location::current()) {
     if (map.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        panic("長さが int に収まらない", loc);
+        panic(KIRSCH_MSG("長さが int に収まらない", "length does not fit in int"), loc);
     }
     return static_cast<std::int32_t>(map.size());
 }
@@ -209,7 +210,7 @@ template <typename T>
 [[nodiscard]] std::int32_t len(const Set<T>& set,
                                std::source_location loc = std::source_location::current()) {
     if (set.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        panic("長さが int に収まらない", loc);
+        panic(KIRSCH_MSG("長さが int に収まらない", "length does not fit in int"), loc);
     }
     return static_cast<std::int32_t>(set.size());
 }

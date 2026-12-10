@@ -1,0 +1,7 @@
+{
+  "description": "kirsch 言語のサポート（色付け・診断・整形・ホバー）",
+  "untrustedWorkspaces.description": "言語サーバー（kirsch lsp）は、プロジェクトの kirsch.toml に書かれた git の依存を取得するため、信頼したフォルダでだけ動かす。色付けは制限モードでも使える。",
+  "kirsch.path.description": "`kirsch` コマンドの場所。空なら `PATH` から探す。ユーザー設定にだけ書ける（開いたフォルダの設定では変えられない）。",
+  "kirsch.trace.server.description": "kirsch lsp とのやりとりを出力パネルに記録する（不具合を調べるとき用）。",
+  "kirsch.restartServer.title": "kirsch: 言語サーバーを再起動する"
+}

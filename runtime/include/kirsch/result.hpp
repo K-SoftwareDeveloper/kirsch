@@ -5,6 +5,7 @@
 // `#line` で .ks の行を指している）。
 #pragma once
 
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 #include "kirsch/string.hpp"
 
@@ -30,7 +31,7 @@ template <typename T, typename E>
 T unwrap(const std::expected<T, E>& r,
          const std::source_location loc = std::source_location::current()) {
     if (!r.has_value()) {
-        panic("Err の値に unwrap() を呼んだ", loc);
+        panic(KIRSCH_MSG("Err の値に unwrap() を呼んだ", "called unwrap() on an Err value"), loc);
     }
     if constexpr (!std::is_void_v<T>) {
         return *r;
@@ -42,7 +43,8 @@ template <typename T, typename E>
 E unwrap_err(const std::expected<T, E>& r,
              const std::source_location loc = std::source_location::current()) {
     if (r.has_value()) {
-        panic("Ok の値に unwrap_err() を呼んだ", loc);
+        panic(KIRSCH_MSG("Ok の値に unwrap_err() を呼んだ", "called unwrap_err() on an Ok value"),
+              loc);
     }
     return r.error();
 }
@@ -73,7 +75,7 @@ template <typename T>
 T unwrap(const std::optional<T>& o,
          const std::source_location loc = std::source_location::current()) {
     if (!o.has_value()) {
-        panic("null の値に unwrap() を呼んだ", loc);
+        panic(KIRSCH_MSG("null の値に unwrap() を呼んだ", "called unwrap() on a null value"), loc);
     }
     return *o;
 }
