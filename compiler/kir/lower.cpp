@@ -198,6 +198,7 @@ private:
         auto* kst =
             make<Struct>(arena().copy(st.name()), st.type(), st.is_interface(), st.decl().span());
         kst->set_unique(st.is_unique());
+        kst->set_shared(st.is_shared());
         if (st.is_extern()) {
             kst->set_cpp_name(arena().copy(sema::Analysis::cpp_name(st.decl())));
         }
@@ -1178,6 +1179,42 @@ private:
                 return Builtin::OptionalUnwrap;
             case sema::BuiltinMember::OptionalExpect:
                 return Builtin::OptionalExpect;
+            case sema::BuiltinMember::MutexGet:
+                return Builtin::MutexGet;
+            case sema::BuiltinMember::MutexSet:
+                return Builtin::MutexSet;
+            case sema::BuiltinMember::MutexUpdate:
+                return Builtin::MutexUpdate;
+            case sema::BuiltinMember::AtomicLoad:
+                return Builtin::AtomicLoad;
+            case sema::BuiltinMember::AtomicStore:
+                return Builtin::AtomicStore;
+            case sema::BuiltinMember::AtomicFetchAdd:
+                return Builtin::AtomicFetchAdd;
+            case sema::BuiltinMember::AtomicFetchSub:
+                return Builtin::AtomicFetchSub;
+            case sema::BuiltinMember::AtomicExchange:
+                return Builtin::AtomicExchange;
+            case sema::BuiltinMember::AtomicCompareExchange:
+                return Builtin::AtomicCompareExchange;
+            case sema::BuiltinMember::ChannelSend:
+                return Builtin::ChannelSend;
+            case sema::BuiltinMember::ChannelReceive:
+                return Builtin::ChannelReceive;
+            case sema::BuiltinMember::ChannelClose:
+                return Builtin::ChannelClose;
+            case sema::BuiltinMember::ScopeSpawn:
+                return Builtin::ScopeSpawn;
+            case sema::BuiltinMember::HandleJoin:
+                return Builtin::HandleJoin;
+            case sema::BuiltinMember::ListParMap:
+                return Builtin::ListParMap;
+            case sema::BuiltinMember::ListParFilter:
+                return Builtin::ListParFilter;
+            case sema::BuiltinMember::ListParForEach:
+                return Builtin::ListParForEach;
+            case sema::BuiltinMember::ListParReduce:
+                return Builtin::ListParReduce;
         }
         std::abort();
     }
@@ -1467,6 +1504,24 @@ private:
         }
         if (analysis_.is_value_call(expr)) {
             return lower_invoke(expr);
+        }
+        if (const std::optional<sema::ThreadCall> call = analysis_.thread_call_of(expr)) {
+            Builtin builtin = Builtin::ThreadScope;
+            switch (*call) {
+                case sema::ThreadCall::MutexNew:
+                    builtin = Builtin::MutexNew;
+                    break;
+                case sema::ThreadCall::AtomicNew:
+                    builtin = Builtin::AtomicNew;
+                    break;
+                case sema::ThreadCall::ChannelNew:
+                    builtin = Builtin::ChannelNew;
+                    break;
+                case sema::ThreadCall::Scope:
+                    builtin = Builtin::ThreadScope;
+                    break;
+            }
+            return make<BuiltinCallExpr>(expr.span(), type_of(expr), builtin, lower_args(expr));
         }
         if (const std::optional<Type> target = analysis_.conversion_of(expr)) {
             if (expr.args().size() != 1) {

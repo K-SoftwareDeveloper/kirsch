@@ -1,0 +1,49 @@
+// 並行・並列処理の誤り（データ競合になりうるものはコンパイルエラー）
+import std.thread;
+
+class Node {
+    public int value = 0;
+}
+
+shared class Bad {
+    int count = 0;                          // expect-error: E0363
+    const Node node = Node();               // expect-error: E0363
+}
+
+class Child : Shared {}                     // expect-error: E0363
+
+shared class Shared {
+    public const int id = 1;
+}
+
+class Holder {
+    weak Shared? s;                         // expect-error: E0340
+    const int fixed = 3;
+
+    public void change() {
+        fixed = 4;                          // expect-error: E0309
+    }
+}
+
+int work() => 1;
+
+void main() {
+    Node n = Node();
+    int x = 0;
+    thread.scope((s) {
+        s.spawn(() => n.value);             // expect-error: E0362
+        s.spawn(() => Node());              // expect-error: E0362
+        fn() -> int f = work;
+        s.spawn(f);                         // expect-error: E0362
+        s.spawn(work);
+    });
+    List<int> xs = [1, 2, 3];
+    xs.par_for_each([ref x](int v) { x = v; }); // expect-error: E0362
+    Mutex<Node> m = Mutex<Node>(Node());    // expect-error: E0362
+    List<Node> nodes = [Node()];
+    List<int> vs = nodes.par_map((Node a) => a.value); // expect-error: E0362
+    Atomic<string> a = Atomic<string>("x"); // expect-error: E0351
+    Atomic<bool> flag = Atomic(false);
+    bool old = flag.fetch_add(true);        // expect-error: E0322
+    auto c = Channel();                     // expect-error: E0335
+}

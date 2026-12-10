@@ -1348,6 +1348,8 @@ struct FieldDecl {
     bool is_static = false;
     // `weak T? parent;`（弱い参照）なら true。
     bool is_weak = false;
+    // `const int id;`（作った後で書き換えられないフィールド）なら true。
+    bool is_const = false;
     TypeExpr* type = nullptr;
     // 構文エラーで名前を読めなかったときは name.name が空（エラーは報告済み）。
     Identifier name;
@@ -1375,13 +1377,16 @@ public:
     StructDecl(source::Span span, Identifier name, std::span<FieldDecl> fields,
                std::span<FunctionDecl*> methods, RecordKind record_kind = RecordKind::Struct,
                std::span<Identifier> bases = {}, std::span<TypeParam> type_params = {},
-               bool is_unique = false)
+               bool is_unique = false, bool is_shared = false)
         : Decl(kKind, span), name_(name), fields_(fields), methods_(methods),
           record_kind_(record_kind), bases_(bases), type_params_(type_params),
-          is_unique_(is_unique) {}
+          is_unique_(is_unique), is_shared_(is_shared) {}
 
     // `unique struct`（コピーできない値型。docs/spec.md §5.6）なら true。
     [[nodiscard]] bool is_unique() const { return is_unique_; }
+
+    // `shared class`（別のスレッドに渡せる class。docs/spec.md §14.1）なら true。
+    [[nodiscard]] bool is_shared() const { return is_shared_; }
 
     // 型引数 `class Stack<T>` の `<...>` の中（書かれた順）。ジェネリックでなければ空。
     [[nodiscard]] std::span<const TypeParam> type_params() const { return type_params_; }
@@ -1411,6 +1416,7 @@ private:
     std::span<Identifier> bases_;
     std::span<TypeParam> type_params_;
     bool is_unique_;
+    bool is_shared_;
 };
 
 // enum のケースが持つ値 1 つ `float radius`（名前は省略できる）。

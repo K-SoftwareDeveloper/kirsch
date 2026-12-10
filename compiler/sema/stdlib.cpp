@@ -124,7 +124,8 @@ std::span<const NativeFunction> native_functions() {
 }
 
 bool is_native_module(std::string_view name) {
-    return name == "math" || name == "io" || name == "string" || name == "test";
+    return name == "math" || name == "io" || name == "string" || name == "test" ||
+           name == "thread";
 }
 
 } // namespace kirsch::sema

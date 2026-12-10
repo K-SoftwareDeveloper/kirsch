@@ -613,6 +613,33 @@ enum class Builtin : std::uint8_t {
     OptionalUnwrap,
     // `o.expect(msg)`: 中の値。null なら msg を表示して panic。
     OptionalExpect,
+    // 並行・並列処理（docs/spec.md §14、kirsch/thread.hpp）。`Mutex<T>(v)` / `Atomic<T>(v)` /
+    // `Channel<T>()` で作る（型は作る値の型）。メソッドの最初の引数は呼ぶ値。
+    MutexNew,
+    MutexGet,
+    MutexSet,
+    MutexUpdate,
+    AtomicNew,
+    AtomicLoad,
+    AtomicStore,
+    AtomicFetchAdd,
+    AtomicFetchSub,
+    AtomicExchange,
+    AtomicCompareExchange,
+    ChannelNew,
+    ChannelSend,
+    ChannelReceive,
+    ChannelClose,
+    // `thread.scope(f)`: 引数は f。型は f の戻り値の型。
+    ThreadScope,
+    // `s.spawn(f)` / `h.join()`
+    ScopeSpawn,
+    HandleJoin,
+    // リストの並列版のメソッド（引数はリストと関数。par_reduce はリスト・初期値・関数）。
+    ListParMap,
+    ListParFilter,
+    ListParForEach,
+    ListParReduce,
 };
 
 // 最初の引数（リスト）を書き換える組み込み関数なら true。
@@ -1508,6 +1535,11 @@ public:
 
     void set_unique(bool value) { is_unique_ = value; }
 
+    // `shared class`（参照カウントをアトミックに増減する）なら true。
+    [[nodiscard]] bool is_shared() const { return is_shared_; }
+
+    void set_shared(bool value) { is_shared_ = value; }
+
     // 宣言したモジュール（Module::module_paths() の添字）。
     [[nodiscard]] std::uint32_t module() const { return module_; }
 
@@ -1552,6 +1584,7 @@ private:
     Type type_;
     bool is_interface_;
     bool is_unique_ = false;
+    bool is_shared_ = false;
     std::uint32_t module_ = 0;
     std::string_view cpp_name_;
     source::Span span_;

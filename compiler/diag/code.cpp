@@ -494,6 +494,16 @@ constexpr std::array kCodes{
         .summary = "`extern cpp` の宣言が正しくない",
     },
     CodeInfo{
+        .code = Code::NotSendable,
+        .id = "E0362",
+        .summary = "別のスレッドに渡せない値を、別のスレッドに渡している",
+    },
+    CodeInfo{
+        .code = Code::InvalidSharedClass,
+        .id = "E0363",
+        .summary = "`shared class` の宣言が正しくない（スレッドの間で安全でないフィールドなど）",
+    },
+    CodeInfo{
         .code = Code::UnreachablePattern,
         .id = "W0001",
         .summary = "前の腕がすべて受け取るので、到達しない match の腕",

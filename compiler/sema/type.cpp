@@ -41,9 +41,7 @@ constexpr std::array kBuiltinTypes{
     NamedType{.name = "double", .kind = TypeKind::F64},
 };
 
-constexpr std::array<std::string_view, 1> kUnsupportedTypeNames{
-    "Mutex",
-};
+constexpr std::array<std::string_view, 0> kUnsupportedTypeNames{};
 
 } // namespace
 
@@ -170,6 +168,13 @@ std::string_view Type::name() const {
             return node_ != nullptr ? std::string_view{node_->name} : "<tuple>";
         case TypeKind::Pointer:
             return node_ != nullptr ? std::string_view{node_->name} : "<pointer>";
+        case TypeKind::Mutex:
+        case TypeKind::Atomic:
+        case TypeKind::Channel:
+        case TypeKind::ThreadHandle:
+            return node_ != nullptr ? std::string_view{node_->name} : "<sync>";
+        case TypeKind::ThreadScope:
+            return "thread.Scope";
     }
     return "<unknown>";
 }

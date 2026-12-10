@@ -321,7 +321,7 @@ TEST_CASE("型の名前", "[sema][type]") {
     CHECK(codes("foo f() {}") == Codes{Code::UnknownType});
     CHECK(codes("void f(Bar b) {}") == Codes{Code::UnknownType});
     analyze_ok(in_main("f32 a = 1.0; f64 b = 1.0; float c = a; double d = b; char e = 'x';"));
-    CHECK(codes_in_main("Mutex s;") == Codes{Code::UnsupportedFeature});
+    CHECK(codes_in_main("Mutex s;") == Codes{Code::UnknownType}); // 型引数が要る
     CHECK(codes_in_main("Map s;") == Codes{Code::UnknownType});
     CHECK(codes_in_main("void x;") == Codes{Code::InvalidVoidType});
     CHECK(codes("void f(void x) {}") == Codes{Code::InvalidVoidType});

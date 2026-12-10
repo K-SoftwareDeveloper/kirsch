@@ -101,7 +101,7 @@ public:
         if (st.is_interface()) {
             out_ += "(interface ";
         } else if (st.is_class()) {
-            out_ += "(class ";
+            out_ += st.is_shared() ? "(shared class " : "(class ";
         } else {
             out_ += st.is_unique() ? "(unique struct " : "(struct ";
         }
@@ -120,6 +120,9 @@ public:
                 access(f.access);
                 if (f.is_weak) {
                     out_ += "weak ";
+                }
+                if (f.is_const) {
+                    out_ += "const ";
                 }
                 type(*f.type);
                 out_ += ' ';

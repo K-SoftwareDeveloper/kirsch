@@ -124,6 +124,8 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     RequiresUnsafe,           // E0359
     InvalidPointer,           // E0360
     InvalidExternCpp,         // E0361
+    NotSendable,              // E0362
+    InvalidSharedClass,       // E0363
 
     // 警告
     UnreachablePattern, // W0001

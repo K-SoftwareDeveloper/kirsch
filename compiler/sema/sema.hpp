@@ -333,6 +333,9 @@ public:
     // `weak T?`（弱い参照）なら true。type() は `T?`（読むと、対象が壊れていれば null）。
     [[nodiscard]] bool is_weak() const { return decl_->is_weak; }
 
+    // `const` のフィールド（コンストラクタの中でだけ代入できる）なら true。
+    [[nodiscard]] bool is_const() const { return decl_->is_const; }
+
     // アクセス修飾子（書かなかったときは、持ち主の既定の値にしたもの）。
     [[nodiscard]] ast::Access access() const { return access_; }
 
@@ -380,6 +383,9 @@ public:
     [[nodiscard]] bool is_unique() const { return decl_->is_unique(); }
 
     [[nodiscard]] bool is_interface() const { return decl_->is_interface(); }
+
+    // `shared class`（別のスレッドに渡せる class。docs/spec.md §14.1）なら true。
+    [[nodiscard]] bool is_shared() const { return decl_->is_shared(); }
 
     // 宣言したモジュール（Analysis::module_path() の添字）。
     [[nodiscard]] std::uint32_t module() const { return module_; }
@@ -653,6 +659,34 @@ enum class BuiltinMember : std::uint8_t {
     OptionalUnwrap,
     // `o.expect(msg)`: 中の値。null なら msg を表示して panic。
     OptionalExpect,
+    // `Mutex<T>`（docs/spec.md §14）。`m.get()`: 値のコピー、`m.set(v)`、`m.update(f)`: f(値) に
+    // 置き換える（f は fn(T) -> T）。
+    MutexGet,
+    MutexSet,
+    MutexUpdate,
+    // `Atomic<T>`。`a.load()` / `a.store(v)` / `a.fetch_add(n)` / `a.fetch_sub(n)`（整数だけ。前の
+    // 値を返す）/ `a.exchange(v)`（前の値を返す）/ `a.compare_exchange(expected, desired)`（bool）。
+    AtomicLoad,
+    AtomicStore,
+    AtomicFetchAdd,
+    AtomicFetchSub,
+    AtomicExchange,
+    AtomicCompareExchange,
+    // `Channel<T>`。`c.send(v)` / `c.receive()`（`T?`。閉じていて空なら null）/ `c.close()`。
+    ChannelSend,
+    ChannelReceive,
+    ChannelClose,
+    // `s.spawn(f)`: f（fn() -> T）を新しいスレッドで動かす（thread.Handle<T>）。
+    ScopeSpawn,
+    // `h.join()`: スレッドが終わるのを待って結果を受け取る（T）。
+    HandleJoin,
+    // リストの並列版のメソッド（スレッドプールで動かす）。渡す関数の決まりは map などと同じで、
+    // さらに別のスレッドに渡せるものでなければならない。`par_reduce(init, f)` の f は
+    // fn(T, T) -> T（結合的で、init は単位元）。
+    ListParMap,
+    ListParFilter,
+    ListParForEach,
+    ListParReduce,
 };
 
 enum class BuiltinFunction : std::uint8_t {
@@ -663,6 +697,18 @@ enum class BuiltinFunction : std::uint8_t {
     // 標準ライブラリの関数（`math.sqrt` など。stdlib.hpp）。どの関数かは呼び出しごとに
     // Analysis::native_call_of で引く。
     Native,
+};
+
+// 組み込みの型の値を作る・std.thread の関数を呼ぶ式（Analysis::thread_call_of）。
+enum class ThreadCall : std::uint8_t {
+    // `Mutex<T>(v)` / `Mutex(v)`
+    MutexNew,
+    // `Atomic<T>(v)` / `Atomic(v)`
+    AtomicNew,
+    // `Channel<T>()`
+    ChannelNew,
+    // `thread.scope(f)`（f は fn(thread.Scope) -> R。結果は R）
+    Scope,
 };
 
 // 名前が指すもの。Field は、メソッドの中で `x` のように書いたフィールド（`this.x` の意味）か
@@ -809,6 +855,11 @@ public:
     // 指す先の型が pointee の生ポインタ `*T`（is_const なら `*const T`）。
     [[nodiscard]] Type pointer_type(Type pointee, bool is_const) const;
 
+    // `Mutex<T>` / `Atomic<T>` / `Channel<T>` / `thread.Handle<T>`（kind で選ぶ）の型。
+    [[nodiscard]] Type sync_type(TypeKind kind, Type element) const {
+        return compound_type(kind, element);
+    }
+
     // ジェネリックな struct / class st に型引数 args を与えた型（`Stack<int>`）。args が
     // st の型引数そのものなら st.type()。
     [[nodiscard]] Type instance_type(const Struct& st, std::span<const Type> args) const;
@@ -918,6 +969,12 @@ public:
 
     [[nodiscard]] const Lambda* lambda_of(const ast::LambdaExpr& expr) const;
 
+    // 組み込みの型の値を作る・std.thread の関数を呼ぶ式なら、その種類。
+    [[nodiscard]] std::optional<ThreadCall> thread_call_of(const ast::CallExpr& expr) const {
+        const auto it = thread_calls_.find(&expr);
+        return it == thread_calls_.end() ? std::nullopt : std::optional{it->second};
+    }
+
     // 関数型の値を呼ぶ呼び出し（`f(1)` の f が変数・フィールドなど）なら true。
     [[nodiscard]] bool is_value_call(const ast::CallExpr& expr) const {
         return value_calls_.contains(&expr);
@@ -938,6 +995,7 @@ private:
     std::unordered_map<const ast::CallExpr*, std::vector<Type>> call_type_args_;
     std::unordered_map<const ast::LambdaExpr*, Lambda> lambdas_;
     std::unordered_set<const ast::CallExpr*> value_calls_;
+    std::unordered_map<const ast::CallExpr*, ThreadCall> thread_calls_;
     // function_type() が作った TypeNode（戻り値の型・引数の型 → TypeNode）。
     mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
         function_types_;

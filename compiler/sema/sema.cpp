@@ -577,6 +577,14 @@ Type Analysis::compound_type(TypeKind kind, Type element, bool flag) const {
     } else if (kind == TypeKind::Pointer) {
         node->name = std::format("*{}{}", flag ? "const " : "", element.name());
         node->const_pointee = flag;
+    } else if (kind == TypeKind::Mutex) {
+        node->name = std::format("Mutex<{}>", element.name());
+    } else if (kind == TypeKind::Atomic) {
+        node->name = std::format("Atomic<{}>", element.name());
+    } else if (kind == TypeKind::Channel) {
+        node->name = std::format("Channel<{}>", element.name());
+    } else if (kind == TypeKind::ThreadHandle) {
+        node->name = std::format("thread.Handle<{}>", element.name());
     } else if (kind == TypeKind::Set) {
         node->name = std::format("Set<{}>", element.name());
     } else {
@@ -749,6 +757,13 @@ Type Analysis::substitute(Type type, std::span<const Type> params,
             const Type element = sub(type.element());
             return element.is_error() ? Type{TypeKind::Error}
                                       : pointer_type(element, type.is_const_pointer());
+        }
+        case TypeKind::Mutex:
+        case TypeKind::Atomic:
+        case TypeKind::Channel:
+        case TypeKind::ThreadHandle: {
+            const Type element = sub(type.element());
+            return element.is_error() ? Type{TypeKind::Error} : sync_type(type.kind(), element);
         }
         case TypeKind::Map:
         case TypeKind::Result: {
@@ -945,6 +960,12 @@ public:
             enter_module(en->module());
             declare_enum_cases(*en);
         }
+        members_declared_ = true;
+        for (const PendingSendable& p : pending_sendable_) {
+            if (!is_sendable(p.type)) {
+                report_not_sendable(p.type, p.at, p.message);
+            }
+        }
         for (const auto& st : result_.structs_) {
             enter_module(st->module());
             check_inheritance(*st);
@@ -952,6 +973,10 @@ public:
         for (const auto& st : result_.structs_) {
             if (st->is_extern()) {
                 check_extern_struct(*st);
+            }
+            if (st->is_class()) {
+                enter_module(st->module());
+                check_shared_class(*st);
             }
         }
         for (const auto& fn : result_.functions_) {
@@ -1068,6 +1093,18 @@ private:
     int defer_depth_ = 0;
     // 検査している unsafe ブロックの深さ（unsafe 関数の本体なら 1 から。0 なら unsafe の外）。
     int unsafe_depth_ = 0;
+    // struct のフィールドと enum のケースをすべて登録したら true（それまでは、別のスレッドに
+    // 渡せる型かどうかを決められない）。
+    bool members_declared_ = false;
+
+    // 後で調べる「別のスレッドに渡せる型か」（members_declared_ の前に書いた Mutex<T> など）。
+    struct PendingSendable {
+        Type type;
+        Span at;
+        std::string message;
+    };
+
+    std::vector<PendingSendable> pending_sendable_;
     // 検査中のコンストラクタの最初の文の `super(...)`（なければ nullptr）。
     const ast::CallExpr* allowed_super_call_ = nullptr;
     const ast::CallExpr* super_call_ = nullptr;
@@ -1373,6 +1410,13 @@ private:
                                          "はいつでも使える）")
                            .primary(import.path_span));
             }
+            return;
+        }
+        if (import.has_names && module == "thread") {
+            report(Diagnostic::error(Code::UndefinedName,
+                                     "`std.thread` から名前は取り込めない")
+                       .primary(import.path_span)
+                       .help("`import std.thread;` と書いて `thread.scope(...)` のように使う"));
             return;
         }
         if (import.has_names) {
@@ -1763,6 +1807,16 @@ private:
         if (const std::optional<Type> builtin = builtin_type(name)) {
             return *builtin;
         }
+        if (is_thread_name(name, "Scope")) {
+            return TypeKind::ThreadScope;
+        }
+        if (name == "Mutex" || name == "Atomic" || name == "Channel" ||
+            is_thread_name(name, "Handle")) {
+            report(Diagnostic::error(Code::UnknownType, std::format("`{}` には型引数を書く", name))
+                       .primary(named->span())
+                       .help(std::format("`{}<int>` のように書く", name)));
+            return TypeKind::Error;
+        }
         if (const Entry* entry = lookup(named->name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                 if ((*st)->is_generic()) {
@@ -2026,6 +2080,15 @@ private:
         if (name == "Result") {
             return resolve_result(type, args);
         }
+        if (name == "Mutex" || name == "Atomic" || name == "Channel") {
+            return resolve_sync(type, name == "Mutex"    ? TypeKind::Mutex
+                                      : name == "Atomic" ? TypeKind::Atomic
+                                                         : TypeKind::Channel,
+                                args);
+        }
+        if (is_thread_name(name, "Handle")) {
+            return resolve_sync(type, TypeKind::ThreadHandle, args);
+        }
         if (const Entry* entry = name == "List" ? nullptr : lookup(type.name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
                 return resolve_instance(type, **st, args);
@@ -2064,9 +2127,161 @@ private:
         return result_.list_type(element);
     }
 
-    // -----------------------------------------------------------------------
-    // 関数
-    // -----------------------------------------------------------------------
+    // `thread.Scope` のように、std.thread を import した名前（`<別名>.member`）なら true。
+    bool is_thread_name(std::string_view name, std::string_view member) const {
+        const std::size_t dot = name.find('.');
+        if (dot == std::string_view::npos || name.substr(dot + 1) != member) {
+            return false;
+        }
+        const auto& natives = modules_.at(current_module_).native_aliases;
+        const auto it = natives.find(name.substr(0, dot));
+        return it != natives.end() && it->second == "thread";
+    }
+
+    // `Mutex<T>` / `Atomic<T>` / `Channel<T>` / `thread.Handle<T>`（docs/spec.md §14）。
+    Type resolve_sync(const ast::GenericTypeExpr& type, TypeKind kind,
+                      const std::vector<Type>& args) {
+        return make_sync_type(type.name().name, kind, args, type.span(),
+                              type.args().empty() ? type.span() : type.args().front()->span());
+    }
+
+    // name（`Mutex` など）の型引数を args にした型。誤りは報告して TypeKind::Error。whole は型を
+    // 書いた所、at は型引数を書いた所。
+    Type make_sync_type(std::string_view name, TypeKind kind, const std::vector<Type>& args,
+                        Span whole, Span at) {
+        if (args.size() != 1) {
+            report(Diagnostic::error(
+                       Code::UnknownType,
+                       std::format("`{}` の型引数は 1 つだが、{} 個ある", name, args.size()))
+                       .primary(whole));
+            return TypeKind::Error;
+        }
+        const Type element = args.front();
+        if (element.is_error()) {
+            return TypeKind::Error;
+        }
+        if (element.is_void() && kind != TypeKind::ThreadHandle) {
+            report(Diagnostic::error(Code::InvalidVoidType,
+                                     std::format("`{}` の型引数に `void` は使えない", name))
+                       .primary(at));
+            return TypeKind::Error;
+        }
+        if (kind == TypeKind::Atomic && !element.is_integer() && !element.is_bool()) {
+            report(Diagnostic::error(Code::InvalidGeneric,
+                                     std::format("`Atomic` の型引数は整数型か `bool` だが、{} "
+                                                 "になっている",
+                                                 quoted(element)))
+                       .primary(at)
+                       .help("ほかの型の値は `Mutex<T>` に入れて共有する"));
+            return TypeKind::Error;
+        }
+        if (kind == TypeKind::Mutex || kind == TypeKind::Channel) {
+            std::string message =
+                std::format("`{}` に入れる値は、別のスレッドに渡せる型でなければならない", name);
+            if (!members_declared_) {
+                // struct のフィールドがまだそろっていないので、後で調べる
+                pending_sendable_.push_back(
+                    {.type = element, .at = at, .message = std::move(message)});
+            } else if (!is_sendable(element)) {
+                report_not_sendable(element, at, std::move(message));
+                return TypeKind::Error;
+            }
+        }
+        return result_.sync_type(kind, element);
+    }
+
+    // 型 type の値を別のスレッドに渡せるなら true（docs/spec.md §14.1）。組み込みの値型・
+    // string・コレクション（要素が渡せるなら）・struct / enum（中の値が渡せるなら）・
+    // shared class・Mutex / Atomic / Channel は渡せる。普通の class・interface・関数型・
+    // 型引数・生ポインタ・C++ の型・スレッドのスコープとハンドルは渡せない。
+    bool is_sendable(Type type) const {
+        std::vector<const TypeNode*> seen;
+        return is_sendable(type, seen);
+    }
+
+    bool is_sendable(Type type, std::vector<const TypeNode*>& seen) const {
+        switch (type.kind()) {
+            case TypeKind::Error:
+            case TypeKind::Void:
+            case TypeKind::Bool:
+            case TypeKind::I8:
+            case TypeKind::I16:
+            case TypeKind::I32:
+            case TypeKind::I64:
+            case TypeKind::ISize:
+            case TypeKind::U8:
+            case TypeKind::U16:
+            case TypeKind::U32:
+            case TypeKind::U64:
+            case TypeKind::USize:
+            case TypeKind::F32:
+            case TypeKind::F64:
+            case TypeKind::Char:
+            case TypeKind::String:
+            case TypeKind::Mutex:
+            case TypeKind::Atomic:
+            case TypeKind::Channel:
+                return true;
+            case TypeKind::List:
+            case TypeKind::Set:
+            case TypeKind::Optional:
+                return is_sendable(type.element(), seen);
+            case TypeKind::Map:
+            case TypeKind::Result:
+                return is_sendable(type.key(), seen) && is_sendable(type.element(), seen);
+            case TypeKind::Tuple:
+                return std::ranges::all_of(type.elements(),
+                                           [&](Type t) { return is_sendable(t, seen); });
+            case TypeKind::Class: {
+                const Struct* st = type.as_struct();
+                return st != nullptr && st->is_shared();
+            }
+            case TypeKind::Struct: {
+                const Struct* st = type.as_struct();
+                if (st == nullptr || st->is_extern()) {
+                    return false;
+                }
+                if (std::ranges::find(seen, type.node()) != seen.end()) {
+                    return true;
+                }
+                seen.push_back(type.node());
+                return std::ranges::all_of(st->fields(), [&](const Field* f) {
+                    return is_sendable(result_.member_type(f->type(), type), seen);
+                });
+            }
+            case TypeKind::Enum: {
+                const Enum* en = type.as_enum();
+                if (en == nullptr || std::ranges::find(seen, type.node()) != seen.end()) {
+                    return true;
+                }
+                seen.push_back(type.node());
+                return std::ranges::all_of(en->cases(), [&](const auto& c) {
+                    return std::ranges::all_of(c->fields(),
+                                               [&](Type t) { return is_sendable(t, seen); });
+                });
+            }
+            case TypeKind::Param:
+            case TypeKind::Function:
+            case TypeKind::Pointer:
+            case TypeKind::ThreadScope:
+            case TypeKind::ThreadHandle:
+                return false;
+        }
+        return false;
+    }
+
+    // type の値を別のスレッドに渡せないことを報告する（message は 1 行目）。
+    void report_not_sendable(Type type, Span at, std::string message) {
+        auto d = Diagnostic::error(Code::NotSendable, std::move(message))
+                     .primary(at, std::format("{} の値は別のスレッドに渡せない", quoted(type)))
+                     .note("別のスレッドに渡せるのは、値型（中の値も渡せるもの）・string・"
+                           "コレクション・`shared class`・`Mutex<T>` / `Atomic<T>` / "
+                           "`Channel<T>`");
+        if (type.is_class() || type.is_struct()) {
+            d.help("スレッドの間で共有するオブジェクトは `shared class` にする");
+        }
+        report(std::move(d));
+    }
 
     // -----------------------------------------------------------------------
     // 型引数の置き換え
@@ -2122,6 +2337,10 @@ private:
             case TypeKind::Set:
             case TypeKind::Optional:
             case TypeKind::Pointer:
+            case TypeKind::Mutex:
+            case TypeKind::Atomic:
+            case TypeKind::Channel:
+            case TypeKind::ThreadHandle:
                 return has_unbound(type.element(), s);
             case TypeKind::Map:
             case TypeKind::Result:
@@ -2166,6 +2385,10 @@ private:
             case TypeKind::Set:
             case TypeKind::Optional:
             case TypeKind::Pointer:
+            case TypeKind::Mutex:
+            case TypeKind::Atomic:
+            case TypeKind::Channel:
+            case TypeKind::ThreadHandle:
                 unify(pattern.element(), actual.element(), s);
                 return;
             case TypeKind::Map:
@@ -2846,6 +3069,14 @@ private:
             auto& field = *st.field_storage_.emplace_back(
                 std::make_unique<Field>(decl, type, st, static_cast<std::uint32_t>(list.size())));
             field.access_ = decl.access == ast::Access::Default ? st.default_access() : decl.access;
+            if (decl.is_weak && type.is_optional() && type.element().as_struct() != nullptr &&
+                type.element().as_struct()->is_shared()) {
+                report(Diagnostic::error(Code::InvalidWeak,
+                                         "`shared class` は `weak` で指せない")
+                           .primary(decl.type->span())
+                           .note("スレッドの間で共有するオブジェクトの弱い参照には、まだ対応して"
+                                 "いない"));
+            }
             if (decl.is_weak && !type.is_error() &&
                 !(type.is_optional() && type.element().is_class())) {
                 report(
@@ -3493,6 +3724,53 @@ private:
         }
     }
 
+    // `shared class` と、その継承を検査する（docs/spec.md §14.1）。フィールドは、`const` で別の
+    // スレッドに渡せる型か、スレッドの間で安全な型（`Mutex<T>`・`Atomic<T>`・`Channel<T>`・
+    // shared class）でなければならない。
+    void check_shared_class(const Struct& st) {
+        const ast::StructDecl& decl = st.decl();
+        if (st.base() != nullptr && st.base()->is_shared() != st.is_shared()) {
+            report(Diagnostic::error(Code::InvalidSharedClass,
+                                     st.is_shared()
+                                         ? "`shared class` は普通の class を継承できない"
+                                         : "普通の class は `shared class` を継承できない")
+                       .primary(decl.bases().front().span)
+                       .note("shared class どうしでだけ継承できる"));
+        }
+        if (!st.is_shared()) {
+            return;
+        }
+        for (const Field* field : st.fields()) {
+            const Type type = field->type();
+            if (type.is_error()) {
+                continue;
+            }
+            const bool safe_type = type.is_sync() || (type.is_class() && is_sendable(type)) ||
+                                   (type.is_optional() && type.element().is_class() &&
+                                    is_sendable(type.element()));
+            if (safe_type) {
+                continue;
+            }
+            if (field->is_const() && is_sendable(type)) {
+                continue;
+            }
+            auto d = Diagnostic::error(Code::InvalidSharedClass,
+                                       std::format("`shared class` のフィールド `{}` は、スレッドの"
+                                                   "間で安全でない",
+                                                   field->name()));
+            d.primary(field->decl().span);
+            if (!is_sendable(type)) {
+                d.note(std::format("{} の値は別のスレッドに渡せない", quoted(type)));
+            } else {
+                d.note("いくつものスレッドから書き換えられると、データ競合になる");
+            }
+            d.help(std::format("書き換えないなら `const {} {};`、書き換えるなら "
+                               "`Mutex<{}>` / `Atomic<{}>` に入れる",
+                               type.name(), field->name(), type.name(), type.name()));
+            report(std::move(d));
+        }
+    }
+
     // `extern cpp` で宣言した struct（C++ の型）を検査する。
     void check_extern_struct(const Struct& st) {
         const ast::StructDecl& decl = st.decl();
@@ -3788,8 +4066,9 @@ private:
             const auto* callee = ast::dyn_cast<ast::MemberExpr>(strip_parens(call->callee()));
             const std::optional<BuiltinMember> builtin =
                 callee != nullptr ? result_.builtin_member_of(*callee) : std::nullopt;
-            if (builtin && is_list_function_member(*builtin) && !type.is_error() &&
-                !type.is_void()) {
+            // spawn の結果（thread.Handle）は使わなくてよい（スコープの終わりで待つ）
+            if (builtin && is_list_function_member(*builtin) && *builtin != BuiltinMember::ScopeSpawn &&
+                !type.is_error() && !type.is_void()) {
                 auto d =
                     Diagnostic::warning(Code::UnusedValue, std::format("`{}` の結果を使っていない",
                                                                        callee->member().name))
@@ -5096,6 +5375,132 @@ private:
             .is_method = true,
             .mutates = false,
         },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MutexGet,
+            .object = TypeKind::Mutex,
+            .name = "get",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MutexSet,
+            .object = TypeKind::Mutex,
+            .name = "set",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::MutexUpdate,
+            .object = TypeKind::Mutex,
+            .name = "update",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::AtomicLoad,
+            .object = TypeKind::Atomic,
+            .name = "load",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::AtomicStore,
+            .object = TypeKind::Atomic,
+            .name = "store",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::AtomicFetchAdd,
+            .object = TypeKind::Atomic,
+            .name = "fetch_add",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::AtomicFetchSub,
+            .object = TypeKind::Atomic,
+            .name = "fetch_sub",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::AtomicExchange,
+            .object = TypeKind::Atomic,
+            .name = "exchange",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::AtomicCompareExchange,
+            .object = TypeKind::Atomic,
+            .name = "compare_exchange",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ChannelSend,
+            .object = TypeKind::Channel,
+            .name = "send",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ChannelReceive,
+            .object = TypeKind::Channel,
+            .name = "receive",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ChannelClose,
+            .object = TypeKind::Channel,
+            .name = "close",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ScopeSpawn,
+            .object = TypeKind::ThreadScope,
+            .name = "spawn",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::HandleJoin,
+            .object = TypeKind::ThreadHandle,
+            .name = "join",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListParMap,
+            .object = TypeKind::List,
+            .name = "par_map",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListParFilter,
+            .object = TypeKind::List,
+            .name = "par_filter",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListParForEach,
+            .object = TypeKind::List,
+            .name = "par_for_each",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListParReduce,
+            .object = TypeKind::List,
+            .name = "par_reduce",
+            .is_method = true,
+            .mutates = false,
+        },
     };
 
     static const BuiltinMemberInfo& builtin_info(BuiltinMember member) {
@@ -5126,6 +5531,12 @@ private:
             if (info.object == object.kind() && info.name == name) {
                 // `Result<void, E>` には代わりの値がない
                 if (info.member == BuiltinMember::ResultUnwrapOr && object.element().is_void()) {
+                    return std::nullopt;
+                }
+                // `Atomic<bool>` には足し引きがない
+                if ((info.member == BuiltinMember::AtomicFetchAdd ||
+                     info.member == BuiltinMember::AtomicFetchSub) &&
+                    !object.element().is_integer()) {
                     return std::nullopt;
                 }
                 return info.member;
@@ -5183,7 +5594,28 @@ private:
             case BuiltinMember::ListZip:
             case BuiltinMember::ListEnumerate:
             case BuiltinMember::ListForEach:
+            case BuiltinMember::MutexUpdate:
+            case BuiltinMember::ScopeSpawn:
+            case BuiltinMember::ListParMap:
+            case BuiltinMember::ListParFilter:
+            case BuiltinMember::ListParForEach:
+            case BuiltinMember::ListParReduce:
                 return {}; // check_list_function_call で検査する
+            case BuiltinMember::MutexGet:
+            case BuiltinMember::AtomicLoad:
+            case BuiltinMember::ChannelReceive:
+            case BuiltinMember::ChannelClose:
+            case BuiltinMember::HandleJoin:
+                return {};
+            case BuiltinMember::MutexSet:
+            case BuiltinMember::AtomicStore:
+            case BuiltinMember::AtomicFetchAdd:
+            case BuiltinMember::AtomicFetchSub:
+            case BuiltinMember::AtomicExchange:
+            case BuiltinMember::ChannelSend:
+                return {object.element()};
+            case BuiltinMember::AtomicCompareExchange:
+                return {object.element(), object.element()};
         }
         return {};
     }
@@ -5243,7 +5675,29 @@ private:
             case BuiltinMember::ListZip:
             case BuiltinMember::ListEnumerate:
             case BuiltinMember::ListForEach:
+            case BuiltinMember::MutexUpdate:
+            case BuiltinMember::ScopeSpawn:
+            case BuiltinMember::ListParMap:
+            case BuiltinMember::ListParFilter:
+            case BuiltinMember::ListParForEach:
+            case BuiltinMember::ListParReduce:
                 return TypeKind::Error; // 引数で決まる（check_list_function_call）
+            case BuiltinMember::MutexGet:
+            case BuiltinMember::AtomicLoad:
+            case BuiltinMember::AtomicFetchAdd:
+            case BuiltinMember::AtomicFetchSub:
+            case BuiltinMember::AtomicExchange:
+            case BuiltinMember::HandleJoin:
+                return object.element();
+            case BuiltinMember::MutexSet:
+            case BuiltinMember::AtomicStore:
+            case BuiltinMember::ChannelSend:
+            case BuiltinMember::ChannelClose:
+                return TypeKind::Void;
+            case BuiltinMember::AtomicCompareExchange:
+                return TypeKind::Bool;
+            case BuiltinMember::ChannelReceive:
+                return result_.optional_type(object.element());
         }
         return TypeKind::Error;
     }
@@ -6883,6 +7337,21 @@ private:
         };
     }
 
+    // 検査中の関数が、field を持つ class / struct のコンストラクタなら true（const のフィールドに
+    // 代入できる）。
+    [[nodiscard]] bool initializing_field(const Field& field) const {
+        return function_ != nullptr && function_->is_constructor() &&
+               function_->owner() == &field.owner() && lambda_stack_.empty();
+    }
+
+    [[nodiscard]] static ReadOnly const_field(Span span, const Field& field) {
+        return ReadOnly{
+            .span = span,
+            .what = std::format("const のフィールド `{}`", field.name()),
+            .declared = field.decl().name.span,
+        };
+    }
+
     // e（検査済みの式）が書き換えられない値の一部なら、その大元。一時的な値（関数の戻り値など）
     // は書き換えてよい。
     std::optional<ReadOnly> read_only_root(const ast::Expr* e) const {
@@ -6919,6 +7388,9 @@ private:
                 return std::nullopt;
             }
             const auto* const* field = std::get_if<const Field*>(&*symbol);
+            if (field != nullptr && (*field)->is_const() && !initializing_field(**field)) {
+                return const_field(name->span(), **field);
+            }
             if (field != nullptr && !(*field)->is_static() && function_ != nullptr &&
                 function_->is_const()) {
                 return ReadOnly{
@@ -6949,6 +7421,12 @@ private:
             const std::optional<Member> m = result_.member_of(*member);
             if (m && member_is_static(*m)) {
                 return std::nullopt;
+            }
+            const auto* const* field = m ? std::get_if<const Field*>(&*m) : nullptr;
+            if (field != nullptr && (*field)->is_const() &&
+                !(ast::isa<ast::ThisExpr>(*strip_parens(member->object())) &&
+                  initializing_field(**field))) {
+                return const_field(member->member().span, **field);
             }
             return read_only_receiver(member->object());
         }
@@ -8170,6 +8648,14 @@ private:
         if (entry == nullptr && callee->name().name == "cast") {
             return check_cast(expr, *callee);
         }
+        if (entry == nullptr &&
+            (callee->name().name == "Mutex" || callee->name().name == "Atomic" ||
+             callee->name().name == "Channel")) {
+            return check_sync_construction(expr, *callee, hint);
+        }
+        if (is_thread_name(callee->name().name, "scope")) {
+            return check_thread_scope(expr);
+        }
         if (!callee->type_args().empty()) {
             const auto* const* fn =
                 entry != nullptr ? std::get_if<const Function*>(&entry->symbol) : nullptr;
@@ -8289,6 +8775,88 @@ private:
             return record(&expr, TypeKind::Error);
         }
         return record(&expr, substitute(fn->return_type(), subst));
+    }
+
+    // `Mutex<T>(v)` / `Atomic<T>(v)` / `Channel<T>()`。型引数を書かなければ、置かれた場所の型か
+    // 引数の型から決める。
+    Type check_sync_construction(const ast::CallExpr& expr, const ast::NameExpr& callee,
+                                 std::optional<Type> hint) {
+        const std::string_view name = callee.name().name;
+        TypeKind kind = TypeKind::Channel;
+        ThreadCall call = ThreadCall::ChannelNew;
+        if (name == "Mutex") {
+            kind = TypeKind::Mutex;
+            call = ThreadCall::MutexNew;
+        } else if (name == "Atomic") {
+            kind = TypeKind::Atomic;
+            call = ThreadCall::AtomicNew;
+        }
+        const std::size_t arg_count = kind == TypeKind::Channel ? 0 : 1;
+        if (!reject_named_args(expr, name) ||
+            !check_arg_count(expr, name, arg_count, std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        Type type = TypeKind::Error;
+        if (!callee.type_args().empty()) {
+            std::vector<Type> args;
+            for (const ast::TypeExpr* arg : callee.type_args()) {
+                args.push_back(require_copyable_part(resolve_type(arg), arg->span()));
+            }
+            type = make_sync_type(name, kind, args, callee.span(),
+                                  callee.type_args().front()->span());
+        } else if (hint && hint->kind() == kind) {
+            type = *hint;
+        } else if (kind == TypeKind::Channel) {
+            report(Diagnostic::error(Code::CannotInferType, "`Channel` の要素の型を決められない")
+                       .primary(callee.span())
+                       .help("`Channel<int>()` のように型を書く"));
+            return record(&expr, TypeKind::Error);
+        } else {
+            // 引数の型から決める（`Mutex(0)`）
+            const ast::Expr* arg = expr.args().front();
+            const Type value = check_expr(arg, std::nullopt);
+            if (value.is_error()) {
+                return record(&expr, TypeKind::Error);
+            }
+            type = make_sync_type(name, kind, {require_copyable_part(value, arg->span())},
+                                  callee.span(), arg->span());
+            if (type.is_error()) {
+                return record(&expr, TypeKind::Error);
+            }
+            consume(arg, value);
+            result_.thread_calls_.insert_or_assign(&expr, call);
+            return record(&expr, type);
+        }
+        if (type.is_error()) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        if (arg_count == 1) {
+            const ast::Expr* arg = expr.args().front();
+            require_type(arg, check_expr(arg, type.element()), type.element(), std::nullopt);
+        }
+        result_.thread_calls_.insert_or_assign(&expr, call);
+        return record(&expr, type);
+    }
+
+    // `thread.scope(f)`（std.thread）。f は fn(thread.Scope) -> R で、結果は R。
+    Type check_thread_scope(const ast::CallExpr& expr) {
+        constexpr std::string_view kName = "thread.scope";
+        if (!reject_named_args(expr, kName) || !check_arg_count(expr, kName, 1, std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const ast::Expr* arg = expr.args().front();
+        const std::array params{Type{TypeKind::ThreadScope}};
+        const Type fn = check_function_arg(arg, result_.function_type(params, TypeKind::Error),
+                                           kName, "fn(thread.Scope) -> R");
+        if (fn.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        require_type(arg, fn, result_.function_type(params, fn.return_type()), std::nullopt);
+        result_.thread_calls_.insert_or_assign(&expr, ThreadCall::Scope);
+        return record(&expr, fn.return_type());
     }
 
     // メソッドの中で名前だけで呼んだメソッド（`this.f()` の意味）を呼べるか。
@@ -8444,6 +9012,12 @@ private:
             case BuiltinMember::ListZip:
             case BuiltinMember::ListEnumerate:
             case BuiltinMember::ListForEach:
+            case BuiltinMember::MutexUpdate:
+            case BuiltinMember::ScopeSpawn:
+            case BuiltinMember::ListParMap:
+            case BuiltinMember::ListParFilter:
+            case BuiltinMember::ListParForEach:
+            case BuiltinMember::ListParReduce:
                 return true;
             default:
                 return false;
@@ -8479,7 +9053,7 @@ private:
         const Type element = object.element();
         const auto args = expr.args();
         std::size_t expected = 1;
-        if (member == BuiltinMember::ListReduce) {
+        if (member == BuiltinMember::ListReduce || member == BuiltinMember::ListParReduce) {
             expected = 2;
         } else if (member == BuiltinMember::ListEnumerate ||
                    (member == BuiltinMember::ListSort && args.empty())) {
@@ -8611,9 +9185,155 @@ private:
             case BuiltinMember::ListEnumerate:
                 return finish(result_.list_type(
                     result_.tuple_type(std::array{Type{TypeKind::I32}, element})));
+            case BuiltinMember::MutexUpdate: {
+                const Type want = result_.function_type(std::array{element}, element);
+                const Type fn = check_function_arg(args.front(), want, info.name,
+                                                   std::format("fn({}) -> {}", t, t));
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                require_type(args.front(), fn, want, std::nullopt);
+                return finish(TypeKind::Void);
+            }
+            case BuiltinMember::ScopeSpawn: {
+                const Type fn = check_function_arg(
+                    args.front(), result_.function_type(std::span<const Type>{}, TypeKind::Error),
+                    info.name, "fn() -> T");
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                check_thread_function(args.front(), info.name);
+                const Type ret = fn.return_type();
+                if (!ret.is_error() && !is_sendable(ret)) {
+                    report_not_sendable(ret, args.front()->span(),
+                                        "spawn したスレッドの結果は、別のスレッドに渡せる型でなければ"
+                                        "ならない");
+                    return finish(TypeKind::Error);
+                }
+                return finish(result_.sync_type(TypeKind::ThreadHandle, ret));
+            }
+            case BuiltinMember::ListParMap:
+            case BuiltinMember::ListParFilter:
+            case BuiltinMember::ListParForEach:
+            case BuiltinMember::ListParReduce: {
+                if (!is_sendable(element)) {
+                    report_not_sendable(element, callee.object()->span(),
+                                        std::format("`{}` はリストの要素を別のスレッドで使うので、"
+                                                    "要素は別のスレッドに渡せる型でなければならない",
+                                                    info.name));
+                    check_args_without_types(expr);
+                    return finish(TypeKind::Error);
+                }
+                const ast::Expr* fn_arg = args.back();
+                Type want = TypeKind::Error;
+                std::string shape;
+                if (member == BuiltinMember::ListParMap) {
+                    want = result_.function_type(std::array{element}, TypeKind::Error);
+                    shape = std::format("fn({}) -> U", t);
+                } else if (member == BuiltinMember::ListParFilter) {
+                    want = result_.function_type(std::array{element}, TypeKind::Bool);
+                    shape = std::format("fn({}) -> bool", t);
+                } else if (member == BuiltinMember::ListParForEach) {
+                    want = result_.function_type(std::array{element}, TypeKind::Void);
+                    shape = std::format("fn({})", t);
+                } else {
+                    // par_reduce(init, f): init は要素と同じ型（f の単位元）
+                    const Type init = check_expr(args.front(), element);
+                    require_type(args.front(), init, element, std::nullopt);
+                    want = result_.function_type(std::array{element, element}, element);
+                    shape = std::format("fn({}, {}) -> {}", t, t, t);
+                }
+                const Type fn = check_function_arg(fn_arg, want, info.name, shape);
+                if (fn.is_error()) {
+                    return finish(TypeKind::Error);
+                }
+                check_thread_function(fn_arg, info.name);
+                if (member == BuiltinMember::ListParMap) {
+                    const Type ret = fn.return_type();
+                    require_type(fn_arg, fn, result_.function_type(std::array{element}, ret),
+                                 std::nullopt);
+                    if (ret.is_void()) {
+                        report(Diagnostic::error(Code::TypeMismatch,
+                                                 "`par_map` に渡す関数は値を返さなければならない")
+                                   .primary(fn_arg->span())
+                                   .help("要素ごとに処理するだけなら `par_for_each` を使う"));
+                        return finish(TypeKind::Error);
+                    }
+                    if (!is_sendable(ret)) {
+                        report_not_sendable(ret, fn_arg->span(),
+                                            "`par_map` の結果の要素は、別のスレッドに渡せる型で"
+                                            "なければならない");
+                        return finish(TypeKind::Error);
+                    }
+                    return finish(result_.list_type(ret));
+                }
+                require_type(fn_arg, fn, want, std::nullopt);
+                if (member == BuiltinMember::ListParFilter) {
+                    return finish(object);
+                }
+                if (member == BuiltinMember::ListParForEach) {
+                    return finish(TypeKind::Void);
+                }
+                return finish(element);
+            }
             default:
                 return finish(TypeKind::Error);
         }
+    }
+
+    // 別のスレッドで動かす関数（spawn・par_map などに渡すもの）を検査する。ラムダなら、
+    // キャプチャした値がすべて別のスレッドに渡せて、`[ref x]` のキャプチャがないこと。
+    // トップレベルの関数の名前もよい。関数型の値（変数など）は、何をキャプチャしているか
+    // わからないので渡せない。
+    void check_thread_function(const ast::Expr* arg, std::string_view method) {
+        const ast::Expr* e = strip_parens(arg);
+        if (const auto* lambda = ast::dyn_cast<ast::LambdaExpr>(e)) {
+            const Analysis::Lambda* info = result_.lambda_of(*lambda);
+            if (info == nullptr) {
+                return;
+            }
+            for (const Analysis::Lambda::Capture& capture : info->captures) {
+                if (capture.by_ref) {
+                    report(Diagnostic::error(
+                               Code::NotSendable,
+                               std::format("`{}` に渡すラムダは `[ref {}]` でキャプチャできない",
+                                           method, capture.var->name().name))
+                               .primary(lambda->span())
+                               .note("別のスレッドから外側の変数を書き換えると、データ競合になる")
+                               .help("結果は戻り値で返すか、`Mutex<T>` / `Atomic<T>` を使う"));
+                    continue;
+                }
+                const Type type = capture.var->type();
+                if (!type.is_error() && !is_sendable(type)) {
+                    report_not_sendable(
+                        type, lambda->span(),
+                        std::format("`{}` に渡すラムダがキャプチャした変数 `{}` は、別のスレッドに"
+                                    "渡せない",
+                                    method, capture.var->name().name));
+                }
+            }
+            if (info->captures_this && function_ != nullptr && function_->owner() != nullptr) {
+                const Type self = function_->owner()->type();
+                if (!is_sendable(self)) {
+                    report_not_sendable(
+                        self, lambda->span(),
+                        std::format("`{}` に渡すラムダが使う `this` は、別のスレッドに渡せない",
+                                    method));
+                }
+            }
+            return;
+        }
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(e)) {
+            const std::optional<Symbol> symbol = result_.symbol_of(*name);
+            if (symbol && std::holds_alternative<const Function*>(*symbol)) {
+                return; // トップレベルの関数（キャプチャがない）
+            }
+        }
+        report(Diagnostic::error(Code::NotSendable,
+                                 std::format("`{}` には、ラムダか関数の名前を直接渡す", method))
+                   .primary(arg->span())
+                   .note("関数型の値は、何をキャプチャしているかわからないので、別のスレッドに"
+                         "渡せない"));
     }
 
     bool check_arg_count(const ast::CallExpr& expr, std::string_view name, std::size_t expected,

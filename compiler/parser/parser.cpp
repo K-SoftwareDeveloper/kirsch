@@ -310,7 +310,8 @@ public:
                 const std::uint32_t begin = advance().span.begin;
                 decl = parse_function(begin, true);
             } else if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) ||
-                       at(TokenKind::KwInterface) || at(TokenKind::KwUnique)) {
+                       at(TokenKind::KwInterface) || at(TokenKind::KwUnique) ||
+                       (at(TokenKind::KwShared) && peek(1).is(TokenKind::KwClass))) {
                 decl = parse_struct();
             } else if (at(TokenKind::KwEnum)) {
                 decl = parse_enum();
@@ -1255,6 +1256,12 @@ private:
     ast::Decl* parse_struct() {
         ast::RecordKind kind = ast::RecordKind::Struct;
         std::string_view keyword = "struct";
+        // `shared class`（`shared` を付けられるのは class だけ。呼び出し側で確かめてある）
+        std::optional<std::uint32_t> shared_begin;
+        if (at(TokenKind::KwShared)) {
+            shared_begin = advance().span.begin;
+        }
+        const bool is_shared = shared_begin.has_value();
         // `unique struct`（`unique` を付けられるのは struct だけ）
         bool is_unique = false;
         std::optional<std::uint32_t> unique_begin;
@@ -1283,7 +1290,7 @@ private:
             keyword = "interface";
         }
         const std::uint32_t keyword_begin = advance().span.begin; // `struct` / `class`
-        const std::uint32_t begin = unique_begin.value_or(keyword_begin);
+        const std::uint32_t begin = shared_begin.value_or(unique_begin.value_or(keyword_begin));
         ast::Identifier name{.name = {}, .span = after_prev()};
         if (at(TokenKind::Identifier)) {
             name = identifier(advance());
@@ -1321,7 +1328,7 @@ private:
             skip_to_decl_boundary();
             return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
                                                 arena_.copy(methods), kind, arena_.copy(bases),
-                                                type_params, is_unique);
+                                                type_params, is_unique, is_shared);
         }
 
         in_struct_ = true;
@@ -1341,7 +1348,7 @@ private:
         eat(TokenKind::Semicolon);
         return arena_.make<ast::StructDecl>(span_from(begin), name, arena_.copy(fields),
                                             arena_.copy(methods), kind, arena_.copy(bases),
-                                            type_params, is_unique);
+                                            type_params, is_unique, is_shared);
     }
 
     // `enum 名前 { ケース, ... }`。ケースは `名前` か `名前(型 [名前], ...)`。最後の `,` と、
@@ -1512,6 +1519,8 @@ private:
         const bool is_virtual = eat(TokenKind::KwVirtual);
         const bool is_override = !is_virtual && eat(TokenKind::KwOverride);
         const bool is_static = eat(TokenKind::KwStatic);
+        const Token& const_token = peek();
+        const bool is_const_field = !is_static && eat(TokenKind::KwConst);
         const bool is_unsafe = eat(TokenKind::KwUnsafe);
         const Token& weak = peek();
         const bool is_weak = eat(TokenKind::KwWeak);
@@ -1553,6 +1562,12 @@ private:
             return;
         }
         const ast::Identifier name = identifier(advance());
+        if (at(TokenKind::LParen) && is_const_field && can_report()) {
+            report(Diagnostic::error(Code::UnsupportedSyntax,
+                                     "メソッドの前に `const` は付けられない")
+                       .primary(const_token.span)
+                       .help("自身を書き換えないメソッドは、引数の後ろに `const` を書く"));
+        }
         if (at(TokenKind::LParen) && is_weak && can_report()) {
             report(Diagnostic::error(Code::UnsupportedSyntax, "`weak` はフィールドにだけ付けられる")
                        .primary(weak.span));
@@ -1585,6 +1600,7 @@ private:
             .access = access,
             .is_static = is_static,
             .is_weak = is_weak,
+            .is_const = is_const_field,
             .type = type,
             .name = name,
             .default_value = default_value,

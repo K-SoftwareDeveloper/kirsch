@@ -75,6 +75,17 @@ enum class TypeKind : std::uint8_t {
     // 生ポインタ `*T` / `*const T`（docs/spec.md §5.8）。指す先の型は TypeNode::element（void の
     // こともある）、`*const T` なら TypeNode::const_pointee が true。
     Pointer,
+    // 排他制御した値 `Mutex<T>`（docs/spec.md §14.1）。中の型は TypeNode::element。値は共有する
+    // ハンドル（コピーすると同じ値を指す）。以下の 4 つも同じ。
+    Mutex,
+    // アトミックな値 `Atomic<T>`（T は整数か bool）。中の型は TypeNode::element。
+    Atomic,
+    // スレッドどうしの受け渡しの通り道 `Channel<T>`。要素の型は TypeNode::element。
+    Channel,
+    // `thread.scope` の中で使うスコープ `thread.Scope`（std.thread）。TypeNode を持たない。
+    ThreadScope,
+    // `s.spawn(f)` で起動したスレッド `thread.Handle<T>`。結果の型は TypeNode::element（void も）。
+    ThreadHandle,
 };
 
 class Type {
@@ -141,6 +152,11 @@ public:
 
     // 生ポインタの型なら true。
     [[nodiscard]] constexpr bool is_pointer() const { return kind_ == TypeKind::Pointer; }
+
+    // `Mutex<T>` / `Atomic<T>` / `Channel<T>` なら true（別のスレッドと共有できる入れ物）。
+    [[nodiscard]] constexpr bool is_sync() const {
+        return kind_ == TypeKind::Mutex || kind_ == TypeKind::Atomic || kind_ == TypeKind::Channel;
+    }
 
     // `*const T` なら true。
     [[nodiscard]] bool is_const_pointer() const;
@@ -250,7 +266,9 @@ inline bool Type::is_const_pointer() const {
 
 inline Type Type::element() const {
     return (kind_ == TypeKind::List || kind_ == TypeKind::Optional || kind_ == TypeKind::Map ||
-            kind_ == TypeKind::Set || kind_ == TypeKind::Result || kind_ == TypeKind::Pointer) &&
+            kind_ == TypeKind::Set || kind_ == TypeKind::Result || kind_ == TypeKind::Pointer ||
+            kind_ == TypeKind::Mutex || kind_ == TypeKind::Atomic || kind_ == TypeKind::Channel ||
+            kind_ == TypeKind::ThreadHandle) &&
                    node_ != nullptr
                ? node_->element
                : Type{TypeKind::Error};

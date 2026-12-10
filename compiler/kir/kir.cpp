@@ -236,6 +236,50 @@ std::string_view builtin_name(Builtin builtin) {
             return "optional.unwrap";
         case Builtin::OptionalExpect:
             return "optional.expect";
+        case Builtin::MutexGet:
+            return "mutex.get";
+        case Builtin::MutexSet:
+            return "mutex.set";
+        case Builtin::MutexUpdate:
+            return "mutex.update";
+        case Builtin::AtomicLoad:
+            return "atomic.load";
+        case Builtin::AtomicStore:
+            return "atomic.store";
+        case Builtin::AtomicFetchAdd:
+            return "atomic.fetch_add";
+        case Builtin::AtomicFetchSub:
+            return "atomic.fetch_sub";
+        case Builtin::AtomicExchange:
+            return "atomic.exchange";
+        case Builtin::AtomicCompareExchange:
+            return "atomic.compare_exchange";
+        case Builtin::ChannelSend:
+            return "channel.send";
+        case Builtin::ChannelReceive:
+            return "channel.receive";
+        case Builtin::ChannelClose:
+            return "channel.close";
+        case Builtin::ScopeSpawn:
+            return "scope.spawn";
+        case Builtin::HandleJoin:
+            return "handle.join";
+        case Builtin::ListParMap:
+            return "list.par_map";
+        case Builtin::ListParFilter:
+            return "list.par_filter";
+        case Builtin::ListParForEach:
+            return "list.par_for_each";
+        case Builtin::ListParReduce:
+            return "list.par_reduce";
+        case Builtin::MutexNew:
+            return "mutex.new";
+        case Builtin::AtomicNew:
+            return "atomic.new";
+        case Builtin::ChannelNew:
+            return "channel.new";
+        case Builtin::ThreadScope:
+            return "thread.scope";
     }
     std::abort();
 }

@@ -68,6 +68,11 @@ private:
             case TypeKind::Class:
             case TypeKind::Function:
             case TypeKind::Param:
+            case TypeKind::Mutex:
+            case TypeKind::Atomic:
+            case TypeKind::Channel:
+            case TypeKind::ThreadScope:
+            case TypeKind::ThreadHandle:
                 return true;
             case TypeKind::Optional:
                 return costly(type.element());
@@ -107,7 +112,12 @@ private:
         switch (type.kind()) {
             case TypeKind::Class:
             case TypeKind::Function: // ラムダは class のオブジェクトをキャプチャしうる
+            case TypeKind::ThreadScope:
+            case TypeKind::ThreadHandle: // スレッドの結果は class のオブジェクトでありうる
                 return true;
+            case TypeKind::Mutex:
+            case TypeKind::Channel:
+                return owns_class(type.element(), in_field);
             case TypeKind::Param:
                 return !in_field;
             case TypeKind::List:

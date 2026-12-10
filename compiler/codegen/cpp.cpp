@@ -174,6 +174,16 @@ std::string cpp_type(Type type) {
         case TypeKind::Pointer:
             return std::format("{}{}*", type.is_const_pointer() ? "const " : "",
                                cpp_type(type.element()));
+        case TypeKind::Mutex:
+            return std::format("::kirsch::rt::Mutex<{}>", cpp_type(type.element()));
+        case TypeKind::Atomic:
+            return std::format("::kirsch::rt::Atomic<{}>", cpp_type(type.element()));
+        case TypeKind::Channel:
+            return std::format("::kirsch::rt::Channel<{}>", cpp_type(type.element()));
+        case TypeKind::ThreadScope:
+            return "::kirsch::rt::ThreadScope";
+        case TypeKind::ThreadHandle:
+            return std::format("::kirsch::rt::ThreadHandle<{}>", cpp_type(type.element()));
         case TypeKind::Error:
             break;
     }
@@ -1265,6 +1275,10 @@ private:
             const std::string_view type_name = st.type().name();
             line(std::format("static constexpr std::string_view kirsch_type_name = \"{}\";",
                              type_name.substr(0, type_name.find('<'))));
+            if (st.is_shared()) {
+                // 参照カウントをアトミックに増減する（kirsch/rc.hpp の make）
+                line("static constexpr bool kirsch_shared = true;");
+            }
         }
         for (const kir::Field* field : st.fields()) {
             if (st.is_class()) {
@@ -2659,6 +2673,33 @@ private:
             switch (e.builtin()) {
                 case kir::Builtin::OptionalNone:
                     return 0;
+                case kir::Builtin::ChannelNew:
+                    return 0;
+                case kir::Builtin::MutexNew:
+                case kir::Builtin::AtomicNew:
+                case kir::Builtin::ThreadScope:
+                case kir::Builtin::MutexGet:
+                case kir::Builtin::AtomicLoad:
+                case kir::Builtin::ChannelReceive:
+                case kir::Builtin::ChannelClose:
+                case kir::Builtin::HandleJoin:
+                    return 1;
+                case kir::Builtin::MutexSet:
+                case kir::Builtin::MutexUpdate:
+                case kir::Builtin::AtomicStore:
+                case kir::Builtin::AtomicFetchAdd:
+                case kir::Builtin::AtomicFetchSub:
+                case kir::Builtin::AtomicExchange:
+                case kir::Builtin::ChannelSend:
+                case kir::Builtin::ScopeSpawn:
+                case kir::Builtin::ListParMap:
+                case kir::Builtin::ListParFilter:
+                case kir::Builtin::ListParForEach:
+                    return 2;
+                case kir::Builtin::AtomicCompareExchange:
+                case kir::Builtin::ListParReduce:
+                    return 3;
+
                 case kir::Builtin::Native:
                     return args.size();
                 case kir::Builtin::Print:
@@ -2862,6 +2903,50 @@ private:
                 return free_call("expect");
             case kir::Builtin::ResultUnwrapOr:
                 return free_call("unwrap_or");
+            case kir::Builtin::MutexNew:
+            case kir::Builtin::AtomicNew:
+                return std::format("{}{{{}}}", cpp_type(e.type()), expr(*args.front()));
+            case kir::Builtin::ChannelNew:
+                return std::format("{0}{{{0}::Make{{}}}}", cpp_type(e.type()));
+            case kir::Builtin::MutexGet:
+                return member_call("get");
+            case kir::Builtin::MutexSet:
+                return member_call("set");
+            case kir::Builtin::MutexUpdate:
+                return member_call("update");
+            case kir::Builtin::AtomicLoad:
+                return member_call("load");
+            case kir::Builtin::AtomicStore:
+                return member_call("store");
+            case kir::Builtin::AtomicFetchAdd:
+                return member_call("fetch_add");
+            case kir::Builtin::AtomicFetchSub:
+                return member_call("fetch_sub");
+            case kir::Builtin::AtomicExchange:
+                return member_call("exchange");
+            case kir::Builtin::AtomicCompareExchange:
+                return member_call("compare_exchange");
+            case kir::Builtin::ChannelSend:
+                return member_call("send");
+            case kir::Builtin::ChannelReceive:
+                return member_call("receive");
+            case kir::Builtin::ChannelClose:
+                return member_call("close");
+            case kir::Builtin::ThreadScope:
+                return std::format("{}thread_scope<{}>({})", kRuntime, cpp_type(e.type()),
+                                   expr(*args.front()));
+            case kir::Builtin::ScopeSpawn:
+                return member_call("spawn");
+            case kir::Builtin::HandleJoin:
+                return member_call("join");
+            case kir::Builtin::ListParMap:
+                return free_call(std::format("list_par_map<{}>", cpp_type(e.type().element())));
+            case kir::Builtin::ListParFilter:
+                return free_call("list_par_filter");
+            case kir::Builtin::ListParForEach:
+                return free_call("list_par_for_each");
+            case kir::Builtin::ListParReduce:
+                return free_call("list_par_reduce");
         }
         bug("知らない組み込み関数");
     }
