@@ -1,4 +1,4 @@
-# kirsch 言語リファレンス（v0.2）
+# kirsch 言語リファレンス（v0.3）
 
 kirsch の機能を種類ごとにまとめたものです。はじめての人は [入門ガイド](guide/getting-started.md) から読んでください。規則の細部と設計の理由は [言語仕様](spec.md) にあり、各節の末尾に対応する節を書いています。
 
@@ -6,7 +6,7 @@ kirsch の機能を種類ごとにまとめたものです。はじめての人�
 
 ## 1. 字句
 
-- ソースは UTF-8、拡張子は `.ks`。文は `;` で終わる。
+- ソースは UTF-8、拡張子は `.kirsch`。文は `;` で終わる。
 - コメント: `// 行`、`/* ブロック（入れ子にできる） */`、`/// ドキュメント`。
 - 識別子: `[A-Za-z_][A-Za-z0-9_]*`。
 - 数: `42`、`0xFF`、`0b1010`、`1_000_000`、`3.14`、`1e-9`、型を指定するサフィックス `10u8`、`2.0f32`。
@@ -271,7 +271,7 @@ Result<Config, string> load(string path) {
 - `Result<T, E>` は `Ok(v)` / `Err(e)`。`?` で Err をそのまま返す（戻り値が `Result<U, E>` の関数の中だけ）。`T?` の `?` は null を返す。
 - 取り出す: `is_ok()` `is_err()` `unwrap()` `unwrap_err()` `expect(msg)` `unwrap_or(v)`、`T?` は `unwrap()` `expect(msg)` と `??`。
 - `Result` の戻り値を無視すると警告。
-- 回復できない誤り（リストの範囲外、`unwrap()` の失敗、オーバーフローなど）は panic（メッセージと `.ks` の行を表示し、終了コード 101 で止まる）。自分で止めるときは `Result` の `expect(msg)` などを使う（`panic("...")` の文はまだ書けない）。
+- 回復できない誤り（リストの範囲外、`unwrap()` の失敗、オーバーフローなど）は panic（メッセージと `.kirsch` の行を表示し、終了コード 101 で止まる）。自分で止めるときは `Result` の `expect(msg)` などを使う（`panic("...")` の文はまだ書けない）。
 
 （仕様 §13）
 
@@ -285,7 +285,7 @@ import std.math;
 public struct Vec2 { ... }          // public を付けたものだけがほかのモジュールから見える
 ```
 
-- 1 ファイル = 1 モジュール。`src/geometry/vec.ks` が `geometry.vec`。ヘッダファイルはない。
+- 1 ファイル = 1 モジュール。`src/geometry/vec.kirsch` が `geometry.vec`。ヘッダファイルはない。
 - import はファイルの先頭に書く。循環する import はエラー。
 
 （仕様 §10）
@@ -311,13 +311,13 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 | コマンド | 内容 |
 |---|---|
 | `kirsch new <name>` | プロジェクトを作る |
-| `kirsch build [file.ks] [--release]` | ビルドする |
-| `kirsch run [file.ks] [--release] [-- 引数...]` | ビルドして実行する |
-| `kirsch test [file.ks] [名前]` | テストを走らせる |
+| `kirsch build [file.kirsch] [--release]` | ビルドする |
+| `kirsch run [file.kirsch] [--release] [-- 引数...]` | ビルドして実行する |
+| `kirsch test [file.kirsch] [名前]` | テストを走らせる |
 | `kirsch fmt [files...] [--check]` | 整形する |
 | `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える |
 | `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える |
-| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.ks]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る） |
+| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.kirsch]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る） |
 | `kirsch update [--check] [-y] [--force] [--version <版>]` | kirsch を最新のリリースに、要る道具（コンパイラ・CMake・vcpkg など）も必要なら新しくする（仕様 §11.5） |
 
 `kirsch.toml`:

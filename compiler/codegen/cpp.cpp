@@ -1053,7 +1053,8 @@ private:
     }
 
     // C++ の関数のラッパーの宣言（definition なら定義の頭）。最後の引数は、呼んだ所の位置
-    // （例外を捕まえて panic したときに表示する。生成コードは `#line` で .ks の行を指している）。
+    // （例外を捕まえて panic したときに表示する。生成コードは `#line` で .kirsch
+    // の行を指している）。
     static std::string extern_signature(const kir::Function& fn, bool definition) {
         std::vector<std::string> params;
         const kir::Struct* owner = fn.owner();
@@ -1816,7 +1817,7 @@ private:
         }
         line("");
         // デバッガで C++ の main が kirsch の main の行に見えるように（`#line` がなければ、
-        // 直前の関数の行の続きになり、.ks にない行を指してしまう）
+        // 直前の関数の行の続きになり、.kirsch にない行を指してしまう）
         line("int main() {");
         line_directive(main->span());
         ++indent_;

@@ -2,6 +2,7 @@
 
 #include "diag/code.hpp"
 #include "i18n/i18n.hpp"
+#include "source/source_manager.hpp"
 
 #include <algorithm>
 #include <array>
@@ -1260,7 +1261,7 @@ private:
                         expected_file += k == 0 ? "" : "/";
                         expected_file += import.path.subspan(k, 1).front().name;
                     }
-                    expected_file += ".ks";
+                    expected_file += kirsch::source::kExtension;
                 } else {
                     resolved = input.imports.at(i).module;
                     expected_file = input.imports.at(i).expected_file;
@@ -4937,8 +4938,7 @@ private:
         // 型を決められなかった（エラーを報告済みの）宣言の型も渡して、エラーを重ねないようにする
         const std::optional<Type> list_hint =
             hint && (hint->is_list() || hint->is_map() || hint->is_set() || hint->is_tuple() ||
-                     hint->is_array() ||
-                     hint->is_error())
+                     hint->is_array() || hint->is_error())
                 ? hint
                 : std::nullopt;
         if (hint && !hint->is_numeric()) {
@@ -4958,7 +4958,8 @@ private:
                 if (null_hint) {
                     return record(expr, *null_hint);
                 }
-                if (original_hint && (original_hint->is_pointer() || original_hint->is_c_function())) {
+                if (original_hint &&
+                    (original_hint->is_pointer() || original_hint->is_c_function())) {
                     return record(expr, *original_hint); // 生ポインタも null になりうる
                 }
                 if (original_hint && original_hint->is_error()) {

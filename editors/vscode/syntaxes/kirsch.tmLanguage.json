@@ -3,7 +3,7 @@
   "name": "kirsch",
   "scopeName": "source.kirsch",
   "fileTypes": [
-    "ks"
+    "kirsch"
   ],
   "patterns": [
     {

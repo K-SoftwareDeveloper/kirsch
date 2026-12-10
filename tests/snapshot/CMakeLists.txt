@@ -1,6 +1,6 @@
 # スナップショットテスト（docs/tech-stack.md §2.5）
 #
-# tests/cases/*.ks を1ファイル1テストとして CTest に登録する。
+# tests/cases/*.kirsch を1ファイル1テストとして CTest に登録する。
 # 各テストは kirsch_snapshot_runner が `kirsch run <file>` を実行し、
 # ファイル中の `// expect:` / `// expect-error:` と比べる。書き方は tests/cases/README.md。
 
@@ -27,17 +27,17 @@ target_link_libraries(kirsch_snapshot_runner PRIVATE
     kirsch::warnings
 )
 
-# kirsch_add_snapshot_tests(<名前の接頭辞> <.ks のあるディレクトリ> <kirsch のターゲット>
+# kirsch_add_snapshot_tests(<名前の接頭辞> <.kirsch のあるディレクトリ> <kirsch のターゲット>
 #                           [WILL_FAIL] [ENVIRONMENT <変数=値>...])
 #
-# ディレクトリ内の *.ks を「<接頭辞>/<ファイル名>」という名前のテストとして登録する。
+# ディレクトリ内の *.kirsch を「<接頭辞>/<ファイル名>」という名前のテストとして登録する。
 # WILL_FAIL を付けると、不合格（[FAIL]）になることを確かめるテストになる。
 # ENVIRONMENT に書いた環境変数を設定してテストを実行する。
 function(kirsch_add_snapshot_tests prefix dir compiler)
     cmake_parse_arguments(PARSE_ARGV 3 arg "WILL_FAIL" "" "ENVIRONMENT")
 
-    # CONFIGURE_DEPENDS: .ks を追加・削除したら次のビルドで自動的に登録し直す
-    file(GLOB cases CONFIGURE_DEPENDS ${dir}/*.ks)
+    # CONFIGURE_DEPENDS: .kirsch を追加・削除したら次のビルドで自動的に登録し直す
+    file(GLOB cases CONFIGURE_DEPENDS ${dir}/*.kirsch)
     foreach(case IN LISTS cases)
         get_filename_component(name ${case} NAME_WE)
         set(test_name ${prefix}/${name})
@@ -77,13 +77,13 @@ kirsch_add_snapshot_tests(snapshot ${PROJECT_SOURCE_DIR}/tests/cases kirsch
         "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
-# スレッドを使うテストケース（threads*.ks / parallel*.ks）を、生成コードを ThreadSanitizer 付きで
+# スレッドを使うテストケース（threads*.kirsch / parallel*.kirsch）を、生成コードを ThreadSanitizer 付きで
 # コンパイルしてもう一度走らせる（KIRSCH_ENABLE_TSAN のときだけ。データ競合があれば
 # ThreadSanitizer が報告し、終了コードが 0 でなくなる）
 if(KIRSCH_ENABLE_TSAN)
     file(GLOB tsan_cases CONFIGURE_DEPENDS
-        ${PROJECT_SOURCE_DIR}/tests/cases/threads*.ks
-        ${PROJECT_SOURCE_DIR}/tests/cases/parallel*.ks)
+        ${PROJECT_SOURCE_DIR}/tests/cases/threads*.kirsch
+        ${PROJECT_SOURCE_DIR}/tests/cases/parallel*.kirsch)
     foreach(case IN LISTS tsan_cases)
         get_filename_component(name ${case} NAME_WE)
         add_test(NAME tsan/${name}
@@ -99,7 +99,7 @@ if(KIRSCH_ENABLE_TSAN)
 endif()
 
 # 複数のモジュールに分かれたプロジェクト（tests/projects/<名前>/kirsch.toml）。
-# src/main.ks（とほかの .ks）の期待値と、そのディレクトリで `kirsch run` した結果を比べる。
+# src/main.kirsch（とほかの .kirsch）の期待値と、そのディレクトリで `kirsch run` した結果を比べる。
 file(GLOB project_manifests CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/tests/projects/*/kirsch.toml)
 foreach(manifest IN LISTS project_manifests)
     get_filename_component(project_dir ${manifest} DIRECTORY)

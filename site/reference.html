@@ -57,7 +57,7 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">Documentation · v0.2</span>
+<span class="eyebrow">Documentation · v0.3</span>
 <h1>Language reference</h1>
 <p class="lead">A dictionary-like page that groups kirsch features by kind. Skim just the parts you need. If you are new, reading the <a href="guide.html">guide</a> first will make it easier.</p>
 </div>
@@ -102,7 +102,7 @@
 <h2><span class="n">01</span>Lexical structure</h2>
 <p>The rules for characters and symbols in source files.</p>
 <ul>
-<li>Save files as UTF-8 with the <code>.ks</code> extension. Statements end with <code>;</code>.</li>
+<li>Save files as UTF-8 with the <code>.kirsch</code> extension. Statements end with <code>;</code>.</li>
 <li>Comments: <code>// to the end of the line</code>, <code>/* a range (can nest) */</code>, <code>/// for documentation</code>.</li>
 <li>Names (identifiers): start with a letter or <code>_</code>, followed by letters, digits and <code>_</code>.</li>
 </ul>
@@ -414,7 +414,7 @@ list.for_each([ref total](int x) { total += x; });</code></pre>
 </table>
 </div>
 <h3>panic</h3>
-<p>Unrecoverable mistakes, such as reading outside a list, <code>unwrap()</code> on nothing or overflowing calculations, cause a panic. It shows a message and the <code>.ks</code> line, and the program stops with exit code 101. To stop on purpose, use <code>expect(msg)</code> and the like (a <code>panic("...")</code> statement is not available yet).</p>
+<p>Unrecoverable mistakes, such as reading outside a list, <code>unwrap()</code> on nothing or overflowing calculations, cause a panic. It shows a message and the <code>.kirsch</code> line, and the program stops with exit code 101. To stop on purpose, use <code>expect(msg)</code> and the like (a <code>panic("...")</code> statement is not available yet).</p>
 </section>
 
 <section id="modules">
@@ -425,7 +425,7 @@ import std.math;
 
 public struct Vec2 { ... }          // only what is marked public is visible outside</code></pre>
 <ul>
-<li>Each file is a module. <code>src/geometry/vec.ks</code> becomes <code>geometry.vec</code>. There are no header files.</li>
+<li>Each file is a module. <code>src/geometry/vec.kirsch</code> becomes <code>geometry.vec</code>. There are no header files.</li>
 <li><code>import</code> goes at the top of the file. Modules that import each other in a circle are an error.</li>
 </ul>
 </section>
@@ -461,9 +461,9 @@ public struct Vec2 { ... }          // only what is marked public is visible out
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>kirsch new &lt;name&gt;</code></td><td>Create a project</td></tr>
-<tr><td><code>kirsch build [file.ks] [--release]</code></td><td>Build</td></tr>
-<tr><td><code>kirsch run [file.ks] [--release] [-- args...]</code></td><td>Build and run</td></tr>
-<tr><td><code>kirsch test [file.ks] [name]</code></td><td>Run tests</td></tr>
+<tr><td><code>kirsch build [file.kirsch] [--release]</code></td><td>Build</td></tr>
+<tr><td><code>kirsch run [file.kirsch] [--release] [-- args...]</code></td><td>Build and run</td></tr>
+<tr><td><code>kirsch test [file.kirsch] [name]</code></td><td>Run tests</td></tr>
 <tr><td><code>kirsch fmt [files...] [--check]</code></td><td>Format code</td></tr>
 <tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>Add a kirsch package</td></tr>
 <tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>Add a vcpkg C/C++ library</td></tr>
@@ -498,7 +498,7 @@ void main() {
 }</code></pre>
 <ul>
 <li>Types that can be passed: numeric types, <code>bool</code>, <code>char</code>, <code>string</code>, raw pointers and <code>extern cpp</code> structs.</li>
-<li>When a C++ function throws an exception, it is caught at the boundary and causes a panic (showing the <code>.ks</code> line that called it).</li>
+<li>When a C++ function throws an exception, it is caught at the boundary and causes a panic (showing the <code>.kirsch</code> line that called it).</li>
 <li><code>.cpp</code> files in the project's <code>src/</code> are compiled together. For template-based libraries, write thin functions with concrete types there and use those.</li>
 <li>vcpkg libraries go in <code>[cpp.dependencies]</code> (<code>kirsch add --cpp fmt</code>).</li>
 </ul>

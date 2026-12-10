@@ -1,4 +1,4 @@
-// モジュール geometry.vec（src/geometry/vec.ks）。public を付けたものだけが外から見える
+// モジュール geometry.vec（src/geometry/vec.kirsch）。public を付けたものだけが外から見える
 public struct Vec2 {
     int x;
     int y;

@@ -1,6 +1,6 @@
 #pragma once
 
-// LSP のドキュメントの URI（`file:///home/me/app/src/main.ks`）とファイルのパスの変換。
+// LSP のドキュメントの URI（`file:///home/me/app/src/main.kirsch`）とファイルのパスの変換。
 
 #include <optional>
 #include <string>

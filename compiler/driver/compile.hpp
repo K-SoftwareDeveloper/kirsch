@@ -1,6 +1,6 @@
 #pragma once
 
-// .ks ファイルを C++ のソースにするまで（docs/spec.md §2 の前半）。
+// .kirsch ファイルを C++ のソースにするまで（docs/spec.md §2 の前半）。
 //
 //   読み込み → 字句解析・構文解析 → 意味解析 → 入口の検査 → KIR への変換 → C++ 生成
 //
@@ -32,7 +32,7 @@ struct ProgramOptions {
     // （codegen::CppOptions::test_entry_point）。テストは入口のパッケージのモジュールから探す。
     bool test = false;
     // import されていなくても読むモジュールのファイル（入口のパッケージの src/ の中）。
-    // `kirsch test` で、src/ の .ks ファイルすべてのテストを走らせるのに使う。
+    // `kirsch test` で、src/ の .kirsch ファイルすべてのテストを走らせるのに使う。
     std::vector<std::filesystem::path> extra_modules;
     // ディスクの代わりに使うファイルの内容（絶対パス → 内容）。LSP で、エディタで開いていて
     // 保存していないファイルを読むのに使う。ここにあるファイルはディスクになくてもよい。
@@ -51,7 +51,7 @@ struct CppProgram {
     bool exceptions = false;
 };
 
-// path の .ks ファイルを入口のモジュールとするプログラムを C++ のソースにする。import した
+// path の .kirsch ファイルを入口のモジュールとするプログラムを C++ のソースにする。import した
 // モジュールは、path のあるディレクトリから探す（compile_program）。
 [[nodiscard]] std::optional<CppProgram> compile_to_cpp(const std::string& path,
                                                        source::SourceManager& sources,
@@ -62,7 +62,7 @@ struct CppProgram {
 // diagnostics に報告して nullopt を返す（警告だけなら C++ を返す）。ファイルは sources に
 // 登録する（診断の表示に使う）。
 //
-// `import a.b;` のモジュールは src_dir/a/b.ks から読む。入口のモジュールから import を
+// `import a.b;` のモジュールは src_dir/a/b.kirsch から読む。入口のモジュールから import を
 // たどって届くモジュールだけを読む（ファイルがなければ意味解析が E0013 を報告する）。
 [[nodiscard]] std::optional<CppProgram> compile_program(const std::filesystem::path& root_file,
                                                         const std::filesystem::path& src_dir,
@@ -75,7 +75,7 @@ struct Package {
     // パッケージの名前。依存するパッケージのモジュールのパスの先頭になる（入口のパッケージの
     // モジュールには付けない）。
     std::string name;
-    // .ks ファイルを置くディレクトリ（<パッケージ>/src）。
+    // .kirsch ファイルを置くディレクトリ（<パッケージ>/src）。
     std::filesystem::path src_dir;
     // 依存するパッケージ: 名前 → packages の添字。
     std::map<std::string, std::size_t> dependencies;
@@ -85,7 +85,8 @@ struct Package {
 // （codegen::generate_cpp_files）。プロジェクトのビルドで使う。入口のモジュールは root_file。
 //
 // `import a.b;` は、a が import するモジュールのパッケージの依存の名前なら、そのパッケージの
-// src/b.ks（`import a;` だけなら src/lib.ks）。そうでなければ同じパッケージの src/a/b.ks。
+// src/b.kirsch（`import a;` だけなら src/lib.kirsch）。そうでなければ同じパッケージの
+// src/a/b.kirsch。
 [[nodiscard]] std::optional<std::vector<codegen::CppFile>>
 compile_program_files(std::span<const Package> packages, const std::filesystem::path& root_file,
                       source::SourceManager& sources, diag::DiagnosticEngine& diagnostics,

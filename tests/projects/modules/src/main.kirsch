@@ -1,4 +1,4 @@
-// 複数のモジュールに分かれたプログラム（入口は src/main.ks）
+// 複数のモジュールに分かれたプログラム（入口は src/main.kirsch）
 import geometry.vec;
 import util.text { show, Counter };
 import util.text;

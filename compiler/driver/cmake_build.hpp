@@ -14,8 +14,8 @@
 //       <name>            実行ファイル
 //     release/            --release のとき（debug/ と同じ形）
 //
-// .ks ファイルを直接ビルドするとき（`kirsch build file.ks`）は CMake を使わず、C++ コンパイラを
-// 直接呼ぶ（toolchain.hpp の compile_cpp）。
+// .kirsch ファイルを直接ビルドするとき（`kirsch build file.kirsch`）は CMake を使わず、C++
+// コンパイラを 直接呼ぶ（toolchain.hpp の compile_cpp）。
 //
 // ## CMake に渡すもの
 //
@@ -31,7 +31,7 @@
 //
 // ## 差分ビルド（docs/tech-stack.md §4.3）
 //
-//   1. 入力（kirsch のバージョン、kirsch.toml、ソースディレクトリの .ks ファイルすべて）の
+//   1. 入力（kirsch のバージョン、kirsch.toml、ソースディレクトリの .kirsch ファイルすべて）の
 //      ハッシュ（xxHash の XXH3）が前回と同じなら、C++ への変換を省く。モジュールの間で型を
 //      共有するので、変換するときはすべてのモジュールを変換する。
 //   2. 変換したら、生成したファイルのハッシュを前回と比べ、変わったファイルだけ書き込む。
@@ -91,7 +91,7 @@ struct ProjectBuild {
     std::filesystem::path root;
     std::string name;
     bool release = false;
-    // .ks ファイルを置くディレクトリ（変更の検出に使う）。
+    // .kirsch ファイルを置くディレクトリ（変更の検出に使う）。
     std::vector<std::filesystem::path> source_dirs;
     // ビルドに使うディレクトリ。空なら target/。`kirsch test` は target/test/ を使い、普段の
     // ビルドの生成物と記録を上書きしない。
@@ -123,7 +123,7 @@ struct BuildState {
 
 [[nodiscard]] std::uint64_t hash_text(std::string_view text);
 
-// 入力（kirsch のバージョン、kirsch.toml、source_dirs の .ks ファイル）のハッシュ。読めない
+// 入力（kirsch のバージョン、kirsch.toml、source_dirs の .kirsch ファイル）のハッシュ。読めない
 // ファイルがあれば nullopt。
 [[nodiscard]] std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build);
 

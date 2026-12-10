@@ -106,9 +106,9 @@ shapes_visit
 
 # --- 生成する -------------------------------------------------------------------
 kirsch_run(code out err "${app}" bindgen src/shapes.h --prefix shapes --prefix SHAPES
-           --allow allow.txt --import "shapes.h" -o src/shapes.ks)
+           --allow allow.txt --import "shapes.h" -o src/shapes.kirsch)
 expect_eq("kirsch bindgen の終了コード（${err}）" "${code}" "0")
-file(READ "${app}/src/shapes.ks" generated)
+file(READ "${app}/src/shapes.kirsch" generated)
 expect_contains("生成した宣言" "${generated}" "import cpp \"shapes.h\";")
 expect_contains("生成した宣言" "${generated}" "public const i32 SHAPES_MAX;")
 expect_contains("生成した宣言" "${generated}" "public const string SHAPES_NAME;")
@@ -132,7 +132,7 @@ kirsch_run(code out err "${app}" bindgen src/no_such.h)
 expect_eq("ないヘッダの kirsch bindgen の終了コード" "${code}" "1")
 
 # --- 生成した宣言を使う ---------------------------------------------------------
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/main.kirsch" [=[
 import shapes;
 
 // C から呼ばれる関数

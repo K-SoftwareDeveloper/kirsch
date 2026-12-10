@@ -75,7 +75,7 @@ struct Parsed {
 
 std::unique_ptr<Parsed> parse(std::string text) {
     auto p = std::make_unique<Parsed>();
-    const auto id = p->sm.add_file("test.ks", std::move(text));
+    const auto id = p->sm.add_file("test.kirsch", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = p->sm.file(*id);
     p->text = file.text();

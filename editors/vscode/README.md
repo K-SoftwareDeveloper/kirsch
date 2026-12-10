@@ -2,7 +2,7 @@
 
 [kirsch](https://github.com/K-SoftwareDeveloper/kirsch) 言語を VS Code で書くための拡張です。
 
-- `.ks` ファイルに色を付けます
+- `.kirsch` ファイルに色を付けます
 - 書き間違いに波線を出します（保存しなくても、打つたびに調べます）
 - 「ドキュメントのフォーマット」で `kirsch fmt` と同じ形に整えます
 - 名前にマウスを乗せると、型や宣言の形を見せます

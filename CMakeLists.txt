@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(kirsch
-    VERSION 0.2.0
+    VERSION 0.3.0
     DESCRIPTION "A programming language that compiles to C++23"
     LANGUAGES CXX
 )
@@ -68,7 +68,7 @@ if(KIRSCH_ENABLE_SANITIZERS)
     add_link_options(${KIRSCH_SANITIZER_FLAGS})
 endif()
 # ThreadSanitizer（AddressSanitizer とは一緒に使えない）。並行・並列処理のランタイムの単体テストと、
-# スレッドを使う .ks のスナップショットテスト（生成コードも ThreadSanitizer 付きでコンパイルする。
+# スレッドを使う .kirsch のスナップショットテスト（生成コードも ThreadSanitizer 付きでコンパイルする。
 # tests/snapshot/CMakeLists.txt）でデータ競合を探す
 if(KIRSCH_ENABLE_TSAN)
     if(KIRSCH_ENABLE_SANITIZERS)

@@ -5,8 +5,8 @@
 
 | モジュール | 内容 |
 |---|---|
-| `gfx.glfw` | 安全な層: 窓・キーボード・マウス（src/glfw.ks） |
-| `gfx.vulkan` | 安全な層: GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画（src/vulkan.ks） |
+| `gfx.glfw` | 安全な層: 窓・キーボード・マウス（src/glfw.kirsch） |
+| `gfx.vulkan` | 安全な層: GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画（src/vulkan.kirsch） |
 | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層: `kirsch bindgen` で生成した `extern cpp` の宣言（src/raw/。編集しない） |
 
 安全な層は、生の層を unsafe の中で呼んで包む。使う人は unsafe を書かなくてよい。

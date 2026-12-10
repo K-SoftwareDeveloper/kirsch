@@ -78,7 +78,7 @@
 <a class="btn btn-main" href="guide.html">Get started</a>
 <a class="btn btn-ghost" href="https://github.com/K-SoftwareDeveloper/kirsch">View on GitHub</a>
 </div>
-<div class="cmd" aria-label="Example command"><span class="p">$</span><span>kirsch run hello.ks</span><span class="cursor" aria-hidden="true"></span></div>
+<div class="cmd" aria-label="Example command"><span class="p">$</span><span>kirsch run hello.kirsch</span><span class="cursor" aria-hidden="true"></span></div>
 </div>
 <div class="emblem">
 <span class="ring" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span>
@@ -97,7 +97,7 @@
 <a href="guide.html">Read the guide →</a>
 </div>
 <div class="codebox">
-<div class="codebox-head"><span>shapes.ks</span><span>kirsch run shapes.ks</span></div>
+<div class="codebox-head"><span>shapes.kirsch</span><span>kirsch run shapes.kirsch</span></div>
 <pre><code class="ks">import std.math;
 
 enum Shape {
@@ -131,7 +131,7 @@ void main() {
 <div class="card">
 <span class="no">02</span>
 <h3>Clarity over decoration</h3>
-<p>The syntax is close to C++, so there is little new to learn. Errors come with a code, the exact line in your <code>.ks</code> file, and a hint on how to fix it.</p>
+<p>The syntax is close to C++, so there is little new to learn. Errors come with a code, the exact line in your <code>.kirsch</code> file, and a hint on how to fix it.</p>
 </div>
 <div class="card">
 <span class="no">03</span>
@@ -146,7 +146,7 @@ void main() {
 <div class="stack" style="max-width:720px">
 <span class="eyebrow">Features</span>
 <h2>Everyday tools, included from the start.</h2>
-<p class="lead">The main features available in kirsch v0.2. See the guide and the reference for details.</p>
+<p class="lead">The main features available in kirsch v0.3. See the guide and the reference for details.</p>
 </div>
 <div class="features">
 <div class="feature">
@@ -220,7 +220,7 @@ println(nickname ?? "anonymous");</code></pre>
 <tr><td>Report a failure</td><td>Throw an exception</td><td>Return a <code>Result</code> and propagate with <code>?</code></td></tr>
 <tr><td>Empty values</td><td>Any pointer might be null</td><td>Only values written <code>T?</code> can be null</td></tr>
 <tr><td>Build setup</td><td>Write a <code>CMakeLists.txt</code></td><td>Just put the name and dependencies in <code>kirsch.toml</code></td></tr>
-<tr><td>Read type errors</td><td>Long template errors</td><td>The <code>.ks</code> line and a hint on how to fix it</td></tr>
+<tr><td>Read type errors</td><td>Long template errors</td><td>The <code>.kirsch</code> line and a hint on how to fix it</td></tr>
 </tbody>
 </table>
 </div>
@@ -244,7 +244,7 @@ println(nickname ?? "anonymous");</code></pre>
 <div><code>kirsch add</code><p>Add packages and C/C++ libraries.</p></div>
 <div><code>kirsch bindgen</code><p>Generate kirsch declarations from a C header.</p></div>
 <div><code>kirsch update</code><p>Update kirsch to a new version, along with the tools it needs.</p></div>
-<div><code>gdb / lldb</code><p>Debug with a debugger, line by line in your <code>.ks</code> files.</p></div>
+<div><code>gdb / lldb</code><p>Debug with a debugger, line by line in your <code>.kirsch</code> files.</p></div>
 <div><code>VS Code</code><p>Highlighting, squiggles, formatting and type info.</p></div>
 </div>
 </div>
@@ -254,14 +254,14 @@ println(nickname ?? "anonymous");</code></pre>
 <div class="wrap split" style="align-items:start">
 <div class="stack">
 <span class="eyebrow">Status</span>
-<h2>The current version is v0.2.</h2>
+<h2>The current version is v0.3.</h2>
 <p class="lead">On top of the core language and everyday tools, it adds C++ interop, concurrency and parallelism, and libraries for game development.</p>
 <a href="roadmap.html">See the roadmap →</a>
 </div>
 <div class="stack">
 <div class="note">
-<b>What v0.2 can do</b>
-<p>Value and reference types, null safety, enum and match, error handling with <code>Result</code>, generics, lambdas, modules and packages, a standard library (strings, math, files, testing, clocks), testing, formatting, debugger support, a VS Code extension, calling C++ and C libraries, concurrency and parallelism, and bundled window and Vulkan libraries.</p>
+<b>What v0.3 can do</b>
+<p>Value and reference types, null safety, enum and match, error handling with <code>Result</code>, generics, lambdas, modules and packages, a standard library (strings, math, files, testing, clocks), testing, formatting, debugger support, a VS Code extension, calling C++ and C libraries, concurrency and parallelism, bundled window and Vulkan libraries, messages in English and Japanese, and one-line setup and updates.</p>
 </div>
 <div class="note warn">
 <b>Not yet</b>

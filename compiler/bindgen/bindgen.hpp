@@ -1,8 +1,8 @@
 #pragma once
 
-// `kirsch bindgen`: C のヘッダから `extern cpp` の宣言の .ks を生成する（docs/spec.md §9.4）。
+// `kirsch bindgen`: C のヘッダから `extern cpp` の宣言の .kirsch を生成する（docs/spec.md §9.4）。
 //
-//   kirsch bindgen "<GLFW/glfw3.h>" --prefix glfw -o src/glfw.ks
+//   kirsch bindgen "<GLFW/glfw3.h>" --prefix glfw -o src/glfw.kirsch
 //
 // ヘッダを libclang で C として読み、名前が --prefix のどれかで始まる（大文字と小文字は区別
 // しない）関数・定数（マクロと enum の値）と、それらが使う型（struct / union）を書き出す。
@@ -43,11 +43,11 @@ struct Options {
     std::vector<std::string> allow;
     // libclang に渡すオプション（`-I...`、`-D...`）。
     std::vector<std::string> clang_args;
-    // 生成した .ks の `import cpp` に書くヘッダ。空なら header。
+    // 生成した .kirsch の `import cpp` に書くヘッダ。空なら header。
     std::string import_header;
 };
 
-// ヘッダを読んで、.ks の中身を返す。読めなければ（libclang がない、ヘッダの誤りなど）E0021。
+// ヘッダを読んで、.kirsch の中身を返す。読めなければ（libclang がない、ヘッダの誤りなど）E0021。
 [[nodiscard]] std::expected<std::string, diag::Diagnostic> generate(const Options& options);
 
 } // namespace kirsch::bindgen

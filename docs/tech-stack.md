@@ -2,7 +2,7 @@
 
 > 状態: 確定（2026-12-07）。
 > 最終更新: 2026-12-09
-> 前提: 言語仕様は [spec.md](spec.md) v0.2
+> 前提: 言語仕様は [spec.md](spec.md) v0.3
 
 ---
 
@@ -19,7 +19,7 @@ kirsch のリポジトリで作るものは次の3つ。
 ```
  kirsch build
    ├─ 1. kirsch.toml を読む
-   ├─ 2. .ks → (字句解析 → 構文解析 → 意味解析 → KIR → C++ 生成) → .hpp/.cpp
+   ├─ 2. .kirsch → (字句解析 → 構文解析 → 意味解析 → KIR → C++ 生成) → .hpp/.cpp
    ├─ 3. ビルド用ディレクトリに CMakeLists.txt と vcpkg.json を生成
    └─ 4. CMake + Ninja + vcpkg を呼んで C++ をコンパイル・リンク
 ```
@@ -71,7 +71,7 @@ kirsch のリポジトリで作るものは次の3つ。
 | 種類 | 方法 |
 |---|---|
 | 単体テスト | Catch2（字句解析・構文解析など部品ごと） |
-| スナップショットテスト | `tests/cases/*.ks` をコンパイル・実行し、期待する出力と比べる。コメントに期待値を書く（`// expect: 42`、`// expect-error: E0123`） |
+| スナップショットテスト | `tests/cases/*.kirsch` をコンパイル・実行し、期待する出力と比べる。コメントに期待値を書く（`// expect: 42`、`// expect-error: E0123`） |
 | 生成コードの検査 | 生成した C++ を `-Wall -Werror` でコンパイルする。**生成コードのコンパイルエラーは kirsch のバグ**（spec §2） |
 | メモリ安全性 | デバッグビルドで AddressSanitizer / UndefinedBehaviorSanitizer を有効にしてテストを回す |
 
@@ -109,7 +109,7 @@ kirsch のリポジトリで作るものは次の3つ。
 
 **内部で CMake を使う（ユーザーからは見えない）。**
 
-- `kirsch build` は `.ks` から C++ を生成した後、ビルド用ディレクトリ（`target/`）に `CMakeLists.txt` と `vcpkg.json` を生成して、CMake + Ninja でビルドする。
+- `kirsch build` は `.kirsch` から C++ を生成した後、ビルド用ディレクトリ（`target/`）に `CMakeLists.txt` と `vcpkg.json` を生成して、CMake + Ninja でビルドする。
 - 理由: vcpkg のライブラリの多くは CMake 用の設定（`find_package`）しか提供していない。インクルードパスやリンク順を正しく得るには CMake を通すのが最も確実。
 - 代償: ユーザーの環境に CMake と Ninja が必要になる（`kirsch` が起動時に確認し、なければ案内を出す）。
 
@@ -122,10 +122,10 @@ kirsch のリポジトリで作るものは次の3つ。
 
 ### 4.3 差分ビルド
 
-- `.ks` → C++ の変換: モジュールごとにソースと依存先のハッシュ（xxHash）を記録し、変わったものだけ変換し直す。
+- `.kirsch` → C++ の変換: モジュールごとにソースと依存先のハッシュ（xxHash）を記録し、変わったものだけ変換し直す。
 - C++ のコンパイル: Ninja に任せる。
 - `ccache` があれば自動で使う。リンカは `mold` → `lld` → システムのもの、の順に見つかったものを使う。
-- 今の実装（仮決め）: モジュールの間で型を共有するので、変換するときはすべてのモジュールを変換する。入力（kirsch のバージョン・kirsch.toml・`src/` の .ks すべて）のハッシュが前回と同じなら変換を省き、変換したら生成したファイルのうちハッシュが変わったものだけを書き込む（Ninja は書き込んだファイルとそれをインクルードするものだけをコンパイルし直す）。記録は `target/kirsch-state.txt`。変換を省いたときは前回の警告を表示し直さない。`ccache` は環境変数 `KIRSCH_NO_CCACHE` で止められる。
+- 今の実装（仮決め）: モジュールの間で型を共有するので、変換するときはすべてのモジュールを変換する。入力（kirsch のバージョン・kirsch.toml・`src/` の .kirsch すべて）のハッシュが前回と同じなら変換を省き、変換したら生成したファイルのうちハッシュが変わったものだけを書き込む（Ninja は書き込んだファイルとそれをインクルードするものだけをコンパイルし直す）。記録は `target/kirsch-state.txt`。変換を省いたときは前回の警告を表示し直さない。`ccache` は環境変数 `KIRSCH_NO_CCACHE` で止められる。
 
 ---
 
@@ -157,7 +157,7 @@ v0.1 で LSP サーバーと VS Code 拡張を出す（2026-12-09 に決定。�
 | 置き場所 | `editors/vscode/` |
 | 言語 | TypeScript。**vscode-languageclient** で `kirsch lsp` を起動する。esbuild で 1 ファイルにまとめる |
 | 色付け | TextMate 文法（`kirsch.tmLanguage.json`）。tree-sitter は使わない |
-| そのほか | `.ks` の関連付け、コメント・括弧の設定（`language-configuration.json`）、`kirsch` コマンドの場所の設定（`kirsch.path`。なければ `PATH` から探す） |
+| そのほか | `.kirsch` の関連付け、コメント・括弧の設定（`language-configuration.json`）、`kirsch` コマンドの場所の設定（`kirsch.path`。なければ `PATH` から探す） |
 | 配布 | v0.1 では `.vsix` ファイルを作って GitHub Release に置く。Marketplace への公開は v0.1 の後に決める |
 | 開発に要るもの | Node.js と npm（拡張のビルドにだけ使う。kirsch 本体のビルドには要らない） |
 
@@ -194,10 +194,10 @@ kirsch/
 │   ├── diag/            # エラーメッセージ
 │   └── driver/          # kirsch build / run / add などのコマンド
 ├── runtime/include/kirsch/   # ランタイムライブラリ (kirsch-rt)
-├── std/                 # 標準ライブラリ (.ks)
+├── std/                 # 標準ライブラリ (.kirsch)
 ├── tests/
 │   ├── unit/            # Catch2
-│   └── cases/           # スナップショットテスト (.ks)
+│   └── cases/           # スナップショットテスト (.kirsch)
 └── docs/
     ├── spec.md
     └── tech-stack.md

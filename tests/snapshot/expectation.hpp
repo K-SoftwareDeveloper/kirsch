@@ -1,6 +1,6 @@
 #pragma once
 
-// スナップショットテスト（tests/cases/*.ks）の期待値の読み取りと、実行結果との比較。
+// スナップショットテスト（tests/cases/*.kirsch）の期待値の読み取りと、実行結果との比較。
 // 書き方は tests/cases/README.md を参照。
 
 #include <expected>
@@ -10,7 +10,7 @@
 
 namespace kirsch::snapshot {
 
-// .ks ファイルのコメントに書かれた期待値。
+// .kirsch ファイルのコメントに書かれた期待値。
 // output と error_codes の両方が空でないことはない。
 struct Expectations {
     // `// expect: ...` の並び。プログラムの標準出力の各行と順に比べる。

@@ -8,6 +8,7 @@
 #include "kir/lower.hpp"
 #include "parser/parser.hpp"
 #include "sema/type.hpp"
+#include "source/source_manager.hpp"
 
 #include <deque>
 #include <filesystem>
@@ -198,8 +199,8 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
                 written.emplace_back(part.name);
             }
             // 行き先のパッケージ。パスの先頭が依存するパッケージの名前なら、そのパッケージの
-            // モジュール（`import mathlib.vec;` は mathlib の src/vec.ks、`import mathlib;` は
-            // src/lib.ks）。そうでなければ、同じパッケージのモジュール
+            // モジュール（`import mathlib.vec;` は mathlib の src/vec.kirsch、`import mathlib;` は
+            // src/lib.kirsch）。そうでなければ、同じパッケージのモジュール
             std::size_t target_package = package;
             std::vector<std::string> rest = written;
             const auto& deps = packages.subspan(package, 1).front().dependencies;
@@ -215,7 +216,7 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
             for (const std::string& part : rest) {
                 module_file /= part;
             }
-            module_file += ".ks";
+            module_file += kirsch::source::kExtension;
             std::vector<std::string> path;
             if (target_package != 0) {
                 path.push_back(target.name);
@@ -294,7 +295,8 @@ std::optional<CppProgram> compile_program(const std::filesystem::path& root_file
                             }
                             return CppProgram{
                                 .main = codegen::generate_cpp(module, sources, cpp_options),
-                                .bridge = codegen::generate_cpp_bridge(module, sources, cpp_options),
+                                .bridge =
+                                    codegen::generate_cpp_bridge(module, sources, cpp_options),
                                 .exceptions = exceptions,
                             };
                         });

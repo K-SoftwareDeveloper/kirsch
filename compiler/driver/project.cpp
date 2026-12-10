@@ -2,6 +2,7 @@
 
 #include "driver/manifest.hpp"
 #include "i18n/i18n.hpp"
+#include "source/source_manager.hpp"
 
 #include <format>
 #include <fstream>
@@ -63,7 +64,8 @@ std::expected<void, Diagnostic> create_project(const std::filesystem::path& dir,
     if (auto r = write(dir / ".gitignore", "/target/\n"); !r) {
         return r;
     }
-    return write(dir / "src" / "main.ks", "void main() {\n    println(\"Hello, world!\");\n}\n");
+    return write(dir / "src" / kirsch::source::kMainFile,
+                 "void main() {\n    println(\"Hello, world!\");\n}\n");
 }
 
 } // namespace kirsch::driver

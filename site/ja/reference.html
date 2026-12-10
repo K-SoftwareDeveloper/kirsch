@@ -57,7 +57,7 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">ドキュメント · v0.2</span>
+<span class="eyebrow">ドキュメント · v0.3</span>
 <h1>言語リファレンス</h1>
 <p class="lead">kirsch の機能を種類ごとにまとめた、辞書のようなページです。知りたいところだけを拾い読みできます。はじめての人は、先に <a href="guide.html">入門ガイド</a> を読むと分かりやすくなります。</p>
 </div>
@@ -102,7 +102,7 @@
 <h2><span class="n">01</span>字句（書き方の決まり）</h2>
 <p>ソースファイルの文字や記号の決まりです。</p>
 <ul>
-<li>ファイルは UTF-8 で保存し、拡張子は <code>.ks</code> にします。文は <code>;</code> で終わります。</li>
+<li>ファイルは UTF-8 で保存し、拡張子は <code>.kirsch</code> にします。文は <code>;</code> で終わります。</li>
 <li>コメント: <code>// 行の終わりまで</code>、<code>/* 範囲（入れ子にできる） */</code>、<code>/// ドキュメント用</code>。</li>
 <li>名前（識別子）に使える文字: 英字か <code>_</code> で始まり、英数字と <code>_</code> が続くもの。</li>
 </ul>
@@ -414,7 +414,7 @@ list.for_each([ref total](int x) { total += x; });</code></pre>
 </table>
 </div>
 <h3>panic</h3>
-<p>リストの範囲の外を読む、<code>unwrap()</code> で中身がない、計算があふれる、といった回復できない誤りは panic になります。メッセージと <code>.ks</code> の行を表示し、終了コード 101 でプログラムが止まります。自分で止めたいときは <code>expect(msg)</code> などを使います（<code>panic("...")</code> という文はまだ書けません）。</p>
+<p>リストの範囲の外を読む、<code>unwrap()</code> で中身がない、計算があふれる、といった回復できない誤りは panic になります。メッセージと <code>.kirsch</code> の行を表示し、終了コード 101 でプログラムが止まります。自分で止めたいときは <code>expect(msg)</code> などを使います（<code>panic("...")</code> という文はまだ書けません）。</p>
 </section>
 
 <section id="modules">
@@ -425,7 +425,7 @@ import std.math;
 
 public struct Vec2 { ... }          // public を付けたものだけが外から見える</code></pre>
 <ul>
-<li>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.ks</code> は <code>geometry.vec</code> になります。ヘッダファイルはありません。</li>
+<li>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.kirsch</code> は <code>geometry.vec</code> になります。ヘッダファイルはありません。</li>
 <li><code>import</code> はファイルの先頭に書きます。モジュールどうしがぐるりと import し合うとエラーになります。</li>
 </ul>
 </section>
@@ -461,9 +461,9 @@ public struct Vec2 { ... }          // public を付けたものだけが外か�
 <thead><tr><th>コマンド</th><th>すること</th></tr></thead>
 <tbody>
 <tr><td><code>kirsch new &lt;name&gt;</code></td><td>プロジェクトを作る</td></tr>
-<tr><td><code>kirsch build [file.ks] [--release]</code></td><td>ビルドする</td></tr>
-<tr><td><code>kirsch run [file.ks] [--release] [-- 引数...]</code></td><td>ビルドして実行する</td></tr>
-<tr><td><code>kirsch test [file.ks] [名前]</code></td><td>テストを走らせる</td></tr>
+<tr><td><code>kirsch build [file.kirsch] [--release]</code></td><td>ビルドする</td></tr>
+<tr><td><code>kirsch run [file.kirsch] [--release] [-- 引数...]</code></td><td>ビルドして実行する</td></tr>
+<tr><td><code>kirsch test [file.kirsch] [名前]</code></td><td>テストを走らせる</td></tr>
 <tr><td><code>kirsch fmt [files...] [--check]</code></td><td>コードを整える</td></tr>
 <tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>kirsch のパッケージを足す</td></tr>
 <tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>vcpkg の C/C++ ライブラリを足す</td></tr>
@@ -498,7 +498,7 @@ void main() {
 }</code></pre>
 <ul>
 <li>受け渡しできる型は、数の型、<code>bool</code>、<code>char</code>、<code>string</code>、生のポインタ、<code>extern cpp</code> の struct です。</li>
-<li>C++ の関数が例外を投げたときは、境界で受け止めて panic します（呼んだ <code>.ks</code> の行を表示します）。</li>
+<li>C++ の関数が例外を投げたときは、境界で受け止めて panic します（呼んだ <code>.kirsch</code> の行を表示します）。</li>
 <li>プロジェクトの <code>src/</code> にある <code>.cpp</code> は、一緒にコンパイルされます。テンプレートを使うライブラリは、ここに型を決めた薄い関数を書いて使います。</li>
 <li>vcpkg のライブラリは <code>[cpp.dependencies]</code> に書きます（<code>kirsch add --cpp fmt</code>）。</li>
 </ul>

@@ -16,7 +16,7 @@ namespace {
 std::optional<std::string> format(std::string text) {
     kirsch::source::SourceManager sources;
     kirsch::diag::DiagnosticEngine diagnostics;
-    const auto id = sources.add_file("test.ks", std::move(text));
+    const auto id = sources.add_file("test.kirsch", std::move(text));
     REQUIRE(id);
     return kirsch::format::format_source(sources.file(*id), diagnostics);
 }
@@ -76,7 +76,7 @@ TEST_CASE("サンプルは整形済みで、整形しても変わらない", "[f
     for (const auto& dir : {root / "tests" / "cases", root / "tests" / "projects"}) {
         for (const auto& entry : std::filesystem::recursive_directory_iterator(dir)) {
             const std::filesystem::path& path = entry.path();
-            if (path.extension() != ".ks" || path.filename().string().starts_with("error_") ||
+            if (path.extension() != ".kirsch" || path.filename().string().starts_with("error_") ||
                 path.string().contains("error_")) {
                 continue;
             }

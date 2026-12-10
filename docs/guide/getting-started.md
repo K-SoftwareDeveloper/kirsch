@@ -4,7 +4,7 @@ kirsch は、C++ の速さと表現力を残しつつ、C++ の面倒なとこ�
 
 このガイドでは、kirsch を入れて、プログラムを書き、プロジェクトに分けて、テストするまでを順に説明します。言語の細かい規則は [言語リファレンス](../reference.md) と [言語仕様](../spec.md) にあります。
 
-> v0.2 では、C++ ライブラリの呼び出し、並列処理、窓を開いて Vulkan で描くための同梱ライブラリも使えます。
+> v0.2 から、C++ ライブラリの呼び出し、並列処理、窓を開いて Vulkan で描くための同梱ライブラリも使えます。
 
 ## 1. インストール
 
@@ -50,7 +50,7 @@ C++ コンパイラは環境変数 `CXX` で選べます（なければ `clang++
 
 ## 2. はじめてのプログラム
 
-`hello.ks` を作ります。
+`hello.kirsch` を作ります。
 
 ```cpp
 void main() {
@@ -59,8 +59,8 @@ void main() {
 ```
 
 ```sh
-kirsch run hello.ks        # ビルドして実行する
-kirsch build hello.ks      # 実行ファイル ./hello を作る
+kirsch run hello.kirsch        # ビルドして実行する
+kirsch build hello.kirsch      # 実行ファイル ./hello を作る
 ```
 
 kirsch の見た目は C++ に近く、文は `;` で終わります。`main` は `void main()` か、終了コードを返す `int main()` です。
@@ -218,7 +218,7 @@ void main() {
 }
 ```
 
-回復できない誤り（リストの範囲外、`unwrap()` の失敗など）は `panic` になり、メッセージと `.ks` の行を表示してプログラムが止まります。
+回復できない誤り（リストの範囲外、`unwrap()` の失敗など）は `panic` になり、メッセージと `.kirsch` の行を表示してプログラムが止まります。
 
 ## 8. コレクションとラムダ
 
@@ -274,13 +274,13 @@ kirsch run
 myapp/
   kirsch.toml      パッケージの名前と依存
   src/
-    main.ks        入口
+    main.kirsch        入口
 ```
 
-1 つのファイルが 1 つのモジュールです。`src/geometry/vec.ks` は `geometry.vec` というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは `public` を付けたものだけです。ヘッダファイルはありません。
+1 つのファイルが 1 つのモジュールです。`src/geometry/vec.kirsch` は `geometry.vec` というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは `public` を付けたものだけです。ヘッダファイルはありません。
 
 ```cpp
-// src/geometry/vec.ks
+// src/geometry/vec.kirsch
 public struct Vec2 {
     f64 x;
     f64 y;
@@ -290,7 +290,7 @@ public f64 dot(Vec2 a, Vec2 b) => a.x * b.x + a.y * b.y;
 ```
 
 ```cpp
-// src/main.ks
+// src/main.kirsch
 import geometry.vec;
 
 void main() {
@@ -323,7 +323,7 @@ utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 `void test_名前()` の関数がテストになります。`import std.test;` で `assert` などが使えます。
 
 ```cpp
-// src/calc.ks
+// src/calc.kirsch
 import std.test;
 
 public int add(int a, int b) => a + b;
@@ -337,7 +337,7 @@ void test_add() {
 ```sh
 kirsch test             # src/ のすべてのテスト
 kirsch test add         # 名前に add を含むテストだけ
-kirsch test calc.ks     # ファイル 1 つのテスト
+kirsch test calc.kirsch     # ファイル 1 つのテスト
 ```
 
 テストは 1 つずつ別のプロセスで走るので、panic したテストだけが失敗になります。
@@ -345,11 +345,11 @@ kirsch test calc.ks     # ファイル 1 つのテスト
 ## 12. 整形とデバッグ
 
 ```sh
-kirsch fmt              # src/ の .ks ファイルを整形する
+kirsch fmt              # src/ の .kirsch ファイルを整形する
 kirsch fmt --check      # 整形されていなければ失敗する（CI 向け）
 ```
 
-デバッグビルドの実行ファイルは gdb / lldb で `.ks` の行のまま調べられます。詳しくは [デバッガで kirsch のプログラムを調べる](../debugging.md) を見てください。
+デバッグビルドの実行ファイルは gdb / lldb で `.kirsch` の行のまま調べられます。詳しくは [デバッガで kirsch のプログラムを調べる](../debugging.md) を見てください。
 
 ## 13. エディタ
 
@@ -408,7 +408,7 @@ void main() {
 List<int> image = indices.par_map((int i) => mandelbrot(size, i));
 ```
 
-`--release` でビルドして `map` の版と時間を比べると、速くなったことを確かめられます（例: 12 スレッドの CPU で、1920×1080 の画像を作ってぼかす計算が 0.6 秒から 0.25 秒に。tests/cases/parallel_image.ks）。
+`--release` でビルドして `map` の版と時間を比べると、速くなったことを確かめられます（例: 12 スレッドの CPU で、1920×1080 の画像を作ってぼかす計算が 0.6 秒から 0.25 秒に。tests/cases/parallel_image.kirsch）。
 
 自分でスレッドを起動するときは `import std.thread;` して `thread.scope` を使います。普通の class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいオブジェクトは `shared class` にし、書き換えるフィールドは `Mutex<T>` や `Atomic<T>` に入れます。詳しくは [言語リファレンス](../reference.md) の 20 節を見てください。
 

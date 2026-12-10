@@ -200,7 +200,7 @@ target_link_libraries(kirsch_codegen
         kirsch::warnings
 )
 
-# ドライバ: .ks → C++ の一連の処理と、C++ コンパイラの呼び出し。
+# ドライバ: .kirsch → C++ の一連の処理と、C++ コンパイラの呼び出し。
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 find_package(reproc++ CONFIG REQUIRED)
 find_package(tomlplusplus CONFIG REQUIRED)

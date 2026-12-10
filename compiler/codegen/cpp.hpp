@@ -14,9 +14,9 @@
 //   namespace ks {
 //   std::int32_t f_fib(std::int32_t v0_n);     // 先にすべての関数を宣言する（相互再帰のため）
 //
-//   #line 1 "fib.ks"
+//   #line 1 "fib.kirsch"
 //   std::int32_t f_fib([[maybe_unused]] const std::int32_t v0_n) {
-//   #line 2 "fib.ks"
+//   #line 2 "fib.kirsch"
 //       if (v0_n < std::int32_t{2}) {
 //       ...
 //   }
@@ -50,8 +50,8 @@
 //
 // ## #line
 //
-// 文と関数の前に `#line <行> "<.ks のパス>"` を出す。gdb / lldb で .ks の行が表示され、
-// ランタイムの panic のメッセージにも .ks の位置が出る（kirsch/panic.hpp）。
+// 文と関数の前に `#line <行> "<.kirsch のパス>"` を出す。gdb / lldb で .kirsch の行が表示され、
+// ランタイムの panic のメッセージにも .kirsch の位置が出る（kirsch/panic.hpp）。
 
 #include "kir/kir.hpp"
 #include "source/source_manager.hpp"
@@ -115,9 +115,9 @@ struct CppFile {
 // 例外を有効にしてコンパイルする（kirsch のコード自体は例外を使わない）。
 [[nodiscard]] bool includes_cpp_headers(const kir::Module& module, std::uint32_t m);
 
-// module を、kirsch のモジュール（.ks のファイル）ごとの .hpp / .cpp にする（docs/spec.md §10）。
-// 入口のモジュールは `main.hpp` / `main.cpp`、`import a.b` で読み込むモジュールは
-// `a/b.hpp` / `a/b.cpp`。
+// module を、kirsch のモジュール（.kirsch のファイル）ごとの .hpp / .cpp にする（docs/spec.md
+// §10）。 入口のモジュールは `main.hpp` / `main.cpp`、`import a.b` で読み込むモジュールは `a/b.hpp`
+// / `a/b.cpp`。
 //
 //   .hpp  import したモジュールの .hpp のインクルード、struct と関数の宣言、struct と enum の
 //         定義、テンプレート（ジェネリックな関数・型）の定義

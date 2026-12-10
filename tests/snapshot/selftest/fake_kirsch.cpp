@@ -1,6 +1,6 @@
 // スナップショットテストの仕組み自体を確かめるための、偽の kirsch コマンド。
 //
-//   fake_kirsch run <file.ks>
+//   fake_kirsch run <file.kirsch>
 //
 // 本物のコンパイラの代わりに、ファイル中の次の指示どおりに振る舞う。
 //   // fake-out: <text>   標準出力に <text> と改行を書く
@@ -41,7 +41,7 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
     const std::span<char*> raw_args{argv, static_cast<std::size_t>(argc)};
     const std::vector<std::string> args(raw_args.begin(), raw_args.end());
     if (args.size() != 3 || args.at(1) != "run") {
-        std::println(stderr, "usage: fake_kirsch run <file.ks>");
+        std::println(stderr, "usage: fake_kirsch run <file.kirsch>");
         return 64;
     }
 

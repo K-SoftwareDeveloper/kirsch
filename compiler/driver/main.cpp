@@ -1,12 +1,12 @@
 // kirsch コマンド（docs/spec.md §11）。
 //
 //   kirsch new   <name>
-//   kirsch build [<file.ks>] [-o <出力>] [--release] [--emit-cpp <path>]
-//   kirsch run   [<file.ks>] [--release] [-- <プログラムの引数>...]
-//   kirsch test  [<file.ks>] [<filter>] [--release]
-//   kirsch fmt   [<file.ks>...] [--check]
+//   kirsch build [<file.kirsch>] [-o <出力>] [--release] [--emit-cpp <path>]
+//   kirsch run   [<file.kirsch>] [--release] [-- <プログラムの引数>...]
+//   kirsch test  [<file.kirsch>] [<filter>] [--release]
+//   kirsch fmt   [<file.kirsch>...] [--check]
 //
-// .ks ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
+// .kirsch ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
 // 親へ kirsch.toml を探し、そのプロジェクトをビルドする（実行ファイルは target/debug/<name>、
 // --release なら target/release/<name>）。
 //
@@ -149,7 +149,7 @@ struct BuildRequest {
     std::string emit_cpp;
 };
 
-// .ks ファイルから実行ファイルを作る。診断はすべて表示する。成功したら true。
+// .kirsch ファイルから実行ファイルを作る。診断はすべて表示する。成功したら true。
 bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
            const kirsch::driver::ProgramOptions& options = {}) {
     SourceManager sources;
@@ -190,7 +190,7 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
     }
     kirsch::driver::CompileOptions compile_options{
         .release = request.release,
-        // `import cpp "mylib.hpp"` のヘッダは、.ks ファイルのあるディレクトリから探す
+        // `import cpp "mylib.hpp"` のヘッダは、.kirsch ファイルのあるディレクトリから探す
         .include_dirs = {std::filesystem::absolute(request.source).parent_path()},
         .bridge = {},
         .exceptions = cpp->exceptions,
@@ -237,7 +237,9 @@ struct Project {
     std::filesystem::path root;
     kirsch::driver::Manifest manifest;
 
-    [[nodiscard]] std::filesystem::path main_source() const { return root / "src" / "main.ks"; }
+    [[nodiscard]] std::filesystem::path main_source() const {
+        return root / "src" / kirsch::source::kMainFile;
+    }
 
     [[nodiscard]] kirsch::driver::ProjectBuild build(bool release) const {
         return {
@@ -260,9 +262,9 @@ std::optional<Project> find_project() {
         print_diagnostic(
             Diagnostic::error(kirsch::diag::Code::ManifestNotFound,
                               i18n::tr("kirsch.toml が見つからない（今いるディレクトリとその親）"))
-                .help(i18n::tr(
-                    "`kirsch new <name>` でプロジェクトを作るか、`kirsch build file.ks` のように "
-                    ".ks ファイルを渡す")),
+                .help(i18n::tr("`kirsch new <name>` でプロジェクトを作るか、`kirsch build "
+                               "file.kirsch` のように "
+                               ".kirsch ファイルを渡す")),
             none);
         return std::nullopt;
     }
@@ -276,13 +278,13 @@ std::optional<Project> find_project() {
     return Project{.root = *root, .manifest = std::move(*manifest)};
 }
 
-// dir の下の .ks ファイルすべて（名前の順）。
+// dir の下の .kirsch ファイルすべて（名前の順）。
 std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (it->is_regular_file(ec) && it->path().extension() == ".ks") {
+        if (it->is_regular_file(ec) && it->path().extension() == kirsch::source::kExtension) {
             files.push_back(it->path());
         }
     }
@@ -290,11 +292,11 @@ std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir
     return files;
 }
 
-// プロジェクトをビルドする（src/ の .ks を C++ にして、CMake + Ninja でビルドする）。成功したら
+// プロジェクトをビルドする（src/ の .kirsch を C++ にして、CMake + Ninja でビルドする）。成功したら
 // 実行ファイルのパス。診断はすべて表示する。
 //
-// test なら `kirsch test` 用にビルドする（src/ の .ks ファイルすべてのテストを走らせる実行ファイル
-// を target/test/ に作る）。
+// test なら `kirsch test` 用にビルドする（src/ の .kirsch
+// ファイルすべてのテストを走らせる実行ファイル を target/test/ に作る）。
 std::optional<std::filesystem::path> build_project(const Project& project, bool release,
                                                    bool test = false) {
     const SourceManager none;
@@ -341,11 +343,11 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
     if (test) {
         options.test = true;
         options.extra_modules = source_files(project.root / "src");
-        // ライブラリ（src/main.ks がなく src/lib.ks がある）なら lib.ks を入口にする
+        // ライブラリ（src/main.kirsch がなく src/lib.kirsch がある）なら lib.kirsch を入口にする
         std::error_code ec;
         if (!std::filesystem::is_regular_file(root_file, ec) &&
-            std::filesystem::is_regular_file(project.root / "src" / "lib.ks", ec)) {
-            root_file = project.root / "src" / "lib.ks";
+            std::filesystem::is_regular_file(project.root / "src" / kirsch::source::kLibFile, ec)) {
+            root_file = project.root / "src" / kirsch::source::kLibFile;
         }
     }
     const auto generate = [&] -> std::optional<std::vector<kirsch::codegen::CppFile>> {
@@ -461,7 +463,7 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
 }
 
 int run_run(std::string source, bool release, std::vector<std::string> args) {
-    if (!source.empty() && !source.ends_with(".ks")) {
+    if (!source.empty() && !source.ends_with(kirsch::source::kExtension)) {
         // `kirsch run -- a b`（プロジェクトを実行する）の a は、プログラムの引数
         args.insert(args.begin(), std::move(source));
         source.clear();
@@ -558,7 +560,7 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
 }
 
 int run_test(std::string source, std::string filter, bool release) {
-    if (!source.empty() && !source.ends_with(".ks")) {
+    if (!source.empty() && !source.ends_with(kirsch::source::kExtension)) {
         // `kirsch test name`（プロジェクトのテストを名前で絞る）
         filter = std::move(source);
         source.clear();
@@ -592,8 +594,8 @@ int run_test(std::string source, std::string filter, bool release) {
     return run_tests(binary, filter);
 }
 
-// .ks ファイルを整形する。files が空なら、プロジェクトの src/ の .ks ファイルすべて。check なら
-// 書き換えずに、整形されていないファイルを報告する。
+// .kirsch ファイルを整形する。files が空なら、プロジェクトの src/ の .kirsch ファイルすべて。check
+// なら 書き換えずに、整形されていないファイルを報告する。
 int run_fmt(std::vector<std::string> files, bool check) {
     std::vector<std::filesystem::path> paths(files.begin(), files.end());
     if (paths.empty()) {
@@ -657,7 +659,7 @@ int run_fmt(std::vector<std::string> files, bool check) {
     return failed ? kFailure : 0;
 }
 
-// `kirsch bindgen`。C のヘッダから extern cpp の宣言の .ks を生成する。
+// `kirsch bindgen`。C のヘッダから extern cpp の宣言の .kirsch を生成する。
 int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
                 const std::string& output) {
     const SourceManager none;
@@ -771,12 +773,12 @@ int main(int argc, char** argv) {
 
     BuildRequest build_request;
     CLI::App* build_cmd =
-        app.add_subcommand("build", "Build the project in this directory, or a .ks file");
+        app.add_subcommand("build", "Build the project in this directory, or a .kirsch file");
     build_cmd->add_option("file", build_request.source,
-                          "The .ks file to build (default: the project in this directory)");
+                          "The .kirsch file to build (default: the project in this directory)");
     std::string output;
     build_cmd->add_option("-o,--output", output,
-                          "Output executable (default: the file name without .ks)");
+                          "Output executable (default: the file name without .kirsch)");
     build_cmd->add_flag("--release", build_request.release,
                         "Optimize, and wrap around on integer overflow instead of panicking");
     build_cmd->add_option("--emit-cpp", build_request.emit_cpp,
@@ -786,9 +788,9 @@ int main(int argc, char** argv) {
     bool run_release = false;
     std::vector<std::string> run_args;
     CLI::App* run_cmd =
-        app.add_subcommand("run", "Build and run the project in this directory, or a .ks file");
+        app.add_subcommand("run", "Build and run the project in this directory, or a .kirsch file");
     run_cmd->add_option("file", run_source,
-                        "The .ks file to run (default: the project in this directory)");
+                        "The .kirsch file to run (default: the project in this directory)");
     run_cmd->add_flag("--release", run_release,
                       "Optimize, and wrap around on integer overflow instead of panicking");
     run_cmd->add_option("args", run_args, "Arguments for the program (after --)");
@@ -796,10 +798,10 @@ int main(int argc, char** argv) {
     std::string test_source;
     std::string test_filter;
     bool test_release = false;
-    CLI::App* test_cmd =
-        app.add_subcommand("test", "Run the tests in the project in this directory, or a .ks file");
+    CLI::App* test_cmd = app.add_subcommand(
+        "test", "Run the tests in the project in this directory, or a .kirsch file");
     test_cmd->add_option("file", test_source,
-                         "The .ks file to test (default: the project in this directory)");
+                         "The .kirsch file to test (default: the project in this directory)");
     test_cmd->add_option("filter", test_filter, "Run only the tests whose name contains this");
     test_cmd->add_flag("--release", test_release,
                        "Optimize, and wrap around on integer overflow instead of panicking");
@@ -807,9 +809,9 @@ int main(int argc, char** argv) {
     std::vector<std::string> fmt_files;
     bool fmt_check = false;
     CLI::App* fmt_cmd =
-        app.add_subcommand("fmt", "Format the .ks files in the project in this directory");
+        app.add_subcommand("fmt", "Format the .kirsch files in the project in this directory");
     fmt_cmd->add_option("files", fmt_files,
-                        "The .ks files to format (default: the project's src/)");
+                        "The .kirsch files to format (default: the project's src/)");
     fmt_cmd->add_flag("--check", fmt_check, "Do not write; fail if a file is not formatted");
 
     kirsch::driver::AddRequest add_request;
@@ -831,7 +833,7 @@ int main(int argc, char** argv) {
     std::string bindgen_allow;
     std::string bindgen_output;
     CLI::App* bindgen_cmd = app.add_subcommand(
-        "bindgen", "Generate extern cpp declarations (.ks) from a C header (needs libclang)");
+        "bindgen", "Generate extern cpp declarations (.kirsch) from a C header (needs libclang)");
     bindgen_cmd
         ->add_option("header", bindgen_options.header,
                      "The header to read (\"<GLFW/glfw3.h>\" or a file path)")
@@ -847,7 +849,7 @@ int main(int argc, char** argv) {
     bindgen_cmd->add_option("--import", bindgen_options.import_header,
                             "The header for `import cpp` in the output (default: the header)");
     bindgen_cmd->add_option("-o,--output", bindgen_output,
-                            "The .ks file to write (default: stdout)");
+                            "The .kirsch file to write (default: stdout)");
 
     CLI::App* lsp_cmd =
         app.add_subcommand("lsp", "Run the language server (LSP) over stdin and stdout");

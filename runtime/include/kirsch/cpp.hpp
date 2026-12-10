@@ -229,7 +229,7 @@ template <typename T, typename F>
 }
 
 // C++ の関数 function から例外が飛んできた。what は例外のメッセージ（std::exception でない
-// 例外なら nullptr）。location は呼んだ所（.ks の行）。
+// 例外なら nullptr）。location は呼んだ所（.kirsch の行）。
 [[noreturn]] inline void cpp_exception(std::string_view function, const char* what,
                                        std::source_location location) noexcept {
     std::string message = KIRSCH_MSG("C++ の関数 `", "C++ function `");

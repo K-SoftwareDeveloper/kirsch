@@ -1,4 +1,4 @@
-# kirsch 言語仕様書 (Draft v0.2)
+# kirsch 言語仕様書 (Draft v0.3)
 
 > 状態: たたき台。`【未決】` の項目は今後の議論で決める。`【暫定】` は推奨案を仮に採用したもので、見直す可能性がある。
 > 最終更新: 2026-12-07
@@ -40,7 +40,7 @@ kirsch は「C++ の良いところを残し、悪いところを解消する」
 ## 2. 実行モデル
 
 ```
- .ks ソース ──▶ kirsch コンパイラ ──▶ C++ ソース ──▶ clang++ / g++ ──▶ ネイティブバイナリ
+ .kirsch ソース ──▶ kirsch コンパイラ ──▶ C++ ソース ──▶ clang++ / g++ ──▶ ネイティブバイナリ
               (字句解析・構文解析・型検査・    (生成物。ユーザーは普段見ない)
                所有権/寿命解析・C++生成)
 ```
@@ -49,14 +49,14 @@ kirsch は「C++ の良いところを残し、悪いところを解消する」
 - 生成先は **C++23**。生成コードは `-fno-exceptions` 相当（例外を使わない）でコンパイルする（§13）。
 - **型エラーは必ず kirsch コンパイラの段階で検出する。** 生成された C++ がコンパイルエラーになるのは kirsch コンパイラ側のバグとして扱う。
 - C++ コンパイラの呼び出しとリンクは `kirsch build` が隠して行う。
-- デバッグ: `#line` ディレクティブを出力し、gdb/lldb で `.ks` の行が表示されるようにする。
+- デバッグ: `#line` ディレクティブを出力し、gdb/lldb で `.kirsch` の行が表示されるようにする。
 - 将来、別のバックエンド（LLVM など）を追加できるよう、型付き中間表現 (KIR) を挟む設計にする。
 
 ---
 
 ## 3. 字句
 
-- ソースファイル: UTF-8、拡張子 `.ks`
+- ソースファイル: UTF-8、拡張子 `.kirsch`
 - コメント: `// 行コメント`、`/* ブロック */`、`/// ドキュメントコメント`
 - 文の終わり: `;`（C++ と同じ）
 - 識別子: `[A-Za-z_][A-Za-z0-9_]*`
@@ -699,7 +699,7 @@ extern cpp "mylib" {
 }
 ```
 
-- `import cpp "..."` はファイルの先頭（ほかの import と同じ所）に書く。`<...>` で囲めばシステムのヘッダ。ヘッダは、.ks ファイルを直接ビルドするならそのファイルのディレクトリから、プロジェクトなら `src/` から探す（vcpkg のライブラリのヘッダも探せる。§11.2）。
+- `import cpp "..."` はファイルの先頭（ほかの import と同じ所）に書く。`<...>` で囲めばシステムのヘッダ。ヘッダは、.kirsch ファイルを直接ビルドするならそのファイルのディレクトリから、プロジェクトなら `src/` から探す（vcpkg のライブラリのヘッダも探せる。§11.2）。
 - `extern cpp` には、本体のない関数と、C++ の型を表す struct だけを書ける。関数・型の名前は C++ の名前そのもの（名前空間は `extern cpp "a::b"` で書く）。テンプレートはまだ宣言できない（型を決めた C++ のラッパーを書くか、型ごとにオーバーロードして宣言する）。
 - C++ の関数・型の名前は、kirsch の名前と同じようにモジュールのトップレベルに入る（同じ名前は宣言できない）。`public` を付けたものだけがほかのモジュールから使える。
 - C++ との間で受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct（戻り値は `void` も）。ほかの型（List、`T?`、kirsch の struct・class など）は E0361。`ref` の引数は C++ の参照（`T&`）に渡す。
@@ -707,7 +707,7 @@ extern cpp "mylib" {
   - `*u8` / `*i8` は `char*` / `unsigned char*` / `signed char*` / `std::byte*` / `void*` のどれの引数にも渡せる（C の関数の `char*` に渡せるように）。
 - C++ の型は kirsch の値型として扱う。コピー・ムーブ・デストラクタは C++ のもの。コピーできない C++ の型は `unique struct` と宣言する（§5.6）。struct のリテラル（`Engine{...}`）では作れず、宣言したコンストラクタで作る（宣言していなければ E0361）。デストラクタは書かない。フィールドのデフォルト値は書けない。class のフィールドや初期値のない変数に使うには、C++ 側に引数なしのコンストラクタが要る。
 - 生ポインタを受け取る・返す C++ の関数（メソッド・コンストラクタも）と `unsafe` を付けた C++ の関数は、unsafe の中でだけ呼べる（E0359）。
-- C++ の関数・メソッドは、生成した C++ のラッパーを通して呼ぶ。ラッパーは C++ の例外を捕まえて panic する（``panic: C++ の関数 `mylib::load` が例外を投げた: <what()>``。std::exception でない例外なら、そのことを表示する）。panic の位置は、C++ の関数を呼んだ .ks の行。
+- C++ の関数・メソッドは、生成した C++ のラッパーを通して呼ぶ。ラッパーは C++ の例外を捕まえて panic する（``panic: C++ の関数 `mylib::load` が例外を投げた: <what()>``。std::exception でない例外なら、そのことを表示する）。panic の位置は、C++ の関数を呼んだ .kirsch の行。
 - ラッパーは別のファイル（`<モジュール>.bridge.cpp`）に生成して、例外を有効にしてコンパイルする。C++ のヘッダは例外を使うことがある（インライン関数の `throw` など）ので、`import cpp` したモジュール（それを import したモジュールも）の C++ も例外を有効にしてコンパイルする。kirsch のコード自体は例外を使わない。C++ の型のコピーコンストラクタなど、ラッパーを通らずに呼ぶ C++ のコードが投げた例外は捕まえられない（プログラムが異常終了する）。
 - プロジェクトの `src/` の `.cpp` は、kirsch のコードと一緒に（例外を有効にして）コンパイルしてリンクする。テンプレートを使う C++ のライブラリは、ここに型を決めた薄いラッパーを書いて使う。
 - C++ の関数（ポインタを受け渡さないもの）は値（関数型）としても使える。
@@ -749,7 +749,7 @@ void main() {
 kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [-o 出力]
 ```
 
-- C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .ks（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRSCH_LIBCLANG` で場所を指定できる）。kirsch をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
+- C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .kirsch（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRSCH_LIBCLANG` で場所を指定できる）。kirsch をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
 - `--prefix glfw` を付けると、名前がその文字列で始まる（大文字・小文字は区別しない）関数・型・定数だけを生成する。付けなければ、システムのヘッダ以外の宣言すべて。`--allow` のファイル（1 行に 1 つの関数の名前。`#` の後はコメント）を渡すと、関数はそこにあるものだけを生成する（型と定数は prefix で選ぶ）。
 - `--import` は生成する `import cpp` に書くヘッダ（書かなければ、渡したヘッダ）。`--clang-arg` は libclang に渡す引数（`-I` など）。
 - 生成する宣言はすべて `public`。型の対応は、整数・浮動小数は大きさの同じ kirsch の型、enum は `u32`（負の値があれば `i32`）、構造体は `extern cpp` の struct、ポインタは生ポインタ（関数の引数の `const char*` は `string`）、関数ポインタは `extern fn`、配列のフィールドは `T[N]`。不完全型（`GLFWwindow` など）は空の struct にして、ポインタで使う。共用体も struct にする（フィールドは共用体のメンバ。リテラルでは 1 つだけ書く）。kirsch の予約語と同じ名前のフィールド・ビットフィールド・可変長引数の関数は生成しない（理由のコメントを残す）。
@@ -764,9 +764,9 @@ kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一�
 
 ```
 src/
-  main.ks
+  main.kirsch
   geometry/
-    vec.ks       → module geometry.vec
+    vec.kirsch       → module geometry.vec
 ```
 
 ```cpp
@@ -781,14 +781,14 @@ public struct Vec2 { ... }           // public を付けたものだけがモジ
 
 今の実装の規則（仮決め）:
 
-- 入口のモジュールは `src/main.ks`（.ks ファイルを直接ビルドするときはそのファイル）。`import a.b;` のモジュールは `src/a/b.ks` から読む。入口のモジュールから import をたどって届くモジュールだけを読む。入口のモジュール自身は import できない。
+- 入口のモジュールは `src/main.kirsch`（.kirsch ファイルを直接ビルドするときはそのファイル）。`import a.b;` のモジュールは `src/a/b.kirsch` から読む。入口のモジュールから import をたどって届くモジュールだけを読む。入口のモジュール自身は import できない。
 - import はファイルの先頭（宣言より前）に書く。
 - `import geometry.vec;` の後は、パスの最後の名前を付けて `vec.Vec2`・`vec.dot(a, b)`・`vec.Dir.Up` のように使う（型の位置でも `vec.Vec2 v`）。`vec` はそのファイルの中では、変数などほかの名前に使えない。
 - `import geometry.vec { Vec2, dot };` は、書いた名前をそのまま使えるようにする（自分の宣言と同じ名前ならエラー）。
 - トップレベルの struct / class / interface / enum / 関数は、`public` を付けたものだけがほかのモジュールから使える（付けていないものを使うと E0358）。メンバのアクセス修飾子（§6.4）はそのまま。
 - ほかのモジュールの同じ名前の宣言とは重ならない（生成する C++ の名前にモジュールを表す文字列を付ける）。
 - import したモジュールが見つからなければ E0013。
-- C++ はモジュールごとに `.hpp` と `.cpp` に分けて生成する（入口のモジュールは `main.hpp` / `main.cpp`、`geometry.vec` は `geometry/vec.hpp` / `geometry/vec.cpp`）。`.hpp` には import したモジュールの `.hpp` のインクルード、宣言、struct / enum の定義、ジェネリックな関数・型（テンプレート）の定義を置く。`.cpp` にはそれ以外の関数・メソッドの定義を置く。モジュールを 1 つ変えても、それを import していないモジュールの `.cpp` はコンパイルし直さない。.ks ファイルを直接ビルドするときは、今までどおり 1 つの `.cpp` にする。
+- C++ はモジュールごとに `.hpp` と `.cpp` に分けて生成する（入口のモジュールは `main.hpp` / `main.cpp`、`geometry.vec` は `geometry/vec.hpp` / `geometry/vec.cpp`）。`.hpp` には import したモジュールの `.hpp` のインクルード、宣言、struct / enum の定義、ジェネリックな関数・型（テンプレート）の定義を置く。`.cpp` にはそれ以外の関数・メソッドの定義を置く。モジュールを 1 つ変えても、それを import していないモジュールの `.cpp` はコンパイルし直さない。.kirsch ファイルを直接ビルドするときは、今までどおり 1 つの `.cpp` にする。
 
 ---
 
@@ -831,14 +831,14 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - `[package]` の `name`（英小文字・数字・`_`。英小文字で始め、予約語は使えない）と `version` は必須。
   - `[dependencies]` の取得元は `git = "URL"`（`rev` / `tag` / `branch` のどれか 1 つを付けられる）か `path = "ディレクトリ"`。`json = "1.2"` のようなバージョンだけの指定は、パッケージの置き場所ができるまで使えない。
   - 依存するパッケージも kirsch.toml を持つプロジェクトで、`[package] name` は依存に付けた名前と同じにする（違えば E0017）。依存の依存もたどる。同じ名前のパッケージを違う取得元から使うことはできない（E0017）。
-  - `import mathlib.geo.point;` のように、パスの先頭が依存の名前ならそのパッケージの `src/geo/point.ks`、`import mathlib;` だけなら `src/lib.ks` を読む。依存と同じ名前の自分のモジュール（`src/mathlib.ks`）は import できない。依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す。
+  - `import mathlib.geo.point;` のように、パスの先頭が依存の名前ならそのパッケージの `src/geo/point.kirsch`、`import mathlib;` だけなら `src/lib.kirsch` を読む。依存と同じ名前の自分のモジュール（`src/mathlib.kirsch`）は import できない。依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す。
   - git の依存は `target/deps/<名前>/` に clone し、決めたコミットを `kirsch.lock` に書く。次からはそのコミットを使う（依存の先が進んでも変わらない。kirsch.lock を消すか、kirsch.toml の git / rev / tag / branch を変えると決め直す）。取得済みなら git を呼ばない。path の依存は kirsch.lock に書かない。
   - 知らないキーはエラー（E0010）。書き間違いに気づけるように。
-  - `[package] lang` は kirsch が表示するメッセージ（エラー・警告・ヘルプ、言語サーバーの診断とホバー、生成したプログラムの panic）の言語。`"en"`（英語）か `"ja"`（日本語）で、ほかの値は E0010。書かなければ英語。環境変数 `KIRSCH_LANG`（`en` / `ja`）があればそちらを優先する（仮決め。英語で読みたい人が、日本語のプロジェクトでも英語にできるように）。kirsch コマンドは今いるディレクトリのプロジェクトの、言語サーバーは開いたファイルのプロジェクトの lang を使う。依存するパッケージの lang は使わない。プロジェクトの外の .ks ファイルは `KIRSCH_LANG` か英語。
+  - `[package] lang` は kirsch が表示するメッセージ（エラー・警告・ヘルプ、言語サーバーの診断とホバー、生成したプログラムの panic）の言語。`"en"`（英語）か `"ja"`（日本語）で、ほかの値は E0010。書かなければ英語。環境変数 `KIRSCH_LANG`（`en` / `ja`）があればそちらを優先する（仮決め。英語で読みたい人が、日本語のプロジェクトでも英語にできるように）。kirsch コマンドは今いるディレクトリのプロジェクトの、言語サーバーは開いたファイルのプロジェクトの lang を使う。依存するパッケージの lang は使わない。プロジェクトの外の .kirsch ファイルは `KIRSCH_LANG` か英語。
   - `git` / `rev` / `tag` / `branch` に、`-` で始まる値と制御文字（改行など）を含む値は書けない（E0010。git がオプションとして読み、`--upload-pack=...` でコマンドを実行できてしまうため）。kirsch.lock の `commit` と `vcpkg-baseline` は 16 進数の 40 文字（か 64 文字）でなければ E0017。git は `GIT_ALLOW_PROTOCOL=https:http:ssh:git:file` で呼ぶ（`ext::` のような、URL でコマンドを実行できる転送を使わせない）。
   - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
-  - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.ks`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
-  - `kirsch build` / `kirsch run` に .ks ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
+  - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.kirsch`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
+  - `kirsch build` / `kirsch run` に .kirsch ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
   - プロジェクトのビルドでは、生成した C++ を `target/gen/` に置き、`target/CMakeLists.txt` を生成して CMake + Ninja でビルドする（CMake 3.25 以上と Ninja が必要。なければ E0015）。`-o` と `--emit-cpp` はプロジェクトのビルドでは使えない。`kirsch build` は成功すると、実行ファイルのパスを標準エラー出力に 1 行表示する。`kirsch run` は何も表示せずにプログラムを実行する（終了コードはプログラムのもの）。`kirsch run -- a b` の `a b` はプログラムに渡す。`[cpp.dependencies]` は §11.2。
 
 ### 11.2 C/C++ ライブラリの管理（vcpkg）
@@ -863,7 +863,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 
 ### 11.3 kirsch fmt
 
-- `kirsch fmt` はプロジェクトの src/ の .ks ファイルすべてを、`kirsch fmt a.ks b.ks` は渡したファイルを整形して書き換える。`--check` なら書き換えず、整形されていないファイルがあれば報告して終了コード 1（E0019）。
+- `kirsch fmt` はプロジェクトの src/ の .kirsch ファイルすべてを、`kirsch fmt a.kirsch b.kirsch` は渡したファイルを整形して書き換える。`--check` なら書き換えず、整形されていないファイルがあれば報告して終了コード 1（E0019）。
 - 整形はトークンとコメントの並びを変えず、空白だけを整える。行の分け方は書いたとおりに残す（長い行の折り返しはしない）。
   - インデントは空白 4 つ。括弧の中と、次の行に続く文を 1 段深くする。
   - 空行は続けて 1 行まで。`{` の直後・`}` の直前・ファイルの先頭の空行は消す。行末の空白は消し、最後に改行を 1 つ置く。
@@ -986,8 +986,8 @@ void test_add() {
 ```
 
 - `void test_名前()`（引数なし、ジェネリックでない、トップレベルの関数）がテストになる。どのモジュールに書いてもよい。
-- `test.assert(cond)`、`test.assert_eq(a, b)` / `test.assert_ne(a, b)`（`int`・`i64`・`f64`・`bool`・`char`・`string`）、`test.fail(msg)`。失敗すると panic し、そのテストは失敗になる（値と .ks の行を表示する）。
-- `kirsch test` はプロジェクトの src/ の .ks ファイルすべて（main.ks から import されていなくてもよい）のテストを走らせる。`kirsch test file.ks` はそのファイル（と import したモジュール）のテスト。テストのビルドでは `main` は要らない。
+- `test.assert(cond)`、`test.assert_eq(a, b)` / `test.assert_ne(a, b)`（`int`・`i64`・`f64`・`bool`・`char`・`string`）、`test.fail(msg)`。失敗すると panic し、そのテストは失敗になる（値と .kirsch の行を表示する）。
+- `kirsch test` はプロジェクトの src/ の .kirsch ファイルすべて（main.kirsch から import されていなくてもよい）のテストを走らせる。`kirsch test file.kirsch` はそのファイル（と import したモジュール）のテスト。テストのビルドでは `main` は要らない。
 - テストは 1 つずつ別のプロセスで走らせる。panic したテストだけが失敗になり、残りのテストは続ける。失敗したテストがあれば終了コードは 1。
 - `kirsch test <文字列>` で、名前にその文字列を含むテストだけを走らせる。名前は入口のモジュールなら `test_add`、ほかのモジュールなら `geo.vec.test_dot`。
 - プロジェクトのテストの生成物は target/test/ に置く（普段のビルドの target/debug/ とは別）。

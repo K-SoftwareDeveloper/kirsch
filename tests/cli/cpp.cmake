@@ -2,8 +2,8 @@
 #
 #   cmake -DKIRSCH=<kirsch の実行ファイル> -DWORK=<作業ディレクトリ> -P cpp.cmake
 #
-# C++ の関数が投げた例外は、境界で捕まえて panic する（呼んだ .ks の行を表示する）ことを、
-# .ks ファイルを直接ビルドするときとプロジェクトのビルドで確かめる。
+# C++ の関数が投げた例外は、境界で捕まえて panic する（呼んだ .kirsch の行を表示する）ことを、
+# .kirsch ファイルを直接ビルドするときとプロジェクトのビルドで確かめる。
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -40,7 +40,7 @@ function(expect_contains what text part)
     endif()
 endfunction()
 
-# --- .ks ファイルを直接ビルドする -----------------------------------------------
+# --- .kirsch ファイルを直接ビルドする -----------------------------------------------
 # C++ の例外は panic になる（終了コード 101）。ヘッダに throw があってもよい
 file(WRITE "${WORK}/single/thrower.hpp" [=[
 #pragma once
@@ -55,7 +55,7 @@ inline int odd() {
     throw 42;
 }
 ]=])
-file(WRITE "${WORK}/single/main.ks" [=[
+file(WRITE "${WORK}/single/main.kirsch" [=[
 import cpp "thrower.hpp";
 
 extern cpp {
@@ -68,15 +68,15 @@ void main() {
     println(checked(-1));
 }
 ]=])
-kirsch_run(code out err "${WORK}/single" run main.ks)
+kirsch_run(code out err "${WORK}/single" run main.kirsch)
 expect_eq("C++ の例外の終了コード（${err}）" "${code}" "101")
 expect_eq("C++ の例外の前の出力" "${out}" "1\n")
 expect_contains("C++ の例外のメッセージ" "${err}"
                 "panic: C++ の関数 `checked` が例外を投げた: 負の数")
-expect_contains("C++ の例外を投げた関数を呼んだ行" "${err}" "main.ks:10")
+expect_contains("C++ の例外を投げた関数を呼んだ行" "${err}" "main.kirsch:10")
 
 # std::exception でない例外
-file(WRITE "${WORK}/single/odd.ks" [=[
+file(WRITE "${WORK}/single/odd.kirsch" [=[
 import cpp "thrower.hpp";
 
 extern cpp {
@@ -87,13 +87,13 @@ void main() {
     println(odd());
 }
 ]=])
-kirsch_run(code out err "${WORK}/single" run odd.ks)
+kirsch_run(code out err "${WORK}/single" run odd.kirsch)
 expect_eq("std::exception でない例外の終了コード（${err}）" "${code}" "101")
 expect_contains("std::exception でない例外のメッセージ" "${err}"
                 "C++ の関数 `odd` が例外を投げた（std::exception ではない例外）")
 
 # --emit-cpp はラッパーを隣の .bridge.cpp に書く
-kirsch_run(code out err "${WORK}/single" build main.ks --emit-cpp "${WORK}/single/out.cpp")
+kirsch_run(code out err "${WORK}/single" build main.kirsch --emit-cpp "${WORK}/single/out.cpp")
 expect_eq("kirsch build --emit-cpp の終了コード（${err}）" "${code}" "0")
 if(NOT EXISTS "${WORK}/single/out.bridge.cpp")
     message(FATAL_ERROR "--emit-cpp で out.bridge.cpp を書いていない")
@@ -110,7 +110,7 @@ int parse(const std::string& s) {
     return std::stoi(s);
 }
 ]=])
-file(WRITE "${WORK}/app/src/main.ks" [=[
+file(WRITE "${WORK}/app/src/main.kirsch" [=[
 import cpp "parse.hpp";
 
 extern cpp {

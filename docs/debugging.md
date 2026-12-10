@@ -1,6 +1,6 @@
 # デバッガで kirsch のプログラムを調べる
 
-kirsch は C++ を生成し、生成した C++ に `#line` で元の `.ks` のファイルと行を書き込む。そのため gdb や lldb では、C++ ではなく `.ks` の行でブレークポイントを置き、ステップ実行できる。
+kirsch は C++ を生成し、生成した C++ に `#line` で元の `.kirsch` のファイルと行を書き込む。そのため gdb や lldb では、C++ ではなく `.kirsch` の行でブレークポイントを置き、ステップ実行できる。
 
 ## ビルド
 
@@ -8,7 +8,7 @@ kirsch は C++ を生成し、生成した C++ に `#line` で元の `.ks` の�
 
 ```sh
 kirsch build              # プロジェクト: target/debug/<名前>
-kirsch build prog.ks      # ファイル 1 つ: ./prog
+kirsch build prog.kirsch      # ファイル 1 つ: ./prog
 ```
 
 `--release` のビルドは最適化し、デバッグ情報を付けない。
@@ -17,10 +17,10 @@ kirsch build prog.ks      # ファイル 1 つ: ./prog
 
 ```sh
 gdb ./prog
-(gdb) break prog.ks:3        # .ks の行に置く
+(gdb) break prog.kirsch:3        # .kirsch の行に置く
 (gdb) run
-(gdb) bt                     # 呼び出し元も .ks の行で出る
-(gdb) next                   # 1 行ずつ進む（.ks の行）
+(gdb) bt                     # 呼び出し元も .kirsch の行で出る
+(gdb) next                   # 1 行ずつ進む（.kirsch の行）
 (gdb) info locals
 ```
 
@@ -28,7 +28,7 @@ gdb ./prog
 
 ```sh
 lldb ./prog
-(lldb) breakpoint set --file prog.ks --line 3
+(lldb) breakpoint set --file prog.kirsch --line 3
 (lldb) run
 (lldb) bt
 (lldb) frame variable
@@ -48,7 +48,7 @@ lldb ./prog
 
 ## panic で止める
 
-panic は普段、メッセージと `.ks` の位置を出して終了コード 101 で終わる。デバッガで panic した所のバックトレースを見たいときは、環境変数 `KIRSCH_PANIC=abort` を付けて実行する（`std::abort()` するので、デバッガがそこで止まる。コアダンプも取れる）。
+panic は普段、メッセージと `.kirsch` の位置を出して終了コード 101 で終わる。デバッガで panic した所のバックトレースを見たいときは、環境変数 `KIRSCH_PANIC=abort` を付けて実行する（`std::abort()` するので、デバッガがそこで止まる。コアダンプも取れる）。
 
 ```sh
 KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog
@@ -58,4 +58,4 @@ KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog
 
 ## 確かめていること
 
-`tests/cli/debugger.cmake` が、gdb と lldb（入っていれば）でブレークポイント・バックトレース・変数の値が `.ks` の行で見えることを確かめている。
+`tests/cli/debugger.cmake` が、gdb と lldb（入っていれば）でブレークポイント・バックトレース・変数の値が `.kirsch` の行で見えることを確かめている。
