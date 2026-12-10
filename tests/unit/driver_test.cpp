@@ -42,7 +42,9 @@ Compiled compile(std::string_view text) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
     Compiled result;
-    result.cpp = kirsch::driver::compile_to_cpp(path.string(), sources, diagnostics);
+    if (auto program = kirsch::driver::compile_to_cpp(path.string(), sources, diagnostics)) {
+        result.cpp = std::move(program->main);
+    }
     for (const auto& d : diagnostics.diagnostics()) {
         result.codes.push_back(d.code);
     }

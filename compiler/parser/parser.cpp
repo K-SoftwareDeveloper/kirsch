@@ -215,7 +215,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
-        case TokenKind::KwExtern:
         case TokenKind::KwModule:
         case TokenKind::KwPanic:
         case TokenKind::KwRef:
@@ -265,7 +264,14 @@ public:
 
     ast::File parse_file() {
         std::vector<ast::ImportDecl> imports;
+        std::vector<ast::CppInclude> cpp_includes;
         while (at(TokenKind::KwImport)) {
+            if (at_cpp_import()) {
+                if (const std::optional<ast::CppInclude> include = parse_cpp_import()) {
+                    cpp_includes.push_back(*include);
+                }
+                continue;
+            }
             imports.push_back(parse_import());
         }
         merge_qualified_names(imports);
@@ -277,12 +283,26 @@ public:
                                              "import はファイルの先頭（宣言より前）に書く")
                                .primary(peek().span));
                 }
-                parse_import();
+                if (at_cpp_import()) {
+                    parse_cpp_import();
+                } else {
+                    parse_import();
+                }
                 continue;
             }
             std::optional<Span> public_at;
             if (at(TokenKind::KwPublic)) {
                 public_at = advance().span;
+            }
+            if (at(TokenKind::KwExtern)) {
+                if (public_at && can_report()) {
+                    report(Diagnostic::error(Code::ExpectedDeclaration,
+                                             "`public` は `extern cpp` の中の宣言に付ける")
+                               .primary(*public_at)
+                               .help("`extern cpp { public void f(); }` のように書く"));
+                }
+                parse_extern_block(decls);
+                continue;
             }
             ast::Decl* decl = nullptr;
             if (at(TokenKind::KwUnsafe) && looks_like_function_start(1)) {
@@ -327,10 +347,138 @@ public:
             advance();
             skip_to_decl_boundary();
         }
-        return {.file = file_.id(), .imports = arena_.copy(imports), .decls = arena_.copy(decls)};
+        return {
+            .file = file_.id(),
+            .imports = arena_.copy(imports),
+            .cpp_includes = arena_.copy(cpp_includes),
+            .decls = arena_.copy(decls),
+        };
     }
 
 private:
+    // 今のトークンから `import cpp "..."` が始まっていれば true。
+    [[nodiscard]] bool at_cpp_import() const {
+        return at(TokenKind::KwImport) && peek(1).is(TokenKind::Identifier) &&
+               text(peek(1)) == "cpp" && peek(2).is(TokenKind::StringLiteral);
+    }
+
+    // `import cpp "<vector>";` / `import cpp "mylib.hpp";`。今のトークンは `import`。
+    // ヘッダの名前が正しくなければ報告して nullopt。
+    std::optional<ast::CppInclude> parse_cpp_import() {
+        const std::uint32_t begin = advance().span.begin; // `import`
+        advance();                                        // `cpp`
+        const Token& name = advance();
+        const std::string header = decode_simple_string(text(name));
+        if (!eat(TokenKind::Semicolon) && can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("`;`"))
+                       .primary(peek().span));
+        }
+        const bool system = header.starts_with('<');
+        const bool valid = !header.empty() && system == header.ends_with('>') &&
+                           (!system || header.size() > 2) &&
+                           header.find_first_of("\"\n<>", system ? 1 : 0) ==
+                               (system ? header.size() - 1 : std::string::npos);
+        if (!valid) {
+            report(Diagnostic::error(Code::ExpectedToken, "C++ のヘッダの名前が正しくない")
+                       .primary(name.span)
+                       .help("`import cpp \"<vector>\";` か `import cpp \"mylib.hpp\";` と書く"));
+            return std::nullopt;
+        }
+        return ast::CppInclude{.header = arena_.copy(header), .span = span_from(begin)};
+    }
+
+    // `extern cpp ["名前空間"] { 宣言... }`（docs/spec.md §9.1 の Phase 1）。今のトークンは
+    // `extern`。中に書ける宣言は、本体のない関数と、C++ の型を表す struct。中の宣言は decls に
+    // 加える（`extern cpp` の情報を付けて）。
+    void parse_extern_block(std::vector<ast::Decl*>& decls) {
+        const std::uint32_t begin = advance().span.begin; // `extern`
+        if (!at(TokenKind::Identifier) || text(peek()) != "cpp") {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`cpp`"))
+                           .primary(peek().span)
+                           .help("C++ の宣言は `extern cpp { ... }` の中に書く"));
+            }
+            skip_to_decl_boundary();
+            return;
+        }
+        advance(); // `cpp`
+        std::string_view ns;
+        if (at(TokenKind::StringLiteral)) {
+            const Token& t = advance();
+            const std::string name = decode_simple_string(text(t));
+            const bool valid =
+                !name.empty() && name.front() != ':' && name.back() != ':' &&
+                std::ranges::all_of(name, [](char c) {
+                    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                           (c >= '0' && c <= '9') || c == '_' || c == ':';
+                });
+            if (!valid) {
+                report(Diagnostic::error(Code::ExpectedToken, "C++ の名前空間の名前が正しくない")
+                           .primary(t.span)
+                           .help("`extern cpp \"fmt\" { ... }` のように書く（入れ子は "
+                                 "`\"a::b\"`）"));
+            } else {
+                ns = arena_.copy(name);
+            }
+        }
+        const auto* info = arena_.make<ast::ExternCpp>(ast::ExternCpp{
+            .ns = ns,
+            .span = span_from(begin),
+        });
+        const Span open = peek().span;
+        if (!eat(TokenKind::LBrace)) {
+            if (can_report()) {
+                report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
+                           .primary(peek().span, "ここに `{ C++ の宣言... }` が必要"));
+            }
+            skip_to_decl_boundary();
+            return;
+        }
+        in_extern_ = true;
+        while (!at(TokenKind::RBrace) && !at(TokenKind::Eof)) {
+            const std::size_t start = pos_;
+            const bool is_public = eat(TokenKind::KwPublic);
+            ast::Decl* decl = nullptr;
+            if (at(TokenKind::KwUnsafe) && looks_like_function_start(1)) {
+                const std::uint32_t fn_begin = advance().span.begin;
+                decl = parse_function(fn_begin, true);
+            } else if (at(TokenKind::KwStruct) ||
+                       (at(TokenKind::KwUnique) && peek(1).is(TokenKind::KwStruct))) {
+                decl = parse_struct();
+            } else if (looks_like_function_start()) {
+                decl = parse_function();
+            } else {
+                if (can_report()) {
+                    report(Diagnostic::error(Code::ExpectedDeclaration,
+                                             "`extern cpp` の中に書けるのは、関数と struct の"
+                                             "宣言だけ")
+                               .primary(peek().span)
+                               .help("C++ の関数は `f64 sqrt(f64 x);`、C++ の型は "
+                                     "`struct Engine { ... }` と書く"));
+                }
+                advance();
+                skip_to_member_boundary();
+                continue;
+            }
+            decl->set_extern_cpp(info);
+            if (auto* st = ast::dyn_cast<ast::StructDecl>(decl)) {
+                for (ast::FunctionDecl* method : st->methods()) {
+                    method->set_extern_cpp(info);
+                }
+            }
+            if (is_public) {
+                decl->set_public();
+            }
+            decls.push_back(decl);
+            if (pos_ == start) {
+                advance();
+            }
+        }
+        in_extern_ = false;
+        expect_closing(TokenKind::RBrace, open);
+        eat(TokenKind::Semicolon);
+    }
+
     // `import a.b;` / `import a.b { X, Y };`。今のトークンは `import`。
     ast::ImportDecl parse_import() {
         const std::uint32_t begin = advance().span.begin; // `import`
@@ -1050,8 +1198,8 @@ private:
             body = parse_block();
         } else if (at(TokenKind::FatArrow)) {
             body = parse_expression_body(return_type);
-        } else if (in_interface_ && eat(TokenKind::Semicolon)) {
-            // interface のメソッドの宣言（本体なし）
+        } else if ((in_interface_ || in_extern_) && eat(TokenKind::Semicolon)) {
+            // interface のメソッドの宣言、C++ の関数の宣言（本体なし）
         } else {
             if (can_report()) {
                 report(Diagnostic::error(Code::ExpectedToken, expected_message("`{`"))
@@ -2567,6 +2715,8 @@ private:
     std::string_view record_name_;
     // interface の本体を読んでいる間 true（メソッドの本体を省略できる）。
     bool in_interface_ = false;
+    // `extern cpp { ... }` の中を読んでいる間 true（関数の本体を省略できる）。
+    bool in_extern_ = false;
     // false の間は `名前 {` を struct のリテラルとして読まない（`(` のない `if x {` の `{` を
     // 本体として読むため）。
     bool allow_struct_literal_ = true;

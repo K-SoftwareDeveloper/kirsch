@@ -39,12 +39,24 @@ struct ProgramOptions {
     std::map<std::filesystem::path, std::string> overlays;
 };
 
+// 1 つのファイルにまとめた C++ のソース。
+struct CppProgram {
+    // プログラム本体（-fno-exceptions でコンパイルする）。
+    std::string main;
+    // C++ の関数（`extern cpp`）を呼ぶラッパー（例外を有効にして別にコンパイルする。
+    // codegen::generate_cpp_bridge）。C++ の関数がなければ空。
+    std::string bridge;
+    // main も例外を有効にしてコンパイルするなら true（C++ のヘッダをインクルードするとき。
+    // codegen::includes_cpp_headers）。
+    bool exceptions = false;
+};
+
 // path の .ks ファイルを入口のモジュールとするプログラムを C++ のソースにする。import した
 // モジュールは、path のあるディレクトリから探す（compile_program）。
-[[nodiscard]] std::optional<std::string> compile_to_cpp(const std::string& path,
-                                                        source::SourceManager& sources,
-                                                        diag::DiagnosticEngine& diagnostics,
-                                                        const ProgramOptions& options = {});
+[[nodiscard]] std::optional<CppProgram> compile_to_cpp(const std::string& path,
+                                                       source::SourceManager& sources,
+                                                       diag::DiagnosticEngine& diagnostics,
+                                                       const ProgramOptions& options = {});
 
 // root_file を入口のモジュールとするプログラムを C++ のソースにする。エラーがあれば
 // diagnostics に報告して nullopt を返す（警告だけなら C++ を返す）。ファイルは sources に
@@ -52,11 +64,11 @@ struct ProgramOptions {
 //
 // `import a.b;` のモジュールは src_dir/a/b.ks から読む。入口のモジュールから import を
 // たどって届くモジュールだけを読む（ファイルがなければ意味解析が E0013 を報告する）。
-[[nodiscard]] std::optional<std::string> compile_program(const std::filesystem::path& root_file,
-                                                         const std::filesystem::path& src_dir,
-                                                         source::SourceManager& sources,
-                                                         diag::DiagnosticEngine& diagnostics,
-                                                         const ProgramOptions& options = {});
+[[nodiscard]] std::optional<CppProgram> compile_program(const std::filesystem::path& root_file,
+                                                        const std::filesystem::path& src_dir,
+                                                        source::SourceManager& sources,
+                                                        diag::DiagnosticEngine& diagnostics,
+                                                        const ProgramOptions& options = {});
 
 // プログラムを作るパッケージ 1 つ（docs/spec.md §10, §11.1）。
 struct Package {

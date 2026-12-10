@@ -58,6 +58,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace kirsch::codegen {
@@ -89,12 +90,30 @@ struct CppOptions {
                                        const source::SourceManager& sources,
                                        const CppOptions& options = {});
 
+// C++ の関数（`extern cpp`）を呼ぶラッパーのファイルの名前の終わり（`main.bridge.cpp`）。
+// このファイルだけは例外を有効にしてコンパイルする（docs/spec.md §9.2）。
+inline constexpr std::string_view kBridgeSuffix = ".bridge.cpp";
+
+// generate_cpp() と同じ module の、C++ の関数を呼ぶラッパーのファイル（例外を有効にして
+// generate_cpp() のファイルとは別にコンパイルする）。C++ の関数がなければ空文字列。
+[[nodiscard]] std::string generate_cpp_bridge(const kir::Module& module,
+                                              const source::SourceManager& sources,
+                                              const CppOptions& options = {});
+
 // 生成した C++ のファイル 1 つ。
 struct CppFile {
     // 出力先のディレクトリからの相対パス（`main.cpp`, `geometry/vec.hpp` など）。
     std::string path;
     std::string content;
+    // 例外を有効にしてコンパイルする .cpp なら true（C++ の関数を呼ぶラッパーと、C++ のヘッダを
+    // （import したモジュールを通してでも）インクルードするモジュール。docs/spec.md §9.2）。
+    bool exceptions = false;
 };
+
+// module のモジュール m の C++ が、C++ のヘッダ（`import cpp`）を import したモジュールを通して
+// でもインクルードするなら true。C++ のヘッダは例外を使うことがあるので、そのモジュールの C++ は
+// 例外を有効にしてコンパイルする（kirsch のコード自体は例外を使わない）。
+[[nodiscard]] bool includes_cpp_headers(const kir::Module& module, std::uint32_t m);
 
 // module を、kirsch のモジュール（.ks のファイル）ごとの .hpp / .cpp にする（docs/spec.md §10）。
 // 入口のモジュールは `main.hpp` / `main.cpp`、`import a.b` で読み込むモジュールは

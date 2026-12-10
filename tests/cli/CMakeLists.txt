@@ -25,6 +25,19 @@ set_tests_properties(cli/test PROPERTIES
     ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
+# C++ との連携（extern cpp・import cpp・C++ の例外）
+add_test(NAME cli/cpp
+    COMMAND ${CMAKE_COMMAND}
+        -DKIRSCH=$<TARGET_FILE:kirsch>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/cpp-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cpp.cmake
+)
+set_tests_properties(cli/cpp PROPERTIES
+    LABELS cli
+    TIMEOUT 300
+    ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+)
+
 # kirsch fmt
 add_test(NAME cli/fmt
     COMMAND ${CMAKE_COMMAND}

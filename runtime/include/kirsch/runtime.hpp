@@ -10,6 +10,7 @@
 
 #include "kirsch/box.hpp"     // IWYU pragma: export
 #include "kirsch/convert.hpp" // IWYU pragma: export
+#include "kirsch/cpp.hpp"     // IWYU pragma: export
 #include "kirsch/defer.hpp"   // IWYU pragma: export
 #include "kirsch/format.hpp"  // IWYU pragma: export
 #include "kirsch/generic.hpp" // IWYU pragma: export

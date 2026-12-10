@@ -41,6 +41,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -1389,8 +1390,19 @@ public:
 
     void set_module(std::uint32_t module) { module_ = module; }
 
+    // `extern cpp` で宣言した C++ の関数なら、その C++ の名前（`::std::sqrt`。C++ の型の
+    // メソッドならメンバの名前 `step`）。そうでなければ空。C++ の関数には本体がなく、C++ 生成で
+    // 例外を捕まえるラッパーを作る（docs/spec.md §9.2）。
+    [[nodiscard]] std::string_view cpp_name() const { return cpp_name_; }
+
+    [[nodiscard]] bool is_extern() const { return !cpp_name_.empty(); }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_cpp_name(std::string_view name) { cpp_name_ = name; }
+
 private:
     std::string_view name_;
+    std::string_view cpp_name_;
     std::span<const Type> type_params_;
     std::uint32_t module_ = 0;
     Type return_type_;
@@ -1501,6 +1513,15 @@ public:
 
     void set_module(std::uint32_t module) { module_ = module; }
 
+    // `extern cpp` で宣言した C++ の型なら、その C++ の名前（`::mylib::Engine`）。そうでなければ
+    // 空。C++ の型のフィールドは C++ のメンバの名前そのもので、メソッドには本体がない。
+    [[nodiscard]] std::string_view cpp_name() const { return cpp_name_; }
+
+    [[nodiscard]] bool is_extern() const { return !cpp_name_.empty(); }
+
+    // AST → KIR の変換で使う。Module の Arena に置いたものであること。
+    void set_cpp_name(std::string_view name) { cpp_name_ = name; }
+
     // 基底 class。なければ nullptr。
     [[nodiscard]] const Struct* base() const { return base_; }
 
@@ -1532,6 +1553,7 @@ private:
     bool is_interface_;
     bool is_unique_ = false;
     std::uint32_t module_ = 0;
+    std::string_view cpp_name_;
     source::Span span_;
     std::span<const Struct*> interfaces_;
     std::span<Field*> fields_;
@@ -1595,6 +1617,8 @@ struct ModuleInfo {
     std::vector<std::string> path;
     // 直接 import したモジュール（Module::modules() の添字）。
     std::vector<std::uint32_t> imports;
+    // `import cpp "..."` のヘッダ（`<vector>` / `mylib.hpp`。書いた順）。
+    std::vector<std::string> cpp_includes;
 };
 
 // 1 つのソースファイルを変換した結果。すべてのノードを持つ。

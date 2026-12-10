@@ -48,6 +48,13 @@ struct Toolchain {
 
 struct CompileOptions {
     bool release = false;
+    // 足すインクルードパス（`import cpp "mylib.hpp"` のヘッダを探す所）。
+    std::vector<std::filesystem::path> include_dirs;
+    // C++ の関数を呼ぶラッパーのソース（codegen::generate_cpp_bridge）。空でなければ、例外を
+    // 有効にして別にコンパイルし、一緒にリンクする。
+    std::filesystem::path bridge;
+    // source も例外を有効にしてコンパイルするなら true（C++ のヘッダをインクルードするとき）。
+    bool exceptions = false;
 };
 
 // name のプログラムを PATH から探す（name に / が含まれていれば、そのパスを調べる）。
@@ -75,7 +82,8 @@ run_command(const std::vector<std::string>& args,
 [[nodiscard]] std::expected<Toolchain, diag::Diagnostic> find_toolchain();
 
 // C++ のソース source をコンパイルして、実行ファイル output を作る。失敗したら E0006 の診断を
-// 返す（コンパイラの出力を note に入れる）。
+// 返す（コンパイラの出力を note に入れる）。options.bridge があれば、それだけは例外を有効にして
+// （-fexceptions）コンパイルする（docs/spec.md §9.2）。
 [[nodiscard]] std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                                                                 const std::filesystem::path& source,
                                                                 const std::filesystem::path& output,

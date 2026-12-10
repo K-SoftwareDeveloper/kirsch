@@ -584,7 +584,39 @@ std::string field_type(const kir::Field& field) {
 }
 
 std::string field_name(const kir::Field& field) {
+    if (field.owner().is_extern()) {
+        return std::string{field.name()}; // C++ の型のメンバの名前そのもの
+    }
     return std::format("m_{}", field.name());
+}
+
+// C++ の関数のラッパーの名前（docs/spec.md §9.2）。トップレベルの関数は普通の関数と同じ名前、
+// C++ の型のメソッドは `x_<型>_<メソッド>`、コンストラクタは `x_<型>_new<通し番号>`。
+std::string extern_wrapper_name(const kir::Function& fn) {
+    const kir::Struct* owner = fn.owner();
+    if (owner == nullptr) {
+        return function_name(fn);
+    }
+    const std::string record = record_name(owner->type());
+    if (fn.is_constructor()) {
+        return std::format("x_{}_new{}", record, fn.overload_index());
+    }
+    return std::format("x_{}_{}", record, function_name(fn));
+}
+
+// panic のメッセージに出す C++ の関数の名前（`std::sqrt`、`mylib::Engine::step`）。
+std::string extern_display_name(const kir::Function& fn) {
+    const auto strip = [](std::string_view name) {
+        return std::string{name.starts_with("::") ? name.substr(2) : name};
+    };
+    const kir::Struct* owner = fn.owner();
+    if (owner == nullptr) {
+        return strip(fn.cpp_name());
+    }
+    if (fn.is_constructor()) {
+        return strip(owner->cpp_name());
+    }
+    return std::format("{}::{}", strip(owner->cpp_name()), fn.name());
 }
 
 // C++ で定義する型（struct / class / interface か enum）。
@@ -758,6 +790,8 @@ enum class Part : std::uint8_t {
     Header,
     // モジュールのソース（テンプレートでない関数・メソッドの定義）
     Source,
+    // C++ の関数を呼ぶラッパーの定義（例外を有効にしてコンパイルする。docs/spec.md §9.2）
+    Bridge,
 };
 
 class Generator {
@@ -769,6 +803,9 @@ public:
 
     std::string run() {
         line("// このファイルは kirsch が生成した。編集しないこと。");
+        if (part_ == Part::Bridge) {
+            return bridge();
+        }
         if (part_ == Part::Source) {
             line(std::format("#include \"{}.hpp\"", module_file_stem(only_.value_or(0))));
         } else {
@@ -781,6 +818,7 @@ public:
             line("#include <cstddef>");
             line("#include <cstdint>");
             line("#include <string_view>");
+            cpp_includes();
             if (part_ == Part::Header) {
                 // import したモジュールの宣言（その先で import したものも、そのヘッダが含む）
                 const auto& imports = module_.modules().at(only_.value_or(0)).imports;
@@ -800,7 +838,7 @@ public:
             declarations();
         }
         for (const kir::Struct* st : module_.structs()) {
-            if (!mine(st->module())) {
+            if (!mine(st->module()) || st->is_extern()) {
                 continue;
             }
             for (const kir::Field* field : st->static_fields()) {
@@ -816,13 +854,14 @@ public:
             }
         }
         for (const kir::Function* fn : module_.functions()) {
-            if (mine(fn->module()) && emit_definition(!fn->type_params().empty())) {
+            if (mine(fn->module()) && !fn->is_extern() &&
+                emit_definition(!fn->type_params().empty())) {
                 line("");
                 function(*fn);
             }
         }
         for (const kir::Struct* st : module_.structs()) {
-            if (st->is_interface() || !mine(st->module())) {
+            if (st->is_interface() || st->is_extern() || !mine(st->module())) {
                 continue;
             }
             for (const kir::Function* method : st->methods()) {
@@ -871,6 +910,9 @@ public:
         return std::move(out_);
     }
 
+    // 書き出すモジュールに、C++ の関数のラッパーがあれば true（Part::Bridge のファイルが要る）。
+    [[nodiscard]] bool has_bridge() const { return has_extern(); }
+
     // モジュール m のファイルの名前（拡張子なし）。入口のモジュールは `main`、ほかはパスを `/` で
     // つないだもの（`geometry/vec`）。
     [[nodiscard]] std::string module_file_stem(std::uint32_t m) const {
@@ -900,8 +942,170 @@ private:
                 return is_template;
             case Part::Source:
                 return !is_template;
+            case Part::Bridge:
+                return false;
         }
         return true;
+    }
+
+    // `import cpp "..."` のヘッダのインクルード。ヘッダならそのモジュールの、1 つのファイルに
+    // まとめるならすべてのモジュールのもの。
+    void cpp_includes() {
+        std::vector<std::string> headers;
+        for (std::uint32_t m = 0; m < module_.modules().size(); ++m) {
+            if (!mine(m)) {
+                continue;
+            }
+            for (const std::string& header : module_.modules().at(m).cpp_includes) {
+                if (std::ranges::find(headers, header) == headers.end()) {
+                    headers.push_back(header);
+                }
+            }
+        }
+        if (!headers.empty()) {
+            line("");
+        }
+        for (const std::string& header : headers) {
+            line(header.starts_with('<') ? std::format("#include {}", header)
+                                         : std::format("#include \"{}\"", header));
+        }
+    }
+
+    // 書き出すモジュールに、C++ の関数のラッパーがあれば true。
+    [[nodiscard]] bool has_extern() const {
+        for (const kir::Function* fn : module_.functions()) {
+            if (mine(fn->module()) && fn->is_extern()) {
+                return true;
+            }
+        }
+        for (const kir::Struct* st : module_.structs()) {
+            if (mine(st->module()) && st->is_extern() && !st->methods().empty()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // C++ の関数のラッパーのファイル（Part::Bridge）。
+    std::string bridge() {
+        in_bridge_ = true;
+        line("// C++ の関数を呼び、C++ の例外を境界で捕まえて panic するラッパー（docs/spec.md");
+        line("// §9.2）。このファイルだけは例外を有効にしてコンパイルする。");
+        if (only_) {
+            line(std::format("#include \"{}.hpp\"", module_file_stem(*only_)));
+        } else {
+            line("#include <kirsch/runtime.hpp>");
+            line("");
+            line("#include <cstddef>");
+            line("#include <cstdint>");
+            line("#include <string_view>");
+            cpp_includes();
+        }
+        line("");
+        line("#include <exception>");
+        line("#include <source_location>");
+        line("#include <utility>");
+        line("");
+        line(std::format("namespace {} {{", kNamespace));
+        if (!only_) {
+            line("");
+            declarations();
+        }
+        for (const kir::Function* fn : module_.functions()) {
+            if (mine(fn->module()) && fn->is_extern()) {
+                line("");
+                extern_definition(*fn);
+            }
+        }
+        for (const kir::Struct* st : module_.structs()) {
+            if (mine(st->module()) && st->is_extern()) {
+                for (const kir::Function* method : st->methods()) {
+                    line("");
+                    extern_definition(*method);
+                }
+            }
+        }
+        line("");
+        line(std::format("}} // namespace {}", kNamespace));
+        return std::move(out_);
+    }
+
+    // C++ の関数のラッパーの宣言（definition なら定義の頭）。最後の引数は、呼んだ所の位置
+    // （例外を捕まえて panic したときに表示する。生成コードは `#line` で .ks の行を指している）。
+    std::string extern_signature(const kir::Function& fn, bool definition) {
+        std::vector<std::string> params;
+        const kir::Struct* owner = fn.owner();
+        if (owner != nullptr && !fn.is_static() && !fn.is_constructor()) {
+            const std::string record = record_name(owner->type());
+            params.push_back(fn.is_const() ? std::format("const {}& k_self", record)
+                                           : std::format("{}& k_self", record));
+        }
+        for (const kir::Local* param : fn.params()) {
+            if (param->is_ref()) {
+                params.push_back(std::format("{}& {}", cpp_type(param->type()), local_name(*param)));
+            } else if (param->is_const_ref()) {
+                params.push_back(
+                    std::format("{}& {}", const_type(param->type()), local_name(*param)));
+            } else {
+                params.push_back(std::format("{} {}", cpp_type(param->type()), local_name(*param)));
+            }
+        }
+        params.emplace_back(definition
+                                ? "std::source_location k_loc"
+                                : "std::source_location k_loc = std::source_location::current()");
+        const std::string ret = fn.is_constructor() ? record_name(owner->type())
+                                                    : cpp_type(fn.return_type());
+        return std::format("{} {}({})", ret, extern_wrapper_name(fn), join(params));
+    }
+
+    // C++ の関数のラッパーの定義。C++ の関数を呼び、例外が飛んできたら panic する。kirsch の値は
+    // ランタイムの to_cpp / from_cpp で C++ の値に変える（kirsch/cpp.hpp）。
+    void extern_definition(const kir::Function& fn) {
+        line(extern_signature(fn, true) + " {");
+        ++indent_;
+        line("try {");
+        ++indent_;
+        std::vector<std::string> args;
+        for (const kir::Local* param : fn.params()) {
+            if (param->is_ref()) {
+                args.push_back(local_name(*param));
+            } else if (param->is_const_ref()) {
+                args.push_back(std::format("{}to_cpp({})", kRuntime, local_name(*param)));
+            } else {
+                args.push_back(std::format("{}to_cpp(std::move({}))", kRuntime, local_name(*param)));
+            }
+        }
+        const kir::Struct* owner = fn.owner();
+        std::string call;
+        if (owner == nullptr) {
+            call = std::format("{}({})", fn.cpp_name(), join(args));
+        } else if (fn.is_constructor()) {
+            call = std::format("{}({})", record_name(owner->type()), join(args));
+        } else if (const std::optional<ast::OverloadableOp> op = fn.op()) {
+            call = args.empty() ? std::format("(-k_self)")
+                                : std::format("(k_self {} {})", ast::op_spelling(*op), args.front());
+        } else if (fn.is_static()) {
+            call = std::format("{}::{}({})", record_name(owner->type()), fn.cpp_name(), join(args));
+        } else {
+            call = std::format("k_self.{}({})", fn.cpp_name(), join(args));
+        }
+        if (fn.is_constructor()) {
+            line(std::format("return {};", call));
+        } else if (fn.return_type().is_void()) {
+            line(call + ";");
+        } else {
+            line(std::format("return {}from_cpp<{}>({});", kRuntime, cpp_type(fn.return_type()),
+                             call));
+        }
+        --indent_;
+        const std::string name = extern_display_name(fn);
+        line("} catch (const std::exception& k_e) {");
+        line(std::format("    {}cpp_exception(\"{}\", k_e.what(), k_loc);", kRuntime, name));
+        line("} catch (...) {");
+        line(std::format("    {}cpp_exception(\"{}\", nullptr, k_loc);", kRuntime, name));
+        line("}");
+        --indent_;
+        line("}");
     }
 
     // struct と関数の宣言、struct の定義（ヘッダに置くもの）。
@@ -913,7 +1117,10 @@ private:
                 continue;
             }
             declared = true;
-            if (st->is_generic()) {
+            if (st->is_extern()) {
+                // C++ の型はそのまま使う（docs/spec.md §9.2）
+                line(std::format("using {} = {};", record_name(st->type()), st->cpp_name()));
+            } else if (st->is_generic()) {
                 line(std::format("{} struct {};", template_header(st->type_params()),
                                  base_record_name(st->type())));
             } else {
@@ -936,7 +1143,16 @@ private:
         }
         for (const kir::Function* fn : module_.functions()) {
             if (mine(fn->module())) {
-                line(template_prefix(*fn) + signature(*fn, false) + ";");
+                line(fn->is_extern() ? extern_signature(*fn, false) + ";"
+                                     : template_prefix(*fn) + signature(*fn, false) + ";");
+            }
+        }
+        // C++ の型のメソッド・コンストラクタのラッパー
+        for (const kir::Struct* st : module_.structs()) {
+            if (mine(st->module()) && st->is_extern()) {
+                for (const kir::Function* method : st->methods()) {
+                    line(extern_signature(*method, false) + ";");
+                }
             }
         }
         // ほかのモジュールの定義は、import したモジュールのヘッダにある
@@ -977,6 +1193,9 @@ private:
     bool has_defer_ = false;
     // 書き出している関数。
     const kir::Function* current_function_ = nullptr;
+    // C++ の関数のラッパーのファイルを書き出している間 true（`#line` を出さない。C++ の
+    // コンパイルエラーがラッパーの行を指すように）。
+    bool in_bridge_ = false;
 
     // -----------------------------------------------------------------------
     // 出力
@@ -991,7 +1210,7 @@ private:
     }
 
     void line_directive(source::Span span) {
-        if (!options_.line_directives) {
+        if (!options_.line_directives || in_bridge_) {
             return;
         }
         const source::SourceFile& file = sources_.file(span.file);
@@ -1009,6 +1228,9 @@ private:
     // class は参照カウントを持つ Object を継承する。デストラクタは、ほかの class がすべて定義
     // された後ろで定義する（フィールドの Rc<T> を壊すには T の定義が要るので）。
     void struct_definition(const kir::Struct& st) {
+        if (st.is_extern()) {
+            return; // C++ の型（declarations() で別名を付けてある）
+        }
         line_directive(st.span());
         if (st.is_interface()) {
             interface_definition(st);
@@ -1806,9 +2028,17 @@ private:
                 return lambda(*kir::cast<kir::LambdaExpr>(&e));
             case ExprKind::Invoke:
                 return invoke(*kir::cast<kir::InvokeExpr>(&e));
-            case ExprKind::FunctionRef:
+            case ExprKind::FunctionRef: {
+                const kir::Function& fn = kir::cast<kir::FunctionRefExpr>(&e)->function();
+                if (fn.is_extern()) {
+                    // C++ の関数のラッパーは呼んだ所の位置を受け取るので、ラムダで包む
+                    return std::format("{}([](auto&&... k_a) -> decltype(auto) {{ return "
+                                       "{}::{}(std::forward<decltype(k_a)>(k_a)...); }})",
+                                       cpp_type(e.type()), kNamespace, function_name(fn));
+                }
                 return std::format("{}({}::{})", cpp_type(e.type()), kNamespace,
-                                   function_name(kir::cast<kir::FunctionRefExpr>(&e)->function()));
+                                   function_name(fn));
+            }
             case ExprKind::IntConst:
                 return int_literal(*kir::cast<kir::IntConstExpr>(&e));
             case ExprKind::FloatConst:
@@ -2196,9 +2426,44 @@ private:
         }
     }
 
+    // C++ の型のメソッドの呼び出し。ラッパー `x_<型>_<メソッド>(self, 引数...)` を呼ぶ。
+    std::string extern_method_call(const kir::MethodCallExpr& e) {
+        const kir::Function& method = e.method();
+        const auto args = e.args();
+        const std::string callee = std::format("{}::{}", kNamespace, extern_wrapper_name(method));
+        if (e.object() == nullptr) {
+            if (!args_need_sequencing(args)) {
+                return std::format("{}({})", callee, plain_args(args));
+            }
+            const auto [prelude, names] = sequenced_args(method, args, e.order());
+            return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
+        }
+        bool sequence = args_need_sequencing(args);
+        const Effects object_effects = effects_of(*e.object());
+        for (const kir::Expr* arg : args) {
+            sequence = sequence || order_matters(object_effects, effects_of(*arg));
+        }
+        // 自身を書き換えるメソッドは参照で受けるので、一時的な値は変数に入れてから渡す
+        const bool lvalue = kir::isa<kir::LocalRefExpr>(*e.object()) ||
+                            kir::isa<kir::FieldExpr>(*e.object()) ||
+                            kir::isa<kir::StaticFieldExpr>(*e.object()) ||
+                            kir::isa<kir::DerefExpr>(*e.object()) ||
+                            kir::isa<kir::IndexExpr>(*e.object());
+        if (!sequence && (lvalue || method.is_const())) {
+            const std::string rest = args.empty() ? "" : ", " + plain_args(args);
+            return std::format("{}({}{})", callee, expr(*e.object()), rest);
+        }
+        const auto [prelude, names] = sequenced_args(method, args, e.order());
+        return std::format("[&] {{ auto&& self = {}; {}return {}(self{}{}); }}()",
+                           expr(*e.object()), prelude, callee, names.empty() ? "" : ", ", names);
+    }
+
     std::string method_call(const kir::MethodCallExpr& e) {
         const kir::Function& method = e.method();
         const auto args = e.args();
+        if (method.owner() != nullptr && method.owner()->is_extern()) {
+            return extern_method_call(e);
+        }
 
         if (e.object() == nullptr) {
             const std::string callee =
@@ -2358,6 +2623,18 @@ private:
 
     // class のオブジェクトを作る。
     std::string new_expr(const kir::NewExpr& e) {
+        if (const kir::Function* ctor = e.constructor();
+            ctor != nullptr && ctor->owner() != nullptr && ctor->owner()->is_extern()) {
+            // C++ の型の値を作る（コンストラクタのラッパー）
+            const std::string callee =
+                std::format("{}::{}", kNamespace, extern_wrapper_name(*ctor));
+            const auto args = e.args();
+            if (!args_need_sequencing(args)) {
+                return std::format("{}({})", callee, plain_args(args));
+            }
+            const auto [prelude, names] = sequenced_args(*ctor, args, e.order());
+            return std::format("[&] {{ {}return {}({}); }}()", prelude, callee, names);
+        }
         const std::string make = std::format("{}make<{}>", kRuntime, record_name(e.type()));
         if (const kir::Function* ctor = e.constructor()) {
             const auto args = e.args();
@@ -2632,13 +2909,46 @@ std::vector<CppFile> generate_cpp_files(const kir::Module& module,
     for (std::uint32_t m = 0; m < module.modules().size(); ++m) {
         Generator header{module, sources, options, m, Part::Header};
         const std::string stem = header.module_file_stem(m);
-        files.push_back({.path = stem + ".hpp", .content = header.run()});
+        files.push_back({.path = stem + ".hpp", .content = header.run(), .exceptions = false});
         files.push_back({
             .path = stem + ".cpp",
             .content = Generator{module, sources, options, m, Part::Source}.run(),
+            .exceptions = includes_cpp_headers(module, m),
         });
+        if (Generator bridge{module, sources, options, m, Part::Bridge}; bridge.has_bridge()) {
+            files.push_back({
+                .path = stem + std::string{kBridgeSuffix},
+                .content = bridge.run(),
+                .exceptions = true,
+            });
+        }
     }
     return files;
+}
+
+bool includes_cpp_headers(const kir::Module& module, std::uint32_t m) {
+    std::vector<bool> seen(module.modules().size(), false);
+    std::vector<std::uint32_t> stack{m};
+    while (!stack.empty()) {
+        const std::uint32_t i = stack.back();
+        stack.pop_back();
+        if (i >= seen.size() || seen.at(i)) {
+            continue;
+        }
+        seen.at(i) = true;
+        const kir::ModuleInfo& info = module.modules().at(i);
+        if (!info.cpp_includes.empty()) {
+            return true;
+        }
+        stack.insert(stack.end(), info.imports.begin(), info.imports.end());
+    }
+    return false;
+}
+
+std::string generate_cpp_bridge(const kir::Module& module, const source::SourceManager& sources,
+                                const CppOptions& options) {
+    Generator bridge{module, sources, options, std::nullopt, Part::Bridge};
+    return bridge.has_bridge() ? bridge.run() : std::string{};
 }
 
 } // namespace kirsch::codegen

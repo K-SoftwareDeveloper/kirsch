@@ -295,6 +295,9 @@ public:
     // `public` を付けたトップレベルの関数なら true。
     [[nodiscard]] bool is_public() const { return decl_->is_public(); }
 
+    // `extern cpp { ... }` で宣言した C++ の関数（C++ の型のメソッドも）なら true。
+    [[nodiscard]] bool is_extern() const { return decl_->extern_cpp() != nullptr; }
+
 private:
     friend class Analyzer;
 
@@ -383,6 +386,9 @@ public:
 
     // `public` を付けて宣言したなら true（ほかのモジュールから使える）。
     [[nodiscard]] bool is_public() const { return decl_->is_public(); }
+
+    // `extern cpp { ... }` で宣言した C++ の型なら true（値型。docs/spec.md §9.2）。
+    [[nodiscard]] bool is_extern() const { return decl_->extern_cpp() != nullptr; }
 
     // struct なら TypeKind::Struct、class と interface なら TypeKind::Class の型（interface の値も
     // 参照で、オブジェクトを共有する）。ジェネリックなら、宣言の中で使う自分自身の型
@@ -704,6 +710,15 @@ public:
         return module_imports_.at(i);
     }
 
+    // i 番目のモジュールの `import cpp "..."` のヘッダ（書いた順。`<vector>` / `mylib.hpp`）。
+    [[nodiscard]] const std::vector<std::string>& module_cpp_includes(std::uint32_t i) const {
+        return module_cpp_includes_.at(i);
+    }
+
+    // `extern cpp` で宣言した関数・型の C++ の名前（`::std::sqrt`、`::mylib::Engine`）。
+    // メソッドなら C++ のメンバの名前（`step`）。
+    [[nodiscard]] static std::string cpp_name(const ast::Decl& decl);
+
     // i 番目のモジュールで宣言したものの C++ の名前の前に付ける文字列。入口のモジュールは空、
     // ほかは `8geometry3vec_` のように、パスの各部分の長さと名前を並べたもの（ほかと重ならない）。
     [[nodiscard]] static std::string module_prefix(const std::vector<std::string>& path);
@@ -981,6 +996,7 @@ private:
     std::unordered_map<const ast::StructLiteralExpr*, std::vector<const Field*>> literal_fields_;
     std::vector<std::vector<std::string>> module_paths_;
     std::vector<std::vector<std::uint32_t>> module_imports_;
+    std::vector<std::vector<std::string>> module_cpp_includes_;
 };
 
 // プログラムを作るモジュール 1 つ（1 つのソースファイル。docs/spec.md §10）。

@@ -1178,6 +1178,14 @@ enum class DeclKind : std::uint8_t {
     Enum,
 };
 
+// `extern cpp "名前空間" { ... }`（docs/spec.md §9.1 の Phase 1）の中に書いた宣言の情報。
+struct ExternCpp {
+    // C++ の名前空間（`"fmt"`、`"mylib::detail"`）。書かなければ空（グローバル名前空間）。
+    std::string_view ns;
+    // `extern` から `{` の前まで。
+    source::Span span;
+};
+
 class Decl {
 public:
     [[nodiscard]] DeclKind kind() const { return kind_; }
@@ -1190,6 +1198,13 @@ public:
     // 構文解析が `public` を読んだときに呼ぶ。
     void set_public() { is_public_ = true; }
 
+    // `extern cpp { ... }` の中の宣言（C++ の関数・型の宣言）なら、その情報。そうでなければ
+    // nullptr。struct のメソッドにも、持ち主の struct と同じものを付ける。
+    [[nodiscard]] const ExternCpp* extern_cpp() const { return extern_cpp_; }
+
+    // 構文解析が使う。info は Arena に置いたものであること。
+    void set_extern_cpp(const ExternCpp* info) { extern_cpp_ = info; }
+
 protected:
     Decl(DeclKind kind, source::Span span) : kind_(kind), span_(span) {}
 
@@ -1197,6 +1212,7 @@ private:
     DeclKind kind_;
     source::Span span_;
     bool is_public_ = false;
+    const ExternCpp* extern_cpp_ = nullptr;
 };
 
 // 型引数の宣言 `T` / `T: Comparable`（ジェネリックな関数・struct・class の `<...>` の中）。
@@ -1455,11 +1471,21 @@ struct ImportDecl {
     source::Span path_span;
 };
 
+// `import cpp "<vector>";` / `import cpp "mylib.hpp";`（C++ のヘッダのインクルード。
+// docs/spec.md §9）。
+struct CppInclude {
+    // `<vector>`（`<...>` で囲めばシステムのヘッダ）か `mylib.hpp`。
+    std::string_view header;
+    source::Span span;
+};
+
 // 1 つのソースファイルを構文解析した結果。
 struct File {
     source::FileId file{};
     // ファイルの先頭の import（書かれた順）。Arena に置いたもの。
     std::span<ImportDecl> imports;
+    // ファイルの先頭の `import cpp "...";`（書かれた順）。Arena に置いたもの。
+    std::span<CppInclude> cpp_includes;
     // トップレベルの宣言（書かれた順）。Arena に置いたもの。
     std::span<Decl*> decls;
 };

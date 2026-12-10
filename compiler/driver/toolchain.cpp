@@ -205,26 +205,29 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                                                   const std::filesystem::path& source,
                                                   const std::filesystem::path& output,
                                                   const CompileOptions& options) {
-    std::vector<std::string> args = toolchain.cxx;
-    for (const char* flag : {"-std=c++23", "-fno-exceptions"}) {
-        args.emplace_back(flag);
-    }
-    if (options.release) {
-        args.emplace_back("-O2");
-        args.emplace_back("-DNDEBUG");
-    } else {
-        args.emplace_back("-g");
-        args.emplace_back("-O0");
-    }
-    args.emplace_back("-I" + toolchain.runtime_include.string());
-    if (const std::optional<std::string> extra = env("KIRSCH_CXXFLAGS")) {
-        for (std::string& flag : split_words(*extra)) {
-            args.push_back(std::move(flag));
+    // 共通のオプション（-fno-exceptions / -fexceptions は呼ぶ側で足す）
+    const auto common = [&](std::string_view exceptions) {
+        std::vector<std::string> args = toolchain.cxx;
+        args.emplace_back("-std=c++23");
+        args.emplace_back(exceptions);
+        if (options.release) {
+            args.emplace_back("-O2");
+            args.emplace_back("-DNDEBUG");
+        } else {
+            args.emplace_back("-g");
+            args.emplace_back("-O0");
         }
-    }
-    args.push_back(source.string());
-    args.emplace_back("-o");
-    args.push_back(output.string());
+        args.emplace_back("-I" + toolchain.runtime_include.string());
+        for (const std::filesystem::path& dir : options.include_dirs) {
+            args.emplace_back("-I" + dir.string());
+        }
+        if (const std::optional<std::string> extra = env("KIRSCH_CXXFLAGS")) {
+            for (std::string& flag : split_words(*extra)) {
+                args.push_back(std::move(flag));
+            }
+        }
+        return args;
+    };
 
     const auto failed = [&](std::string detail) {
         return std::unexpected{
@@ -234,34 +237,57 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                 .help("kirsch のバグなので、元の .ks ファイルを添えて報告してほしい")};
     };
 
-    reproc::process process;
-    reproc::options process_options;
-    process_options.redirect.in.type = reproc::redirect::discard;
-    process_options.redirect.out.type = reproc::redirect::pipe;
-    process_options.redirect.err.type = reproc::redirect::pipe;
-    if (const std::error_code ec = process.start(args, process_options)) {
-        return failed(std::format("{} を起動できない: {}", args.front(), ec.message()));
-    }
-    std::string out;
-    if (const std::error_code ec =
-            reproc::drain(process, reproc::sink::string{out}, reproc::sink::string{out})) {
-        return failed(std::format("C++ コンパイラの出力を読めない: {}", ec.message()));
-    }
-    const auto [status, ec] = process.wait(reproc::infinite);
-    if (ec) {
-        return failed(std::format("C++ コンパイラの終了を待てない: {}", ec.message()));
-    }
-    if (status != 0) {
-        std::string command;
-        for (const std::string& arg : args) {
-            if (!command.empty()) {
-                command += ' ';
-            }
-            command += arg;
+    const auto run = [&](const std::vector<std::string>& args)
+        -> std::expected<void, diag::Diagnostic> {
+        reproc::process process;
+        reproc::options process_options;
+        process_options.redirect.in.type = reproc::redirect::discard;
+        process_options.redirect.out.type = reproc::redirect::pipe;
+        process_options.redirect.err.type = reproc::redirect::pipe;
+        if (const std::error_code ec = process.start(args, process_options)) {
+            return failed(std::format("{} を起動できない: {}", args.front(), ec.message()));
         }
-        return failed(std::format("実行したコマンド: {}\n{}", command, out));
+        std::string out;
+        if (const std::error_code ec =
+                reproc::drain(process, reproc::sink::string{out}, reproc::sink::string{out})) {
+            return failed(std::format("C++ コンパイラの出力を読めない: {}", ec.message()));
+        }
+        const auto [status, ec] = process.wait(reproc::infinite);
+        if (ec) {
+            return failed(std::format("C++ コンパイラの終了を待てない: {}", ec.message()));
+        }
+        if (status != 0) {
+            std::string command;
+            for (const std::string& arg : args) {
+                if (!command.empty()) {
+                    command += ' ';
+                }
+                command += arg;
+            }
+            return failed(std::format("実行したコマンド: {}\n{}", command, out));
+        }
+        return {};
+    };
+
+    std::vector<std::string> args = common(options.exceptions ? "-fexceptions" : "-fno-exceptions");
+    args.push_back(source.string());
+    if (!options.bridge.empty()) {
+        // C++ の関数を呼ぶラッパーだけは例外を有効にしてコンパイルする
+        std::filesystem::path object = options.bridge;
+        object.replace_extension(".o");
+        std::vector<std::string> bridge_args = common("-fexceptions");
+        bridge_args.emplace_back("-c");
+        bridge_args.push_back(options.bridge.string());
+        bridge_args.emplace_back("-o");
+        bridge_args.push_back(object.string());
+        if (auto compiled = run(bridge_args); !compiled) {
+            return compiled;
+        }
+        args.push_back(object.string());
     }
-    return {};
+    args.emplace_back("-o");
+    args.push_back(output.string());
+    return run(args);
 }
 
 } // namespace kirsch::driver

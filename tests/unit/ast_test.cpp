@@ -179,7 +179,7 @@ TEST_CASE("dump: ファイルと関数", "[ast][dump]") {
                                          b.block({print}));
 
     const std::vector<Decl*> decls{add, main_fn};
-    const File file{.file = {}, .imports = {}, .decls = a.copy(decls)};
+    const File file{.file = {}, .imports = {}, .cpp_includes = {}, .decls = a.copy(decls)};
 
     CHECK(dump(file) == "(file\n"
                         "  (fn int add ((int a) (int b))\n"

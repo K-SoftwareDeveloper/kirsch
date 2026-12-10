@@ -147,7 +147,7 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
            const kirsch::driver::ProgramOptions& options = {}) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    const std::optional<std::string> cpp =
+    const std::optional<kirsch::driver::CppProgram> cpp =
         kirsch::driver::compile_to_cpp(request.source, sources, diagnostics, options);
     print_diagnostics(diagnostics, sources);
     if (!cpp) {
@@ -160,8 +160,16 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
     };
 
     if (!request.emit_cpp.empty()) {
-        if (auto written = write_file(request.emit_cpp, *cpp); !written) {
+        if (auto written = write_file(request.emit_cpp, cpp->main); !written) {
             return fail(written.error());
+        }
+        if (!cpp->bridge.empty()) {
+            // C++ の関数を呼ぶラッパーは、隣の <名前>.bridge.cpp に書く
+            std::filesystem::path bridge_path{request.emit_cpp};
+            bridge_path.replace_extension(kirsch::codegen::kBridgeSuffix);
+            if (auto written = write_file(bridge_path, cpp->bridge); !written) {
+                return fail(written.error());
+            }
         }
     }
 
@@ -170,11 +178,24 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
         return fail(toolchain.error());
     }
     const std::filesystem::path cpp_path = work_dir / "main.cpp";
-    if (auto written = write_file(cpp_path, *cpp); !written) {
+    if (auto written = write_file(cpp_path, cpp->main); !written) {
         return fail(written.error());
     }
-    const auto compiled = kirsch::driver::compile_cpp(*toolchain, cpp_path, request.output,
-                                                      {.release = request.release});
+    kirsch::driver::CompileOptions compile_options{
+        .release = request.release,
+        // `import cpp "mylib.hpp"` のヘッダは、.ks ファイルのあるディレクトリから探す
+        .include_dirs = {std::filesystem::absolute(request.source).parent_path()},
+        .bridge = {},
+        .exceptions = cpp->exceptions,
+    };
+    if (!cpp->bridge.empty()) {
+        compile_options.bridge = work_dir / "main.bridge.cpp";
+        if (auto written = write_file(compile_options.bridge, cpp->bridge); !written) {
+            return fail(written.error());
+        }
+    }
+    const auto compiled =
+        kirsch::driver::compile_cpp(*toolchain, cpp_path, request.output, compile_options);
     if (!compiled) {
         return fail(compiled.error());
     }

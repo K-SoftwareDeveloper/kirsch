@@ -123,7 +123,9 @@ void remove_stale(const std::filesystem::path& gen,
 //
 //   <hash> :inputs          入力（kirsch のバージョン、kirsch.toml、.ks ファイル）のハッシュ
 //   <hash> main.cpp         生成したファイル（target/gen/ からのパス）の中身のハッシュ
+//   0000000000000000 :exceptions main.cpp   例外を有効にしてコンパイルする .cpp
 constexpr std::string_view kInputsKey = ":inputs";
+constexpr std::string_view kExceptionsKey = ":exceptions ";
 
 // コマンドを実行する。失敗したら E0016（message と、コマンドとその出力）。
 std::expected<void, diag::Diagnostic> run_step(const std::vector<std::string>& args,
@@ -213,6 +215,28 @@ std::string generate_cmake_lists(const CMakeProject& project) {
     for (const std::string& source : project.sources) {
         sources += std::format("\n    {}", cmake_quote("gen/" + source));
     }
+    for (const std::filesystem::path& source : project.cpp_sources) {
+        sources += std::format("\n    {}", cmake_quote(source.generic_string()));
+    }
+    std::string include_dirs;
+    for (const std::filesystem::path& dir : project.include_dirs) {
+        include_dirs += std::format("\n    {}", cmake_quote(dir.generic_string()));
+    }
+    // C++ の関数を呼ぶラッパー、C++ のヘッダをインクルードするモジュール、プロジェクトの C++ の
+    // ソースは、例外を有効にしてコンパイルする（docs/spec.md §9.2）
+    std::string exceptions;
+    for (const std::string& source : project.exception_sources) {
+        exceptions += std::format("\n    {}", cmake_quote("gen/" + source));
+    }
+    for (const std::filesystem::path& source : project.cpp_sources) {
+        exceptions += std::format("\n    {}", cmake_quote(source.generic_string()));
+    }
+    std::string extra;
+    if (!exceptions.empty()) {
+        extra += std::format("set_source_files_properties({}\n    PROPERTIES COMPILE_OPTIONS "
+                             "-fexceptions\n)\n",
+                             exceptions);
+    }
     return std::format(
         R"(# このファイルは kirsch が生成した。編集しないこと。
 cmake_minimum_required(VERSION 3.25)
@@ -228,7 +252,7 @@ add_executable(kirsch_program{1}
 )
 target_include_directories(kirsch_program PRIVATE
     "${{CMAKE_CURRENT_SOURCE_DIR}}/gen"
-    {2}
+    {2}{4}
 )
 target_compile_options(kirsch_program PRIVATE -fno-exceptions ${{KIRSCH_CXXFLAGS}})
 target_link_options(kirsch_program PRIVATE ${{KIRSCH_LINK_OPTIONS}})
@@ -236,9 +260,9 @@ set_target_properties(kirsch_program PROPERTIES
     OUTPUT_NAME {3}
     RUNTIME_OUTPUT_DIRECTORY "${{KIRSCH_OUTPUT_DIR}}"
 )
-)",
+{5})",
         project.name, sources, cmake_quote(project.runtime_include.string()),
-        cmake_quote(project.name));
+        cmake_quote(project.name), include_dirs, extra);
 }
 
 std::filesystem::path project_output(const ProjectBuild& build) {
@@ -305,6 +329,8 @@ BuildState parse_state(std::string_view text) {
         std::string name = line.substr(space + 1);
         if (name == kInputsKey) {
             state.inputs = value;
+        } else if (name.starts_with(kExceptionsKey)) {
+            state.exceptions.insert(name.substr(kExceptionsKey.size()));
         } else {
             state.files.emplace(std::move(name), value);
         }
@@ -319,6 +345,9 @@ std::string format_state(const BuildState& state) {
     }
     for (const auto& [name, value] : state.files) {
         text += std::format("{:016x} {}\n", value, name);
+    }
+    for (const std::string& name : state.exceptions) {
+        text += std::format("{:016x} {}{}\n", 0, kExceptionsKey, name);
     }
     return text;
 }
@@ -357,6 +386,9 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         for (const codegen::CppFile& file : *files) {
             const std::uint64_t hash = hash_text(file.content);
             next.files.emplace(file.path, hash);
+            if (file.exceptions) {
+                next.exceptions.insert(file.path);
+            }
             // 中身が変わったファイルだけ書く（更新時刻が変わると Ninja がコンパイルし直すため）
             const auto old = state.files.find(file.path);
             if (old != state.files.end() && old->second == hash &&
@@ -379,7 +411,22 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     for (const auto& [name, hash] : state.files) {
         if (name.ends_with(".cpp")) {
             project.sources.push_back(name);
+            if (state.exceptions.contains(name)) {
+                project.exception_sources.push_back(name);
+            }
         }
+    }
+    // プロジェクトの C++ のソース（src/ の .cpp）と、そのヘッダを探す src/
+    const std::filesystem::path src = build.root / "src";
+    if (std::filesystem::is_directory(src, ec)) {
+        project.include_dirs.push_back(src);
+        for (auto it = std::filesystem::recursive_directory_iterator{src, ec};
+             !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
+            if (it->path().extension() == ".cpp" && it->is_regular_file(ec)) {
+                project.cpp_sources.push_back(it->path());
+            }
+        }
+        std::ranges::sort(project.cpp_sources);
     }
     if (auto written = write_if_changed(target / "CMakeLists.txt", generate_cmake_lists(project));
         !written) {

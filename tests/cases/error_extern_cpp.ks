@@ -1,0 +1,30 @@
+// extern cpp の誤り
+import cpp "bad\"name";                     // expect-error: E0200
+import cpp "<cstring>";
+
+struct Vec2 { f64 x; }
+
+extern cpp "std" {
+    usize strlen(*const u8 s);
+    i32 abs(i32 x) { return x; }            // expect-error: E0361
+    T max<T>(T a, T b);                     // expect-error: E0361
+    void take(List<i32> xs);                // expect-error: E0361
+    Vec2 make();                            // expect-error: E0361
+    i32? maybe();                           // expect-error: E0361
+    class Nope { }                          // expect-error: E0203
+    struct Thing {
+        i32 n = 3;                          // expect-error: E0361
+        ~Thing();                           // expect-error: E0361
+        Thing(i32 n);
+    }
+    struct NoCtor { i32 n; }
+    unsafe void danger();
+}
+
+void main() {
+    *const u8 p = null;
+    usize n = strlen(p);                    // expect-error: E0359
+    danger();                               // expect-error: E0359
+    Thing t = Thing{1};                     // expect-error: E0324
+    NoCtor x = NoCtor();                    // expect-error: E0361
+}

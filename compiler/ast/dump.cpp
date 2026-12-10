@@ -44,8 +44,15 @@ public:
                 }
                 out_ += ')';
             }
+            for (const CppInclude& include : f.cpp_includes) {
+                newline();
+                out_ += std::format("(import-cpp \"{}\")", include.header);
+            }
             for (const Decl* d : f.decls) {
                 newline();
+                if (const ExternCpp* info = d->extern_cpp()) {
+                    out_ += std::format("extern-cpp \"{}\" ", info->ns);
+                }
                 if (d->is_public()) {
                     out_ += "public ";
                 }

@@ -51,6 +51,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -64,6 +65,12 @@ struct CMakeProject {
     std::vector<std::string> sources;
     // kirsch/runtime.hpp のあるディレクトリ。
     std::filesystem::path runtime_include;
+    // sources のうち、例外を有効にしてコンパイルするもの（codegen::CppFile::exceptions）。
+    std::vector<std::string> exception_sources = {};
+    // 一緒にコンパイルする、プロジェクトの C++ のソース（src/ の .cpp。例外を有効にする）。
+    std::vector<std::filesystem::path> cpp_sources = {};
+    // 足すインクルードパス（src/。`import cpp "mylib.hpp"` のヘッダを探す所）。
+    std::vector<std::filesystem::path> include_dirs = {};
 };
 
 // target/CMakeLists.txt の内容。
@@ -91,6 +98,8 @@ struct BuildState {
     std::optional<std::uint64_t> inputs;
     // 生成したファイル（target/gen/ からのパス）と、その中身のハッシュ。
     std::map<std::string, std::uint64_t> files;
+    // files のうち、例外を有効にしてコンパイルする .cpp。
+    std::set<std::string> exceptions;
 };
 
 [[nodiscard]] std::uint64_t hash_text(std::string_view text);

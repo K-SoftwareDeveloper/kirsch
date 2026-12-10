@@ -51,9 +51,9 @@ void check_entry_point(const sema::Analysis& analysis, const source::SourceFile&
     }
 }
 
-std::optional<std::string> compile_to_cpp(const std::string& path, source::SourceManager& sources,
-                                          diag::DiagnosticEngine& diagnostics,
-                                          const ProgramOptions& options) {
+std::optional<CppProgram> compile_to_cpp(const std::string& path, source::SourceManager& sources,
+                                         diag::DiagnosticEngine& diagnostics,
+                                         const ProgramOptions& options) {
     const std::filesystem::path file{path};
     return compile_program(file, file.parent_path(), sources, diagnostics, options);
 }
@@ -277,15 +277,23 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
     return program;
 }
 
-std::optional<std::string> compile_program(const std::filesystem::path& root_file,
-                                           const std::filesystem::path& src_dir,
-                                           source::SourceManager& sources,
-                                           diag::DiagnosticEngine& diagnostics,
-                                           const ProgramOptions& options) {
+std::optional<CppProgram> compile_program(const std::filesystem::path& root_file,
+                                          const std::filesystem::path& src_dir,
+                                          source::SourceManager& sources,
+                                          diag::DiagnosticEngine& diagnostics,
+                                          const ProgramOptions& options) {
     const std::vector<Package> packages{{.name = {}, .src_dir = src_dir, .dependencies = {}}};
     return compile_with(packages, root_file, sources, diagnostics, options,
                         [&](const kir::Module& module, const codegen::CppOptions& cpp_options) {
-                            return codegen::generate_cpp(module, sources, cpp_options);
+                            bool exceptions = false;
+                            for (std::uint32_t m = 0; m < module.modules().size(); ++m) {
+                                exceptions = exceptions || codegen::includes_cpp_headers(module, m);
+                            }
+                            return CppProgram{
+                                .main = codegen::generate_cpp(module, sources, cpp_options),
+                                .bridge = codegen::generate_cpp_bridge(module, sources, cpp_options),
+                                .exceptions = exceptions,
+                            };
                         });
 }
 

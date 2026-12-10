@@ -89,8 +89,11 @@ public:
         std::vector<ModuleInfo> modules;
         modules.reserve(analysis_.module_count());
         for (std::uint32_t i = 0; i < analysis_.module_count(); ++i) {
-            modules.push_back(
-                {.path = analysis_.module_path(i), .imports = analysis_.module_imports(i)});
+            modules.push_back({
+                .path = analysis_.module_path(i),
+                .imports = analysis_.module_imports(i),
+                .cpp_includes = analysis_.module_cpp_includes(i),
+            });
         }
         module_.set_modules(std::move(modules));
         // 関数どうしは互いに呼び合えるので、先にすべての Function と Struct を作る
@@ -183,6 +186,10 @@ private:
             arena().make<Function>(arena().copy(name), ret, fn.decl().span(), fn.overload_index());
         kfn->set_type_params(arena().copy(fn.type_params()));
         kfn->set_module(fn.module());
+        if (fn.is_extern()) {
+            kfn->set_cpp_name(arena().copy(fn.is_method() ? std::string{fn.name()}
+                                                          : sema::Analysis::cpp_name(fn.decl())));
+        }
         functions_.emplace(&fn, kfn);
         return kfn;
     }
@@ -191,6 +198,9 @@ private:
         auto* kst =
             make<Struct>(arena().copy(st.name()), st.type(), st.is_interface(), st.decl().span());
         kst->set_unique(st.is_unique());
+        if (st.is_extern()) {
+            kst->set_cpp_name(arena().copy(sema::Analysis::cpp_name(st.decl())));
+        }
         structs_.emplace(&st, kst);
         const auto make_fields = [&](const std::vector<const sema::Field*>& fields) {
             std::vector<Field*> result;
@@ -290,6 +300,9 @@ private:
         const ast::BlockStmt* body = fn.decl().body();
         if (body == nullptr && fn.owner() != nullptr && fn.owner()->is_interface()) {
             return; // interface のメソッドは宣言だけ
+        }
+        if (fn.is_extern()) {
+            return; // C++ の関数は宣言だけ（C++ 生成でラッパーを作る）
         }
         if (body == nullptr) {
             bug("関数の本体がない");

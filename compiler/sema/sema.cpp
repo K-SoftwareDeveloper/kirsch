@@ -544,6 +544,20 @@ Type Analysis::map_type(Type key, Type value) const {
     return {TypeKind::Map, p};
 }
 
+std::string Analysis::cpp_name(const ast::Decl& decl) {
+    std::string_view name;
+    if (const auto* fn = ast::dyn_cast<ast::FunctionDecl>(&decl)) {
+        name = fn->name().name;
+    } else if (const auto* st = ast::dyn_cast<ast::StructDecl>(&decl)) {
+        name = st->name().name;
+    }
+    const ast::ExternCpp* info = decl.extern_cpp();
+    if (info == nullptr || info->ns.empty()) {
+        return std::format("::{}", name);
+    }
+    return std::format("::{}::{}", info->ns, name);
+}
+
 Type Analysis::pointer_type(Type pointee, bool is_const) const {
     return compound_type(TypeKind::Pointer, pointee, is_const);
 }
@@ -880,6 +894,14 @@ public:
             result_.module_paths_.push_back(m.path);
         }
         result_.module_imports_.resize(modules.size());
+        for (const ModuleInput& m : modules) {
+            auto& headers = result_.module_cpp_includes_.emplace_back();
+            for (const ast::CppInclude& include : m.file->cpp_includes) {
+                if (std::ranges::find(headers, include.header) == headers.end()) {
+                    headers.emplace_back(include.header);
+                }
+            }
+        }
         resolve_imports(modules);
         check_import_cycles();
 
@@ -926,6 +948,16 @@ public:
         for (const auto& st : result_.structs_) {
             enter_module(st->module());
             check_inheritance(*st);
+        }
+        for (const auto& st : result_.structs_) {
+            if (st->is_extern()) {
+                check_extern_struct(*st);
+            }
+        }
+        for (const auto& fn : result_.functions_) {
+            if (fn->is_extern()) {
+                check_extern_function(*fn);
+            }
         }
         decide_value_params();
         check_recursive_structs();
@@ -2828,7 +2860,7 @@ private:
             }
             list.push_back(&field);
             add_member(st, decl.name, &field);
-            if (decl.is_static && decl.default_value == nullptr) {
+            if (decl.is_static && decl.default_value == nullptr && !st.is_extern()) {
                 report(Diagnostic::error(
                            Code::MissingStaticInitializer,
                            std::format("static フィールド `{}` に初期値がない", decl.name.name))
@@ -3226,7 +3258,15 @@ private:
             method.is_duplicate_ = true; // check_interface_decl で報告する
             return;
         }
-        if (!st.is_class() && (is_ctor || !st.is_unique())) {
+        if (st.is_extern() && !is_ctor) {
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     "C++ の型にはデストラクタを書かない")
+                       .primary(decl.name().span)
+                       .note("C++ の型のデストラクタは、C++ 側で定義したものが使われる"));
+            method.is_duplicate_ = true;
+            return;
+        }
+        if (!st.is_class() && !st.is_extern() && (is_ctor || !st.is_unique())) {
             auto d = Diagnostic::error(Code::InvalidConstructor,
                                        std::format("struct には{}を書けない", what));
             d.primary(decl.name().span);
@@ -3384,6 +3424,113 @@ private:
             require_type(value, type, field->type(), field->decl().type->span());
         }
         pop_type_params(saved);
+    }
+
+    // -----------------------------------------------------------------------
+    // extern cpp（docs/spec.md §9）
+    // -----------------------------------------------------------------------
+
+    // C++ の関数・型との間で受け渡しできる型なら true。数値型・bool・char・string・生ポインタ・
+    // extern cpp の struct（allow_void なら void も。戻り値の型）。
+    static bool is_boundary_type(Type type, bool allow_void) {
+        if (type.is_void()) {
+            return allow_void;
+        }
+        if (type.is_numeric() || type.is_bool() || type.is_char() || type.is_string()) {
+            return true;
+        }
+        if (type.is_pointer()) {
+            return type.element().is_void() || is_boundary_type(type.element(), false);
+        }
+        const Struct* st = type.as_struct();
+        return st != nullptr && st->is_extern();
+    }
+
+    void check_boundary_type(Type type, Span at, bool allow_void) {
+        if (type.is_error() || is_boundary_type(type, allow_void)) {
+            return;
+        }
+        report(Diagnostic::error(Code::InvalidExternCpp,
+                                 std::format("C++ との間では {} の値を受け渡しできない",
+                                             quoted(type)))
+                   .primary(at)
+                   .note("受け渡しできるのは、数値型・`bool`・`char`・`string`・生ポインタと、"
+                         "`extern cpp` で宣言した struct")
+                   .help("C++ 側に、受け渡しできる型を使う薄いラッパーを書く"));
+    }
+
+    // `extern cpp` で宣言した関数（C++ の型のメソッドも）を検査する。
+    void check_extern_function(const Function& fn) {
+        const ast::FunctionDecl& decl = fn.decl();
+        if (decl.body() != nullptr) {
+            report(Diagnostic::error(Code::InvalidExternCpp, "C++ の関数の宣言には本体を書けない")
+                       .primary(decl.body()->span())
+                       .help("C++ 側で定義した関数の宣言だけを `f64 sqrt(f64 x);` のように書く"));
+        }
+        if (!decl.type_params().empty()) {
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     "C++ のテンプレートはまだ宣言できない")
+                       .primary(decl.type_params().front().name.span)
+                       .note("型を決めたものを、型ごとに宣言する（オーバーロードできる）"));
+            return;
+        }
+        if (decl.is_virtual() || decl.is_override()) {
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     "C++ の型のメソッドに virtual / override は付けられない")
+                       .primary(decl.name().span));
+        }
+        if (!fn.is_constructor()) {
+            check_boundary_type(fn.return_type(), decl.return_type()->span(), true);
+        }
+        std::size_t i = 0;
+        for (const ast::Param& param : decl.params()) {
+            const Variable* var = fn.params().at(i);
+            ++i;
+            if (param.is_escaping) {
+                continue; // 関数型（受け渡しできない型として下で報告する）
+            }
+            check_boundary_type(var->type(), param.type->span(), false);
+        }
+    }
+
+    // `extern cpp` で宣言した struct（C++ の型）を検査する。
+    void check_extern_struct(const Struct& st) {
+        const ast::StructDecl& decl = st.decl();
+        if (st.is_generic()) {
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     "C++ のクラステンプレートはまだ宣言できない")
+                       .primary(decl.type_params().front().name.span)
+                       .note("型引数を決めた型を、C++ 側で `using` を使って名前を付けて宣言する"));
+        }
+        if (!decl.bases().empty()) {
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     "C++ の型には基底の型・interface を書けない")
+                       .primary(decl.bases().front().span));
+        }
+        for (const Field* field : st.fields()) {
+            check_boundary_type(field->type(), field->decl().type->span(), false);
+        }
+        for (const Field* field : st.static_fields()) {
+            check_boundary_type(field->type(), field->decl().type->span(), false);
+        }
+        for (const ast::FieldDecl& field : decl.fields()) {
+            if (field.default_value != nullptr) {
+                report(Diagnostic::error(Code::InvalidExternCpp,
+                                         "C++ の型のフィールドにはデフォルト値を書けない")
+                           .primary(field.default_value->span())
+                           .note("フィールドの値は C++ 側で決める"));
+            }
+            if (field.is_weak) {
+                report(Diagnostic::error(Code::InvalidExternCpp,
+                                         "C++ の型のフィールドに `weak` は付けられない")
+                           .primary(field.span));
+            }
+        }
+        for (const auto& method : st.methods()) {
+            if (!method->is_destructor()) {
+                check_extern_function(*method);
+            }
+        }
     }
 
     void check_function(Function& fn) {
@@ -6338,6 +6485,15 @@ private:
             return record(&expr, TypeKind::Error);
         }
         const Struct& st = **found;
+        if (st.is_extern()) {
+            report(Diagnostic::error(Code::InvalidStructLiteral,
+                                     std::format("C++ の型 `{}` は `{{...}}` では作れない",
+                                                 st.name()))
+                       .primary(expr.type_name().span)
+                       .help(std::format("宣言したコンストラクタで `{}(...)` と作る", st.name())));
+            check_field_args_without_types(args);
+            return record(&expr, TypeKind::Error);
+        }
         if (st.is_class() || st.is_interface()) {
             report(Diagnostic::error(Code::InvalidStructLiteral,
                                      std::format("{} `{}` は `{{...}}` では作れない",
@@ -6415,6 +6571,17 @@ private:
     // cls を作る呼び出しの引数を調べる。調べられなければ（報告して）nullopt。
     std::optional<Analysis::Construction>
     bind_construction(const ast::CallExpr& expr, const Struct& cls, Subst* subst = nullptr) {
+        if (cls.constructors_.empty() && cls.is_extern()) {
+            report(Diagnostic::error(Code::InvalidExternCpp,
+                                     std::format("C++ の型 `{}` のコンストラクタを宣言していない",
+                                                 cls.name()))
+                       .primary(expr.callee()->span())
+                       .secondary(cls.decl().name().span, "ここで宣言している")
+                       .help(std::format("`extern cpp` の struct の中に `{}(引数...);` と書く",
+                                         cls.name())));
+            check_args_without_types(expr);
+            return std::nullopt;
+        }
         if (cls.constructors_.empty()) {
             if (cls.base_ != nullptr && !is_default_constructible(*cls.base_)) {
                 report(Diagnostic::error(
@@ -6458,6 +6625,7 @@ private:
         if (ctor == nullptr) {
             return std::nullopt;
         }
+        check_unsafe_call(*ctor, expr.span());
         if (!check_access(cls, ctor->access(), "コンストラクタ", expr.callee()->span(),
                           ctor->decl().name().span)) {
             return std::nullopt;
@@ -7057,13 +7225,31 @@ private:
         return false;
     }
 
-    // 呼ぶ側が unsafe の中でなければならない関数なら true（`unsafe` を付けた関数）。
-    static bool requires_unsafe(const Function& fn) { return fn.decl().is_unsafe(); }
+    // 呼ぶ側が unsafe の中でなければならない関数なら true。`unsafe` を付けた関数と、生ポインタを
+    // 受け取る・返す C++ の関数（docs/spec.md §5.8、§9.2）。
+    static bool requires_unsafe(const Function& fn) {
+        if (fn.decl().is_unsafe()) {
+            return true;
+        }
+        if (!fn.is_extern()) {
+            return false;
+        }
+        return fn.return_type().is_pointer() ||
+               std::ranges::any_of(fn.params(),
+                                   [](const Variable* p) { return p->type().is_pointer(); });
+    }
 
     // fn の呼び出しが unsafe の中にあることを確かめる。
     void check_unsafe_call(const Function& fn, Span at) {
-        if (requires_unsafe(fn)) {
-            require_unsafe(at, std::format("unsafe 関数 `{}` の呼び出し", fn.name()));
+        if (!requires_unsafe(fn)) {
+            return;
+        }
+        const std::string name = fn.is_constructor() ? std::string{fn.owner()->name()}
+                                                     : std::string{fn.name()};
+        if (fn.decl().is_unsafe()) {
+            require_unsafe(at, std::format("unsafe 関数 `{}` の呼び出し", name));
+        } else {
+            require_unsafe(at, std::format("生ポインタを受け渡す C++ の関数 `{}` の呼び出し", name));
         }
     }
 
@@ -8065,7 +8251,7 @@ private:
                 check_args_without_types(expr);
                 return record(&expr, TypeKind::Error);
             }
-            if ((*st)->is_class()) {
+            if ((*st)->is_class() || (*st)->is_extern()) {
                 return check_construction(expr, **st, *callee, hint);
             }
             report(Diagnostic::error(Code::NotCallable,
