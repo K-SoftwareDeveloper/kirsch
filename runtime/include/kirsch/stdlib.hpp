@@ -14,6 +14,7 @@
 #include "kirsch/string.hpp"
 
 #include <array>
+#include <chrono>
 #include <cerrno>
 #include <charconv>
 #include <cmath>
@@ -28,6 +29,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
 #include <type_traits>
 
 namespace kirsch::rt {
@@ -59,6 +61,48 @@ inline String error_text(std::string_view what, const String& path, int error) {
     text.append("`: ");
     text.append(std::generic_category().message(error));
     return String{text};
+}
+
+// text が正しい UTF-8 なら true（長すぎる符号化・サロゲート・範囲外は誤り）。
+inline bool is_valid_utf8(std::string_view text) noexcept {
+    std::size_t i = 0;
+    while (i < text.size()) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        std::size_t n = 0;
+        char32_t cp = 0;
+        if (c < 0x80) {
+            ++i;
+            continue;
+        }
+        if ((c & 0xE0U) == 0xC0U) {
+            n = 1;
+            cp = c & 0x1FU;
+        } else if ((c & 0xF0U) == 0xE0U) {
+            n = 2;
+            cp = c & 0x0FU;
+        } else if ((c & 0xF8U) == 0xF0U) {
+            n = 3;
+            cp = c & 0x07U;
+        } else {
+            return false;
+        }
+        if (i + n >= text.size()) {
+            return false; // 続きのバイトが足りない
+        }
+        for (std::size_t k = 1; k <= n; ++k) {
+            const auto d = static_cast<unsigned char>(text[i + k]);
+            if ((d & 0xC0U) != 0x80U) {
+                return false;
+            }
+            cp = (cp << 6U) | (d & 0x3FU);
+        }
+        const char32_t min = n == 1 ? 0x80 : (n == 2 ? 0x800 : 0x10000);
+        if (cp < min || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
+            return false;
+        }
+        i += n + 1;
+    }
+    return true;
 }
 
 inline std::expected<void, String> write(const String& path, const String& text, const char* mode) {
@@ -214,6 +258,31 @@ str_slice(const String& s, std::int32_t start, std::int32_t end,
         text.remove_prefix(newline + 1);
     }
     return lines;
+}
+
+// UTF-8 のバイトの並び。
+[[nodiscard]] inline List<std::uint8_t> str_bytes(const String& s) {
+    const std::string_view text = s.view();
+    std::vector<std::uint8_t> out(text.size());
+    std::memcpy(out.data(), text.data(), text.size());
+    return List<std::uint8_t>{std::move(out)};
+}
+
+// 終わりに 0 を付けた UTF-8 のバイトの並び（C の文字列として渡す）。
+[[nodiscard]] inline List<std::uint8_t> str_c_bytes(const String& s) {
+    const std::string_view text = s.view();
+    std::vector<std::uint8_t> out(text.size() + 1, 0);
+    std::memcpy(out.data(), text.data(), text.size());
+    return List<std::uint8_t>{std::move(out)};
+}
+
+// バイトの並びを UTF-8 の文字列として読む。UTF-8 として正しくなければ null。
+[[nodiscard]] inline std::optional<String> bytes_utf8(const List<std::uint8_t>& bytes) {
+    const std::string_view text{reinterpret_cast<const char*>(bytes.begin()), bytes.size()};
+    if (!stdlib_detail::is_valid_utf8(text)) {
+        return std::nullopt;
+    }
+    return String{text};
 }
 
 [[nodiscard]] inline bool str_is_empty(const String& s) noexcept {
@@ -429,6 +498,39 @@ template <Integer T>
     return stdlib_detail::write(path, text, "ab");
 }
 
+// ファイルの中身をバイトの並びとして読む。
+[[nodiscard]] inline std::expected<List<std::uint8_t>, String> io_read_bytes(const String& path) {
+    const std::string name{path.view()};
+    std::FILE* file = std::fopen(name.c_str(), "rb");
+    if (file == nullptr) {
+        return std::unexpected(stdlib_detail::error_text("ファイルを開けない", path, errno));
+    }
+    std::vector<std::uint8_t> bytes;
+    std::array<std::uint8_t, 4096> buffer{};
+    while (true) {
+        const std::size_t n = std::fread(buffer.data(), 1, buffer.size(), file);
+        bytes.insert(bytes.end(), buffer.begin(), buffer.begin() + static_cast<std::ptrdiff_t>(n));
+        if (n < buffer.size()) {
+            break;
+        }
+    }
+    const bool failed = std::ferror(file) != 0;
+    const int error = errno;
+    std::fclose(file);
+    if (failed) {
+        return std::unexpected(stdlib_detail::error_text("ファイルを読めない", path, error));
+    }
+    return List<std::uint8_t>{std::move(bytes)};
+}
+
+// バイトの並びをファイルに書く（あれば上書きする）。
+[[nodiscard]] inline std::expected<void, String> io_write_bytes(const String& path,
+                                                                const List<std::uint8_t>& bytes) {
+    return stdlib_detail::write(
+        path, String{std::string_view{reinterpret_cast<const char*>(bytes.begin()), bytes.size()}},
+        "wb");
+}
+
 // ファイルが開けるなら true。
 [[nodiscard]] inline bool io_file_exists(const String& path) noexcept {
     const std::string name{path.view()};
@@ -533,6 +635,27 @@ void test_assert_ne(const T& left, const T& right,
 test_fail(const String& message,
           const std::source_location loc = std::source_location::current()) noexcept {
     panic(message.view(), loc);
+}
+
+// ---- std.time ---------------------------------------------------------------------------
+
+// 単調な時計（戻らない）の、ある時点からの秒数。経過時間を測るのに使う。
+[[nodiscard]] inline double time_monotonic() noexcept {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    return std::chrono::duration<double>(now).count();
+}
+
+// 単調な時計の、ある時点からのミリ秒。
+[[nodiscard]] inline std::int64_t time_millis() noexcept {
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    return std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
+}
+
+// seconds 秒（小数でもよい。0 以下なら待たない）待つ。
+inline void time_sleep(double seconds) {
+    if (seconds > 0.0) {
+        std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
+    }
 }
 
 } // namespace kirsch::rt

@@ -78,6 +78,11 @@ public:
 
     void push(T value) { mutable_data().push_back(std::move(value)); }
 
+    // 要素の並びの先頭（空なら nullptr）。as_mut_ptr はほかと共有していれば先に複製する。
+    [[nodiscard]] const T* as_ptr() const noexcept { return begin(); }
+
+    [[nodiscard]] T* as_mut_ptr() { return empty() ? nullptr : mutable_data().data(); }
+
     // 最後の要素を取り除いて返す。空なら panic。
     T pop(std::source_location loc = std::source_location::current()) {
         if (empty()) {

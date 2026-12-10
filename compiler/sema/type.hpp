@@ -86,6 +86,11 @@ enum class TypeKind : std::uint8_t {
     ThreadScope,
     // `s.spawn(f)` で起動したスレッド `thread.Handle<T>`。結果の型は TypeNode::element（void も）。
     ThreadHandle,
+    // 固定長の配列 `T[N]`（値型）。要素の型は TypeNode::element、要素の数は TypeNode::array_size。
+    Array,
+    // C の関数ポインタの型 `extern fn(i32) -> void`。引数の型は TypeNode::args、戻り値の型は
+    // TypeNode::element。値はキャプチャのないトップレベルの関数（か null）。
+    CFunction,
 };
 
 class Type {
@@ -152,6 +157,15 @@ public:
 
     // 生ポインタの型なら true。
     [[nodiscard]] constexpr bool is_pointer() const { return kind_ == TypeKind::Pointer; }
+
+    // 固定長の配列の型なら true。
+    [[nodiscard]] constexpr bool is_array() const { return kind_ == TypeKind::Array; }
+
+    // C の関数ポインタの型なら true。
+    [[nodiscard]] constexpr bool is_c_function() const { return kind_ == TypeKind::CFunction; }
+
+    // 固定長の配列の要素の数。配列でなければ 0。
+    [[nodiscard]] std::uint64_t array_size() const;
 
     // `Mutex<T>` / `Atomic<T>` / `Channel<T>` なら true（別のスレッドと共有できる入れ物）。
     [[nodiscard]] constexpr bool is_sync() const {
@@ -233,6 +247,8 @@ struct TypeNode {
     bool comparable = false;
     // TypeKind::Pointer のとき、`*const T` なら true。
     bool const_pointee = false;
+    // TypeKind::Array のとき、要素の数。
+    std::uint64_t array_size = 0;
 };
 
 inline std::span<const Type> Type::args() const {
@@ -243,7 +259,7 @@ inline std::span<const Type> Type::args() const {
 }
 
 inline std::span<const Type> Type::params() const {
-    if (kind_ == TypeKind::Function && node_ != nullptr) {
+    if ((kind_ == TypeKind::Function || kind_ == TypeKind::CFunction) && node_ != nullptr) {
         return node_->args;
     }
     return {};
@@ -257,7 +273,13 @@ inline std::span<const Type> Type::elements() const {
 }
 
 inline Type Type::return_type() const {
-    return kind_ == TypeKind::Function && node_ != nullptr ? node_->element : Type{TypeKind::Error};
+    return (kind_ == TypeKind::Function || kind_ == TypeKind::CFunction) && node_ != nullptr
+               ? node_->element
+               : Type{TypeKind::Error};
+}
+
+inline std::uint64_t Type::array_size() const {
+    return kind_ == TypeKind::Array && node_ != nullptr ? node_->array_size : 0;
 }
 
 inline bool Type::is_const_pointer() const {
@@ -268,7 +290,7 @@ inline Type Type::element() const {
     return (kind_ == TypeKind::List || kind_ == TypeKind::Optional || kind_ == TypeKind::Map ||
             kind_ == TypeKind::Set || kind_ == TypeKind::Result || kind_ == TypeKind::Pointer ||
             kind_ == TypeKind::Mutex || kind_ == TypeKind::Atomic || kind_ == TypeKind::Channel ||
-            kind_ == TypeKind::ThreadHandle) &&
+            kind_ == TypeKind::ThreadHandle || kind_ == TypeKind::Array) &&
                    node_ != nullptr
                ? node_->element
                : Type{TypeKind::Error};

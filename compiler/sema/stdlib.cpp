@@ -51,6 +51,12 @@ constexpr std::array kFunctions{
     // 改行（\n、\r\n）で区切る。最後の改行の後ろは空の行にしない
     method("string", "lines", "List<string>()", "str_lines"),
     method("string", "is_empty", "bool()", "str_is_empty"),
+    // UTF-8 のバイトの並び
+    method("string", "bytes", "List<u8>()", "str_bytes"),
+    // 終わりに 0 を付けたバイトの並び（C の関数に `*const u8` として渡す）
+    method("string", "c_bytes", "List<u8>()", "str_c_bytes"),
+    // バイトの並びを UTF-8 の文字列として読む。正しくなければ null
+    method("List<u8>", "utf8", "string?()", "bytes_utf8"),
     // 10 進の整数・小数として読む。読めなければ null
     method("string", "parse_int", "int?()", "str_parse_int"),
     method("string", "parse_float", "f64?()", "str_parse_float"),
@@ -94,6 +100,9 @@ constexpr std::array kFunctions{
     function("io", "write_file", "Result<void, string>(string, string)", "io_write_file"),
     function("io", "append_file", "Result<void, string>(string, string)", "io_append_file"),
     function("io", "file_exists", "bool(string)", "io_file_exists"),
+    // バイナリのファイルの読み書き
+    function("io", "read_bytes", "Result<List<u8>, string>(string)", "io_read_bytes"),
+    function("io", "write_bytes", "Result<void, string>(string, List<u8>)", "io_write_bytes"),
     // 標準入力から 1 行（改行を除く）。終わりなら null
     function("io", "read_line", "string?()", "io_read_line"),
     // 標準エラー出力に改行付きで書く
@@ -115,6 +124,13 @@ constexpr std::array kFunctions{
     function("test", "assert_ne", "void(char, char)", "test_assert_ne"),
     function("test", "assert_ne", "void(string, string)", "test_assert_ne"),
     function("test", "fail", "void(string)", "test_fail"),
+
+    // ---- std.time -----------------------------------------------------------------------
+    // 単調な時計（戻らない）の、ある時点からの秒数・ミリ秒。経過時間を測るのに使う
+    function("time", "monotonic", "f64()", "time_monotonic"),
+    function("time", "millis", "i64()", "time_millis"),
+    // 指定した秒数だけ待つ
+    function("time", "sleep", "void(f64)", "time_sleep"),
 };
 
 } // namespace
@@ -125,7 +141,7 @@ std::span<const NativeFunction> native_functions() {
 
 bool is_native_module(std::string_view name) {
     return name == "math" || name == "io" || name == "string" || name == "test" ||
-           name == "thread";
+           name == "thread" || name == "time";
 }
 
 } // namespace kirsch::sema

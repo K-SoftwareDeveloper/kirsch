@@ -183,6 +183,9 @@ public:
         if (fn->is_unsafe()) {
             out_ += "unsafe ";
         }
+        if (fn->is_constant()) {
+            out_ += "const ";
+        }
         type(*fn->return_type());
         out_ += ' ';
         out_ += fn->name().name;
@@ -720,7 +723,7 @@ public:
                 return;
             case TypeExprKind::Function: {
                 const auto* f = cast<FunctionTypeExpr>(&t);
-                out_ += "fn(";
+                out_ += f->is_extern() ? "extern fn(" : "fn(";
                 bool first = true;
                 for (const TypeExpr* param : f->params()) {
                     if (!first) {
@@ -747,6 +750,12 @@ public:
                     type(*element);
                 }
                 out_ += ')';
+                return;
+            }
+            case TypeExprKind::Array: {
+                const auto* a = cast<ArrayTypeExpr>(&t);
+                type(*a->element());
+                out_ += std::format("[{}]", a->size());
                 return;
             }
             case TypeExprKind::Pointer: {

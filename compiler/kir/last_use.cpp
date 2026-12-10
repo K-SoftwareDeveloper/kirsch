@@ -75,6 +75,7 @@ private:
             case TypeKind::ThreadHandle:
                 return true;
             case TypeKind::Optional:
+            case TypeKind::Array:
                 return costly(type.element());
             case TypeKind::Result:
                 return costly(type.element()) || costly(type.key());
@@ -123,6 +124,7 @@ private:
             case TypeKind::List:
             case TypeKind::Set:
             case TypeKind::Optional:
+            case TypeKind::Array:
                 return owns_class(type.element(), in_field);
             case TypeKind::Map:
             case TypeKind::Result:

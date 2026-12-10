@@ -99,6 +99,8 @@ enum class TypeExprKind : std::uint8_t {
     Tuple,
     // 生ポインタ `*T` / `*const T`（docs/spec.md §5.8）。
     Pointer,
+    // 固定長の配列 `T[N]`。
+    Array,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -173,8 +175,14 @@ public:
     static constexpr TypeExprKind kKind = TypeExprKind::Function;
 
     // params は Arena に置いたものであること。return_type は省略したとき nullptr。
-    FunctionTypeExpr(source::Span span, std::span<TypeExpr*> params, TypeExpr* return_type)
-        : TypeExpr(kKind, span), params_(params), return_type_(return_type) {}
+    // is_extern なら C の関数ポインタの型 `extern fn(...)`。
+    FunctionTypeExpr(source::Span span, std::span<TypeExpr*> params, TypeExpr* return_type,
+                     bool is_extern = false)
+        : TypeExpr(kKind, span), params_(params), return_type_(return_type),
+          is_extern_(is_extern) {}
+
+    // C の関数ポインタの型 `extern fn(i32) -> void` なら true。
+    [[nodiscard]] bool is_extern() const { return is_extern_; }
 
     [[nodiscard]] std::span<TypeExpr* const> params() const { return params_; }
 
@@ -183,6 +191,7 @@ public:
 private:
     std::span<TypeExpr*> params_;
     TypeExpr* return_type_;
+    bool is_extern_;
 };
 
 // タプル型 `(int, string)`。
@@ -216,6 +225,23 @@ public:
 private:
     TypeExpr* pointee_;
     bool is_const_;
+};
+
+// 固定長の配列 `f32[4]`。
+class ArrayTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Array;
+
+    ArrayTypeExpr(source::Span span, TypeExpr* element, std::uint64_t size)
+        : TypeExpr(kKind, span), element_(element), size_(size) {}
+
+    [[nodiscard]] TypeExpr* element() const { return element_; }
+
+    [[nodiscard]] std::uint64_t size() const { return size_; }
+
+private:
+    TypeExpr* element_;
+    std::uint64_t size_;
 };
 
 class ErrorTypeExpr final : public TypeExpr {
@@ -1290,6 +1316,9 @@ struct FunctionModifiers {
     std::optional<OverloadableOp> op;
     // `unsafe`（呼ぶ側も unsafe の中でなければならない関数。docs/spec.md §5.8）。
     bool is_unsafe = false;
+    // `extern cpp` の中の定数 `const i32 GLFW_KEY_ESCAPE;`（引数のない関数として表す。
+    // 名前だけで値として使う）。
+    bool is_constant = false;
 };
 
 // 関数の宣言 `int add(int a, int b) { ... }`。struct のメソッドもこれで表す。
@@ -1321,6 +1350,8 @@ public:
     [[nodiscard]] bool is_override() const { return modifiers_.is_override; }
 
     [[nodiscard]] bool is_unsafe() const { return modifiers_.is_unsafe; }
+
+    [[nodiscard]] bool is_constant() const { return modifiers_.is_constant; }
 
     [[nodiscard]] Access access() const { return modifiers_.access; }
 

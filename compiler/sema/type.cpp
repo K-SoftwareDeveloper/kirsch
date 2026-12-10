@@ -175,6 +175,10 @@ std::string_view Type::name() const {
             return node_ != nullptr ? std::string_view{node_->name} : "<sync>";
         case TypeKind::ThreadScope:
             return "thread.Scope";
+        case TypeKind::Array:
+            return node_ != nullptr ? std::string_view{node_->name} : "<array>";
+        case TypeKind::CFunction:
+            return node_ != nullptr ? std::string_view{node_->name} : "<extern fn>";
     }
     return "<unknown>";
 }

@@ -442,6 +442,8 @@ private:
             if (at(TokenKind::KwUnsafe) && looks_like_function_start(1)) {
                 const std::uint32_t fn_begin = advance().span.begin;
                 decl = parse_function(fn_begin, true);
+            } else if (at(TokenKind::KwConst)) {
+                decl = parse_extern_constant();
             } else if (at(TokenKind::KwStruct) ||
                        (at(TokenKind::KwUnique) && peek(1).is(TokenKind::KwStruct))) {
                 decl = parse_struct();
@@ -477,6 +479,27 @@ private:
         in_extern_ = false;
         expect_closing(TokenKind::RBrace, open);
         eat(TokenKind::Semicolon);
+    }
+
+    // `extern cpp` の中の定数 `const 型 名前;`（C のマクロ・変数・enum の値）。今のトークンは
+    // `const`。引数のない関数（FunctionModifiers::is_constant）として表す。
+    ast::Decl* parse_extern_constant() {
+        const std::uint32_t begin = advance().span.begin; // `const`
+        ast::TypeExpr* type = parse_type();
+        ast::Identifier name{.name = {}, .span = after_prev()};
+        if (at(TokenKind::Identifier)) {
+            name = identifier(advance());
+        } else if (can_report()) {
+            report(Diagnostic::error(Code::ExpectedToken, expected_message("定数の名前"))
+                       .primary(peek().span));
+        }
+        if (!expect_semicolon()) {
+            skip_to_member_boundary();
+        }
+        ast::FunctionModifiers modifiers;
+        modifiers.is_constant = true;
+        return arena_.make<ast::FunctionDecl>(span_from(begin), type, name,
+                                              std::span<ast::Param>{}, nullptr, modifiers);
     }
 
     // `import a.b;` / `import a.b { X, Y };`。今のトークンは `import`。
@@ -660,7 +683,13 @@ private:
             const std::optional<std::size_t> n = type_length_at(offset + prefix);
             return n ? std::optional<std::size_t>{*n + prefix} : std::nullopt;
         }
-        const std::optional<std::size_t> n = base_type_length_at(offset);
+        std::optional<std::size_t> n = base_type_length_at(offset);
+        // 固定長の配列 `T[N]`
+        while (n && peek(offset + *n).is(TokenKind::LBracket) &&
+               peek(offset + *n + 1).is(TokenKind::IntegerLiteral) &&
+               peek(offset + *n + 2).is(TokenKind::RBracket)) {
+            *n += 3;
+        }
         if (n && peek(offset + *n).is(TokenKind::Question)) {
             return *n + 1;
         }
@@ -671,6 +700,11 @@ private:
     [[nodiscard]] std::optional<std::size_t> base_type_length_at(std::size_t offset) const {
         if (peek(offset).is(TokenKind::KwFn)) {
             return function_type_length_at(offset);
+        }
+        if (peek(offset).is(TokenKind::KwExtern) && peek(offset + 1).is(TokenKind::KwFn)) {
+            // C の関数ポインタの型 `extern fn(...)`
+            const std::optional<std::size_t> n = function_type_length_at(offset + 1);
+            return n ? std::optional<std::size_t>{*n + 1} : std::nullopt;
         }
         if (peek(offset).is(TokenKind::LParen)) {
             return tuple_type_length_at(offset);
@@ -702,7 +736,8 @@ private:
                 depth -= 2;
             } else if (kind != TokenKind::Identifier && kind != TokenKind::Comma &&
                        kind != TokenKind::Question && kind != TokenKind::Star &&
-                       kind != TokenKind::KwConst) {
+                       kind != TokenKind::KwConst && kind != TokenKind::LBracket &&
+                       kind != TokenKind::RBracket && kind != TokenKind::IntegerLiteral) {
                 return std::nullopt;
             }
             if (depth < 0) {
@@ -1701,9 +1736,23 @@ private:
         if (at(TokenKind::KwFn)) {
             return parse_function_type();
         }
+        if (at(TokenKind::KwExtern) && peek(1).is(TokenKind::KwFn)) {
+            // C の関数ポインタの型 `extern fn(...) -> R`
+            const std::uint32_t begin = advance().span.begin; // `extern`
+            return parse_function_type(begin);
+        }
         if (at(TokenKind::Identifier) || at(TokenKind::LParen)) {
             const std::uint32_t begin = peek().span.begin;
             ast::TypeExpr* type = at(TokenKind::LParen) ? parse_tuple_type() : parse_base_type();
+            // 固定長の配列 `T[N]`（`T[N][M]` は「T[N] の M 個の配列」）
+            while (at(TokenKind::LBracket) && peek(1).is(TokenKind::IntegerLiteral) &&
+                   peek(2).is(TokenKind::RBracket)) {
+                advance(); // `[`
+                const lexer::IntegerLiteralValue size =
+                    lexer::decode_integer_literal(text(advance()));
+                advance(); // `]`
+                type = arena_.make<ast::ArrayTypeExpr>(span_from(begin), type, size.value);
+            }
             if (at(TokenKind::Question)) {
                 advance();
                 return arena_.make<ast::OptionalTypeExpr>(span_from(begin), type);
@@ -1731,8 +1780,10 @@ private:
 
     // 関数型 `fn(int, string) -> bool`。今のトークンは `fn`。`-> 型` を省略すると戻り値は void。
     // 引数がなければ `fn()` か `fn(void)`。
-    ast::TypeExpr* parse_function_type() {
-        const std::uint32_t begin = advance().span.begin; // `fn`
+    // extern_begin があれば C の関数ポインタの型 `extern fn(...)`（`extern` の位置）。
+    ast::TypeExpr* parse_function_type(std::optional<std::uint32_t> extern_begin = std::nullopt) {
+        const std::uint32_t fn_begin = advance().span.begin; // `fn`
+        const std::uint32_t begin = extern_begin.value_or(fn_begin);
         const Span open = peek().span;
         if (!eat(TokenKind::LParen)) {
             report_expected_token(TokenKind::LParen);
@@ -1752,7 +1803,7 @@ private:
             return_type = parse_type();
         }
         return arena_.make<ast::FunctionTypeExpr>(span_from(begin), arena_.copy(params),
-                                                  return_type);
+                                                  return_type, extern_begin.has_value());
     }
 
     // タプル型 `(int, string)`。今のトークンは `(`。要素は 2 個以上。

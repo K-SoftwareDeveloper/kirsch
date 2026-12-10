@@ -635,6 +635,10 @@ enum class Builtin : std::uint8_t {
     // `s.spawn(f)` / `h.join()`
     ScopeSpawn,
     HandleJoin,
+    // `xs.as_ptr()` / `xs.as_mut_ptr()`（リストと固定長の配列）、`p.read_c_string()`。
+    ListAsPtr,
+    ListAsMutPtr,
+    PointerReadCString,
     // リストの並列版のメソッド（引数はリストと関数。par_reduce はリスト・初期値・関数）。
     ListParMap,
     ListParFilter,
@@ -1427,9 +1431,15 @@ public:
     // AST → KIR の変換で使う。Module の Arena に置いたものであること。
     void set_cpp_name(std::string_view name) { cpp_name_ = name; }
 
+    // `extern cpp` の定数（cpp_name() の値を読む。ラッパーを作らない）なら true。
+    [[nodiscard]] bool is_constant() const { return is_constant_; }
+
+    void set_constant(bool value) { is_constant_ = value; }
+
 private:
     std::string_view name_;
     std::string_view cpp_name_;
+    bool is_constant_ = false;
     std::span<const Type> type_params_;
     std::uint32_t module_ = 0;
     Type return_type_;

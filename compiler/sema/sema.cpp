@@ -544,6 +544,20 @@ Type Analysis::map_type(Type key, Type value) const {
     return {TypeKind::Map, p};
 }
 
+Type Analysis::array_type(Type element, std::uint64_t size) const {
+    const auto id = std::tuple{element.kind(), element.node(), size};
+    if (const auto it = array_types_.find(id); it != array_types_.end()) {
+        return {TypeKind::Array, it->second};
+    }
+    auto node = std::make_unique<TypeNode>();
+    node->name = std::format("{}[{}]", element.name(), size);
+    node->element = element;
+    node->array_size = size;
+    const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
+    array_types_.emplace(id, p);
+    return {TypeKind::Array, p};
+}
+
 std::string Analysis::cpp_name(const ast::Decl& decl) {
     std::string_view name;
     if (const auto* fn = ast::dyn_cast<ast::FunctionDecl>(&decl)) {
@@ -552,6 +566,10 @@ std::string Analysis::cpp_name(const ast::Decl& decl) {
         name = st->name().name;
     }
     const ast::ExternCpp* info = decl.extern_cpp();
+    const auto* fn = ast::dyn_cast<ast::FunctionDecl>(&decl);
+    if (fn != nullptr && fn->is_constant() && (info == nullptr || info->ns.empty())) {
+        return std::string{name}; // C のマクロのこともあるので、`::` を付けない
+    }
     if (info == nullptr || info->ns.empty()) {
         return std::format("::{}", name);
     }
@@ -623,18 +641,20 @@ Type Analysis::result_type(Type ok, Type err) const {
     return {TypeKind::Result, p};
 }
 
-Type Analysis::function_type(std::span<const Type> params, Type ret) const {
+Type Analysis::function_type(std::span<const Type> params, Type ret, bool is_c) const {
     std::vector<std::pair<TypeKind, const TypeNode*>> id;
-    id.reserve(params.size() + 1);
+    id.reserve(params.size() + 2);
+    id.emplace_back(is_c ? TypeKind::CFunction : TypeKind::Function, nullptr);
     id.emplace_back(ret.kind(), ret.node());
     for (const Type param : params) {
         id.emplace_back(param.kind(), param.node());
     }
+    const TypeKind kind = is_c ? TypeKind::CFunction : TypeKind::Function;
     if (const auto it = function_types_.find(id); it != function_types_.end()) {
-        return {TypeKind::Function, it->second};
+        return {kind, it->second};
     }
     auto node = std::make_unique<TypeNode>();
-    node->name = "fn(";
+    node->name = is_c ? "extern fn(" : "fn(";
     bool first = true;
     for (const Type param : params) {
         node->name += first ? "" : ", ";
@@ -649,11 +669,11 @@ Type Analysis::function_type(std::span<const Type> params, Type ret) const {
     node->element = ret;
     const TypeNode* p = list_nodes_.emplace_back(std::move(node)).get();
     function_types_.emplace(std::move(id), p);
-    return {TypeKind::Function, p};
+    return {kind, p};
 }
 
 bool Analysis::is_copyable(Type type) {
-    if (type.is_list()) {
+    if (type.is_list() || type.is_array()) {
         return is_copyable(type.element());
     }
     const Struct* st = type.as_struct();
@@ -764,6 +784,11 @@ Type Analysis::substitute(Type type, std::span<const Type> params,
         case TypeKind::ThreadHandle: {
             const Type element = sub(type.element());
             return element.is_error() ? Type{TypeKind::Error} : sync_type(type.kind(), element);
+        }
+        case TypeKind::Array: {
+            const Type element = sub(type.element());
+            return element.is_error() ? Type{TypeKind::Error}
+                                      : array_type(element, type.array_size());
         }
         case TypeKind::Map:
         case TypeKind::Result: {
@@ -1779,6 +1804,25 @@ private:
         if (const auto* tuple = ast::dyn_cast<ast::TupleTypeExpr>(type)) {
             return resolve_tuple_type(*tuple);
         }
+        if (const auto* array = ast::dyn_cast<ast::ArrayTypeExpr>(type)) {
+            const Type element =
+                require_copyable_part(resolve_type(array->element()), array->element()->span());
+            if (element.is_error()) {
+                return TypeKind::Error;
+            }
+            if (element.is_void()) {
+                report(Diagnostic::error(Code::InvalidVoidType, "配列の要素の型に `void` は使えない")
+                           .primary(array->element()->span()));
+                return TypeKind::Error;
+            }
+            if (array->size() == 0 || array->size() > (std::uint64_t{1} << 24U)) {
+                report(Diagnostic::error(Code::UnknownType,
+                                         "配列の要素の数は 1 から 16777216 まで")
+                           .primary(array->span()));
+                return TypeKind::Error;
+            }
+            return result_.array_type(element, array->size());
+        }
         if (const auto* pointer = ast::dyn_cast<ast::PointerTypeExpr>(type)) {
             const Type pointee = resolve_type(pointer->pointee());
             if (pointee.is_error()) {
@@ -1869,6 +1913,34 @@ private:
             type.return_type() != nullptr ? resolve_type(type.return_type()) : TypeKind::Void;
         if (!ok || ret.is_error()) {
             return TypeKind::Error;
+        }
+        if (type.is_extern()) {
+            // C の関数ポインタの引数・戻り値は、C の型（数値・bool・生ポインタ・C の構造体）だけ
+            const auto c_type = [](Type t) {
+                return t.is_numeric() || t.is_bool() || t.is_pointer() || t.is_c_function() ||
+                       (t.as_struct() != nullptr && t.as_struct()->is_extern());
+            };
+            std::size_t i = 0;
+            for (const Type param : params) {
+                if (!c_type(param)) {
+                    report(Diagnostic::error(Code::InvalidExternCpp,
+                                             std::format("C の関数ポインタの引数に {} は使えない",
+                                                         quoted(param)))
+                               .primary(type.params()[i]->span())
+                               .note("使えるのは数値型・`bool`・生ポインタ・`extern cpp` の struct"
+                                     "（文字列は `*const u8`）"));
+                    ok = false;
+                }
+                ++i;
+            }
+            if (!ret.is_void() && !c_type(ret)) {
+                report(Diagnostic::error(Code::InvalidExternCpp,
+                                         std::format("C の関数ポインタの戻り値に {} は使えない",
+                                                     quoted(ret)))
+                           .primary(type.return_type()->span()));
+                ok = false;
+            }
+            return ok ? result_.function_type(params, ret, true) : Type{TypeKind::Error};
         }
         return result_.function_type(params, ret);
     }
@@ -2221,10 +2293,12 @@ private:
             case TypeKind::Mutex:
             case TypeKind::Atomic:
             case TypeKind::Channel:
+            case TypeKind::CFunction:
                 return true;
             case TypeKind::List:
             case TypeKind::Set:
             case TypeKind::Optional:
+            case TypeKind::Array:
                 return is_sendable(type.element(), seen);
             case TypeKind::Map:
             case TypeKind::Result:
@@ -2341,6 +2415,7 @@ private:
             case TypeKind::Atomic:
             case TypeKind::Channel:
             case TypeKind::ThreadHandle:
+            case TypeKind::Array:
                 return has_unbound(type.element(), s);
             case TypeKind::Map:
             case TypeKind::Result:
@@ -2389,6 +2464,7 @@ private:
             case TypeKind::Atomic:
             case TypeKind::Channel:
             case TypeKind::ThreadHandle:
+            case TypeKind::Array:
                 unify(pattern.element(), actual.element(), s);
                 return;
             case TypeKind::Map:
@@ -2891,6 +2967,7 @@ private:
                 out.push_back(type);
                 return;
             case TypeKind::Optional:
+            case TypeKind::Array:
                 value_parts(type.element(), out);
                 return;
             case TypeKind::Result:
@@ -3000,6 +3077,7 @@ private:
                 }
                 return;
             case TypeKind::Optional:
+            case TypeKind::Array:
                 param_value_parts(type.element(), out);
                 return;
             case TypeKind::Result:
@@ -3671,6 +3749,12 @@ private:
         if (type.is_pointer()) {
             return type.element().is_void() || is_boundary_type(type.element(), false);
         }
+        if (type.is_array()) {
+            return is_boundary_type(type.element(), false);
+        }
+        if (type.is_c_function()) {
+            return true;
+        }
         const Struct* st = type.as_struct();
         return st != nullptr && st->is_extern();
     }
@@ -3708,7 +3792,7 @@ private:
                        .primary(decl.name().span));
         }
         if (!fn.is_constructor()) {
-            check_boundary_type(fn.return_type(), decl.return_type()->span(), true);
+            check_boundary_type(fn.return_type(), decl.return_type()->span(), !decl.is_constant());
         }
         std::size_t i = 0;
         for (const ast::Param& param : decl.params()) {
@@ -4370,7 +4454,7 @@ private:
                 second_type = TypeKind::I32;
                 pair_ok = true;
                 tuple_pair = true;
-            } else if (iterable.is_list()) {
+            } else if (iterable.is_list() || iterable.is_array()) {
                 element = iterable.element();
                 first_type = iterable;
                 second_type = TypeKind::I32;
@@ -4654,6 +4738,10 @@ private:
             from.element() == to.element()) {
             return 1; // `*T` は `*const T` として使える
         }
+        if (from.is_function() && to.is_c_function() && from.return_type() == to.return_type() &&
+            std::ranges::equal(from.params(), to.params())) {
+            return 1; // トップレベルの関数は C の関数ポインタとして使える（record_conversion）
+        }
         if (needs_box(from, to)) {
             return kBoxCost;
         }
@@ -4672,6 +4760,23 @@ private:
 
     // actual の式 expr を expected の値として使うための変換（箱に入れる、`T?` に包む）を記録する。
     void record_conversion(const ast::Expr* expr, Type actual, Type expected) {
+        if (expected.is_c_function() && actual.is_function()) {
+            // C の関数ポインタにできるのは、トップレベルの関数の名前（キャプチャがない）だけ
+            const auto* name = ast::dyn_cast<ast::NameExpr>(strip_parens(expr));
+            const std::optional<Symbol> symbol =
+                name != nullptr ? result_.symbol_of(*name) : std::nullopt;
+            const auto* const* fn = symbol ? std::get_if<const Function*>(&*symbol) : nullptr;
+            if (fn == nullptr || (*fn)->is_method()) {
+                report(Diagnostic::error(Code::TypeMismatch,
+                                         std::format("{} には、トップレベルの関数の名前を書く",
+                                                     quoted(expected)))
+                           .primary(expr->span())
+                           .note("C の関数ポインタは、キャプチャのある関数（ラムダなど）を指せない"));
+                return;
+            }
+            result_.c_callbacks_.insert_or_assign(expr, expected);
+            return;
+        }
         if (actual.is_optional() || !expected.is_optional()) {
             if (needs_box(actual, expected)) {
                 result_.boxes_.insert_or_assign(expr, expected);
@@ -4738,6 +4843,7 @@ private:
         // 型を決められなかった（エラーを報告済みの）宣言の型も渡して、エラーを重ねないようにする
         const std::optional<Type> list_hint =
             hint && (hint->is_list() || hint->is_map() || hint->is_set() || hint->is_tuple() ||
+                     hint->is_array() ||
                      hint->is_error())
                 ? hint
                 : std::nullopt;
@@ -4758,7 +4864,7 @@ private:
                 if (null_hint) {
                     return record(expr, *null_hint);
                 }
-                if (original_hint && original_hint->is_pointer()) {
+                if (original_hint && (original_hint->is_pointer() || original_hint->is_c_function())) {
                     return record(expr, *original_hint); // 生ポインタも null になりうる
                 }
                 if (original_hint && original_hint->is_error()) {
@@ -4926,6 +5032,9 @@ private:
             return record(&expr, TypeKind::Error);
         }
         if (const auto* const* fn = std::get_if<const Function*>(&entry->symbol)) {
+            if ((*fn)->decl().is_constant()) {
+                return record(&expr, (*fn)->return_type()); // `extern cpp` の定数
+            }
             if (const std::optional<Type> type = function_value_type(**fn)) {
                 return record(&expr, *type);
             }
@@ -5366,6 +5475,48 @@ private:
             .mutates = false,
         },
         BuiltinMemberInfo{
+            .member = BuiltinMember::ListAsPtr,
+            .object = TypeKind::List,
+            .name = "as_ptr",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListAsMutPtr,
+            .object = TypeKind::List,
+            .name = "as_mut_ptr",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListAsPtr,
+            .object = TypeKind::Array,
+            .name = "as_ptr",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ListAsMutPtr,
+            .object = TypeKind::Array,
+            .name = "as_mut_ptr",
+            .is_method = true,
+            .mutates = true,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::PointerReadCString,
+            .object = TypeKind::Pointer,
+            .name = "read_c_string",
+            .is_method = true,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
+            .member = BuiltinMember::ArrayLen,
+            .object = TypeKind::Array,
+            .name = "len",
+            .is_method = false,
+            .mutates = false,
+        },
+        BuiltinMemberInfo{
             .member = BuiltinMember::OptionalExpect,
             .object = TypeKind::Optional,
             .name = "expect",
@@ -5530,6 +5681,12 @@ private:
                 if (info.member == BuiltinMember::ResultUnwrapOr && object.element().is_void()) {
                     return std::nullopt;
                 }
+                // read_c_string は 1 バイトの整数を指すポインタだけ
+                if (info.member == BuiltinMember::PointerReadCString &&
+                    object.element().kind() != TypeKind::U8 &&
+                    object.element().kind() != TypeKind::I8) {
+                    return std::nullopt;
+                }
                 // `Atomic<bool>` には足し引きがない
                 if ((info.member == BuiltinMember::AtomicFetchAdd ||
                      info.member == BuiltinMember::AtomicFetchSub) &&
@@ -5561,6 +5718,10 @@ private:
             case BuiltinMember::StringLen:
             case BuiltinMember::StringChars:
             case BuiltinMember::ListLen:
+            case BuiltinMember::ArrayLen:
+            case BuiltinMember::ListAsPtr:
+            case BuiltinMember::ListAsMutPtr:
+            case BuiltinMember::PointerReadCString:
             case BuiltinMember::ListPop:
             case BuiltinMember::ListClear:
             case BuiltinMember::MapLen:
@@ -5620,8 +5781,15 @@ private:
     // 組み込みのメンバを読んだとき・メソッドを呼んだときの型。
     Type builtin_member_type(BuiltinMember member, Type object) const {
         switch (member) {
+            case BuiltinMember::ListAsPtr:
+                return result_.pointer_type(object.element(), true);
+            case BuiltinMember::ListAsMutPtr:
+                return result_.pointer_type(object.element(), false);
+            case BuiltinMember::PointerReadCString:
+                return TypeKind::String;
             case BuiltinMember::StringLen:
             case BuiltinMember::ListLen:
+            case BuiltinMember::ArrayLen:
             case BuiltinMember::MapLen:
             case BuiltinMember::SetLen:
                 return TypeKind::I32;
@@ -6833,7 +7001,9 @@ private:
 
         std::vector<std::string_view> missing;
         for (const Field* field : st.fields_) {
-            if (needs_value(*field) && std::ranges::find(targets, field) == targets.end()) {
+            // C の構造体（extern cpp の struct）の書かなかったフィールドは 0 になる
+            if (needs_value(*field) && !st.is_extern() &&
+                std::ranges::find(targets, field) == targets.end()) {
                 missing.push_back(field->name());
             }
         }
@@ -6936,10 +7106,12 @@ private:
             return record(&expr, TypeKind::Error);
         }
         const Struct& st = **found;
-        if (st.is_extern()) {
+        if (st.is_extern() && !st.constructors().empty()) {
             report(
                 Diagnostic::error(Code::InvalidStructLiteral,
-                                  std::format("C++ の型 `{}` は `{{...}}` では作れない", st.name()))
+                                  std::format("コンストラクタを宣言した C++ の型 `{}` は "
+                                              "`{{...}}` では作れない",
+                                              st.name()))
                     .primary(expr.type_name().span)
                     .help(std::format("宣言したコンストラクタで `{}(...)` と作る", st.name())));
             check_field_args_without_types(args);
@@ -8073,7 +8245,7 @@ private:
         const ast::Expr* null = null_on_left ? expr.lhs() : expr.rhs();
         const Type type =
             is_null_literal(value) ? Type{TypeKind::Error} : check_expr(value, std::nullopt);
-        if (type.is_optional() || type.is_pointer()) {
+        if (type.is_optional() || type.is_pointer() || type.is_c_function()) {
             check_expr(null, type);
             return record(&expr, TypeKind::Bool);
         }
@@ -8754,6 +8926,14 @@ private:
             return check_println(expr, *builtin == BuiltinFunction::Print ? "print" : "println");
         }
         const Function& primary = *std::get<const Function*>(entry->symbol);
+        if (primary.decl().is_constant()) {
+            report(Diagnostic::error(Code::NotCallable,
+                                     std::format("定数 `{}` は呼び出せない", primary.name()))
+                       .primary(callee->span())
+                       .help(std::format("値として `{}` と書く", primary.name())));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
         Subst subst;
         if (primary.is_generic() &&
             !add_fn_type_params(subst, primary, callee->type_args(), callee->span())) {
@@ -8968,6 +9148,9 @@ private:
                             BuiltinMember member, Type object) {
         const BuiltinMemberInfo& info = builtin_info(member);
         const std::vector<Type> params = builtin_params(member, object);
+        if (member == BuiltinMember::PointerReadCString) {
+            require_unsafe(expr.span(), "`read_c_string` でのポインタの指す先の読み取り");
+        }
         if (!reject_named_args(expr, info.name) ||
             !check_arg_count(expr, info.name, params.size(), std::nullopt)) {
             check_args_without_types(expr);
@@ -9883,6 +10066,23 @@ private:
             }
             return record(&expr, *hint);
         }
+        if (hint && hint->is_array()) {
+            // 固定長の配列のリテラル。要素の数が合わなければエラー（`[]` はすべて 0）
+            for (const ast::Expr* e : elements) {
+                const Type type = check_expr(e, hint->element());
+                require_type(e, type, hint->element(), std::nullopt);
+            }
+            if (!elements.empty() && elements.size() != hint->array_size()) {
+                report(Diagnostic::error(Code::TypeMismatch,
+                                         std::format("{} の要素は {} 個だが、{} 個書いている",
+                                                     quoted(*hint), hint->array_size(),
+                                                     elements.size()))
+                           .primary(expr.span())
+                           .help("すべて 0 にするなら `[]` と書く"));
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, *hint);
+        }
         std::optional<Type> element = hint ? std::optional<Type>{hint->element()} : std::nullopt;
         if (elements.empty()) {
             if (!element) {
@@ -9978,7 +10178,7 @@ private:
         if (object.is_error() || index.is_error()) {
             return record(&expr, TypeKind::Error);
         }
-        if (!object.is_list()) {
+        if (!object.is_list() && !object.is_array()) {
             auto d =
                 Diagnostic::error(Code::InvalidOperandType,
                                   std::format("{} の値は添字で読めない", quoted(object)))

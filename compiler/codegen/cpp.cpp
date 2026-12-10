@@ -184,6 +184,17 @@ std::string cpp_type(Type type) {
             return "::kirsch::rt::ThreadScope";
         case TypeKind::ThreadHandle:
             return std::format("::kirsch::rt::ThreadHandle<{}>", cpp_type(type.element()));
+        case TypeKind::Array:
+            return std::format("::kirsch::rt::Array<{}, {}>", cpp_type(type.element()),
+                               type.array_size());
+        case TypeKind::CFunction: {
+            std::string params;
+            for (const Type param : type.params()) {
+                params += params.empty() ? "" : ", ";
+                params += cpp_type(param);
+            }
+            return std::format("std::add_pointer_t<{}({})>", cpp_type(type.return_type()), params);
+        }
         case TypeKind::Error:
             break;
     }
@@ -654,6 +665,7 @@ void value_parts(const kir::Module& module, Type type, std::vector<Type>& out) {
             out.push_back(type);
             return;
         case TypeKind::Optional:
+        case TypeKind::Array:
             value_parts(module, type.element(), out);
             return;
         case TypeKind::Result:
@@ -985,7 +997,8 @@ private:
     [[nodiscard]] bool has_extern() const {
         return std::ranges::any_of(module_.functions(),
                                    [&](const kir::Function* fn) {
-                                       return mine(fn->module()) && fn->is_extern();
+                                       return mine(fn->module()) && fn->is_extern() &&
+                                              !fn->is_constant();
                                    }) ||
                std::ranges::any_of(module_.structs(), [&](const kir::Struct* st) {
                    return mine(st->module()) && st->is_extern() && !st->methods().empty();
@@ -1018,7 +1031,7 @@ private:
             declarations();
         }
         for (const kir::Function* fn : module_.functions()) {
-            if (mine(fn->module()) && fn->is_extern()) {
+            if (mine(fn->module()) && fn->is_extern() && !fn->is_constant()) {
                 line("");
                 extern_definition(*fn);
             }
@@ -1151,7 +1164,7 @@ private:
             line("");
         }
         for (const kir::Function* fn : module_.functions()) {
-            if (mine(fn->module())) {
+            if (mine(fn->module()) && !fn->is_constant()) {
                 line(fn->is_extern() ? extern_signature(*fn, false) + ";"
                                      : template_prefix(*fn) + signature(*fn, false) + ";");
             }
@@ -2043,6 +2056,11 @@ private:
                 return invoke(*kir::cast<kir::InvokeExpr>(&e));
             case ExprKind::FunctionRef: {
                 const kir::Function& fn = kir::cast<kir::FunctionRefExpr>(&e)->function();
+                if (e.type().is_c_function()) {
+                    // C の関数ポインタ（キャプチャのないトップレベルの関数のアドレス）
+                    return std::format("static_cast<{}>(&{}::{})", cpp_type(e.type()), kNamespace,
+                                       function_name(fn));
+                }
                 if (fn.is_extern()) {
                     // C++ の関数のラッパーは呼んだ所の位置を受け取るので、ラムダで包む
                     return std::format("{}([](auto&&... k_a) -> decltype(auto) {{ return "
@@ -2096,7 +2114,13 @@ private:
                 return builtin_call(*kir::cast<kir::BuiltinCallExpr>(&e));
             case ExprKind::Field: {
                 const auto* f = kir::cast<kir::FieldExpr>(&e);
-                return std::format("{}{}", member_prefix(*f->object()), field_name(f->field()));
+                const std::string place =
+                    std::format("{}{}", member_prefix(*f->object()), field_name(f->field()));
+                if (f->field().owner().is_extern()) {
+                    // C の構造体のフィールドは、kirsch の型として読み書きする（kirsch/cpp.hpp）
+                    return std::format("{}c_field<{}>({})", kRuntime, cpp_type(e.type()), place);
+                }
+                return place;
             }
             case ExprKind::StaticField: {
                 const auto* f = kir::cast<kir::StaticFieldExpr>(&e);
@@ -2300,6 +2324,11 @@ private:
     }
 
     std::string call(const kir::CallExpr& e) {
+        if (e.callee().is_constant()) {
+            // `extern cpp` の定数（C のマクロ・enum の値）を kirsch の型にして読む
+            return std::format("{}from_cpp<{}>({})", kRuntime, cpp_type(e.type()),
+                               e.callee().cpp_name());
+        }
         const std::string callee = std::format("{}::{}{}", kNamespace, function_name(e.callee()),
                                                template_args(e.type_args()));
         const auto args = e.args();
@@ -2565,6 +2594,15 @@ private:
     // 順に評価する必要があり、それが宣言順と違えば、先に一時変数に入れる。
     std::string struct_literal(const kir::StructLiteralExpr& e) {
         const auto values = e.values();
+        if (const kir::Struct* st = declared_struct(e.type()); st != nullptr && st->is_extern()) {
+            // C の構造体: 0 で初期化してから、書かれた順にフィールドに値を入れる
+            std::string s = std::format("[&] {{ {} k{{}}; ", cpp_type(e.type()));
+            for (const kir::FieldValue& v : values) {
+                s += std::format("{}c_field<{}>(k.{}) = {}; ", kRuntime, cpp_type(v.field->type()),
+                                 field_name(*v.field), expr(*v.value));
+            }
+            return s + "return k; }()";
+        }
         if (const kir::Struct* st = declared_struct(e.type()); st != nullptr && has_drop(*st)) {
             // デストラクタを持つ unique struct は集成体でないので、作ってからフィールドに
             // 書かれた順に値を入れる
@@ -2674,6 +2712,9 @@ private:
                 case kir::Builtin::OptionalNone:
                 case kir::Builtin::ChannelNew:
                     return 0;
+                case kir::Builtin::ListAsPtr:
+                case kir::Builtin::ListAsMutPtr:
+                case kir::Builtin::PointerReadCString:
                 case kir::Builtin::MutexNew:
                 case kir::Builtin::AtomicNew:
                 case kir::Builtin::ThreadScope:
@@ -2865,7 +2906,7 @@ private:
             case kir::Builtin::ListForEach:
                 return free_call("list_for_each");
             case kir::Builtin::OptionalNone:
-                if (e.type().is_pointer()) {
+                if (e.type().is_pointer() || e.type().is_c_function()) {
                     return std::format("static_cast<{}>(nullptr)", cpp_type(e.type()));
                 }
                 return std::format("{}{{}}", cpp_type(e.type()));
@@ -2907,6 +2948,12 @@ private:
                 return std::format("{}{{{}}}", cpp_type(e.type()), expr(*args.front()));
             case kir::Builtin::ChannelNew:
                 return std::format("{0}{{{0}::Make{{}}}}", cpp_type(e.type()));
+            case kir::Builtin::ListAsPtr:
+                return member_call("as_ptr");
+            case kir::Builtin::ListAsMutPtr:
+                return member_call("as_mut_ptr");
+            case kir::Builtin::PointerReadCString:
+                return free_call("read_c_string");
             case kir::Builtin::MutexGet:
                 return member_call("get");
             case kir::Builtin::MutexSet:

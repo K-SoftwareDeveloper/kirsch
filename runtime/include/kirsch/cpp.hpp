@@ -21,6 +21,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <new>
 #include <source_location>
 #include <string>
 #include <string_view>
@@ -82,8 +83,72 @@ template <typename T>
 inline constexpr bool is_byte_pointer_v =
     std::is_pointer_v<T> && is_byte_v<std::remove_pointer_t<T>>;
 
+// kirsch の整数を C++ の関数に渡すときの値。整数としても、C の enum（`VkFormat` など。
+// bindgen は C の enum を整数にする）としても渡せる。
 template <typename T>
-    requires(!std::same_as<std::remove_cvref_t<T>, String> &&
+class CInt {
+public:
+    explicit constexpr CInt(T value) noexcept : value_(value) {}
+
+    // NOLINTBEGIN(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
+    constexpr operator T() const noexcept { return value_; }
+
+    template <typename E>
+        requires std::is_enum_v<E>
+    constexpr operator E() const noexcept {
+        return static_cast<E>(value_);
+    }
+    // NOLINTEND(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
+
+private:
+    T value_;
+};
+
+template <typename T>
+inline constexpr bool is_c_int_v =
+    std::is_integral_v<T> && !std::same_as<T, bool> && !std::same_as<T, char32_t>;
+
+template <typename T>
+    requires is_c_int_v<std::remove_cvref_t<T>>
+[[nodiscard]] constexpr CInt<std::remove_cvref_t<T>> to_cpp(T&& value) noexcept {
+    return CInt<std::remove_cvref_t<T>>{value};
+}
+
+// C の関数ポインタ（kirsch の関数のアドレス）を C++ の関数に渡すときの値。引数の型が C の enum
+// などで違っても、呼び出し方（ABI）が同じ関数ポインタとして渡せる。
+template <typename F>
+class CFunctionPtr {
+public:
+    explicit CFunctionPtr(F* f) noexcept : f_(f) {}
+
+    // NOLINTBEGIN(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
+    template <typename G>
+        requires std::is_function_v<G>
+    operator G*() const noexcept {
+        // void(*)() を通すと、型の違う関数ポインタへの変換で警告が出ない
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        return reinterpret_cast<G*>(reinterpret_cast<void (*)()>(f_));
+    }
+    // NOLINTEND(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
+
+private:
+    F* f_;
+};
+
+template <typename T>
+inline constexpr bool is_function_pointer_v =
+    std::is_pointer_v<T> && std::is_function_v<std::remove_pointer_t<T>>;
+
+template <typename T>
+    requires is_function_pointer_v<std::remove_cvref_t<T>>
+[[nodiscard]] CFunctionPtr<std::remove_pointer_t<std::remove_cvref_t<T>>> to_cpp(T&& f) noexcept {
+    return CFunctionPtr<std::remove_pointer_t<std::remove_cvref_t<T>>>{f};
+}
+
+template <typename T>
+    requires(!is_c_int_v<std::remove_cvref_t<T>> &&
+             !is_function_pointer_v<std::remove_cvref_t<T>> &&
+             !std::same_as<std::remove_cvref_t<T>, String> &&
              !std::same_as<std::remove_cvref_t<T>, std::uint8_t*> &&
              !std::same_as<std::remove_cvref_t<T>, const std::uint8_t*> &&
              !std::same_as<std::remove_cvref_t<T>, std::int8_t*> &&
@@ -131,6 +196,36 @@ template <typename R, typename T>
     } else {
         return R(std::forward<T>(value));
     }
+}
+
+// `p.read_c_string()`: 0 で終わる C の文字列を読む（null なら空文字列）。
+template <typename B>
+    requires(sizeof(B) == 1)
+[[nodiscard]] inline String read_c_string(const B* p) {
+    if (p == nullptr) {
+        return String{};
+    }
+    return String{std::string_view{reinterpret_cast<const char*>(p)}}; // NOLINT
+}
+
+// C の構造体（extern cpp の struct）のフィールド field を、kirsch の型 T として読み書きする。
+// 型が同じならそのまま。違っても大きさが同じなら（C の enum と整数、`char*` と `*u8`、
+// C の配列と kirsch の固定長の配列など）同じ場所を T として指す。
+template <typename T, typename F>
+[[nodiscard]] constexpr T& c_field(F& field) noexcept {
+    if constexpr (std::is_same_v<T, F>) {
+        return field;
+    } else {
+        static_assert(sizeof(T) == sizeof(F) && alignof(T) <= alignof(F),
+                      "extern cpp の struct のフィールドの型が C の型と合わない");
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        return *std::launder(reinterpret_cast<T*>(&field));
+    }
+}
+
+template <typename T, typename F>
+[[nodiscard]] constexpr const T& c_field(const F& field) noexcept {
+    return c_field<T>(const_cast<F&>(field)); // NOLINT(cppcoreguidelines-pro-type-const-cast)
 }
 
 // C++ の関数 function から例外が飛んできた。what は例外のメッセージ（std::exception でない

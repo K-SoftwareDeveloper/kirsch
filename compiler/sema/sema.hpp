@@ -587,6 +587,16 @@ enum class BuiltinMember : std::uint8_t {
     StringChars,
     // `xs.len`: 要素の数（int）。読むだけ。
     ListLen,
+    // `a.len`: 固定長の配列の要素の数（int）。
+    ArrayLen,
+    // `xs.as_ptr()` / `xs.as_mut_ptr()`: リスト・固定長の配列の要素の並びの先頭を指す生ポインタ
+    // （`*const T` / `*T`）。as_mut_ptr はリストを書き換えるので、ほかと共有していれば先に複製
+    // する。リストを書き換えるまで（要素を加えるなど）使える。
+    ListAsPtr,
+    ListAsMutPtr,
+    // `p.read_c_string()`: `*const u8` / `*const i8` の指す、0 で終わる C の文字列を読む
+    // （unsafe の中だけ。null なら空文字列）。
+    PointerReadCString,
     // `xs.push(v)`: 最後に v を加える（書き換える）。
     ListPush,
     // `xs.pop()`: 最後の要素を取り除いて返す（書き換える）。空なら panic。
@@ -846,14 +856,26 @@ public:
     // 成功の値の型が ok（void でもよい）、エラーの値の型が err の `Result<T, E>` の型。
     [[nodiscard]] Type result_type(Type ok, Type err) const;
 
-    // 引数の型が params、戻り値の型が ret の関数型 `fn(int) -> bool`。
-    [[nodiscard]] Type function_type(std::span<const Type> params, Type ret) const;
+    // 引数の型が params、戻り値の型が ret の関数型 `fn(int) -> bool`（is_c なら C の関数ポインタの
+    // 型 `extern fn(int) -> bool`）。
+    [[nodiscard]] Type function_type(std::span<const Type> params, Type ret,
+                                     bool is_c = false) const;
+
+    // C の関数ポインタの型の値として使う、トップレベルの関数の名前なら、その型（キャプチャの
+    // ないコールバック。C++ では関数のアドレスにする）。
+    [[nodiscard]] std::optional<Type> c_callback_of(const ast::Expr& expr) const {
+        const auto it = c_callbacks_.find(&expr);
+        return it == c_callbacks_.end() ? std::nullopt : std::optional{it->second};
+    }
 
     // 要素の型が elements（2 個以上）のタプル型 `(int, string)`。
     [[nodiscard]] Type tuple_type(std::span<const Type> elements) const;
 
     // 指す先の型が pointee の生ポインタ `*T`（is_const なら `*const T`）。
     [[nodiscard]] Type pointer_type(Type pointee, bool is_const) const;
+
+    // 要素の型が element、要素の数が size の固定長の配列 `T[N]`。
+    [[nodiscard]] Type array_type(Type element, std::uint64_t size) const;
 
     // `Mutex<T>` / `Atomic<T>` / `Channel<T>` / `thread.Handle<T>`（kind で選ぶ）の型。
     [[nodiscard]] Type sync_type(TypeKind kind, Type element) const {
@@ -996,9 +1018,13 @@ private:
     std::unordered_map<const ast::LambdaExpr*, Lambda> lambdas_;
     std::unordered_set<const ast::CallExpr*> value_calls_;
     std::unordered_map<const ast::CallExpr*, ThreadCall> thread_calls_;
+    std::unordered_map<const ast::Expr*, Type> c_callbacks_;
     // function_type() が作った TypeNode（戻り値の型・引数の型 → TypeNode）。
     mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
         function_types_;
+    // array_type() が作った TypeNode（要素の型と数 → TypeNode）。
+    mutable std::map<std::tuple<TypeKind, const TypeNode*, std::uint64_t>, const TypeNode*>
+        array_types_;
     // tuple_type() が作った TypeNode（要素の型 → TypeNode）。
     mutable std::map<std::vector<std::pair<TypeKind, const TypeNode*>>, const TypeNode*>
         tuple_types_;

@@ -6,6 +6,7 @@
 //   std.math    `import std.math;` して `math.sqrt(2.0)`
 //   std.io      `import std.io;` して `io.read_file("a.txt")`
 //   std.test    `import std.test;` して `test.assert_eq(a, b)`（`kirsch test`）
+//   std.time    `import std.time;` して `time.monotonic()`
 //   std.thread  `import std.thread;` して `thread.scope(...)`（ジェネリックなので、この表ではなく
 //               意味解析が直接扱う。sema.cpp の check_thread_scope）
 //

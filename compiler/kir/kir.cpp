@@ -272,6 +272,12 @@ std::string_view builtin_name(Builtin builtin) {
             return "list.par_for_each";
         case Builtin::ListParReduce:
             return "list.par_reduce";
+        case Builtin::ListAsPtr:
+            return "list.as_ptr";
+        case Builtin::ListAsMutPtr:
+            return "list.as_mut_ptr";
+        case Builtin::PointerReadCString:
+            return "pointer.read_c_string";
         case Builtin::MutexNew:
             return "mutex.new";
         case Builtin::AtomicNew:
@@ -289,7 +295,7 @@ bool builtin_mutates(Builtin builtin) {
            builtin == Builtin::ListClear || builtin == Builtin::MapRemove ||
            builtin == Builtin::MapClear || builtin == Builtin::MapSet ||
            builtin == Builtin::SetInsert || builtin == Builtin::SetRemove ||
-           builtin == Builtin::SetClear;
+           builtin == Builtin::SetClear || builtin == Builtin::ListAsMutPtr;
 }
 
 CallExpr::CallExpr(source::Span span, const Function& callee, std::span<Expr*> args,

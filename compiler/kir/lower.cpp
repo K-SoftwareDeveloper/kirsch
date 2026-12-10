@@ -189,6 +189,7 @@ private:
         if (fn.is_extern()) {
             kfn->set_cpp_name(arena().copy(fn.is_method() ? std::string{fn.name()}
                                                           : sema::Analysis::cpp_name(fn.decl())));
+            kfn->set_constant(fn.decl().is_constant());
         }
         functions_.emplace(&fn, kfn);
         return kfn;
@@ -792,6 +793,11 @@ private:
         if (result->type() != type_of(expr)) {
             bug("変換した式の型が意味解析の結果と違う");
         }
+        if (const std::optional<sema::Type> callback = analysis_.c_callback_of(expr)) {
+            // トップレベルの関数を C の関数ポインタとして使う
+            result = make<FunctionRefExpr>(expr.span(), checked(*callback, "式"),
+                                           kir::cast<FunctionRefExpr>(result)->function());
+        }
         if (const std::optional<sema::Type> box = analysis_.box_of(expr)) {
             result = builtin(expr.span(), checked(*box, "式"), Builtin::Box, {result});
         }
@@ -814,7 +820,7 @@ private:
             return nullptr; // `null == null` は意味解析でエラーになる
         }
         Expr* value = lower_expr(null_lhs ? *expr.rhs() : *expr.lhs());
-        if (value->type().is_pointer()) {
+        if (value->type().is_pointer() || value->type().is_c_function()) {
             // 生ポインタは C++ の nullptr と比べる
             Expr* null = builtin(expr.span(), value->type(), Builtin::OptionalNone, {});
             return make<BinaryExpr>(expr.span(), Type{TypeKind::Bool},
@@ -978,6 +984,10 @@ private:
                 return read_field(field_access(expr.span(), nullptr, **field));
             }
             if (const auto* const* fn = std::get_if<const sema::Function*>(&*symbol)) {
+                if ((*fn)->decl().is_constant()) {
+                    // `extern cpp` の定数は、引数のない呼び出しとして表す
+                    return make<CallExpr>(expr.span(), function_of(**fn), std::span<Expr*>{});
+                }
                 return make<FunctionRefExpr>(expr.span(), type_of(expr), function_of(**fn));
             }
         }
@@ -1179,6 +1189,14 @@ private:
                 return Builtin::OptionalUnwrap;
             case sema::BuiltinMember::OptionalExpect:
                 return Builtin::OptionalExpect;
+            case sema::BuiltinMember::ArrayLen:
+                return Builtin::ListLen;
+            case sema::BuiltinMember::ListAsPtr:
+                return Builtin::ListAsPtr;
+            case sema::BuiltinMember::ListAsMutPtr:
+                return Builtin::ListAsMutPtr;
+            case sema::BuiltinMember::PointerReadCString:
+                return Builtin::PointerReadCString;
             case sema::BuiltinMember::MutexGet:
                 return Builtin::MutexGet;
             case sema::BuiltinMember::MutexSet:
