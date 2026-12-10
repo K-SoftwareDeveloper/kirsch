@@ -373,6 +373,18 @@ void main() {
 
 `fmt::format` のようなテンプレートは、`src/` に型を決めた C++ の関数（`.hpp` と `.cpp`）を書いて、それを `extern cpp` で宣言します。`src/` の `.cpp` は kirsch のコードと一緒にコンパイルされます。生ポインタを受け渡す C++ の関数は `unsafe { ... }` の中で呼びます。詳しくは [言語リファレンス](../reference.md) の 19 節を見てください。
 
+## 15. 並列処理（次のバージョンから）
+
+重い計算は `par_map` で CPU のいくつものスレッドに分けられます。使い方は `map` と同じで、結果の順も変わりません。
+
+```cpp
+List<int> image = indices.par_map((int i) => mandelbrot(size, i));
+```
+
+`--release` でビルドして `map` の版と時間を比べると、速くなったことを確かめられます（例: 12 スレッドの CPU で、1920×1080 の画像を作ってぼかす計算が 0.6 秒から 0.25 秒に。tests/cases/parallel_image.ks）。
+
+自分でスレッドを起動するときは `import std.thread;` して `thread.scope` を使います。普通の class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいオブジェクトは `shared class` にし、書き換えるフィールドは `Mutex<T>` や `Atomic<T>` に入れます。詳しくは [言語リファレンス](../reference.md) の 20 節を見てください。
+
 ## 次に読むもの
 
 - [言語リファレンス](../reference.md): 言語の機能の一覧

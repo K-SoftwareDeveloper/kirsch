@@ -375,12 +375,42 @@ unsafe {
 
 生ポインタを受け渡すのと null との比較は unsafe の外でもよい。生ポインタを受け渡す C++ の関数と、`unsafe` を付けた関数は unsafe の中でだけ呼べる。（仕様 §5.8、§9、§11.2）
 
-## 20. まだ使えないもの
+## 20. 並行・並列処理（次のバージョンから）
+
+スレッドは `thread.scope` の中で起動し、スコープを抜けるときにすべて終わるのを待つ。別のスレッドに渡せない値（普通の class など）を渡すとコンパイルエラーになるので、データ競合が起きない。
+
+```cpp
+import std.thread;
+
+shared class Counter {                  // 別のスレッドと共有できる class
+    public const string name;           // const か、スレッドの間で安全な型のフィールドだけ
+    public Atomic<int> total = Atomic<int>(0);
+    public Counter(string n) { name = n; }
+};
+
+void main() {
+    Counter c = Counter("hits");
+    int sum = thread.scope((s) {
+        auto h = s.spawn(() => 40);
+        s.spawn(() { int old = c.total.fetch_add(2); });
+        return h.join();
+    });
+    println(sum + c.total.load());      // 42
+
+    List<int> squares = [1, 2, 3].par_map((int x) => x * x);   // 並列版の map
+}
+```
+
+- `Mutex<T>`（`get` / `set` / `update(f)`）、`Atomic<T>`（`load` / `store` / `fetch_add` など）、`Channel<T>`（`send` / `receive` / `close`）。どれも中身を共有するハンドル。
+- 並列版のメソッド: `par_map`・`par_filter`・`par_for_each`・`par_reduce`。
+
+（仕様 §14）
+
+## 21. まだ使えないもの
 
 次のものは仕様にあるが、まだ実装していない。
 
 - C++ のヘッダの自動の取り込み（libclang。仕様 §9.1 の Phase 2）と、C++ のテンプレートをそのまま使うこと（Phase 3）
-- 並行・並列処理: `shared class`、`std.thread`、`par_map` など（仕様 §14）
 - match の `|` パターン（`1 | 2 =>`）、浮動小数のパターン
 - `panic("...")` の文（予約語だけある）
 - そのほか、仕様の各節に「今のところできない」と書いたもの

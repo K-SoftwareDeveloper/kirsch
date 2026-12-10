@@ -938,12 +938,17 @@ match (load("app.toml")) {
 
 ```cpp
 shared class Stats {
-    Mutex<Map<string, int>> counts;
-    Atomic<i64> total;
+    const string name;                                  // 作った後で書き換えないフィールド
+    Mutex<Map<string, int>> counts = Mutex<Map<string, int>>([]);
+    Atomic<i64> total = Atomic<i64>(0);
 
     public void add(string key) {
-        counts.lock((ref Map<string, int> m) { m[key] = (m.get(key) ?? 0) + 1; });
-        total.fetch_add(1);
+        counts.update((Map<string, int> m) {            // 値を受け取り、新しい値を返す
+            Map<string, int> next = m;
+            next[key] = (m.get(key) ?? 0) + 1;
+            return next;
+        });
+        i64 before = total.fetch_add(1);
     }
 };
 ```
@@ -955,11 +960,12 @@ shared class Stats {
 ```cpp
 import std.thread;
 
-List<int> data = load();
-auto (a, b) = thread.scope((ref thread.Scope s) {
-    auto h1 = s.spawn(() => sum(data[0 .. data.len / 2]));
-    auto h2 = s.spawn(() => sum(data[data.len / 2 ..]));
-    return (h1.join(), h2.join());
+List<int> first = load_first();
+List<int> second = load_second();
+int total = thread.scope((thread.Scope s) {      // 引数の型は省略できる（`(s) { ... }`）
+    auto h1 = s.spawn(() => sum(first));
+    auto h2 = s.spawn(() => sum(second));
+    return h1.join() + h2.join();
 });
 ```
 
@@ -977,6 +983,20 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 ### 14.4 将来
 
 - async / await（I/O 待ちの多い処理向け）は、スレッド版が固まってから検討する。
+
+### 14.5 今の実装の規則（仮決め）
+
+- 別のスレッドに渡せる型（§14.1）: 数値型・`bool`・`char`・`string`、要素が渡せるコレクション・`T?`・`Result`・タプル、フィールド（ケースの値）がすべて渡せる struct・enum・unique struct、`shared class`、`Mutex<T>` / `Atomic<T>` / `Channel<T>`。渡せないもの: 普通の class・interface・関数型・型引数・生ポインタ・C++ の型・`thread.Scope` / `thread.Handle<T>`。渡せない値を渡すと E0362。
+- `shared class` のフィールドは、`const` で別のスレッドに渡せる型か、`Mutex<T>`・`Atomic<T>`・`Channel<T>`・shared class（とその `T?`）でなければならない（E0363）。shared class どうしでだけ継承できる（普通の class との間は E0363）。interface は実装できる。shared class は `weak` で指せない（E0340）。static フィールドは検査しない。
+- `const` のフィールドは、その class / struct のコンストラクタの中（ラムダの外）でだけ代入できる（ほかは E0309）。デフォルト値・暗黙のコンストラクタ・struct のリテラルでも値を入れられる。shared class 以外にも書ける。
+- `Mutex<T>` / `Atomic<T>` / `Channel<T>` は中身を共有するハンドル（コピーすると同じものを指す。参照型に近い）。`const` の変数や引数でもメソッドを呼べる。作り方は `Mutex<int>(0)` / `Atomic<i64>(0)` / `Channel<string>()`。型引数は、置かれた場所の型か引数の型から決まれば省略できる（`Mutex<int> m = Mutex(0);`。Channel は引数がないので、置かれた場所の型からだけ）。
+  - `Mutex<T>`: `get()`（値のコピー）、`set(v)`、`update(f)`（f は `fn(T) -> T`。ロックしたまま値を渡し、返した値に置き換える。f の中から同じ Mutex を使うと止まる）。T は別のスレッドに渡せる型。
+  - `Atomic<T>`（T は整数型か `bool`）: `load()`、`store(v)`、`exchange(v)`（前の値）、`compare_exchange(expected, desired)`（bool）、整数なら `fetch_add(n)` / `fetch_sub(n)`（前の値。オーバーフローはラップアラウンド）。
+  - `Channel<T>`（上限なし）: `send(v)`（閉じた後は panic）、`receive()`（`T?`。値が届くまで待つ。閉じていて空なら null）、`close()`。
+- `thread.scope(f)` の f は `fn(thread.Scope) -> R` で、結果は R。`s.spawn(f)` の f は `fn() -> T` で、結果は `thread.Handle<T>`（使わなくてもよい）。`h.join()` は終わるのを待って T を返す（2 回目は panic）。スコープを抜けるときに、join していないスレッドも終わるのを待つ。スレッドの中で panic すると、プログラム全体が止まる。
+- spawn と par_* に渡す関数は、ラムダかトップレベルの関数の名前を直接書く（関数型の値は、何をキャプチャしているかわからないので E0362）。ラムダは `[ref x]` でキャプチャできず、キャプチャした値（使った `this` も）は別のスレッドに渡せる型でなければならない。spawn の結果の型と par_map の結果の要素の型も同じ。
+- 並列版のメソッド: `xs.par_map(f)` / `par_filter(f)`（結果の順は xs と同じ）、`par_for_each(f)`（呼ぶ順は決まらない）、`par_reduce(init, f)`（f は `fn(T, T) -> T`。塊ごとに畳み込んでから結果をまとめるので、f は結合的で init は単位元であること）。リストの要素は別のスレッドに渡せる型。スレッドプールの大きさは CPU のスレッドの数で、呼んだスレッドも仕事をする（入れ子で呼んでも止まらない）。
+- static フィールドの書き換えはまだ検査しない（別のスレッドから書き換えるとデータ競合になりうる）。
 
 ---
 
@@ -1015,3 +1035,5 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 | 12 | unsafe と生ポインタ | 決定 | `unsafe` ブロック / 関数、`*T` / `*const T` | §5.8 |
 | 13 | 循環 import | 決定 | 許可しない（E0014） | §10 |
 | 14 | C++ のヘッダをインクルードするモジュールの例外 | 仮決め | そのモジュールの C++ は例外を有効にしてコンパイルする（C++ のヘッダが `throw` を含むことがあるため。kirsch のコードは例外を使わない） | §9.3 |
+| 15 | `Mutex<T>` の値の書き換え方 | 仮決め | `update(f)`（f は値を受け取って新しい値を返す。ラムダに ref の引数がないため） | §14.5 |
+| 16 | `par_reduce` の決まり | 仮決め | f は `fn(T, T) -> T`（結合的）、init は単位元 | §14.5 |

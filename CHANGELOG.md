@@ -9,12 +9,19 @@
   - C++ の型は kirsch の値として扱う（コンストラクタ・メソッド・static・フィールド・演算子）
   - C++ の例外は境界で捕まえて panic する（呼んだ .ks の行を表示する）
   - 生ポインタを受け渡す C++ の関数は `unsafe` の中でだけ呼べる
+- 並行・並列処理
+  - `shared class`（参照カウントがアトミックで、別のスレッドと共有できる class）と `const` のフィールド
+  - 別のスレッドに渡せない値（普通の class など）を渡すとコンパイルエラー
+  - `Mutex<T>`・`Atomic<T>`・`Channel<T>`
+  - `std.thread`: `thread.scope`・`spawn`・`join`（構造化並行性）
+  - 並列版のメソッド `par_map`・`par_filter`・`par_for_each`・`par_reduce`（スレッドプール）
 
 ### ツール
 
 - `[cpp.dependencies]` の C/C++ ライブラリを vcpkg で取得してビルドする（ベースラインを `kirsch.lock` に記録）
 - プロジェクトの `src/` の `.cpp` を一緒にコンパイルする
 - `kirsch add <名前> --git / --path`、`kirsch add --cpp <名前>`
+- CI で ThreadSanitizer を使ったテスト（`tsan` のプリセット）
 
 ## v0.1.0（2026-12-10）
 
