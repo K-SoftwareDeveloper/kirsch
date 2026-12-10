@@ -66,7 +66,7 @@ struct Lowered {
 // 構文解析・意味解析（どちらもエラーがないこと）をして、KIR に変換する。
 std::unique_ptr<Lowered> lower(std::string text) {
     auto l = std::make_unique<Lowered>();
-    const auto id = l->sm.add_file("test.ks", std::move(text));
+    const auto id = l->sm.add_file("test.kirsch", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = l->sm.file(*id);
     l->text = file.text();

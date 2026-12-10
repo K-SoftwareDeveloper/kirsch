@@ -7,7 +7,7 @@
 //
 // 解析の単位:
 //   - ファイルから親へ kirsch.toml を探し、見つかって、ファイルがそのプロジェクトの src/ の中に
-//     あれば、プロジェクト全体（src/ の .ks すべてと依存するパッケージ）を解析する
+//     あれば、プロジェクト全体（src/ の .kirsch すべてと依存するパッケージ）を解析する
 //   - そうでなければ、そのファイル 1 つを入口として解析する（import は同じディレクトリから探す）
 
 #include "driver/compile.hpp"
@@ -40,7 +40,7 @@ struct AnalysisResult {
 
 class Analyzer {
 public:
-    // path（絶対パスの .ks ファイル）を含むプログラムを解析する。open は開いているファイル
+    // path（絶対パスの .kirsch ファイル）を含むプログラムを解析する。open は開いているファイル
     // （絶対パス → 内容）で、ディスクの代わりに使う。
     [[nodiscard]] AnalysisResult analyze(const std::filesystem::path& path,
                                          const std::map<std::filesystem::path, std::string>& open,

@@ -3,6 +3,7 @@
 #include "ast/arena.hpp"
 #include "driver/toolchain.hpp"
 #include "parser/parser.hpp"
+#include "source/source_manager.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -25,13 +26,13 @@ std::optional<std::filesystem::path> executable_dir() {
     return self.parent_path();
 }
 
-// dir の .ks ファイル（ディレクトリの中も）。
+// dir の .kirsch ファイル（ディレクトリの中も）。
 std::vector<std::filesystem::path> ks_files(const std::filesystem::path& dir) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (auto it = std::filesystem::recursive_directory_iterator{dir, ec};
          !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
-        if (it->path().extension() == ".ks" && it->is_regular_file(ec)) {
+        if (it->path().extension() == kirsch::source::kExtension && it->is_regular_file(ec)) {
             files.push_back(it->path());
         }
     }
@@ -39,7 +40,7 @@ std::vector<std::filesystem::path> ks_files(const std::filesystem::path& dir) {
     return files;
 }
 
-// dir の .ks ファイルが import するパスの先頭の名前（重なりなし）。構文のエラーは無視する
+// dir の .kirsch ファイルが import するパスの先頭の名前（重なりなし）。構文のエラーは無視する
 // （本当のビルドで報告する）。
 std::vector<std::string> imported_roots(const std::filesystem::path& dir) {
     std::vector<std::string> roots;

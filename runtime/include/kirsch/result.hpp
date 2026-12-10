@@ -2,7 +2,7 @@
 // （docs/spec.md §13）。
 //
 // 取り出せないとき（Err / null のとき）は panic する。panic の位置は呼び出し元（生成コードは
-// `#line` で .ks の行を指している）。
+// `#line` で .kirsch の行を指している）。
 #pragma once
 
 #include "kirsch/lang.hpp"

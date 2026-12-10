@@ -80,7 +80,7 @@ struct Lexed {
 // SourceManager を持つので、コピーせず unique_ptr で返す
 std::unique_ptr<Lexed> lex(std::string text) {
     auto result = std::make_unique<Lexed>();
-    const auto id = result->sm.add_file("test.ks", std::move(text));
+    const auto id = result->sm.add_file("test.kirsch", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = result->sm.file(*id);
     result->text = file.text();
@@ -128,7 +128,7 @@ TEST_CASE("空のファイルは Eof だけ", "[lexer]") {
 TEST_CASE("Eof の後も Eof を返し続ける", "[lexer]") {
     SourceManager sm;
     DiagnosticEngine diags;
-    const auto id = sm.add_file("t.ks", "x");
+    const auto id = sm.add_file("t.kirsch", "x");
     REQUIRE(id.has_value());
     kirsch::lexer::Lexer lexer{sm.file(*id), diags};
     CHECK(lexer.next().is(TokenKind::Identifier));

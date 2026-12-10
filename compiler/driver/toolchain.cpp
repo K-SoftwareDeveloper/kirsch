@@ -243,11 +243,12 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                 diag::Code::CxxCompileFailed,
                 i18n::tr("生成した C++ のコンパイルに失敗した（kirsch の内部エラー）"))
                 .note(std::move(detail))
-                .help(i18n::tr("kirsch のバグなので、元の .ks ファイルを添えて報告してほしい"))};
+                .help(
+                    i18n::tr("kirsch のバグなので、元の .kirsch ファイルを添えて報告してほしい"))};
     };
 
-    const auto run = [&](const std::vector<std::string>& args)
-        -> std::expected<void, diag::Diagnostic> {
+    const auto run =
+        [&](const std::vector<std::string>& args) -> std::expected<void, diag::Diagnostic> {
         reproc::process process;
         reproc::options process_options;
         process_options.redirect.in.type = reproc::redirect::discard;

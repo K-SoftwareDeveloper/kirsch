@@ -92,13 +92,13 @@
 <thead><tr><th>コマンド</th><th>すること</th></tr></thead>
 <tbody>
 <tr><td><code>kirsch new &lt;name&gt;</code></td><td>新しいプロジェクトを作る</td></tr>
-<tr><td><code>kirsch build [file.ks] [--release]</code></td><td>ビルドして実行ファイルを作る</td></tr>
-<tr><td><code>kirsch run [file.ks] [--release] [-- 引数...]</code></td><td>ビルドして、すぐに実行する</td></tr>
-<tr><td><code>kirsch test [file.ks] [名前]</code></td><td>テストを走らせる</td></tr>
+<tr><td><code>kirsch build [file.kirsch] [--release]</code></td><td>ビルドして実行ファイルを作る</td></tr>
+<tr><td><code>kirsch run [file.kirsch] [--release] [-- 引数...]</code></td><td>ビルドして、すぐに実行する</td></tr>
+<tr><td><code>kirsch test [file.kirsch] [名前]</code></td><td>テストを走らせる</td></tr>
 <tr><td><code>kirsch fmt [files...] [--check]</code></td><td>コードの見た目を整える</td></tr>
 <tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>kirsch のパッケージを <code>kirsch.toml</code> に足す</td></tr>
 <tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>vcpkg の C/C++ ライブラリを <code>kirsch.toml</code> に足す</td></tr>
-<tr><td><code>kirsch bindgen &lt;ヘッダ&gt; [--prefix p] [-o out.ks]</code></td><td>C のヘッダから、kirsch の宣言（<code>extern cpp</code>）を作る（libclang が要る）</td></tr>
+<tr><td><code>kirsch bindgen &lt;ヘッダ&gt; [--prefix p] [-o out.kirsch]</code></td><td>C のヘッダから、kirsch の宣言（<code>extern cpp</code>）を作る（libclang が要る）</td></tr>
 <tr><td><code>kirsch update [--check] [-y]</code></td><td>kirsch を最新のリリースに更新する。新しい版に要る道具（コンパイラ・CMake など）が足りなければ入れ、vcpkg も新しくする</td></tr>
 <tr><td><code>kirsch lsp</code></td><td>エディタとつなぐ言語サーバーを動かす（ふつうはエディタが自動で起動する）</td></tr>
 <tr><td><code>kirsch --version</code></td><td>バージョンを表示する</td></tr>
@@ -118,8 +118,8 @@ kirsch run</code></pre>
 <pre><code>myapp/
   kirsch.toml      パッケージの名前と、使うパッケージ
   src/
-    main.ks        プログラムの入口</code></pre>
-<p><code>src/</code> の中にファイルを増やしていきます。1 つのファイルが 1 つのモジュールになります（<code>src/geometry/vec.ks</code> なら <code>geometry.vec</code>）。</p>
+    main.kirsch        プログラムの入口</code></pre>
+<p><code>src/</code> の中にファイルを増やしていきます。1 つのファイルが 1 つのモジュールになります（<code>src/geometry/vec.kirsch</code> なら <code>geometry.vec</code>）。</p>
 </section>
 
 <section id="build-run">
@@ -128,7 +128,7 @@ kirsch run</code></pre>
 <pre><code class="sh">kirsch run                    # プロジェクトをビルドして実行する
 kirsch run -- input.txt 3     # -- のあとはプログラムに渡す引数
 kirsch build --release        # 速く動くように最適化してビルドする
-kirsch run hello.ks           # ファイル 1 つだけでもビルド・実行できる</code></pre>
+kirsch run hello.kirsch           # ファイル 1 つだけでもビルド・実行できる</code></pre>
 <h3>2 種類のビルド</h3>
 <div class="table">
 <table>
@@ -137,13 +137,13 @@ kirsch run hello.ks           # ファイル 1 つだけでもビルド・実行
 <tr><td>向いているとき</td><td>書いている途中、調べるとき</td><td>できあがったものを配るとき</td></tr>
 <tr><td>速さ</td><td>ふつう</td><td>速い（最適化する）</td></tr>
 <tr><td>整数があふれたとき</td><td>panic で止まる</td><td>値が一周する</td></tr>
-<tr><td>デバッガ</td><td>使える（<code>.ks</code> の行で）</td><td>使えない（デバッグ情報なし）</td></tr>
+<tr><td>デバッガ</td><td>使える（<code>.kirsch</code> の行で）</td><td>使えない（デバッグ情報なし）</td></tr>
 <tr><td>片付かないオブジェクトの警告</td><td>出る</td><td>出ない</td></tr>
 <tr><td>できる場所（プロジェクト）</td><td><code>target/debug/&lt;名前&gt;</code></td><td><code>target/release/&lt;名前&gt;</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>ファイル 1 つをビルドしたときは、同じフォルダに拡張子なしの実行ファイル（<code>hello.ks</code> なら <code>./hello</code>）ができます。</p>
+<p>ファイル 1 つをビルドしたときは、同じフォルダに拡張子なしの実行ファイル（<code>hello.kirsch</code> なら <code>./hello</code>）ができます。</p>
 <div class="note">
 <b>2 回目からは速い</b>
 <p>プロジェクトのビルドでは、変わったモジュールだけをコンパイルし直します。中では CMake と Ninja を使っていますが、設定ファイルを書く必要はありません。</p>
@@ -178,7 +178,7 @@ void test_add() {
 </div>
 <pre><code class="sh">kirsch test             # src/ のすべてのテスト
 kirsch test add         # 名前に add を含むテストだけ
-kirsch test calc.ks     # ファイル 1 つのテスト</code></pre>
+kirsch test calc.kirsch     # ファイル 1 つのテスト</code></pre>
 <p>結果はこのように表示されます。失敗したテストは、違っていた値と行が分かります。</p>
 <pre><code>2 個のテストを走らせる
 test test_add ... ok
@@ -188,7 +188,7 @@ test test_wrong ... 失敗
 panic: assert_eq が失敗した（等しくない）
   左: 4
   右: 5
-  --&gt; calc.ks:11
+  --&gt; calc.kirsch:11
 
 結果: 1 個成功、1 個失敗</code></pre>
 <p>テストは 1 つずつ別のプロセスで動きます。どれかが panic しても、そのテストだけが失敗になり、残りは最後まで走ります。</p>
@@ -197,8 +197,8 @@ panic: assert_eq が失敗した（等しくない）
 <section id="fmt">
 <h2><span class="n">05</span>kirsch fmt</h2>
 <p>インデントや空白の入れ方をそろえて、コードを読みやすくします。</p>
-<pre><code class="sh">kirsch fmt              # src/ の .ks ファイルを整える
-kirsch fmt a.ks b.ks    # 指定したファイルだけ整える
+<pre><code class="sh">kirsch fmt              # src/ の .kirsch ファイルを整える
+kirsch fmt a.kirsch b.kirsch    # 指定したファイルだけ整える
 kirsch fmt --check      # 整っていないファイルがあれば失敗する（書き換えない）</code></pre>
 <p><code>--check</code> は、CI（変更のたびに自動で確かめる仕組み）で「整形を忘れていないか」を確かめるのに使います。</p>
 </section>
@@ -234,7 +234,7 @@ glfw3 = "3.3"</code></pre>
 <h2><span class="n">07</span>エラーメッセージの読み方</h2>
 <p>kirsch のエラーは、色付きで、次の順に情報が並びます。</p>
 <pre><code>error[E0303]: 型が一致しない
- --&gt; err.ks:3:15
+ --&gt; err.kirsch:3:15
   |
 3 |     i64 big = count;
   |     ---       ^^^^^ `i64` が必要だが、この式の型は `i32`
@@ -245,30 +245,30 @@ glfw3 = "3.3"</code></pre>
   = help: 変換するなら `i64(...)` と書く</code></pre>
 <dl class="term">
 <dt><code>error[E0303]</code></dt><dd>エラーの種類と番号。同じ番号なら同じ種類の間違いです。</dd>
-<dt><code>--&gt; err.ks:3:15</code></dt><dd>ファイル名、行、列。3 行目の 15 文字目です。</dd>
+<dt><code>--&gt; err.kirsch:3:15</code></dt><dd>ファイル名、行、列。3 行目の 15 文字目です。</dd>
 <dt><code>^^^^^</code></dt><dd>問題のある場所。<code>---</code> は関係のある場所です。</dd>
 <dt><code>note</code></dt><dd>なぜエラーなのかの説明。</dd>
 <dt><code>help</code></dt><dd>直し方のヒント。</dd>
 </dl>
-<p>エラーは C++ ではなく、自分が書いた <code>.ks</code> の言葉で出ます。生成された C++ のエラーを読む必要はありません。</p>
+<p>エラーは C++ ではなく、自分が書いた <code>.kirsch</code> の言葉で出ます。生成された C++ のエラーを読む必要はありません。</p>
 </section>
 
 <section id="debug">
 <h2><span class="n">08</span>デバッガで調べる</h2>
-<p>kirsch は C++ を作るときに、元の <code>.ks</code> のファイル名と行を書き込んでいます。そのため、gdb や lldb といったデバッガで、<code>.ks</code> の行に止める場所（ブレークポイント）を置いて、1 行ずつ動かせます。</p>
+<p>kirsch は C++ を作るときに、元の <code>.kirsch</code> のファイル名と行を書き込んでいます。そのため、gdb や lldb といったデバッガで、<code>.kirsch</code> の行に止める場所（ブレークポイント）を置いて、1 行ずつ動かせます。</p>
 <p>ふだんのビルド（<code>--release</code> を付けない）で作った実行ファイルを、そのままデバッガに渡します。</p>
 <pre><code class="sh">kirsch build              # プロジェクト: target/debug/&lt;名前&gt;
-kirsch build prog.ks      # ファイル 1 つ: ./prog</code></pre>
+kirsch build prog.kirsch      # ファイル 1 つ: ./prog</code></pre>
 <h3>gdb</h3>
 <pre><code class="sh">gdb ./prog
-(gdb) break prog.ks:3        # .ks の 3 行目で止める
+(gdb) break prog.kirsch:3        # .kirsch の 3 行目で止める
 (gdb) run                    # 動かす
-(gdb) bt                     # どこから呼ばれたか（.ks の行で出る）
+(gdb) bt                     # どこから呼ばれたか（.kirsch の行で出る）
 (gdb) next                   # 1 行進める
 (gdb) info locals            # 変数の値を見る</code></pre>
 <h3>lldb</h3>
 <pre><code class="sh">lldb ./prog
-(lldb) breakpoint set --file prog.ks --line 3
+(lldb) breakpoint set --file prog.kirsch --line 3
 (lldb) run
 (lldb) bt
 (lldb) frame variable</code></pre>
@@ -286,7 +286,7 @@ kirsch build prog.ks      # ファイル 1 つ: ./prog</code></pre>
 </div>
 <p>関数の名前で止めるときは <code>break ks::f_square</code>、変数を見るときは <code>print v0_x</code> のように書きます。kirsch の名前のままで見られるようにするのは、これからの課題です。</p>
 <h3>panic した場所で止める</h3>
-<p>panic はふだん、メッセージと <code>.ks</code> の場所を出して、終了コード 101 で終わります。panic した瞬間をデバッガで調べたいときは、環境変数 <code>KIRSCH_PANIC=abort</code> を付けて動かします。デバッガがその場所で止まり、呼び出しの流れを見られます。</p>
+<p>panic はふだん、メッセージと <code>.kirsch</code> の場所を出して、終了コード 101 で終わります。panic した瞬間をデバッガで調べたいときは、環境変数 <code>KIRSCH_PANIC=abort</code> を付けて動かします。デバッガがその場所で止まり、呼び出しの流れを見られます。</p>
 <pre><code class="sh">KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog</code></pre>
 <p><code>break kirsch::rt::panic</code> でブレークポイントを置いても止められます。</p>
 </section>
@@ -332,7 +332,7 @@ class Child {
 
 <section id="editor">
 <h2><span class="n">10</span>エディタ（VS Code）</h2>
-<p>VS Code の kirsch 拡張を入れると、<code>.ks</code> のファイルを書きながら、次のことができるようになります。</p>
+<p>VS Code の kirsch 拡張を入れると、<code>.kirsch</code> のファイルを書きながら、次のことができるようになります。</p>
 <ul>
 <li><strong>色付け</strong>: 予約語、型、文字列、コメントなどを色分けして見やすくします。</li>
 <li><strong>書き間違いの波線</strong>: エラーのある場所に赤い波線が出ます。保存しなくても、打つたびに調べ直します。波線にマウスを乗せると、<code>kirsch build</code> と同じエラーメッセージが読めます。</li>

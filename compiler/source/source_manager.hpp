@@ -1,6 +1,6 @@
 #pragma once
 
-// ソース管理: .ks ファイルの読み込みと、位置情報（行・列）の計算。
+// ソース管理: .kirsch ファイルの読み込みと、位置情報（行・列）の計算。
 //
 // 字句解析から後の段階では、位置をファイル内のバイトオフセット（Location / Span）で持ち回る。
 // エラーメッセージを出すときにだけ、SourceFile::line_column() で行・列に直す。
@@ -13,6 +13,11 @@
 #include <vector>
 
 namespace kirsch::source {
+
+// kirsch のソースファイルの拡張子と、パッケージの入口のファイル名（src/ の下）。
+inline constexpr std::string_view kExtension = ".kirsch";
+inline constexpr std::string_view kMainFile = "main.kirsch";
+inline constexpr std::string_view kLibFile = "lib.kirsch";
 
 // SourceManager に登録したファイルの番号。登録した順に 0, 1, 2, ... と振る。
 enum class FileId : std::uint32_t {};

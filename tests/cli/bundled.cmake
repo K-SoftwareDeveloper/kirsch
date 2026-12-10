@@ -52,10 +52,10 @@ file(WRITE "${libs}/greet/kirsch.toml" [=[
 name = "greet"
 version = "0.1.0"
 ]=])
-file(WRITE "${libs}/greet/src/extra.ks" [=[
+file(WRITE "${libs}/greet/src/extra.kirsch" [=[
 public string mark() => "!";
 ]=])
-file(WRITE "${libs}/greet/src/words.ks" [=[
+file(WRITE "${libs}/greet/src/words.kirsch" [=[
 import cpp "greet_native.hpp";
 import greet.extra;
 
@@ -78,7 +78,7 @@ int greet_native_count() { return 3; }
 
 kirsch_run(code out err "${WORK}" new app)
 expect_eq("kirsch new の終了コード" "${code}" "0")
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/main.kirsch" [=[
 import greet.words;
 
 void main() {
@@ -95,7 +95,7 @@ string(FIND "${manifest}" "greet" at)
 expect_eq("kirsch.toml に同梱のライブラリを書き足していない" "${at}" "-1")
 
 # 同梱のライブラリにないモジュール
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/main.kirsch" [=[
 import greet.nothing;
 
 void main() {}
@@ -133,7 +133,7 @@ version = "0.1.0"
 [system.dependencies]
 fakesys = "1.0"
 ]=])
-file(WRITE "${libs}/sys/src/answer.ks" [=[
+file(WRITE "${libs}/sys/src/answer.kirsch" [=[
 import cpp "<fakesys.h>";
 
 extern cpp {
@@ -142,7 +142,7 @@ extern cpp {
 
 public int get() => int(fakesys_answer());
 ]=])
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/main.kirsch" [=[
 import sys.answer;
 
 void main() {
@@ -175,7 +175,7 @@ version = "0.1.0"
 [system.dependencies]
 fakesys = "1.2"
 ]=])
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/main.kirsch" [=[
 import cpp "<fakesys.h>";
 
 extern cpp {

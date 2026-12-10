@@ -39,7 +39,7 @@ function(write_manifest lang_line)
 endfunction()
 
 # 型の誤りがあるので、C++ のコンパイラを使う前にエラーで止まる
-file(WRITE "${WORK}/app/src/main.ks" "void main() {\n    int x = \"a\";\n}\n")
+file(WRITE "${WORK}/app/src/main.kirsch" "void main() {\n    int x = \"a\";\n}\n")
 
 # --- 既定は英語 ---------------------------------------------------------------------
 unset(ENV{KIRSCH_LANG})
@@ -79,16 +79,16 @@ endif()
 expect_contains("正しくない lang" "${out}" "message language `fr` is not supported")
 
 # --- プロジェクトの外は英語 ------------------------------------------------------------
-file(WRITE "${WORK}/one.ks" "void main() {\n    int x = \"a\";\n}\n")
-kirsch_run(code out "${WORK}" build one.ks)
+file(WRITE "${WORK}/one.kirsch" "void main() {\n    int x = \"a\";\n}\n")
+kirsch_run(code out "${WORK}" build one.kirsch)
 expect_contains("プロジェクトの外" "${out}" "mismatched types")
 
 # --- ランタイムのメッセージ（panic） ------------------------------------------------------
-file(WRITE "${WORK}/panic.ks" "void main() {\n    List<int> xs = [];\n    println(xs.pop());\n}\n")
-kirsch_run(code out "${WORK}" run panic.ks)
+file(WRITE "${WORK}/panic.kirsch" "void main() {\n    List<int> xs = [];\n    println(xs.pop());\n}\n")
+kirsch_run(code out "${WORK}" run panic.kirsch)
 expect_contains("英語の panic" "${out}" "panic: pop from an empty list")
 set(ENV{KIRSCH_LANG} "ja")
-kirsch_run(code out "${WORK}" run panic.ks)
+kirsch_run(code out "${WORK}" run panic.kirsch)
 expect_contains("日本語の panic" "${out}" "panic: 空のリストから pop しようとした")
 unset(ENV{KIRSCH_LANG})
 

@@ -34,8 +34,9 @@ struct Compiled {
 
 // text を一時ファイルに書いて compile_to_cpp() する。
 Compiled compile(std::string_view text) {
-    const std::filesystem::path path = std::filesystem::temp_directory_path() /
-                                       ("kirsch-driver-test-" + std::to_string(::getpid()) + ".ks");
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() /
+        ("kirsch-driver-test-" + std::to_string(::getpid()) + ".kirsch");
     {
         std::ofstream out{path, std::ios::binary};
         out << text;
@@ -104,7 +105,7 @@ TEST_CASE("driver: compile_to_cpp stops on errors", "[driver]") {
 
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    CHECK_FALSE(kirsch::driver::compile_to_cpp("/nonexistent/file.ks", sources, diagnostics));
+    CHECK_FALSE(kirsch::driver::compile_to_cpp("/nonexistent/file.kirsch", sources, diagnostics));
     REQUIRE(diagnostics.diagnostics().size() == 1);
     CHECK(diagnostics.diagnostics().front().code == Code::CannotReadFile);
 }
@@ -116,15 +117,16 @@ TEST_CASE("driver: create_project", "[driver]") {
     fs::remove_all(dir.parent_path());
     REQUIRE(kirsch::driver::create_project(dir, "myapp").has_value());
     CHECK(fs::is_regular_file(dir / ".gitignore"));
-    // 作った kirsch.toml は読めて、main.ks はそのままコンパイルできる
+    // 作った kirsch.toml は読めて、main.kirsch はそのままコンパイルできる
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const auto manifest = kirsch::driver::load_manifest(dir / "kirsch.toml", sources, diagnostics);
     REQUIRE(manifest.has_value());
     CHECK(manifest->name == "myapp");
     CHECK(manifest->version == "0.1.0");
-    CHECK(kirsch::driver::compile_to_cpp((dir / "src" / "main.ks").string(), sources, diagnostics)
-              .has_value());
+    CHECK(
+        kirsch::driver::compile_to_cpp((dir / "src" / "main.kirsch").string(), sources, diagnostics)
+            .has_value());
     // 空でないディレクトリには作らない。名前が正しくなければ作らない
     const auto again = kirsch::driver::create_project(dir, "myapp");
     REQUIRE_FALSE(again.has_value());
@@ -145,7 +147,7 @@ TEST_CASE("driver: compile_program_files splits modules", "[driver]") {
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const auto files =
-        kirsch::driver::compile_program_files(packages, src / "main.ks", sources, diagnostics);
+        kirsch::driver::compile_program_files(packages, src / "main.kirsch", sources, diagnostics);
     REQUIRE(files);
     std::vector<std::string> paths;
     for (const auto& f : *files) {
@@ -236,7 +238,7 @@ TEST_CASE("driver: build state round-trips", "[driver]") {
     CHECK_FALSE(kirsch::driver::parse_state("").inputs);
 }
 
-TEST_CASE("driver: hash_inputs detects changes to .ks files", "[driver]") {
+TEST_CASE("driver: hash_inputs detects changes to .kirsch files", "[driver]") {
     const std::filesystem::path dir =
         std::filesystem::temp_directory_path() / ("kirsch-hash-test-" + std::to_string(::getpid()));
     std::filesystem::remove_all(dir);
@@ -245,8 +247,8 @@ TEST_CASE("driver: hash_inputs detects changes to .ks files", "[driver]") {
         std::ofstream{path, std::ios::binary} << text;
     };
     write(dir / "kirsch.toml", "[package]\nname = \"x\"\nversion = \"0.1.0\"\n");
-    write(dir / "src" / "main.ks", "void main() {}\n");
-    write(dir / "src" / "a" / "b.ks", "public int f() => 1;\n");
+    write(dir / "src" / "main.kirsch", "void main() {}\n");
+    write(dir / "src" / "a" / "b.kirsch", "public int f() => 1;\n");
     const kirsch::driver::ProjectBuild build{
         .root = dir,
         .name = "x",
@@ -258,10 +260,10 @@ TEST_CASE("driver: hash_inputs detects changes to .ks files", "[driver]") {
     const auto first = kirsch::driver::hash_inputs(build);
     REQUIRE(first);
     CHECK(kirsch::driver::hash_inputs(build) == first);
-    // .ks 以外のファイルは見ない
+    // .kirsch 以外のファイルは見ない
     write(dir / "src" / "notes.txt", "memo");
     CHECK(kirsch::driver::hash_inputs(build) == first);
-    write(dir / "src" / "a" / "b.ks", "public int f() => 2;\n");
+    write(dir / "src" / "a" / "b.kirsch", "public int f() => 2;\n");
     const auto second = kirsch::driver::hash_inputs(build);
     CHECK(second != first);
     write(dir / "kirsch.toml", "[package]\nname = \"y\"\nversion = \"0.1.0\"\n");

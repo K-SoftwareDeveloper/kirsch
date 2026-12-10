@@ -2,7 +2,7 @@
 #
 #   cmake -DKIRSCH=<kirsch の実行ファイル> -DWORK=<作業ディレクトリ> -P test.cmake
 #
-# .ks ファイル 1 つのテスト（成功・失敗・panic・名前で絞る）と、プロジェクトのテスト
+# .kirsch ファイル 1 つのテスト（成功・失敗・panic・名前で絞る）と、プロジェクトのテスト
 # （import されていない src/ のファイルのテストも走る）を確かめる。
 
 cmake_minimum_required(VERSION 3.25)
@@ -46,8 +46,8 @@ function(expect_not_contains what text part)
     endif()
 endfunction()
 
-# --- .ks ファイル 1 つ -----------------------------------------------------------
-file(WRITE "${WORK}/calc.ks" [=[
+# --- .kirsch ファイル 1 つ -----------------------------------------------------------
+file(WRITE "${WORK}/calc.kirsch" [=[
 import std.test;
 
 int add(int a, int b) => a + b;
@@ -78,12 +78,12 @@ void test_helper(int x) {
     test.fail("呼ばれないはず");
 }
 ]=])
-kirsch_run(code out "${WORK}" test calc.ks)
+kirsch_run(code out "${WORK}" test calc.kirsch)
 expect_eq("失敗があるときの終了コード（${out}）" "${code}" "1")
 expect_contains("成功" "${out}" "test test_add ... ok")
 expect_contains("失敗" "${out}" "test test_wrong ... 失敗")
 expect_contains("assert_eq の説明" "${out}" "assert_eq が失敗した（等しくない）\n  左: 4\n  右: 5")
-expect_contains("失敗の位置" "${out}" "calc.ks:13")
+expect_contains("失敗の位置" "${out}" "calc.kirsch:13")
 expect_contains("panic したテスト" "${out}" "test test_panic ... 失敗")
 expect_contains("panic したテストの出力" "${out}" "before\npanic: 空のリストから pop しようとした")
 expect_contains("失敗の後のテストも走る" "${out}" "test test_after_failures ... ok")
@@ -91,19 +91,19 @@ expect_contains("結果" "${out}" "結果: 2 個成功、2 個失敗")
 expect_not_contains("引数のある関数はテストではない" "${out}" "test_helper")
 
 # 名前で絞る
-kirsch_run(code out "${WORK}" test calc.ks add)
+kirsch_run(code out "${WORK}" test calc.kirsch add)
 expect_eq("絞ったときの終了コード（${out}）" "${code}" "0")
 expect_contains("絞ったとき" "${out}" "1 個のテストを走らせる")
 
 # テストのないファイル（main がなくてもよい）
-file(WRITE "${WORK}/empty.ks" "int f() => 1;\n")
-kirsch_run(code out "${WORK}" test empty.ks)
+file(WRITE "${WORK}/empty.kirsch" "int f() => 1;\n")
+kirsch_run(code out "${WORK}" test empty.kirsch)
 expect_eq("テストがないときの終了コード（${out}）" "${code}" "0")
 expect_contains("テストがない" "${out}" "テストがない")
 
 # コンパイルエラー
-file(WRITE "${WORK}/broken.ks" "void test_x() { int a = \"s\"; }\n")
-kirsch_run(code out "${WORK}" test broken.ks)
+file(WRITE "${WORK}/broken.kirsch" "void test_x() { int a = \"s\"; }\n")
+kirsch_run(code out "${WORK}" test broken.kirsch)
 expect_eq("コンパイルエラーの終了コード" "${code}" "1")
 expect_contains("コンパイルエラー" "${out}" "E0303")
 
@@ -112,7 +112,7 @@ kirsch_run(code out "${WORK}" new app)
 expect_eq("kirsch new" "${code}" "0")
 set(app "${WORK}/app")
 file(MAKE_DIRECTORY "${app}/src/geo")
-file(WRITE "${app}/src/geo/vec.ks" [=[
+file(WRITE "${app}/src/geo/vec.kirsch" [=[
 import std.test;
 
 public int dot(int a, int b) => a * b;
@@ -121,8 +121,8 @@ void test_dot() {
     test.assert_eq(dot(2, 3), 6);
 }
 ]=])
-# main.ks から import されていないファイルのテストも走る
-file(WRITE "${app}/src/vec_test.ks" [=[
+# main.kirsch から import されていないファイルのテストも走る
+file(WRITE "${app}/src/vec_test.kirsch" [=[
 import std.test;
 import geo.vec;
 
@@ -144,7 +144,7 @@ expect_eq("kirsch run の終了コード（${out}）" "${code}" "0")
 expect_contains("kirsch run" "${out}" "Hello, world!")
 
 # テストを変えたら作り直す
-file(WRITE "${app}/src/vec_test.ks" [=[
+file(WRITE "${app}/src/vec_test.kirsch" [=[
 import std.test;
 
 void test_changed() {

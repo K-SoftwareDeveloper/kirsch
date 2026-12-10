@@ -22,17 +22,17 @@ if(NOT code EQUAL 0)
     message(FATAL_ERROR "cmake --install に失敗した: ${err}")
 endif()
 foreach(file bin/kirsch share/kirsch/runtime/include/kirsch/runtime.hpp
-             share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.ks
-             share/kirsch/lib/gfx/src/vulkan.ks share/kirsch/lib/gfx/src/raw/vk.ks
+             share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.kirsch
+             share/kirsch/lib/gfx/src/vulkan.kirsch share/kirsch/lib/gfx/src/raw/vk.kirsch
              share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/install.sh)
     if(NOT EXISTS "${prefix}/${file}")
         message(FATAL_ERROR "${file} が入っていない")
     endif()
 endforeach()
 
-file(WRITE "${WORK}/hello.ks" "void main() {\n    println(\"installed\");\n}\n")
+file(WRITE "${WORK}/hello.kirsch" "void main() {\n    println(\"installed\");\n}\n")
 execute_process(
-    COMMAND "${prefix}/bin/kirsch" run hello.ks
+    COMMAND "${prefix}/bin/kirsch" run hello.kirsch
     WORKING_DIRECTORY "${WORK}"
     RESULT_VARIABLE code
     OUTPUT_VARIABLE out

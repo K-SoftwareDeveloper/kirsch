@@ -38,7 +38,7 @@ endfunction()
 # --- kirsch new ---------------------------------------------------------------
 kirsch_run(code out err "${WORK}" new app)
 expect_eq("kirsch new の終了コード" "${code}" "0")
-foreach(file kirsch.toml src/main.ks .gitignore)
+foreach(file kirsch.toml src/main.kirsch .gitignore)
     if(NOT EXISTS "${app}/${file}")
         message(FATAL_ERROR "kirsch new が ${file} を作っていない")
     endif()
@@ -58,8 +58,8 @@ expect_eq("空でないディレクトリへの kirsch new" "${code}" "1")
 
 # --- モジュールに分ける・終了コード・サブディレクトリから ---------------------------
 file(MAKE_DIRECTORY "${app}/src/math")
-file(WRITE "${app}/src/math/ops.ks" "public int add(int a, int b) => a + b;\n")
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/math/ops.kirsch" "public int add(int a, int b) => a + b;\n")
+file(WRITE "${app}/src/main.kirsch" [=[
 import math.ops;
 
 int main() {
@@ -97,8 +97,8 @@ expect_eq("変更なしのビルドでの gen/main.cpp の更新時刻" "${after
 expect_eq("変更なしのビルドでの kirsch-state.txt の更新時刻" "${state_after}" "${state_before}")
 
 # モジュールを消すと、生成した C++ も消える
-file(REMOVE "${app}/src/math/ops.ks")
-file(WRITE "${app}/src/main.ks" "void main() {\n    println(\"only main\");\n}\n")
+file(REMOVE "${app}/src/math/ops.kirsch")
+file(WRITE "${app}/src/main.kirsch" "void main() {\n    println(\"only main\");\n}\n")
 kirsch_run(code out err "${app}" run)
 expect_eq("モジュールを消した後の出力（${err}）" "${out}" "only main\n")
 if(EXISTS "${app}/target/gen/math/ops.cpp")

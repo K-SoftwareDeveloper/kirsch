@@ -2,7 +2,7 @@
 
 C++ の良いところを残し、悪いところを解消することを目指すプログラミング言語。kirsch のソースは C++23 に変換してからネイティブコンパイルする。
 
-> v0.2。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタ・LSP に加えて、C++ ライブラリの呼び出し（vcpkg）、並行・並列処理、C のライブラリの取り込み（`kirsch bindgen`）、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）が使える。
+> v0.3。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタ・LSP に加えて、C++ ライブラリの呼び出し（vcpkg）、並行・並列処理、C のライブラリの取り込み（`kirsch bindgen`）、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）が使える。
 
 ```cpp
 import std.math;
@@ -45,11 +45,11 @@ kirsch build --release    # 最適化してビルドする（target/release/myap
 kirsch test               # テストを走らせる
 kirsch fmt                # 整形する
 kirsch add --cpp fmt      # vcpkg の C/C++ ライブラリを依存に加える
-kirsch bindgen glfw3.h --prefix glfw -o src/glfw.ks   # C のヘッダから宣言を生成する
+kirsch bindgen glfw3.h --prefix glfw -o src/glfw.kirsch   # C のヘッダから宣言を生成する
 kirsch lsp                # 言語サーバー（エディタが起動する）
 kirsch update             # kirsch を最新のリリースに更新する
 
-kirsch run hello.ks       # ファイル 1 つでもビルド・実行できる
+kirsch run hello.kirsch       # ファイル 1 つでもビルド・実行できる
 ```
 
 C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `g++` → `c++`）で、生成した C++ をコンパイルする。プロジェクトのビルドには CMake と Ninja を使う。

@@ -55,13 +55,13 @@ bool is_inside(const std::filesystem::path& path, const std::filesystem::path& d
     return dir_end == dir.end() && path_it != path.end();
 }
 
-// dir の下の .ks ファイルすべて（名前の順）。
+// dir の下の .kirsch ファイルすべて（名前の順）。
 std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (it->is_regular_file(ec) && it->path().extension() == ".ks") {
+        if (it->is_regular_file(ec) && it->path().extension() == kirsch::source::kExtension) {
             files.push_back(it->path());
         }
     }
@@ -206,20 +206,21 @@ AnalysisResult Analyzer::analyze(const std::filesystem::path& path,
         for (const auto& [uri, items] : project.diagnostics) {
             result.diagnostics.insert_or_assign(uri, items);
         }
-        // 入口は src/main.ks、なければ src/lib.ks、どちらもなければこのファイル
+        // 入口は src/main.kirsch、なければ src/lib.kirsch、どちらもなければこのファイル
         const auto exists = [&](const std::filesystem::path& p) {
             std::error_code ec;
             return std::filesystem::is_regular_file(p, ec) || options.overlays.contains(p);
         };
-        if (exists(src_dir / "main.ks")) {
-            root_file = src_dir / "main.ks";
-        } else if (exists(src_dir / "lib.ks")) {
-            root_file = src_dir / "lib.ks";
+        if (exists(src_dir / kirsch::source::kMainFile)) {
+            root_file = src_dir / kirsch::source::kMainFile;
+        } else if (exists(src_dir / kirsch::source::kLibFile)) {
+            root_file = src_dir / kirsch::source::kLibFile;
         }
         // import されていないファイルも解析する（開いているが保存していないファイルも）
         options.extra_modules = source_files(src_dir);
         for (const auto& open_path : options.overlays | std::views::keys) {
-            if (open_path.extension() == ".ks" && is_inside(open_path, src_dir) &&
+            if (open_path.extension() == kirsch::source::kExtension &&
+                is_inside(open_path, src_dir) &&
                 std::ranges::find(options.extra_modules, open_path) ==
                     options.extra_modules.end()) {
                 options.extra_modules.push_back(open_path);

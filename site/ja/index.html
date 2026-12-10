@@ -78,7 +78,7 @@
 <a class="btn btn-main" href="guide.html">はじめる</a>
 <a class="btn btn-ghost" href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub で見る</a>
 </div>
-<div class="cmd" aria-label="コマンドの例"><span class="p">$</span><span>kirsch run hello.ks</span><span class="cursor" aria-hidden="true"></span></div>
+<div class="cmd" aria-label="コマンドの例"><span class="p">$</span><span>kirsch run hello.kirsch</span><span class="cursor" aria-hidden="true"></span></div>
 </div>
 <div class="emblem">
 <span class="ring" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span>
@@ -97,7 +97,7 @@
 <a href="guide.html">入門ガイドを読む →</a>
 </div>
 <div class="codebox">
-<div class="codebox-head"><span>shapes.ks</span><span>kirsch run shapes.ks</span></div>
+<div class="codebox-head"><span>shapes.kirsch</span><span>kirsch run shapes.kirsch</span></div>
 <pre><code class="ks">import std.math;
 
 enum Shape {
@@ -131,7 +131,7 @@ void main() {
 <div class="card">
 <span class="no">02</span>
 <h3>装飾より、認識しやすさ</h3>
-<p>書き方は C++ に近く、新しく覚えることはわずかです。エラーには番号と、<code>.ks</code> ファイルのどの行が悪いのかと、直し方のヒントが付きます。</p>
+<p>書き方は C++ に近く、新しく覚えることはわずかです。エラーには番号と、<code>.kirsch</code> ファイルのどの行が悪いのかと、直し方のヒントが付きます。</p>
 </div>
 <div class="card">
 <span class="no">03</span>
@@ -146,7 +146,7 @@ void main() {
 <div class="stack" style="max-width:720px">
 <span class="eyebrow">できること</span>
 <h2>毎日使う道具が、最初からそろっています。</h2>
-<p class="lead">kirsch v0.2 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
+<p class="lead">kirsch v0.3 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
 </div>
 <div class="features">
 <div class="feature">
@@ -220,7 +220,7 @@ println(nickname ?? "名無し");</code></pre>
 <tr><td>失敗を知らせる</td><td>例外を投げる</td><td><code>Result</code> を返し、<code>?</code> で伝える</td></tr>
 <tr><td>空っぽの値</td><td>どのポインタも null かもしれない</td><td><code>T?</code> と書いたものだけが null になれる</td></tr>
 <tr><td>ビルドの設定</td><td><code>CMakeLists.txt</code> を書く</td><td><code>kirsch.toml</code> に名前と依存を書くだけ</td></tr>
-<tr><td>型のエラーを読む</td><td>テンプレートの長いエラーが出る</td><td><code>.ks</code> の行と、直し方のヒントが出る</td></tr>
+<tr><td>型のエラーを読む</td><td>テンプレートの長いエラーが出る</td><td><code>.kirsch</code> の行と、直し方のヒントが出る</td></tr>
 </tbody>
 </table>
 </div>
@@ -244,7 +244,7 @@ println(nickname ?? "名無し");</code></pre>
 <div><code>kirsch add</code><p>パッケージや C/C++ のライブラリを足します。</p></div>
 <div><code>kirsch bindgen</code><p>C のヘッダから、kirsch の宣言を作ります。</p></div>
 <div><code>kirsch update</code><p>kirsch を新しい版にします。要る道具もそろえます。</p></div>
-<div><code>gdb / lldb</code><p><code>.ks</code> の行のまま、デバッガで調べられます。</p></div>
+<div><code>gdb / lldb</code><p><code>.kirsch</code> の行のまま、デバッガで調べられます。</p></div>
 <div><code>VS Code</code><p>色付け、波線、整形、型の表示が使えます。</p></div>
 </div>
 </div>
@@ -254,14 +254,14 @@ println(nickname ?? "名無し");</code></pre>
 <div class="wrap split" style="align-items:start">
 <div class="stack">
 <span class="eyebrow">いまの状態</span>
-<h2>いまの版は v0.2 です。</h2>
+<h2>いまの版は v0.3 です。</h2>
 <p class="lead">言語の中心になる機能と毎日使うツールに加えて、C++ との連携、並行・並列処理、ゲーム開発向けのライブラリが入りました。</p>
 <a href="roadmap.html">ロードマップを見る →</a>
 </div>
 <div class="stack">
 <div class="note">
-<b>v0.2 でできること</b>
-<p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、標準ライブラリ（文字列・数学・ファイル・テスト・時計）、テスト、整形、デバッガ対応、VS Code 拡張、C++ と C のライブラリの呼び出し、並行・並列処理、窓と Vulkan の同梱ライブラリ。</p>
+<b>v0.3 でできること</b>
+<p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、標準ライブラリ（文字列・数学・ファイル・テスト・時計）、テスト、整形、デバッガ対応、VS Code 拡張、C++ と C のライブラリの呼び出し、並行・並列処理、窓と Vulkan の同梱ライブラリ、英語と日本語のメッセージ、1 行でのセットアップと更新。</p>
 </div>
 <div class="note warn">
 <b>まだできないこと</b>

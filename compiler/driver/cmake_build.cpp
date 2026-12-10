@@ -1,6 +1,7 @@
 #include "driver/cmake_build.hpp"
 
 #include "i18n/i18n.hpp"
+#include "source/source_manager.hpp"
 
 #include <kirsch/version.hpp>
 
@@ -124,7 +125,7 @@ void remove_stale(const std::filesystem::path& gen,
 
 // 前回のビルドの記録（target/kirsch-state.txt）。1 行に 1 つ、`<xxHash の 16 進> <名前>`。
 //
-//   <hash> :inputs          入力（kirsch のバージョン、kirsch.toml、.ks ファイル）のハッシュ
+//   <hash> :inputs          入力（kirsch のバージョン、kirsch.toml、.kirsch ファイル）のハッシュ
 //   <hash> main.cpp         生成したファイル（target/gen/ からのパス）の中身のハッシュ
 //   0000000000000000 :exceptions main.cpp   例外を有効にしてコンパイルする .cpp
 constexpr std::string_view kInputsKey = ":inputs";
@@ -379,7 +380,7 @@ std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
         std::error_code ec;
         for (auto it = std::filesystem::recursive_directory_iterator{dir, ec};
              !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
-            if (it->path().extension() == ".ks" && it->is_regular_file(ec)) {
+            if (it->path().extension() == kirsch::source::kExtension && it->is_regular_file(ec)) {
                 files.push_back(it->path());
             }
         }
@@ -455,7 +456,7 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     const std::filesystem::path state_path = target / "kirsch-state.txt";
     BuildState state = parse_state(read_file(state_path).value_or(""));
 
-    // .ks が前回 C++ にしたときから変わっていなければ、C++ への変換を省く
+    // .kirsch が前回 C++ にしたときから変わっていなければ、C++ への変換を省く
     const std::optional<std::uint64_t> inputs = hash_inputs(build);
     std::error_code ec;
     const bool up_to_date = inputs && state.inputs == inputs && !state.files.empty() &&

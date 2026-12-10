@@ -42,7 +42,7 @@ endfunction()
 
 # --- 依存するパッケージ（git のリポジトリ） -------------------------------------
 file(WRITE "${lib}/kirsch.toml" "[package]\nname = \"mathlib\"\nversion = \"0.1.0\"\n")
-file(WRITE "${lib}/src/lib.ks" "public int answer() => 1;\n")
+file(WRITE "${lib}/src/lib.kirsch" "public int answer() => 1;\n")
 must("${GIT}" init --quiet "${lib}")
 git_commit("v1")
 must("${GIT}" -C "${lib}" tag v1)
@@ -50,7 +50,7 @@ must("${GIT}" -C "${lib}" tag v1)
 execute_process(COMMAND "${KIRSCH}" new app WORKING_DIRECTORY "${WORK}" OUTPUT_QUIET)
 file(WRITE "${app}/kirsch.toml" "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n"
                                 "[dependencies]\nmathlib = { git = \"${lib}\" }\n")
-file(WRITE "${app}/src/main.ks" "import mathlib;\n\nvoid main() {\n    println(mathlib.answer());\n}\n")
+file(WRITE "${app}/src/main.kirsch" "import mathlib;\n\nvoid main() {\n    println(mathlib.answer());\n}\n")
 
 # 既定のブランチの先頭を取得して、kirsch.lock にコミットを書く
 expect_run("1\n")
@@ -60,7 +60,7 @@ if(NOT lock MATCHES "name = \"mathlib\"" OR NOT lock MATCHES "commit = \"[0-9a-f
 endif()
 
 # 依存の先が進んでも、kirsch.lock のコミットを使い続ける
-file(WRITE "${lib}/src/lib.ks" "public int answer() => 2;\n")
+file(WRITE "${lib}/src/lib.kirsch" "public int answer() => 2;\n")
 git_commit("v2")
 expect_run("1\n")
 

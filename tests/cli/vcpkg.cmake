@@ -73,7 +73,7 @@ std::string format_with(const std::string& pattern, int value) {
     return fmt::format(fmt::runtime(pattern), value);
 }
 ]=])
-file(WRITE "${app}/src/main.ks" [=[
+file(WRITE "${app}/src/main.kirsch" [=[
 import cpp "<fmt/format.h>";
 import cpp "report.hpp";
 

@@ -54,7 +54,7 @@ Set up (first time) and update kirsch
 Usage: install.sh [options]
 
   --prefix <dir>      Where to install kirsch (default: ~/.local)
-  --version <ver>     Version to install (e.g. v0.2.0, main. default: the latest release)
+  --version <ver>     Version to install (e.g. v0.3.0, main. default: the latest release)
   --source <dir>      Build kirsch from this directory instead of downloading the source
   --minimal           Skip optional packages (GLFW, Vulkan drivers, libclang)
   --no-modify-path    Do not edit ~/.bashrc and similar files

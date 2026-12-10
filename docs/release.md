@@ -14,7 +14,7 @@
 cmake --preset release && cmake --build --preset release && ctest --preset release
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 CXX=g++ ctest --preset debug -L snapshot      # 別のコンパイラでもスナップショットを通す
-kirsch fmt --check $(git ls-files 'tests/cases/*.ks' | grep -v error_)
+kirsch fmt --check $(git ls-files 'tests/cases/*.kirsch' | grep -v error_)
 ```
 
 - [ ] CI（GitHub Actions）がすべて通っている

@@ -1,4 +1,4 @@
-// tests/cases/cpp_interop.ks が使う C++ のヘッダ（`import cpp "cpp_interop.hpp"`）。
+// tests/cases/cpp_interop.kirsch が使う C++ のヘッダ（`import cpp "cpp_interop.hpp"`）。
 #pragma once
 
 #include <cstddef>
@@ -14,12 +14,17 @@ struct Counter {
     static constexpr int limit = 100;
 
     explicit Counter(std::string l) : label(std::move(l)) {}
+
     Counter(std::string l, int start) : count(start), label(std::move(l)) {}
 
     void add(int n) { count += n; }
+
     [[nodiscard]] std::string describe() const { return label + "=" + std::to_string(count); }
+
     static Counter named(std::string_view name) { return Counter{std::string{name}}; }
+
     bool operator==(const Counter& other) const { return count == other.count; }
+
     Counter operator+(const Counter& other) const {
         return Counter{label + "+" + other.label, count + other.count};
     }

@@ -48,7 +48,7 @@ private:
 // （参照を返す関数に std::string の一時オブジェクトを渡すと GCC の -Wdangling-reference が
 // 誤検知するので、文字列は const char* で受け取る）
 const SourceFile& add(SourceManager& sm, const char* text) {
-    const auto id = sm.add_file("test.ks", text);
+    const auto id = sm.add_file("test.kirsch", text);
     REQUIRE(id.has_value());
     return sm.file(*id);
 }
@@ -61,14 +61,14 @@ LineColumn lc(std::uint32_t line, std::uint32_t column) {
 
 TEST_CASE("登録したファイルには登録順に番号が付く", "[source]") {
     SourceManager sm;
-    const auto a = sm.add_file("a.ks", "a");
-    const auto b = sm.add_file("b.ks", "b");
+    const auto a = sm.add_file("a.kirsch", "a");
+    const auto b = sm.add_file("b.kirsch", "b");
     REQUIRE(a.has_value());
     REQUIRE(b.has_value());
     CHECK(*a == FileId{0});
     CHECK(*b == FileId{1});
     CHECK(sm.file_count() == 2);
-    CHECK(sm.file(*a).path() == "a.ks");
+    CHECK(sm.file(*a).path() == "a.kirsch");
     CHECK(sm.file(*b).text() == "b");
     CHECK(sm.file(*b).id() == *b);
 }
@@ -77,7 +77,7 @@ TEST_CASE("ファイルを登録しても前に登録したファイルの内容
     SourceManager sm;
     const std::string_view first = add(sm, "fn main() {}").text();
     for (int i = 0; i < 100; ++i) {
-        REQUIRE(sm.add_file("x.ks", std::string(1000, 'x')).has_value());
+        REQUIRE(sm.add_file("x.kirsch", std::string(1000, 'x')).has_value());
     }
     CHECK(first == "fn main() {}");
     CHECK(sm.file(FileId{0}).text().data() == first.data());
@@ -161,10 +161,10 @@ TEST_CASE("先頭の BOM は取り除く", "[source]") {
 
 TEST_CASE("UTF-8 として正しくない内容は登録しない", "[source]") {
     SourceManager sm;
-    const auto result = sm.add_file("bad.ks", "ok\nx\xE6\x97y");
+    const auto result = sm.add_file("bad.kirsch", "ok\nx\xE6\x97y");
     REQUIRE_FALSE(result.has_value());
     CHECK(result.error().kind == LoadError::Kind::InvalidUtf8);
-    CHECK_THAT(result.error().message, ContainsSubstring("bad.ks:2:2"));
+    CHECK_THAT(result.error().message, ContainsSubstring("bad.kirsch:2:2"));
     CHECK_THAT(result.error().message, ContainsSubstring("0xE6"));
     CHECK(sm.file_count() == 0);
 }
@@ -199,8 +199,8 @@ TEST_CASE("validate_utf8", "[source]") {
 }
 
 TEST_CASE("ファイルを読み込む", "[source]") {
-    const TempFile tmp{"kirsch_source_manager_test.ks", "\xEF\xBB\xBF"
-                                                        "fn main() {\r\n}\n"};
+    const TempFile tmp{"kirsch_source_manager_test.kirsch", "\xEF\xBB\xBF"
+                                                            "fn main() {\r\n}\n"};
     SourceManager sm;
     const auto id = sm.load_file(tmp.path());
     REQUIRE(id.has_value());
@@ -215,10 +215,10 @@ TEST_CASE("読み込めないファイル", "[source]") {
     SourceManager sm;
 
     SECTION("存在しない") {
-        const auto result = sm.load_file("/nonexistent/kirsch/no_such_file.ks");
+        const auto result = sm.load_file("/nonexistent/kirsch/no_such_file.kirsch");
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().kind == LoadError::Kind::CannotOpen);
-        CHECK_THAT(result.error().message, ContainsSubstring("no_such_file.ks"));
+        CHECK_THAT(result.error().message, ContainsSubstring("no_such_file.kirsch"));
     }
     SECTION("ディレクトリ") {
         const auto result = sm.load_file(std::filesystem::temp_directory_path().string());
@@ -226,7 +226,8 @@ TEST_CASE("読み込めないファイル", "[source]") {
         CHECK(result.error().kind == LoadError::Kind::CannotOpen);
     }
     SECTION("UTF-8 でない") {
-        const TempFile tmp{"kirsch_source_manager_test_bad.ks", "\x82\xA0"}; // Shift_JIS の「あ」
+        const TempFile tmp{"kirsch_source_manager_test_bad.kirsch",
+                           "\x82\xA0"}; // Shift_JIS の「あ」
         const auto result = sm.load_file(tmp.path());
         REQUIRE_FALSE(result.has_value());
         CHECK(result.error().kind == LoadError::Kind::InvalidUtf8);

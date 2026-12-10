@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirsch ロードマップ</title>
-<meta name="description" content="プログラミング言語 kirsch のロードマップと変更履歴。v0.1・v0.2 で入った機能と、これから入る予定の機能。">
+<meta name="description" content="プログラミング言語 kirsch のロードマップと変更履歴。v0.1・v0.2・v0.3 で入った機能と、これから入る予定の機能。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0B0006" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="kirsch">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="kirsch ロードマップ">
-<meta property="og:description" content="プログラミング言語 kirsch のロードマップと変更履歴。v0.1・v0.2 で入った機能と、これから入る予定の機能。">
+<meta property="og:description" content="プログラミング言語 kirsch のロードマップと変更履歴。v0.1・v0.2・v0.3 で入った機能と、これから入る予定の機能。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/roadmap.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
 <meta property="og:image:width" content="1200">
@@ -59,7 +59,7 @@
 <div class="wrap">
 <span class="eyebrow">プロジェクト</span>
 <h1>ロードマップ</h1>
-<p class="lead">kirsch がいまどこまでできていて、これから何が入るのかをまとめました。いまの版は v0.2 で、言語の中心と毎日使うツールに加えて、C++ との連携、並行・並列処理、ゲーム開発向けのライブラリが使えます。</p>
+<p class="lead">kirsch がいまどこまでできていて、これから何が入るのかをまとめました。いまの版は v0.3 で、言語の中心と毎日使うツールに加えて、C++ との連携、並行・並列処理、ゲーム開発向けのライブラリが使えます。</p>
 </div>
 </section>
 
@@ -85,7 +85,7 @@
 <ul class="track">
 <li><span class="tag">v0.1.0</span><div><h3>最初の公開版 <span class="pill ok">リリース済み</span></h3><p>言語の中心になる機能、標準ライブラリ、テスト、整形、デバッガ対応、VS Code 拡張がそろいました。Linux で動作を確かめています。</p></div></li>
 <li><span class="tag">v0.2.0</span><div><h3>C++ との連携・並列処理・ゲーム開発向けのライブラリ <span class="pill ok">リリース済み</span></h3><p>C++ と C のライブラリの呼び出し、安全な並行・並列処理、窓を開いて Vulkan で描く同梱ライブラリが入りました。</p></div></li>
-<li><span class="tag">次の版</span><div><h3>かんたんなセットアップと更新 <span class="pill">開発中</span></h3><p>1 行で kirsch と要るものをそろえる install.sh と、新しい版にする <code>kirsch update</code>。窓の OpenGL の文脈と X11 / Wayland の選択。メッセージの英語と日本語の切り替え。セキュリティの強化。</p></div></li>
+<li><span class="tag">v0.3.0</span><div><h3>かんたんなセットアップと更新 <span class="pill ok">リリース済み</span></h3><p>ソースファイルの拡張子を <code>.kirsch</code> に変更（今までは <code>.ks</code>）。1 行で kirsch と要るものをそろえる install.sh と、新しい版にする <code>kirsch update</code>。窓の OpenGL の文脈と X11 / Wayland の選択。メッセージの英語と日本語の切り替え。セキュリティの強化。</p></div></li>
 <li><span class="tag">これから</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、エディタでの補完や定義への移動などです。</p></div></li>
 </ul>
 <p class="muted">予定の順番や中身は、開発の進み方によって変わることがあります。</p>
@@ -93,7 +93,7 @@
 
 <section id="v01">
 <h2><span class="n">02</span>v0.1 でできること</h2>
-<p>kirsch で書いた <code>.ks</code> のファイルを C++23 に変換し、C++ のコンパイラでネイティブの実行ファイルにします。</p>
+<p>kirsch で書いた <code>.kirsch</code> のファイルを C++23 に変換し、C++ のコンパイラでネイティブの実行ファイルにします。</p>
 <h3>言語</h3>
 <ul>
 <li>組み込みの型（整数、小数、<code>bool</code>、<code>char</code>、<code>string</code>）とタプル。数の型は勝手に変わらず、ふだんのビルドでは整数のあふれを見つけて止まります</li>
@@ -123,7 +123,7 @@
 <li><code>kirsch new</code> / <code>build</code> / <code>run</code> / <code>test</code> / <code>fmt</code></li>
 <li><code>kirsch.toml</code> によるパッケージと、フォルダ・git からの依存（<code>kirsch.lock</code>）</li>
 <li>変わったモジュールだけをコンパイルし直す、速いビルド</li>
-<li>gdb / lldb で <code>.ks</code> の行のまま調べられるデバッグ</li>
+<li>gdb / lldb で <code>.kirsch</code> の行のまま調べられるデバッグ</li>
 <li>ふだんのビルドで、循環参照で片付かないオブジェクトを知らせる</li>
 <li>番号付き、色付きのエラーメッセージ</li>
 <li>VS Code 拡張と <code>kirsch lsp</code>: 色付け、書き間違いの波線、整形、型の表示</li>
@@ -135,7 +135,7 @@
 <h3>C++ との連携</h3>
 <ul>
 <li>C++ のヘッダを読み込む <code>import cpp "..."</code> と、C++ の関数と型を宣言する <code>extern cpp</code></li>
-<li>C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.ks</code> の行を表示する</li>
+<li>C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.kirsch</code> の行を表示する</li>
 <li>vcpkg（C++ のパッケージ管理）のライブラリを <code>kirsch.toml</code> に書いて使う。<code>kirsch add</code> コマンド</li>
 <li>ポインタを直接扱う、コンパイラが安全を確かめられない処理を書くための <code>unsafe</code></li>
 </ul>
@@ -186,6 +186,8 @@
 
 <section id="changelog">
 <h2><span class="n">05</span>変更履歴</h2>
+<h3>v0.3.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>
+<p>ソースファイルの拡張子を <code>.ks</code> から <code>.kirsch</code> に変えました（互換性のない変更です。ファイルの名前を変えてください）。ほかに、1 行でセットアップする install.sh、<code>kirsch update</code>、英語と日本語のメッセージ、窓の OpenGL の文脈と X11 / Wayland の選択、セキュリティの修正が入りました。</p>
 <h3>v0.2.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>
 <p>C++ との連携、並行・並列処理、C のライブラリを扱う機能と、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）を加えた版です。中身は上の「<a href="#v02">v0.2 で入ったもの</a>」のとおりです。</p>
 <h3>v0.1.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>

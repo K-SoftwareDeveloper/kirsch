@@ -33,7 +33,7 @@ jobs:
           - { name: gcc-14, cc: gcc-14, cxx: g++-14 }
           - { name: clang-19, cc: clang-19, cxx: clang++-19 }
         preset: [debug, asan]
-        # ThreadSanitizer（並行・並列処理のランタイムと、スレッドを使う .ks のテスト）
+        # ThreadSanitizer（並行・並列処理のランタイムと、スレッドを使う .kirsch のテスト）
         include:
           - compiler: { name: clang-19, cc: clang-19, cxx: clang++-19 }
             preset: tsan

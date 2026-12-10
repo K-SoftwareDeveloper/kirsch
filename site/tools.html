@@ -92,13 +92,13 @@
 <thead><tr><th>Command</th><th>What it does</th></tr></thead>
 <tbody>
 <tr><td><code>kirsch new &lt;name&gt;</code></td><td>Create a new project</td></tr>
-<tr><td><code>kirsch build [file.ks] [--release]</code></td><td>Build an executable</td></tr>
-<tr><td><code>kirsch run [file.ks] [--release] [-- args...]</code></td><td>Build and run right away</td></tr>
-<tr><td><code>kirsch test [file.ks] [name]</code></td><td>Run tests</td></tr>
+<tr><td><code>kirsch build [file.kirsch] [--release]</code></td><td>Build an executable</td></tr>
+<tr><td><code>kirsch run [file.kirsch] [--release] [-- args...]</code></td><td>Build and run right away</td></tr>
+<tr><td><code>kirsch test [file.kirsch] [name]</code></td><td>Run tests</td></tr>
 <tr><td><code>kirsch fmt [files...] [--check]</code></td><td>Tidy up how the code looks</td></tr>
 <tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>Add a kirsch package to <code>kirsch.toml</code></td></tr>
 <tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>Add a vcpkg C/C++ library to <code>kirsch.toml</code></td></tr>
-<tr><td><code>kirsch bindgen &lt;header&gt; [--prefix p] [-o out.ks]</code></td><td>Generate kirsch declarations (<code>extern cpp</code>) from a C header (needs libclang)</td></tr>
+<tr><td><code>kirsch bindgen &lt;header&gt; [--prefix p] [-o out.kirsch]</code></td><td>Generate kirsch declarations (<code>extern cpp</code>) from a C header (needs libclang)</td></tr>
 <tr><td><code>kirsch update [--check] [-y]</code></td><td>Update kirsch to the latest release. Installs any tools the new version needs (compiler, CMake and so on) and updates vcpkg</td></tr>
 <tr><td><code>kirsch lsp</code></td><td>Run the language server for editors (editors usually start it automatically)</td></tr>
 <tr><td><code>kirsch --version</code></td><td>Show the version</td></tr>
@@ -118,8 +118,8 @@ kirsch run</code></pre>
 <pre><code>myapp/
   kirsch.toml      package name and dependencies
   src/
-    main.ks        entry point of the program</code></pre>
-<p>Add more files under <code>src/</code>. Each file is a module (<code>src/geometry/vec.ks</code> is <code>geometry.vec</code>).</p>
+    main.kirsch        entry point of the program</code></pre>
+<p>Add more files under <code>src/</code>. Each file is a module (<code>src/geometry/vec.kirsch</code> is <code>geometry.vec</code>).</p>
 </section>
 
 <section id="build-run">
@@ -128,7 +128,7 @@ kirsch run</code></pre>
 <pre><code class="sh">kirsch run                    # build and run the project
 kirsch run -- input.txt 3     # arguments after -- go to the program
 kirsch build --release        # build with optimizations
-kirsch run hello.ks           # a single file can be built and run too</code></pre>
+kirsch run hello.kirsch           # a single file can be built and run too</code></pre>
 <h3>Two kinds of builds</h3>
 <div class="table">
 <table>
@@ -137,13 +137,13 @@ kirsch run hello.ks           # a single file can be built and run too</code></p
 <tr><td>Good for</td><td>Writing and investigating</td><td>Shipping the finished program</td></tr>
 <tr><td>Speed</td><td>Normal</td><td>Fast (optimized)</td></tr>
 <tr><td>On integer overflow</td><td>Stops with a panic</td><td>Wraps around</td></tr>
-<tr><td>Debugger</td><td>Works (with <code>.ks</code> lines)</td><td>No (no debug info)</td></tr>
+<tr><td>Debugger</td><td>Works (with <code>.kirsch</code> lines)</td><td>No (no debug info)</td></tr>
 <tr><td>Warnings about uncleaned objects</td><td>Yes</td><td>No</td></tr>
 <tr><td>Output (projects)</td><td><code>target/debug/&lt;name&gt;</code></td><td><code>target/release/&lt;name&gt;</code></td></tr>
 </tbody>
 </table>
 </div>
-<p>When you build a single file, the executable is created in the same folder without an extension (<code>./hello</code> for <code>hello.ks</code>).</p>
+<p>When you build a single file, the executable is created in the same folder without an extension (<code>./hello</code> for <code>hello.kirsch</code>).</p>
 <div class="note">
 <b>Fast from the second build on</b>
 <p>Project builds recompile only the modules that changed. CMake and Ninja are used under the hood, but you never write their configuration.</p>
@@ -178,7 +178,7 @@ void test_add() {
 </div>
 <pre><code class="sh">kirsch test             # all tests in src/
 kirsch test add         # only tests whose names contain add
-kirsch test calc.ks     # tests in one file</code></pre>
+kirsch test calc.kirsch     # tests in one file</code></pre>
 <p>The results look like this. For failed tests, you can see the differing values and the line.</p>
 <pre><code>running 2 tests
 test test_add ... ok
@@ -188,7 +188,7 @@ test test_wrong ... FAILED
 panic: assert_eq failed (not equal)
   left: 4
   right: 5
-  --&gt; calc.ks:11
+  --&gt; calc.kirsch:11
 
 result: 1 passed, 1 failed</code></pre>
 <p>Each test runs in its own process. If one panics, only that test fails and the rest run to the end.</p>
@@ -197,8 +197,8 @@ result: 1 passed, 1 failed</code></pre>
 <section id="fmt">
 <h2><span class="n">05</span>kirsch fmt</h2>
 <p>Makes code easier to read by normalizing indentation and spacing.</p>
-<pre><code class="sh">kirsch fmt              # format the .ks files in src/
-kirsch fmt a.ks b.ks    # format only these files
+<pre><code class="sh">kirsch fmt              # format the .kirsch files in src/
+kirsch fmt a.kirsch b.kirsch    # format only these files
 kirsch fmt --check      # fail if any file is not formatted (no changes)</code></pre>
 <p>Use <code>--check</code> in CI (automatic checks on every change) to make sure nobody forgot to format.</p>
 </section>
@@ -234,7 +234,7 @@ glfw3 = "3.3"</code></pre>
 <h2><span class="n">07</span>Reading error messages</h2>
 <p>kirsch errors are colored and show information in this order.</p>
 <pre><code>error[E0303]: mismatched types
- --&gt; err.ks:3:15
+ --&gt; err.kirsch:3:15
   |
 3 |     i64 big = count;
   |     ---       ^^^^^ expected `i64`, but this expression is `i32`
@@ -245,30 +245,30 @@ glfw3 = "3.3"</code></pre>
   = help: to convert, write `i64(...)`</code></pre>
 <dl class="term">
 <dt><code>error[E0303]</code></dt><dd>The kind of error and its code. The same code means the same kind of mistake.</dd>
-<dt><code>--&gt; err.ks:3:15</code></dt><dd>File name, line and column: line 3, character 15.</dd>
+<dt><code>--&gt; err.kirsch:3:15</code></dt><dd>File name, line and column: line 3, character 15.</dd>
 <dt><code>^^^^^</code></dt><dd>Where the problem is. <code>---</code> marks related places.</dd>
 <dt><code>note</code></dt><dd>Why it is an error.</dd>
 <dt><code>help</code></dt><dd>A hint on how to fix it.</dd>
 </dl>
-<p>Errors are reported in terms of the <code>.ks</code> code you wrote, not C++. You never need to read errors from the generated C++.</p>
+<p>Errors are reported in terms of the <code>.kirsch</code> code you wrote, not C++. You never need to read errors from the generated C++.</p>
 </section>
 
 <section id="debug">
 <h2><span class="n">08</span>Using a debugger</h2>
-<p>When kirsch generates C++, it records the original <code>.ks</code> file names and lines. So with debuggers such as gdb and lldb you can set breakpoints on <code>.ks</code> lines and step line by line.</p>
+<p>When kirsch generates C++, it records the original <code>.kirsch</code> file names and lines. So with debuggers such as gdb and lldb you can set breakpoints on <code>.kirsch</code> lines and step line by line.</p>
 <p>Pass an executable from an ordinary build (without <code>--release</code>) to the debugger as is.</p>
 <pre><code class="sh">kirsch build              # project: target/debug/&lt;name&gt;
-kirsch build prog.ks      # single file: ./prog</code></pre>
+kirsch build prog.kirsch      # single file: ./prog</code></pre>
 <h3>gdb</h3>
 <pre><code class="sh">gdb ./prog
-(gdb) break prog.ks:3        # stop at line 3 of the .ks file
+(gdb) break prog.kirsch:3        # stop at line 3 of the .kirsch file
 (gdb) run                    # run
-(gdb) bt                     # where it was called from (as .ks lines)
+(gdb) bt                     # where it was called from (as .kirsch lines)
 (gdb) next                   # step one line
 (gdb) info locals            # show variable values</code></pre>
 <h3>lldb</h3>
 <pre><code class="sh">lldb ./prog
-(lldb) breakpoint set --file prog.ks --line 3
+(lldb) breakpoint set --file prog.kirsch --line 3
 (lldb) run
 (lldb) bt
 (lldb) frame variable</code></pre>
@@ -286,7 +286,7 @@ kirsch build prog.ks      # single file: ./prog</code></pre>
 </div>
 <p>To stop at a function, write <code>break ks::f_square</code>; to look at a variable, <code>print v0_x</code>. Showing kirsch names directly is future work.</p>
 <h3>Stopping where a panic happens</h3>
-<p>A panic normally prints a message and the <code>.ks</code> location and exits with code 101. To inspect the moment of a panic in a debugger, run with the environment variable <code>KIRSCH_PANIC=abort</code>. The debugger stops there and you can see the call stack.</p>
+<p>A panic normally prints a message and the <code>.kirsch</code> location and exits with code 101. To inspect the moment of a panic in a debugger, run with the environment variable <code>KIRSCH_PANIC=abort</code>. The debugger stops there and you can see the call stack.</p>
 <pre><code class="sh">KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog</code></pre>
 <p>A breakpoint on <code>break kirsch::rt::panic</code> works too.</p>
 </section>
@@ -332,7 +332,7 @@ class Child {
 
 <section id="editor">
 <h2><span class="n">10</span>Editor (VS Code)</h2>
-<p>With the kirsch extension for VS Code, you get the following while editing <code>.ks</code> files.</p>
+<p>With the kirsch extension for VS Code, you get the following while editing <code>.kirsch</code> files.</p>
 <ul>
 <li><strong>Highlighting</strong>: keywords, types, strings, comments and more in distinct colors.</li>
 <li><strong>Squiggles for mistakes</strong>: red squiggles where there are errors, rechecked as you type, even without saving. Hover over one to read the same message as <code>kirsch build</code>.</li>

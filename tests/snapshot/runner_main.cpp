@@ -1,12 +1,12 @@
 // スナップショットテストを1件実行する。
 //
-//   kirsch_snapshot_runner <kirsch のパス> <case.ks>
+//   kirsch_snapshot_runner <kirsch のパス> <case.kirsch>
 //   kirsch_snapshot_runner <kirsch のパス> <プロジェクトのディレクトリ>
 //
-// <case.ks> の期待値を読み取り、`<kirsch> run <case.ks>` を実行して結果と比べる。
+// <case.kirsch> の期待値を読み取り、`<kirsch> run <case.kirsch>` を実行して結果と比べる。
 // ディレクトリ（kirsch.toml のあるプロジェクト）なら、一時ディレクトリに写してから、そこで
-// `<kirsch> run` を実行する（target/ をソースの木に作らないように）。期待値は src/main.ks と、
-// src の下のほかの .ks（名前の順）から読む。
+// `<kirsch> run` を実行する（target/ をソースの木に作らないように）。期待値は src/main.kirsch と、
+// src の下のほかの .kirsch（名前の順）から読む。
 // 終了コード: 0 = 合格, 1 = 不合格, 2 = 実行できなかった（引数の誤りなど）
 
 #include "snapshot/expectation.hpp"
@@ -44,13 +44,13 @@ std::expected<std::string, std::string> read_file(const std::string& path) {
     return std::move(contents).str();
 }
 
-// プロジェクトの .ks の中身をつなげたもの（src/main.ks が先頭、残りはパスの順）。
+// プロジェクトの .kirsch の中身をつなげたもの（src/main.kirsch が先頭、残りはパスの順）。
 std::expected<std::string, std::string> read_project(const std::filesystem::path& root) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(root / "src", ec)) {
-        if (entry.is_regular_file() && entry.path().extension() == ".ks" &&
-            entry.path() != root / "src" / "main.ks") {
+        if (entry.is_regular_file() && entry.path().extension() == ".kirsch" &&
+            entry.path() != root / "src" / "main.kirsch") {
             files.push_back(entry.path());
         }
     }
@@ -59,7 +59,7 @@ std::expected<std::string, std::string> read_project(const std::filesystem::path
             std::format("{} を読めない: {}", (root / "src").string(), ec.message())};
     }
     std::ranges::sort(files);
-    files.insert(files.begin(), root / "src" / "main.ks");
+    files.insert(files.begin(), root / "src" / "main.kirsch");
     std::string text;
     for (const auto& file : files) {
         const auto contents = read_file(file.string());
@@ -111,7 +111,8 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
     const std::span<char*> raw_args{argv, static_cast<std::size_t>(argc)};
     const std::vector<std::string> args(raw_args.begin(), raw_args.end());
     if (args.size() != 3) {
-        std::println(stderr, "[ERROR] 使い方: kirsch_snapshot_runner <kirsch のパス> <case.ks>");
+        std::println(stderr,
+                     "[ERROR] 使い方: kirsch_snapshot_runner <kirsch のパス> <case.kirsch>");
         return kError;
     }
     const std::string& kirsch = args.at(1);

@@ -148,7 +148,7 @@ set_tests_properties(cli/lsp PROPERTIES
     TIMEOUT 60
 )
 
-# デバッガで .ks の行が見えること（gdb / lldb があるときだけ）
+# デバッガで .kirsch の行が見えること（gdb / lldb があるときだけ）
 find_program(KIRSCH_TEST_GDB gdb)
 find_program(KIRSCH_TEST_LLDB lldb)
 foreach(debugger IN ITEMS gdb lldb)

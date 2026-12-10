@@ -50,7 +50,7 @@ namespace {
 // text を構文解析・意味解析（どちらもエラーがないこと）・KIR への変換をして、C++ を生成する。
 std::string generate(std::string text, const codegen::CppOptions& options = {}) {
     SourceManager sm;
-    const auto id = sm.add_file("test.ks", std::move(text));
+    const auto id = sm.add_file("test.kirsch", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = sm.file(*id);
     ast::Arena arena;
@@ -400,7 +400,7 @@ void main() {
                         "return ks::f_g(std::move(a0), std::move(a1)); }()"));
 }
 
-TEST_CASE("codegen: #line directives point at the .ks lines", "[codegen]") {
+TEST_CASE("codegen: #line directives point at the .kirsch lines", "[codegen]") {
     const std::string cpp = generate(R"(int f() {
     return 1;
 }
@@ -410,11 +410,11 @@ void main() {
     println(x);
 }
 )");
-    CHECK(contains(cpp, "#line 1 \"test.ks\"\nstd::int32_t f_f() {\n"
-                        "#line 2 \"test.ks\"\n    return std::int32_t{1};\n"));
-    CHECK(contains(cpp, "#line 5 \"test.ks\"\nvoid f_main() {\n"));
-    CHECK(contains(cpp, "#line 6 \"test.ks\"\n    [[maybe_unused]] std::int32_t v0_x"));
-    CHECK(contains(cpp, "#line 7 \"test.ks\"\n    ::kirsch::rt::println(v0_x);"));
+    CHECK(contains(cpp, "#line 1 \"test.kirsch\"\nstd::int32_t f_f() {\n"
+                        "#line 2 \"test.kirsch\"\n    return std::int32_t{1};\n"));
+    CHECK(contains(cpp, "#line 5 \"test.kirsch\"\nvoid f_main() {\n"));
+    CHECK(contains(cpp, "#line 6 \"test.kirsch\"\n    [[maybe_unused]] std::int32_t v0_x"));
+    CHECK(contains(cpp, "#line 7 \"test.kirsch\"\n    ::kirsch::rt::println(v0_x);"));
 }
 
 // ---------------------------------------------------------------------------
@@ -518,7 +518,7 @@ TEST_CASE("codegen run: i32 main sets the exit code", "[codegen][run]") {
     CHECK(r.out == "bye\n");
 }
 
-TEST_CASE("codegen run: overflow panics at the .ks line", "[codegen][run]") {
+TEST_CASE("codegen run: overflow panics at the .kirsch line", "[codegen][run]") {
     const RunResult r = compile_and_run(R"(void main() {
     int x = 2147483647;
     println("before");
@@ -528,7 +528,7 @@ TEST_CASE("codegen run: overflow panics at the .ks line", "[codegen][run]") {
 )");
     CHECK(r.exit_code == 101);
     CHECK(r.out == "before\n");
-    CHECK(contains(r.err, "panic: 整数の加算でオーバーフローした\n  --> test.ks:4\n"));
+    CHECK(contains(r.err, "panic: 整数の加算でオーバーフローした\n  --> test.kirsch:4\n"));
 }
 
 TEST_CASE("codegen run: overflow wraps in release builds", "[codegen][run]") {
@@ -550,7 +550,7 @@ void main() {
 }
 )");
     CHECK(r.exit_code == 101);
-    CHECK(contains(r.err, "panic: 0 で割った\n  --> test.ks:3\n"));
+    CHECK(contains(r.err, "panic: 0 で割った\n  --> test.kirsch:3\n"));
 }
 
 TEST_CASE("codegen: 最後の使用では値を移す", "[codegen][last-use]") {
@@ -600,7 +600,7 @@ std::vector<codegen::CppFile> generate_files(const std::vector<ModuleSource>& so
         if (!source.path.empty()) {
             name = source.path.back();
         }
-        const auto id = sm.add_file(name + ".ks", source.text);
+        const auto id = sm.add_file(name + ".kirsch", source.text);
         REQUIRE(id.has_value());
         files.push_back(kirsch::parser::parse_file(sm.file(*id), arena, diags));
         modules.push_back({.file = &files.back(), .path = source.path, .imports = {}});

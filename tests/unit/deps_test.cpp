@@ -246,7 +246,7 @@ TEST_CASE("deps: dependency errors", "[deps]") {
 
 TEST_CASE("deps: import across packages", "[deps]") {
     const TempDir dir;
-    dir.write("app/src/main.ks", R"(
+    dir.write("app/src/main.kirsch", R"(
 import mathlib;
 import mathlib.geo.point;
 import shapes;
@@ -256,13 +256,13 @@ void main() {
 }
 )");
     // 依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す
-    dir.write("mathlib/src/lib.ks", R"(
+    dir.write("mathlib/src/lib.kirsch", R"(
 import geo.point;
 public int norm2(point.Point p) => p.x * p.x + p.y * p.y;
 )");
-    dir.write("mathlib/src/geo/point.ks", "public struct Point { int x; int y; }\n");
+    dir.write("mathlib/src/geo/point.kirsch", "public struct Point { int x; int y; }\n");
     // 入口のパッケージのモジュール（依存と同じ名前でなければ、そのまま使える）
-    dir.write("app/src/shapes.ks", "public int area() => 6;\n");
+    dir.write("app/src/shapes.kirsch", "public int area() => 6;\n");
     const std::vector<Package> packages{
         {.name = "app", .src_dir = dir.path() / "app" / "src", .dependencies = {{"mathlib", 1}}},
         {.name = "mathlib", .src_dir = dir.path() / "mathlib" / "src", .dependencies = {}},
@@ -270,7 +270,7 @@ public int norm2(point.Point p) => p.x * p.x + p.y * p.y;
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const auto files = kirsch::driver::compile_program_files(
-        packages, dir.path() / "app" / "src" / "main.ks", sources, diagnostics);
+        packages, dir.path() / "app" / "src" / "main.kirsch", sources, diagnostics);
     for (const auto& d : diagnostics.diagnostics()) {
         UNSCOPED_INFO(d.message);
     }
@@ -284,14 +284,15 @@ public int norm2(point.Point p) => p.x * p.x + p.y * p.y;
                                             "shapes.hpp", "shapes.cpp"});
 
     SECTION("依存にないモジュール") {
-        dir.write("app/src/main.ks", "import mathlib.missing;\nvoid main() {}\n");
+        dir.write("app/src/main.kirsch", "import mathlib.missing;\nvoid main() {}\n");
         SourceManager s2;
         DiagnosticEngine d2;
         CHECK_FALSE(kirsch::driver::compile_program_files(
-            packages, dir.path() / "app" / "src" / "main.ks", s2, d2));
+            packages, dir.path() / "app" / "src" / "main.kirsch", s2, d2));
         REQUIRE(d2.diagnostics().size() == 1);
         CHECK(d2.diagnostics().front().code == Code::ModuleNotFound);
         REQUIRE_FALSE(d2.diagnostics().front().children.empty());
-        CHECK(d2.diagnostics().front().children.front().text.contains("mathlib/src/missing.ks"));
+        CHECK(
+            d2.diagnostics().front().children.front().text.contains("mathlib/src/missing.kirsch"));
     }
 }

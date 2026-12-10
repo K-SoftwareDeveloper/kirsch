@@ -6,7 +6,7 @@
 //     kirsch.toml     [package] name = "myapp" / version = "0.1.0"
 //     .gitignore      /target/
 //     src/
-//       main.ks       Hello, world!
+//       main.kirsch       Hello, world!
 
 #include "diag/diagnostic.hpp"
 

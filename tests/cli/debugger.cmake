@@ -1,8 +1,8 @@
-# デバッガ（gdb / lldb）で .ks の行と変数が見えることを確かめる（docs/debugging.md）。
+# デバッガ（gdb / lldb）で .kirsch の行と変数が見えることを確かめる（docs/debugging.md）。
 #
 #   cmake -DKIRSCH=<kirsch> -DDEBUGGER=<gdb か lldb のパス> -DWORK=<作業ディレクトリ> -P debugger.cmake
 #
-# デバッグビルドした実行ファイルで、.ks の行にブレークポイントを置き、バックトレースが .ks の
+# デバッグビルドした実行ファイルで、.kirsch の行にブレークポイントを置き、バックトレースが .kirsch の
 # ファイルと行を指すこと、引数・ローカル変数の値が読めることを確かめる。
 
 cmake_minimum_required(VERSION 3.25)
@@ -21,7 +21,7 @@ function(expect_contains what text part)
     endif()
 endfunction()
 
-file(WRITE "${WORK}/prog.ks" [=[
+file(WRITE "${WORK}/prog.kirsch" [=[
 int square(int x) {
     int y = x * x;
     return y;
@@ -34,7 +34,7 @@ void main() {
 }
 ]=])
 execute_process(
-    COMMAND "${KIRSCH}" build prog.ks -o prog
+    COMMAND "${KIRSCH}" build prog.kirsch -o prog
     WORKING_DIRECTORY "${WORK}"
     RESULT_VARIABLE code
     ERROR_VARIABLE err
@@ -46,13 +46,13 @@ endif()
 get_filename_component(name "${DEBUGGER}" NAME)
 if(name MATCHES "lldb")
     set(command "${DEBUGGER}" -b
-        -o "breakpoint set --file prog.ks --line 3"
+        -o "breakpoint set --file prog.kirsch --line 3"
         -o run -o bt -o "frame variable" -o kill
         ./prog)
 else()
     set(command "${DEBUGGER}" -batch -nx
         -ex "set debuginfod enabled off"
-        -ex "break prog.ks:3"
+        -ex "break prog.kirsch:3"
         -ex run -ex bt -ex "info args" -ex "info locals" -ex kill
         ./prog)
 endif()
@@ -63,12 +63,12 @@ execute_process(
     ERROR_VARIABLE out
     TIMEOUT 60
 )
-# ブレークポイントで止まった関数と、呼び出し元が .ks の行を指す
-expect_contains("止まった行" "${out}" "prog.ks:3")
+# ブレークポイントで止まった関数と、呼び出し元が .kirsch の行を指す
+expect_contains("止まった行" "${out}" "prog.kirsch:3")
 expect_contains("関数の名前" "${out}" "f_square")
-expect_contains("呼び出し元の行" "${out}" "prog.ks:8")
+expect_contains("呼び出し元の行" "${out}" "prog.kirsch:8")
 # C++ の main は kirsch の main の行を指す
-expect_contains("main の行" "${out}" "prog.ks:6")
+expect_contains("main の行" "${out}" "prog.kirsch:6")
 # 引数とローカル変数（C++ の名前は v<番号>_<名前>）
 expect_contains("引数" "${out}" "v0_x = 3")
 expect_contains("ローカル変数" "${out}" "v1_y = 9")

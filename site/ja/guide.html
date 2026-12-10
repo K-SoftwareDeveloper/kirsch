@@ -115,8 +115,8 @@
 </ul>
 </div>
 <div class="note warn">
-<b>v0.2 について</b>
-<p>いま公開しているのは v0.2 です。最初の版（v0.1）の機能に加えて、C++ のライブラリの呼び出し、並列処理、窓を開いて GPU で絵を描くためのライブラリ（GLFW・Vulkan）が使えます。これから入る機能は <a href="roadmap.html">ロードマップ</a> にまとめています。</p>
+<b>v0.3 について</b>
+<p>いま公開しているのは v0.3 です。最初の版（v0.1）の機能に加えて、C++ のライブラリの呼び出し、並列処理、窓を開いて GPU で絵を描くためのライブラリ（GLFW・Vulkan）が使えます。v0.3 から、ソースファイルの拡張子は <code>.kirsch</code> です（以前は <code>.ks</code>）。これから入る機能は <a href="roadmap.html">ロードマップ</a> にまとめています。</p>
 </div>
 </section>
 
@@ -157,19 +157,19 @@ cmake --install build/release --prefix ~/.local   # ~/.local に入れる</code>
 <pre><code class="sh">kirsch --version</code></pre>
 <div class="note">
 <b>C++ コンパイラを選ぶ</b>
-<p>kirsch は、環境変数 <code>CXX</code> に書かれたコンパイラを使います。<code>CXX</code> がなければ、<code>clang++</code>、<code>g++</code>、<code>c++</code> の順に探します。たとえば GCC を使いたいときは <code>CXX=g++ kirsch run hello.ks</code> のように書きます。</p>
+<p>kirsch は、環境変数 <code>CXX</code> に書かれたコンパイラを使います。<code>CXX</code> がなければ、<code>clang++</code>、<code>g++</code>、<code>c++</code> の順に探します。たとえば GCC を使いたいときは <code>CXX=g++ kirsch run hello.kirsch</code> のように書きます。</p>
 </div>
 </section>
 
 <section id="hello">
 <h2><span class="n">04</span>はじめてのプログラム</h2>
-<p>好きな場所に <code>hello.ks</code> というファイルを作り、次のように書きます。kirsch のファイルの拡張子は <code>.ks</code> です。</p>
+<p>好きな場所に <code>hello.kirsch</code> というファイルを作り、次のように書きます。kirsch のファイルの拡張子は <code>.kirsch</code> です。</p>
 <pre><code class="ks">void main() {
     println("Hello, kirsch!");
 }</code></pre>
 <p>保存したら、同じ場所で次のコマンドを実行します。</p>
-<pre><code class="sh">kirsch run hello.ks      # ビルドして、すぐに実行する
-kirsch build hello.ks    # 実行ファイル ./hello を作るだけ</code></pre>
+<pre><code class="sh">kirsch run hello.kirsch      # ビルドして、すぐに実行する
+kirsch build hello.kirsch    # 実行ファイル ./hello を作るだけ</code></pre>
 <p>画面に <code>Hello, kirsch!</code> と出れば成功です。</p>
 <div class="note"><b>メッセージを日本語にする</b><p>エラーなどのメッセージは、既定では英語で出ます。日本語にするには、環境変数 <code>KIRSCH_LANG=ja</code> を設定するか（<code>export KIRSCH_LANG=ja</code> をシェルの設定に書いておくと楽です）、プロジェクトの <code>kirsch.toml</code> の <code>[package]</code> に <code>lang = "ja"</code> と書きます。このガイドのエラーの例は日本語で載せています。</p></div>
 <h3>この 3 行で起きていること</h3>
@@ -203,7 +203,7 @@ kirsch build hello.ks    # 実行ファイル ./hello を作るだけ</code></pr
 </ul>
 <p>型を間違えると、kirsch はこんなエラーを出します。どの行のどこが悪いのかと、直し方が書かれています。</p>
 <pre><code>error[E0303]: 型が一致しない
- --&gt; err.ks:3:15
+ --&gt; err.kirsch:3:15
   |
 3 |     i64 big = count;
   |     ---       ^^^^^ `i64` が必要だが、この式の型は `i32`
@@ -326,7 +326,7 @@ if (string n = nickname) {          // null でなければ、中身を n に取
 </ul>
 <p>確かめずに使おうとすると、実行する前にコンパイラが止めてくれます。</p>
 <pre><code>error[E0322]: `string?` にはメンバ `len` がない
- --&gt; nul.ks:3:22
+ --&gt; nul.kirsch:3:22
   |
 3 |     println(nickname.len);
   |             -------- ^^^
@@ -348,7 +348,7 @@ if (string n = nickname) {          // null でなければ、中身を n に取
 };</code></pre>
 <p>すべての種類を書いていないと、コンパイルエラーになります。あとから種類を増やしたときも、直す場所をコンパイラが全部教えてくれます。</p>
 <pre><code>error[E0348]: match が `Shape.Rect(_, _)` の場合を網羅していない
- --&gt; nomatch.ks:6:29
+ --&gt; nomatch.kirsch:6:29
   |
 6 | f64 area(Shape s) =&gt; match (s) {
   |                             ^ 値が `Shape.Rect(_, _)` のときに当てはまる腕がない
@@ -387,9 +387,9 @@ void main() {
 <p>式の後ろの <code>?</code> は、「成功なら中身を取り出し、失敗ならその失敗をそのまま返す」という意味です。失敗の受け渡しを 1 文字で書けます。</p>
 <div class="note">
 <b>回復できない誤りは panic</b>
-<p>リストの範囲の外を読んだ、<code>unwrap()</code> で中身がなかった、などのプログラムの誤りは <strong>panic</strong> になり、その場でプログラムが止まります。止まった場所は <code>.ks</code> の行で表示されます。</p>
+<p>リストの範囲の外を読んだ、<code>unwrap()</code> で中身がなかった、などのプログラムの誤りは <strong>panic</strong> になり、その場でプログラムが止まります。止まった場所は <code>.kirsch</code> の行で表示されます。</p>
 <pre><code>panic: リストの添字が範囲外
-  --&gt; oob.ks:3</code></pre>
+  --&gt; oob.kirsch:3</code></pre>
 </div>
 </section>
 
@@ -452,16 +452,16 @@ kirsch run</code></pre>
 <pre><code>myapp/
   kirsch.toml      パッケージの名前と、使うパッケージ（依存）
   src/
-    main.ks        プログラムの入口</code></pre>
-<p>kirsch では、<strong>1 つのファイルが 1 つのモジュール</strong>です。<code>src/geometry/vec.ks</code> というファイルは <code>geometry.vec</code> という名前のモジュールになり、ほかのファイルから <code>import</code> できます。ヘッダファイルは書きません。</p>
-<pre><code class="ks">// src/geometry/vec.ks
+    main.kirsch        プログラムの入口</code></pre>
+<p>kirsch では、<strong>1 つのファイルが 1 つのモジュール</strong>です。<code>src/geometry/vec.kirsch</code> というファイルは <code>geometry.vec</code> という名前のモジュールになり、ほかのファイルから <code>import</code> できます。ヘッダファイルは書きません。</p>
+<pre><code class="ks">// src/geometry/vec.kirsch
 public struct Vec2 {
     f64 x;
     f64 y;
 };
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;</code></pre>
-<pre><code class="ks">// src/main.ks
+<pre><code class="ks">// src/main.kirsch
 import geometry.vec;
 
 void main() {
@@ -492,7 +492,7 @@ utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }</code><
 <section id="test">
 <h2><span class="n">15</span>テストを書く</h2>
 <p>名前が <code>test_</code> で始まり、引数も戻り値もない関数（<code>void test_名前()</code>）がテストになります。<code>import std.test;</code> で、結果を確かめる <code>assert</code> などが使えます。</p>
-<pre><code class="ks">// src/calc.ks
+<pre><code class="ks">// src/calc.kirsch
 import std.test;
 
 public int add(int a, int b) =&gt; a + b;
@@ -503,7 +503,7 @@ void test_add() {
 }</code></pre>
 <pre><code class="sh">kirsch test             # src/ のすべてのテスト
 kirsch test add         # 名前に add を含むテストだけ
-kirsch test calc.ks     # ファイル 1 つのテスト</code></pre>
+kirsch test calc.kirsch     # ファイル 1 つのテスト</code></pre>
 <p>失敗したテストは、どの値が違ったのかと、何行目で失敗したのかを見せてくれます。</p>
 <pre><code>2 個のテストを走らせる
 test test_add ... ok
@@ -513,7 +513,7 @@ test test_wrong ... 失敗
 panic: assert_eq が失敗した（等しくない）
   左: 4
   右: 5
-  --&gt; calc.ks:11
+  --&gt; calc.kirsch:11
 
 結果: 1 個成功、1 個失敗</code></pre>
 <p>テストは 1 つずつ別々に動くので、1 つのテストが止まっても、ほかのテストは最後まで走ります。</p>
@@ -522,9 +522,9 @@ panic: assert_eq が失敗した（等しくない）
 <section id="fmt-debug">
 <h2><span class="n">16</span>整形とデバッグ</h2>
 <p><code>kirsch fmt</code> は、インデントや空白をそろえて、コードの見た目を整えます。チームで書いても見た目がばらばらになりません。</p>
-<pre><code class="sh">kirsch fmt              # src/ の .ks ファイルを整える
+<pre><code class="sh">kirsch fmt              # src/ の .kirsch ファイルを整える
 kirsch fmt --check      # 整っていないファイルがあれば失敗する（CI 向け）</code></pre>
-<p>ふだんのビルドで作った実行ファイルは、gdb や lldb といったデバッガで、<code>.ks</code> の行のまま 1 行ずつ動かして調べられます。やり方は <a href="tools.html#debug">ツールのページ</a> で説明しています。</p>
+<p>ふだんのビルドで作った実行ファイルは、gdb や lldb といったデバッガで、<code>.kirsch</code> の行のまま 1 行ずつ動かして調べられます。やり方は <a href="tools.html#debug">ツールのページ</a> で説明しています。</p>
 </section>
 
 <section id="cpp">
@@ -543,7 +543,7 @@ extern cpp "fmt" {
 void main() {
     println(format_int(1234567890).str());
 }</code></pre>
-<p>初めてのビルドでは、kirsch が vcpkg でライブラリを用意するので、少し時間がかかります。C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.ks</code> の行を表示します。くわしくは <a href="reference.html#cpp">リファレンス</a> を見てください。</p>
+<p>初めてのビルドでは、kirsch が vcpkg でライブラリを用意するので、少し時間がかかります。C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.kirsch</code> の行を表示します。くわしくは <a href="reference.html#cpp">リファレンス</a> を見てください。</p>
 </section>
 
 <section id="parallel">

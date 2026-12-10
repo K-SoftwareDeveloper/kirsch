@@ -115,8 +115,8 @@
 </ul>
 </div>
 <div class="note warn">
-<b>About v0.2</b>
-<p>The current release is v0.2. On top of the features of the first release (v0.1), you can call C++ libraries, run things in parallel, and use libraries for opening windows and drawing with the GPU (GLFW, Vulkan). Upcoming features are listed in the <a href="roadmap.html">roadmap</a>.</p>
+<b>About v0.3</b>
+<p>The current release is v0.3. On top of the features of the first release (v0.1), you can call C++ libraries, run things in parallel, and use libraries for opening windows and drawing with the GPU (GLFW, Vulkan). Since v0.3, source files use the <code>.kirsch</code> extension (it was <code>.ks</code> before). Upcoming features are listed in the <a href="roadmap.html">roadmap</a>.</p>
 </div>
 </section>
 
@@ -157,19 +157,19 @@ cmake --install build/release --prefix ~/.local   # install into ~/.local</code>
 <pre><code class="sh">kirsch --version</code></pre>
 <div class="note">
 <b>Choosing a C++ compiler</b>
-<p>kirsch uses the compiler in the <code>CXX</code> environment variable. Without <code>CXX</code>, it looks for <code>clang++</code>, <code>g++</code> and <code>c++</code>, in that order. To use GCC, for example, write <code>CXX=g++ kirsch run hello.ks</code>.</p>
+<p>kirsch uses the compiler in the <code>CXX</code> environment variable. Without <code>CXX</code>, it looks for <code>clang++</code>, <code>g++</code> and <code>c++</code>, in that order. To use GCC, for example, write <code>CXX=g++ kirsch run hello.kirsch</code>.</p>
 </div>
 </section>
 
 <section id="hello">
 <h2><span class="n">04</span>Your first program</h2>
-<p>Create a file named <code>hello.ks</code> anywhere you like and write the following. kirsch files use the <code>.ks</code> extension.</p>
+<p>Create a file named <code>hello.kirsch</code> anywhere you like and write the following. kirsch files use the <code>.kirsch</code> extension.</p>
 <pre><code class="ks">void main() {
     println("Hello, kirsch!");
 }</code></pre>
 <p>Save it, then run this command in the same place.</p>
-<pre><code class="sh">kirsch run hello.ks      # build and run right away
-kirsch build hello.ks    # just build the executable ./hello</code></pre>
+<pre><code class="sh">kirsch run hello.kirsch      # build and run right away
+kirsch build hello.kirsch    # just build the executable ./hello</code></pre>
 <p>If <code>Hello, kirsch!</code> appears on screen, it worked.</p>
 <h3>What happens in these three lines</h3>
 <ul>
@@ -202,7 +202,7 @@ kirsch build hello.ks    # just build the executable ./hello</code></pre>
 </ul>
 <p>If you get a type wrong, kirsch shows an error like this. It tells you which line is wrong, where, and how to fix it.</p>
 <pre><code>error[E0303]: mismatched types
- --&gt; err.ks:3:15
+ --&gt; err.kirsch:3:15
   |
 3 |     i64 big = count;
   |     ---       ^^^^^ expected `i64`, but this expression is `i32`
@@ -325,7 +325,7 @@ if (string n = nickname) {           // if not null, take the contents out into 
 </ul>
 <p>If you try to use it without checking, the compiler stops you before the program runs.</p>
 <pre><code>error[E0322]: `string?` has no member `len`
- --&gt; nul.ks:3:22
+ --&gt; nul.kirsch:3:22
   |
 3 |     println(nickname.len);
   |             -------- ^^^
@@ -347,7 +347,7 @@ if (string n = nickname) {           // if not null, take the contents out into 
 };</code></pre>
 <p>If you do not cover every kind, it is a compile error. When you add a kind later, the compiler points out every place to fix.</p>
 <pre><code>error[E0348]: match does not cover the case `Shape.Rect(_, _)`
- --&gt; nomatch.ks:6:29
+ --&gt; nomatch.kirsch:6:29
   |
 6 | f64 area(Shape s) =&gt; match (s) {
   |                             ^ no arm matches when the value is `Shape.Rect(_, _)`
@@ -386,9 +386,9 @@ void main() {
 <p>A <code>?</code> after an expression means “take the contents out on success, or return the failure as is”. Passing failures along takes a single character.</p>
 <div class="note">
 <b>Unrecoverable mistakes panic</b>
-<p>Program mistakes, such as reading outside a list or calling <code>unwrap()</code> on nothing, cause a <strong>panic</strong> and the program stops right there. The location is shown as a <code>.ks</code> line.</p>
+<p>Program mistakes, such as reading outside a list or calling <code>unwrap()</code> on nothing, cause a <strong>panic</strong> and the program stops right there. The location is shown as a <code>.kirsch</code> line.</p>
 <pre><code>panic: list index out of range
-  --&gt; oob.ks:3</code></pre>
+  --&gt; oob.kirsch:3</code></pre>
 </div>
 </section>
 
@@ -451,16 +451,16 @@ kirsch run</code></pre>
 <pre><code>myapp/
   kirsch.toml      package name and the packages it uses (dependencies)
   src/
-    main.ks        entry point of the program</code></pre>
-<p>In kirsch, <strong>each file is a module</strong>. The file <code>src/geometry/vec.ks</code> becomes the module <code>geometry.vec</code>, which other files can <code>import</code>. You never write header files.</p>
-<pre><code class="ks">// src/geometry/vec.ks
+    main.kirsch        entry point of the program</code></pre>
+<p>In kirsch, <strong>each file is a module</strong>. The file <code>src/geometry/vec.kirsch</code> becomes the module <code>geometry.vec</code>, which other files can <code>import</code>. You never write header files.</p>
+<pre><code class="ks">// src/geometry/vec.kirsch
 public struct Vec2 {
     f64 x;
     f64 y;
 };
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;</code></pre>
-<pre><code class="ks">// src/main.ks
+<pre><code class="ks">// src/main.kirsch
 import geometry.vec;
 
 void main() {
@@ -491,7 +491,7 @@ utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }</code><
 <section id="test">
 <h2><span class="n">15</span>Writing tests</h2>
 <p>Functions whose names start with <code>test_</code> and that take no parameters and return nothing (<code>void test_name()</code>) are tests. <code>import std.test;</code> gives you <code>assert</code> and friends for checking results.</p>
-<pre><code class="ks">// src/calc.ks
+<pre><code class="ks">// src/calc.kirsch
 import std.test;
 
 public int add(int a, int b) =&gt; a + b;
@@ -502,7 +502,7 @@ void test_add() {
 }</code></pre>
 <pre><code class="sh">kirsch test             # all tests in src/
 kirsch test add         # only tests whose names contain add
-kirsch test calc.ks     # tests in one file</code></pre>
+kirsch test calc.kirsch     # tests in one file</code></pre>
 <p>A failed test shows which values differed and on which line it failed.</p>
 <pre><code>running 2 tests
 test test_add ... ok
@@ -512,7 +512,7 @@ test test_wrong ... FAILED
 panic: assert_eq failed (not equal)
   left: 4
   right: 5
-  --&gt; calc.ks:11
+  --&gt; calc.kirsch:11
 
 result: 1 passed, 1 failed</code></pre>
 <p>Each test runs separately, so even if one stops, the others run to the end.</p>
@@ -521,9 +521,9 @@ result: 1 passed, 1 failed</code></pre>
 <section id="fmt-debug">
 <h2><span class="n">16</span>Formatting and debugging</h2>
 <p><code>kirsch fmt</code> normalizes indentation and spacing to tidy up your code. Code stays consistent even when a team writes it.</p>
-<pre><code class="sh">kirsch fmt              # format the .ks files in src/
+<pre><code class="sh">kirsch fmt              # format the .kirsch files in src/
 kirsch fmt --check      # fail if any file is not formatted (for CI)</code></pre>
-<p>Executables from ordinary builds can be stepped through line by line in your <code>.ks</code> files with debuggers such as gdb and lldb. See the <a href="tools.html#debug">tools page</a> for how.</p>
+<p>Executables from ordinary builds can be stepped through line by line in your <code>.kirsch</code> files with debuggers such as gdb and lldb. See the <a href="tools.html#debug">tools page</a> for how.</p>
 </section>
 
 <section id="cpp">
@@ -542,7 +542,7 @@ extern cpp "fmt" {
 void main() {
     println(format_int(1234567890).str());
 }</code></pre>
-<p>The first build takes a while because kirsch prepares the libraries with vcpkg. When a C++ function throws an exception, the program stops safely and shows the <code>.ks</code> line that called it. See the <a href="reference.html#cpp">reference</a> for details.</p>
+<p>The first build takes a while because kirsch prepares the libraries with vcpkg. When a C++ function throws an exception, the program stops safely and shows the <code>.kirsch</code> line that called it. See the <a href="reference.html#cpp">reference</a> for details.</p>
 </section>
 
 <section id="parallel">

@@ -96,7 +96,7 @@ struct Analyzed {
 // 構文解析（エラーがないこと）と意味解析をする。
 std::unique_ptr<Analyzed> analyze(std::string text) {
     auto a = std::make_unique<Analyzed>();
-    const auto id = a->sm.add_file("test.ks", std::move(text));
+    const auto id = a->sm.add_file("test.kirsch", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = a->sm.file(*id);
     a->text = file.text();
@@ -711,7 +711,7 @@ void main() {
     // ソースを途中で切ったものすべてを解析してみる（異常終了がないこと）
     for (std::size_t len = 0; len <= text.size(); ++len) {
         SourceManager sm;
-        const auto id = sm.add_file("test.ks", text.substr(0, len));
+        const auto id = sm.add_file("test.kirsch", text.substr(0, len));
         REQUIRE(id.has_value());
         ast::Arena arena;
         DiagnosticEngine diags;
@@ -1889,7 +1889,7 @@ Codes module_codes(const std::vector<std::pair<std::string, std::string>>& modul
     files.reserve(modules.size());
     std::vector<kirsch::sema::ModuleInput> inputs;
     for (const auto& [path, text] : modules) {
-        const auto id = sources.add_file(path + ".ks", text);
+        const auto id = sources.add_file(path + ".kirsch", text);
         REQUIRE(id.has_value());
         files.push_back(kirsch::parser::parse_file(sources.file(*id), arena, diagnostics));
         std::vector<std::string> parts;

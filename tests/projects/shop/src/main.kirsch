@@ -1,9 +1,9 @@
 // M7 のサンプル: `kirsch new shop` で作ったプロジェクトを、複数のモジュールに分けた
 //
-//   src/main.ks              入口
-//   src/report.ks            表示（module report）
-//   src/stock/item.ks        商品（module stock.item）
-//   src/stock/inventory.ks   在庫（module stock.inventory）
+//   src/main.kirsch              入口
+//   src/report.kirsch            表示（module report）
+//   src/stock/item.kirsch        商品（module stock.item）
+//   src/stock/inventory.kirsch   在庫（module stock.inventory）
 //
 // `kirsch run` でビルドして実行する。
 import report;

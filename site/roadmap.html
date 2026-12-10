@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirsch roadmap</title>
-<meta name="description" content="The roadmap and changelog of the kirsch programming language: what landed in v0.1 and v0.2, and what is planned next.">
+<meta name="description" content="The roadmap and changelog of the kirsch programming language: what landed in v0.1, v0.2 and v0.3, and what is planned next.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0B0006" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="kirsch">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="kirsch roadmap">
-<meta property="og:description" content="The roadmap and changelog of the kirsch programming language: what landed in v0.1 and v0.2, and what is planned next.">
+<meta property="og:description" content="The roadmap and changelog of the kirsch programming language: what landed in v0.1, v0.2 and v0.3, and what is planned next.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/roadmap.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
 <meta property="og:image:width" content="1200">
@@ -59,7 +59,7 @@
 <div class="wrap">
 <span class="eyebrow">Project</span>
 <h1>Roadmap</h1>
-<p class="lead">Where kirsch stands today and what comes next. The current version is v0.2: on top of the core language and everyday tools, it offers C++ interop, concurrency and parallelism, and libraries for game development.</p>
+<p class="lead">Where kirsch stands today and what comes next. The current version is v0.3: on top of the core language and everyday tools, it offers C++ interop, concurrency and parallelism, and libraries for game development.</p>
 </div>
 </section>
 
@@ -85,7 +85,7 @@
 <ul class="track">
 <li><span class="tag">v0.1.0</span><div><h3>First public release <span class="pill ok">Released</span></h3><p>The core language, the standard library, testing, formatting, debugger support and the VS Code extension. Tested on Linux.</p></div></li>
 <li><span class="tag">v0.2.0</span><div><h3>C++ interop, parallelism and game development libraries <span class="pill ok">Released</span></h3><p>Calling C++ and C libraries, safe concurrency and parallelism, and bundled libraries for opening windows and drawing with Vulkan.</p></div></li>
-<li><span class="tag">Next</span><div><h3>Easy setup and updates <span class="pill">In progress</span></h3><p>install.sh, which sets up kirsch and everything it needs in one line, and <code>kirsch update</code> to move to a new version. OpenGL contexts and X11 / Wayland selection for windows. Messages in English and Japanese. Security hardening.</p></div></li>
+<li><span class="tag">v0.3.0</span><div><h3>Easy setup and updates <span class="pill ok">Released</span></h3><p>Source files now use the <code>.kirsch</code> extension (was <code>.ks</code>). install.sh, which sets up kirsch and everything it needs in one line, and <code>kirsch update</code> to move to a new version. OpenGL contexts and X11 / Wayland selection for windows. Messages in English and Japanese. Security hardening.</p></div></li>
 <li><span class="tag">Later</span><div><h3>More platforms and tools <span class="pill">Planned</span></h3><p>macOS and Windows support, plus completion and go-to-definition in editors.</p></div></li>
 </ul>
 <p class="muted">The order and contents of planned work may change as development goes on.</p>
@@ -93,7 +93,7 @@
 
 <section id="v01">
 <h2><span class="n">02</span>What v0.1 can do</h2>
-<p>kirsch translates your <code>.ks</code> files to C++23 and builds a native executable with a C++ compiler.</p>
+<p>kirsch translates your <code>.kirsch</code> files to C++23 and builds a native executable with a C++ compiler.</p>
 <h3>Language</h3>
 <ul>
 <li>Built-in types (integers, floats, <code>bool</code>, <code>char</code>, <code>string</code>) and tuples. Numeric types never change implicitly, and ordinary builds detect integer overflow and stop</li>
@@ -123,7 +123,7 @@
 <li><code>kirsch new</code> / <code>build</code> / <code>run</code> / <code>test</code> / <code>fmt</code></li>
 <li>Packages with <code>kirsch.toml</code>, and dependencies from folders and git (<code>kirsch.lock</code>)</li>
 <li>Fast builds that recompile only changed modules</li>
-<li>Debugging with gdb / lldb, line by line in your <code>.ks</code> files</li>
+<li>Debugging with gdb / lldb, line by line in your <code>.kirsch</code> files</li>
 <li>Ordinary builds report objects left uncleaned because of reference cycles</li>
 <li>Numbered, colored error messages</li>
 <li>The VS Code extension and <code>kirsch lsp</code>: highlighting, squiggles for mistakes, formatting, type info</li>
@@ -135,7 +135,7 @@
 <h3>C++ interop</h3>
 <ul>
 <li><code>import cpp "..."</code> to include C++ headers, and <code>extern cpp</code> to declare C++ functions and types</li>
-<li>When a C++ function throws an exception, the program stops safely and shows the <code>.ks</code> line that called it</li>
+<li>When a C++ function throws an exception, the program stops safely and shows the <code>.kirsch</code> line that called it</li>
 <li>Use vcpkg (the C++ package manager) libraries by listing them in <code>kirsch.toml</code>. The <code>kirsch add</code> command</li>
 <li><code>unsafe</code>, for code that handles pointers directly and that the compiler cannot prove safe</li>
 </ul>
@@ -186,6 +186,8 @@
 
 <section id="changelog">
 <h2><span class="n">05</span>Changelog</h2>
+<h3>v0.3.0 (2026-12-10) <span class="pill ok">Released</span></h3>
+<p>Source files now use the <code>.kirsch</code> extension instead of <code>.ks</code> (a breaking change: rename your files). Adds install.sh for one-line setup, <code>kirsch update</code>, messages in English and Japanese, OpenGL contexts and X11 / Wayland selection for windows, and security fixes.</p>
 <h3>v0.2.0 (2026-12-10) <span class="pill ok">Released</span></h3>
 <p>Adds C++ interop, concurrency and parallelism, support for C libraries, and bundled libraries for game development (GLFW, Vulkan). See “<a href="#v02">What v0.2 added</a>” above.</p>
 <h3>v0.1.0 (2026-12-10) <span class="pill ok">Released</span></h3>

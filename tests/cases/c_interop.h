@@ -1,4 +1,4 @@
-// tests/cases/c_interop.ks が使う C のヘッダ（`import cpp "c_interop.h"`）。
+// tests/cases/c_interop.kirsch が使う C のヘッダ（`import cpp "c_interop.h"`）。
 #pragma once
 #include <stdint.h>
 typedef enum Mode { MODE_A = 1, MODE_B = 2 } Mode;
