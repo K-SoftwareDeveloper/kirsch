@@ -125,7 +125,7 @@ void main() {
 <div class="stack" style="max-width:720px">
 <span class="eyebrow">できること</span>
 <h2>毎日使う道具が、最初からそろっています。</h2>
-<p class="lead">kirsch v0.1 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
+<p class="lead">kirsch v0.2 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
 </div>
 <div class="features">
 <div class="feature">
@@ -162,6 +162,21 @@ println(nickname ?? "名無し");</code></pre>
 <h3>ファイルを分けて、パッケージにする</h3>
 <p>1 つのファイルが 1 つのモジュールです。<code>public</code> を付けたものだけが外から見えます。ほかのパッケージは <code>kirsch.toml</code> に書けば使えます。</p>
 <pre><code class="ks">import geometry.vec;</code></pre>
+</div>
+<div class="feature">
+<h3>C++ のライブラリをそのまま</h3>
+<p>C++ のヘッダを読み込み、使う関数と型を宣言すれば呼べます。vcpkg のライブラリは <code>kirsch.toml</code> に 1 行書くだけで取ってきます。C++ の例外は境界で受け止めて、安全に止まります。</p>
+<pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";</code></pre>
+</div>
+<div class="feature">
+<h3>安全に、同時に動かす</h3>
+<p><code>par_map</code> でリストの処理を CPU のいくつものコアに分けられます。別のスレッドに渡してはいけない値を渡すと、コンパイルの時点でエラーになるので、値が壊れることがありません。</p>
+<pre><code class="ks">auto squares = xs.par_map((int x) =&gt; x * x);</code></pre>
+</div>
+<div class="feature">
+<h3>窓を開いて、GPU で描く</h3>
+<p>窓の GLFW と、GPU で描く Vulkan が kirsch に付いてきます。import するだけで使え、ポインタを扱う危ない処理は書かなくてかまいません。</p>
+<pre><code class="ks">import gfx.vulkan;</code></pre>
 </div>
 </div>
 </div>
@@ -205,6 +220,8 @@ println(nickname ?? "名無し");</code></pre>
 <div><code>kirsch build</code><p>実行ファイルを作ります。<code>--release</code> で速くします。</p></div>
 <div><code>kirsch test</code><p>テストを走らせて、結果を見せます。</p></div>
 <div><code>kirsch fmt</code><p>コードの見た目を整えます。</p></div>
+<div><code>kirsch add</code><p>パッケージや C/C++ のライブラリを足します。</p></div>
+<div><code>kirsch bindgen</code><p>C のヘッダから、kirsch の宣言を作ります。</p></div>
 <div><code>gdb / lldb</code><p><code>.ks</code> の行のまま、デバッガで調べられます。</p></div>
 <div><code>VS Code</code><p>色付け、波線、整形、型の表示が使えます。</p></div>
 </div>
@@ -215,18 +232,18 @@ println(nickname ?? "名無し");</code></pre>
 <div class="wrap split" style="align-items:start">
 <div class="stack">
 <span class="eyebrow">いまの状態</span>
-<h2>v0.1 は、最初の公開版です。</h2>
-<p class="lead">言語の中心になる機能と、毎日使うツールがそろいました。いくつかの大きな機能は、v0.1 のあとに入ります。</p>
+<h2>いまの版は v0.2 です。</h2>
+<p class="lead">言語の中心になる機能と毎日使うツールに加えて、C++ との連携、並行・並列処理、ゲーム開発向けのライブラリが入りました。</p>
 <a href="roadmap.html">ロードマップを見る →</a>
 </div>
 <div class="stack">
 <div class="note">
-<b>v0.1 でできること</b>
-<p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、標準ライブラリ（文字列・数学・ファイル・テスト）、テスト、整形、デバッガ対応、VS Code 拡張。</p>
+<b>v0.2 でできること</b>
+<p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、標準ライブラリ（文字列・数学・ファイル・テスト・時計）、テスト、整形、デバッガ対応、VS Code 拡張、C++ と C のライブラリの呼び出し、並行・並列処理、窓と Vulkan の同梱ライブラリ。</p>
 </div>
 <div class="note warn">
 <b>まだできないこと</b>
-<p>C++ のライブラリを kirsch から呼ぶこと、複数の処理を同時に動かすこと（並行・並列処理）、窓を開いて GPU で絵を描くこと（GLFW・Vulkan）、macOS と Windows への対応、エディタでの補完。今のところ Linux で動作を確かめています。</p>
+<p>macOS と Windows への対応、エディタでの補完や定義への移動、C++ のテンプレートをそのまま使うこと。今のところ Linux で動作を確かめています。</p>
 </div>
 </div>
 </div>

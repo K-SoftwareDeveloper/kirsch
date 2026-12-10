@@ -4,7 +4,7 @@ kirsch は、C++ の速さと表現力を残しつつ、C++ の面倒なとこ�
 
 このガイドでは、kirsch を入れて、プログラムを書き、プロジェクトに分けて、テストするまでを順に説明します。言語の細かい規則は [言語リファレンス](../reference.md) と [言語仕様](../spec.md) にあります。
 
-> v0.1 は最初の公開版です。C++ ライブラリの呼び出し（M8）と並列処理（M9）は v0.1 の後に入ります。
+> v0.2 では、C++ ライブラリの呼び出し、並列処理、窓を開いて Vulkan で描くための同梱ライブラリも使えます。
 
 ## 1. インストール
 
@@ -334,7 +334,7 @@ code --install-extension kirsch.vsix   # GitHub のリリースのページか�
 
 拡張は裏で `kirsch lsp` を起動します。`kirsch` が `PATH` にないときは、VS Code の設定 `kirsch.path` にコマンドの場所を書きます。LSP を使えるほかのエディタでも、言語サーバーのコマンドに `kirsch lsp` を指定すれば同じように使えます。拡張を自分でビルドする方法は [editors/vscode/README.md](../../editors/vscode/README.md) にあります。
 
-## 14. C++ のライブラリを使う（次のバージョンから）
+## 14. C++ のライブラリを使う
 
 C++ のヘッダを `import cpp` でインクルードし、使う関数と型を `extern cpp` に書くと、kirsch から呼べます。C++ の関数が例外を投げたときは、プログラムを panic で止めます。
 
@@ -373,7 +373,7 @@ void main() {
 
 `fmt::format` のようなテンプレートは、`src/` に型を決めた C++ の関数（`.hpp` と `.cpp`）を書いて、それを `extern cpp` で宣言します。`src/` の `.cpp` は kirsch のコードと一緒にコンパイルされます。生ポインタを受け渡す C++ の関数は `unsafe { ... }` の中で呼びます。詳しくは [言語リファレンス](../reference.md) の 19 節を見てください。
 
-## 15. 並列処理（次のバージョンから）
+## 15. 並列処理
 
 重い計算は `par_map` で CPU のいくつものスレッドに分けられます。使い方は `map` と同じで、結果の順も変わりません。
 
@@ -385,7 +385,7 @@ List<int> image = indices.par_map((int i) => mandelbrot(size, i));
 
 自分でスレッドを起動するときは `import std.thread;` して `thread.scope` を使います。普通の class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいオブジェクトは `shared class` にし、書き換えるフィールドは `Mutex<T>` や `Atomic<T>` に入れます。詳しくは [言語リファレンス](../reference.md) の 20 節を見てください。
 
-## 16. 窓を開いて絵を描く（次のバージョンから）
+## 16. 窓を開いて絵を描く
 
 kirsch には、ゲームを作るためのライブラリ `gfx` が付いています。`kirsch.toml` に書かなくても、import すれば使えます。窓は GLFW、描画は Vulkan で、どちらも `unsafe` を書かずに使えます。GLFW は OS のパッケージで入れておきます（Ubuntu なら `sudo apt install libglfw3-dev pkg-config`、Arch なら `sudo pacman -S glfw pkgconf`）。Vulkan のドライバも要ります（GPU のドライバに入っています）。
 

@@ -75,6 +75,9 @@
 <tr><td><code>kirsch run [file.ks] [--release] [-- 引数...]</code></td><td>ビルドして、すぐに実行する</td></tr>
 <tr><td><code>kirsch test [file.ks] [名前]</code></td><td>テストを走らせる</td></tr>
 <tr><td><code>kirsch fmt [files...] [--check]</code></td><td>コードの見た目を整える</td></tr>
+<tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>kirsch のパッケージを <code>kirsch.toml</code> に足す</td></tr>
+<tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>vcpkg の C/C++ ライブラリを <code>kirsch.toml</code> に足す</td></tr>
+<tr><td><code>kirsch bindgen &lt;ヘッダ&gt; [--prefix p] [-o out.ks]</code></td><td>C のヘッダから、kirsch の宣言（<code>extern cpp</code>）を作る（libclang が要る）</td></tr>
 <tr><td><code>kirsch lsp</code></td><td>エディタとつなぐ言語サーバーを動かす（ふつうはエディタが自動で起動する）</td></tr>
 <tr><td><code>kirsch --version</code></td><td>バージョンを表示する</td></tr>
 <tr><td><code>kirsch --help</code></td><td>使い方を表示する</td></tr>
@@ -187,11 +190,19 @@ version = "0.1.0"
 
 [dependencies]
 mathlib = { path = "../mathlib" }
-utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }</code></pre>
+utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
+
+[cpp.dependencies]
+fmt = "12.2.1"
+
+[system.dependencies]
+glfw3 = "3.3"</code></pre>
 <dl class="term">
 <dt><code>[package]</code></dt><dd>このプロジェクトの名前とバージョン。実行ファイルの名前にもなります。</dd>
 <dt><code>path</code></dt><dd>手元のフォルダにある kirsch のパッケージを使います。</dd>
 <dt><code>git</code></dt><dd>git のリポジトリからパッケージを取ってきます。<code>tag</code> でバージョンを決められます。</dd>
+<dt><code>[cpp.dependencies]</code></dt><dd>vcpkg（C/C++ のパッケージ管理）から取ってくるライブラリと、その版。初めてのビルドで、kirsch が vcpkg を使ってライブラリを用意します。</dd>
+<dt><code>[system.dependencies]</code></dt><dd>パソコンに入っているライブラリを、pkg-config の名前と版で書きます。ライブラリは OS のパッケージで入れておきます。</dd>
 <dt><code>kirsch.lock</code></dt><dd>実際に使ったバージョンの記録です。自動で作られます。ほかの人も同じものでビルドできるように、git に入れておきます。</dd>
 </dl>
 </section>
@@ -239,7 +250,7 @@ kirsch build prog.ks      # ファイル 1 つ: ./prog</code></pre>
 (lldb) bt
 (lldb) frame variable</code></pre>
 <h3>デバッガに出る名前</h3>
-<p>デバッガには、kirsch が作った C++ の名前が出ます。v0.1 では次のように対応しています。</p>
+<p>デバッガには、kirsch が作った C++ の名前が出ます。今は次のように対応しています。</p>
 <div class="table">
 <table>
 <thead><tr><th>kirsch</th><th>C++ での名前</th><th>例</th></tr></thead>
@@ -250,7 +261,7 @@ kirsch build prog.ks      # ファイル 1 つ: ./prog</code></pre>
 </tbody>
 </table>
 </div>
-<p>関数の名前で止めるときは <code>break ks::f_square</code>、変数を見るときは <code>print v0_x</code> のように書きます。kirsch の名前のままで見られるようにするのは、v0.1 のあとの課題です。</p>
+<p>関数の名前で止めるときは <code>break ks::f_square</code>、変数を見るときは <code>print v0_x</code> のように書きます。kirsch の名前のままで見られるようにするのは、これからの課題です。</p>
 <h3>panic した場所で止める</h3>
 <p>panic はふだん、メッセージと <code>.ks</code> の場所を出して、終了コード 101 で終わります。panic した瞬間をデバッガで調べたいときは、環境変数 <code>KIRSCH_PANIC=abort</code> を付けて動かします。デバッガがその場所で止まり、呼び出しの流れを見られます。</p>
 <pre><code class="sh">KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog</code></pre>

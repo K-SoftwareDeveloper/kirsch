@@ -1,4 +1,4 @@
-# kirsch 言語リファレンス（v0.1）
+# kirsch 言語リファレンス（v0.2）
 
 kirsch の機能を種類ごとにまとめたものです。はじめての人は [入門ガイド](guide/getting-started.md) から読んでください。規則の細部と設計の理由は [言語仕様](spec.md) にあり、各節の末尾に対応する節を書いています。
 
@@ -25,7 +25,7 @@ kirsch の機能を種類ごとにまとめたものです。はじめての人�
 | 浮動小数 | `f32 f64`、`float`（= f32）、`double`（= f64） |
 | その他 | `bool`、`char`（Unicode）、`string`（UTF-8、不変）、`void` |
 | タプル | `(int, string)`。値は `(1, "a")`、要素は `t.0` `t.1` |
-| 固定長の配列 | `f32[3]`。値は `[1.0, 2.0, 3.0]`、`v[i]`・`len`（次のバージョンから） |
+| 固定長の配列 | `f32[3]`。値は `[1.0, 2.0, 3.0]`、`v[i]`・`len` |
 | null を許す型 | `T?` |
 | コレクション | `List<T>`、`Map<K, V>`、`Set<T>` |
 | 結果 | `Result<T, E>` |
@@ -271,7 +271,7 @@ Result<Config, string> load(string path) {
 - `Result<T, E>` は `Ok(v)` / `Err(e)`。`?` で Err をそのまま返す（戻り値が `Result<U, E>` の関数の中だけ）。`T?` の `?` は null を返す。
 - 取り出す: `is_ok()` `is_err()` `unwrap()` `unwrap_err()` `expect(msg)` `unwrap_or(v)`、`T?` は `unwrap()` `expect(msg)` と `??`。
 - `Result` の戻り値を無視すると警告。
-- 回復できない誤り（リストの範囲外、`unwrap()` の失敗、オーバーフローなど）は panic（メッセージと `.ks` の行を表示し、終了コード 101 で止まる）。自分で止めるときは `Result` の `expect(msg)` などを使う（`panic("...")` の文は v0.1 ではまだ書けない）。
+- 回復できない誤り（リストの範囲外、`unwrap()` の失敗、オーバーフローなど）は panic（メッセージと `.ks` の行を表示し、終了コード 101 で止まる）。自分で止めるときは `Result` の `expect(msg)` などを使う（`panic("...")` の文はまだ書けない）。
 
 （仕様 §13）
 
@@ -301,7 +301,7 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 - `std.math`: `sqrt` `pow` `exp` `log` `log10` `sin` `cos` `tan` `atan2` `floor` `ceil` `round` `abs` `min` `max` `pi`。
 - `std.io`: `read_file` `write_file` `append_file` `read_bytes` `write_bytes`（`Result<…, string>`）、`file_exists` `read_line` `eprintln`。
 - バイト列: `s.bytes()` / `s.c_bytes()`（`List<u8>`。`c_bytes` は最後に 0）、`List<u8>` の `utf8()`（`string?`）。
-- `std.time`: `monotonic`（秒、`f64`）`millis`（`i64`）`sleep(秒)`（次のバージョンから）。
+- `std.time`: `monotonic`（秒、`f64`）`millis`（`i64`）`sleep(秒)`。
 - `std.test`: `assert` `assert_eq` `assert_ne` `fail`（`kirsch test`）。
 
 （仕様 §12）
@@ -315,9 +315,9 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 | `kirsch run [file.ks] [--release] [-- 引数...]` | ビルドして実行する |
 | `kirsch test [file.ks] [名前]` | テストを走らせる |
 | `kirsch fmt [files...] [--check]` | 整形する |
-| `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える（次のバージョンから） |
-| `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える（次のバージョンから） |
-| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.ks]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る。次のバージョンから） |
+| `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える |
+| `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える |
+| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.ks]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る） |
 
 `kirsch.toml`:
 
@@ -330,16 +330,16 @@ version = "0.1.0"
 mathlib = { path = "../mathlib" }
 utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 
-[cpp.dependencies]                  # vcpkg のライブラリ（次のバージョンから）
+[cpp.dependencies]                  # vcpkg のライブラリ
 fmt = "12.2.1"
 
-[system.dependencies]               # システムのライブラリ（pkg-config の名前と版。次のバージョンから）
+[system.dependencies]               # システムのライブラリ（pkg-config の名前と版）
 glfw3 = "3.3"
 ```
 
 （仕様 §11、デバッグは [debugging.md](debugging.md)）
 
-## 19. C++ 連携と unsafe（次のバージョンから）
+## 19. C++ 連携と unsafe
 
 C++ のヘッダを `import cpp` でインクルードし、使う関数と型を `extern cpp` に書いて使う。C++ の関数が投げた例外は、境界で捕まえて panic する。
 
@@ -384,7 +384,7 @@ unsafe {
 
 C のライブラリ向けに、`extern cpp` には定数（`const i32 GLFW_KEY_ESCAPE;`）、C の関数ポインタの型（`extern fn(i32) -> i32`。値はトップレベルの関数）、配列のフィールド（`f32[2] pos;`）を書ける。C の enum は整数として扱う。コンストラクタのない C の構造体は `Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0）。`xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`（unsafe）でバイト列とポインタをやりとりする。`kirsch bindgen` は C のヘッダからこの宣言を生成する。（仕様 §9.4、§9.5）
 
-## 19.1 同梱のライブラリ（次のバージョンから）
+## 19.1 同梱のライブラリ
 
 kirsch.toml に書かなくても、import すれば使える。`gfx` は窓（GLFW）と Vulkan の描画を unsafe なしで使えるようにする。GLFW はシステムのもの（Ubuntu: `libglfw3-dev`、Arch: `glfw`）と pkg-config が要る。
 
@@ -414,7 +414,7 @@ void main() {
 
 サンプルは examples/gfx/（窓・三角形）。（仕様 §11.4）
 
-## 20. 並行・並列処理（次のバージョンから）
+## 20. 並行・並列処理
 
 スレッドは `thread.scope` の中で起動し、スコープを抜けるときにすべて終わるのを待つ。別のスレッドに渡せない値（普通の class など）を渡すとコンパイルエラーになるので、データ競合が起きない。
 

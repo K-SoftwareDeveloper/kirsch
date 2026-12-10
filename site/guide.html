@@ -64,6 +64,9 @@
 <li><a href="#packages">ほかのパッケージを使う</a></li>
 <li><a href="#test">テストを書く</a></li>
 <li><a href="#fmt-debug">整形とデバッグ</a></li>
+<li><a href="#cpp">C++ のライブラリを使う</a></li>
+<li><a href="#parallel">並列処理</a></li>
+<li><a href="#window">窓を開いて絵を描く</a></li>
 <li><a href="#next">次に読むもの</a></li>
 </ol>
 </details>
@@ -91,8 +94,8 @@
 </ul>
 </div>
 <div class="note warn">
-<b>v0.1 について</b>
-<p>いま公開しているのは最初の版（v0.1）です。C++ のライブラリを呼び出す機能、並列処理、窓を開いて GPU で絵を描くためのライブラリ（GLFW・Vulkan）は v0.1 のあとに入ります。くわしくは <a href="roadmap.html">ロードマップ</a> を見てください。</p>
+<b>v0.2 について</b>
+<p>いま公開しているのは v0.2 です。最初の版（v0.1）の機能に加えて、C++ のライブラリの呼び出し、並列処理、窓を開いて GPU で絵を描くためのライブラリ（GLFW・Vulkan）が使えます。これから入る機能は <a href="roadmap.html">ロードマップ</a> にまとめています。</p>
 </div>
 </section>
 
@@ -116,7 +119,7 @@
 
 <section id="install">
 <h2><span class="n">03</span>インストール</h2>
-<p>v0.1 では、ソースからビルドしてインストールします。ターミナルで次のコマンドを順番に実行してください。</p>
+<p>今は、ソースからビルドしてインストールします。ターミナルで次のコマンドを順番に実行してください。</p>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
 cd kirsch
 cmake --preset release            # ビルドの準備
@@ -498,13 +501,60 @@ kirsch fmt --check      # 整っていないファイルがあれば失敗する
 <p>ふだんのビルドで作った実行ファイルは、gdb や lldb といったデバッガで、<code>.ks</code> の行のまま 1 行ずつ動かして調べられます。やり方は <a href="tools.html#debug">ツールのページ</a> で説明しています。</p>
 </section>
 
+<section id="cpp">
+<h2><span class="n">17</span>C++ のライブラリを使う</h2>
+<p>C++ には、長い年月をかけて作られたライブラリがたくさんあります。kirsch からは、C++ のヘッダを読み込み、使う関数と型を宣言して呼びます。vcpkg（C++ のパッケージ管理）のライブラリは、<code>kirsch add --cpp</code> で足せます。</p>
+<pre><code class="sh">kirsch add --cpp fmt    # kirsch.toml の [cpp.dependencies] に fmt を足す</code></pre>
+<pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";
+
+extern cpp "fmt" {
+    struct format_int {
+        format_int(i64 value);
+        string str() const;
+    }
+}
+
+void main() {
+    println(format_int(1234567890).str());
+}</code></pre>
+<p>初めてのビルドでは、kirsch が vcpkg でライブラリを用意するので、少し時間がかかります。C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.ks</code> の行を表示します。くわしくは <a href="reference.html#cpp">リファレンス</a> を見てください。</p>
+</section>
+
+<section id="parallel">
+<h2><span class="n">18</span>並列処理</h2>
+<p>重い計算は <code>par_map</code> で CPU のいくつものコアに分けられます。使い方は <code>map</code> と同じで、結果の順番も変わりません。</p>
+<pre><code class="ks">List&lt;int&gt; image = indices.par_map((int i) =&gt; mandelbrot(size, i));</code></pre>
+<p>自分でスレッドを動かすときは <code>import std.thread;</code> して <code>thread.scope</code> を使います。ふつうの class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいものは <code>shared class</code> にし、書き換える値は <code>Mutex&lt;T&gt;</code> や <code>Atomic&lt;T&gt;</code> に入れます。くわしくは <a href="reference.html#threads">リファレンス</a> を見てください。</p>
+</section>
+
+<section id="window">
+<h2><span class="n">19</span>窓を開いて絵を描く</h2>
+<p>kirsch には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。<code>kirsch.toml</code> に書かなくても、import すれば使えます。窓は GLFW、描画は Vulkan で、どちらも <code>unsafe</code> を書かずに使えます。</p>
+<p>先に GLFW を OS のパッケージで入れておきます。Vulkan のドライバも要ります（GPU のドライバに入っています）。</p>
+<pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
+sudo pacman -S glfw pkgconf                # Arch Linux</code></pre>
+<pre><code class="ks">import gfx.glfw;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
+    glfw.Window w = g.open_window(640, 480, "kirsch の窓").expect("窓を開けない");
+    while (!w.should_close()) {
+        g.wait_events();
+        if (w.is_key_down(glfw.Key.Escape)) {
+            w.set_should_close(true);
+        }
+    }
+}</code></pre>
+<p>Vulkan で三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。そのフォルダで <code>kirsch run</code> すると、色のついた三角形の窓が開きます。くわしくは <a href="reference.html#gfx">リファレンス</a> を見てください。</p>
+</section>
+
 <section id="next">
-<h2><span class="n">17</span>次に読むもの</h2>
+<h2><span class="n">20</span>次に読むもの</h2>
 <p>おつかれさまでした。ここまでで、kirsch のふつうのプログラムが書けるようになりました。</p>
 <div class="next">
 <a href="reference.html">言語リファレンス<span>機能をひとつずつ、くわしく調べる</span></a>
 <a href="tools.html">ツール<span>コマンド、テスト、デバッガ、警告の読み方</span></a>
-<a href="roadmap.html">ロードマップ<span>v0.1 でできること、これから入るもの</span></a>
+<a href="roadmap.html">ロードマップ<span>いまできること、これから入るもの</span></a>
 </div>
 </section>
 

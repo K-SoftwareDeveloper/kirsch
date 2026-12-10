@@ -2,7 +2,7 @@
   "name": "kirsch",
   "displayName": "kirsch",
   "description": "kirsch 言語のサポート（色付け・診断・整形・ホバー）",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "kirsch-lang",
   "license": "(MIT OR Apache-2.0)",
   "repository": {
