@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <cstdio>
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -127,6 +128,13 @@ void remove_stale(const std::filesystem::path& gen,
 constexpr std::string_view kInputsKey = ":inputs";
 constexpr std::string_view kExceptionsKey = ":exceptions ";
 
+// 時間のかかる処理の前に、何をしているかを標準エラー出力に書く。
+void progress(std::string_view message) {
+    const std::string line = std::format("{}\n", message);
+    std::fputs(line.c_str(), stderr);
+    std::fflush(stderr);
+}
+
 // コマンドを実行する。失敗したら E0016（message と、コマンドとその出力）。
 std::expected<void, diag::Diagnostic> run_step(const std::vector<std::string>& args,
                                                std::string message) {
@@ -208,6 +216,51 @@ std::string_view fast_linker() {
     return {};
 }
 
+// vcpkg でビルドしたライブラリ（{0} は名前の並び）をリンクする。リンクするターゲットは、usage
+// ファイルの `find_package(...)` と `target_link_libraries(main PRIVATE ...)` から、なければ
+// CMake の設定ファイル（*Config.cmake / *-config.cmake）とそのターゲットから決める。
+constexpr std::string_view kVcpkgLink = R"cmake(
+# vcpkg でビルドした C/C++ ライブラリ（kirsch.toml の [cpp.dependencies]）
+set(kirsch_vcpkg_prefix "${{VCPKG_INSTALLED_DIR}}/${{VCPKG_TARGET_TRIPLET}}")
+target_include_directories(kirsch_program SYSTEM PRIVATE "${{kirsch_vcpkg_prefix}}/include")
+foreach(kirsch_port IN ITEMS{0})
+    set(kirsch_share "${{kirsch_vcpkg_prefix}}/share/${{kirsch_port}}")
+    set(kirsch_libs "")
+    if(EXISTS "${{kirsch_share}}/usage")
+        file(READ "${{kirsch_share}}/usage" kirsch_text)
+        string(REGEX MATCH "target_link_libraries\\(main PRIVATE ([^)]*)\\)" kirsch_link
+               "${{kirsch_text}}")
+        set(kirsch_libs "${{CMAKE_MATCH_1}}")
+        string(REGEX MATCH "find_package\\([^)]*\\)" kirsch_find "${{kirsch_text}}")
+        if(kirsch_libs AND kirsch_find)
+            cmake_language(EVAL CODE "${{kirsch_find}}")
+        endif()
+    endif()
+    if(NOT kirsch_libs)
+        file(GLOB kirsch_configs "${{kirsch_share}}/*Config.cmake" "${{kirsch_share}}/*-config.cmake")
+        foreach(kirsch_config IN LISTS kirsch_configs)
+            get_filename_component(kirsch_name "${{kirsch_config}}" NAME)
+            string(REGEX REPLACE "(-config|Config)\\.cmake$" "" kirsch_package "${{kirsch_name}}")
+            find_package(${{kirsch_package}} CONFIG REQUIRED)
+        endforeach()
+        file(GLOB kirsch_files "${{kirsch_share}}/*.cmake")
+        foreach(kirsch_file IN LISTS kirsch_files)
+            file(STRINGS "${{kirsch_file}}" kirsch_lines REGEX "add_library\\([^ ]+ [A-Z]+ IMPORTED")
+            foreach(kirsch_line IN LISTS kirsch_lines)
+                string(REGEX REPLACE ".*add_library\\(([^ ]+) .*" "\\1" kirsch_target
+                       "${{kirsch_line}}")
+                if(TARGET "${{kirsch_target}}")
+                    list(APPEND kirsch_libs "${{kirsch_target}}")
+                endif()
+            endforeach()
+        endforeach()
+    endif()
+    if(kirsch_libs)
+        cmake_language(EVAL CODE "target_link_libraries(kirsch_program PRIVATE ${{kirsch_libs}})")
+    endif()
+endforeach()
+)cmake";
+
 } // namespace
 
 std::string generate_cmake_lists(const CMakeProject& project) {
@@ -236,6 +289,13 @@ std::string generate_cmake_lists(const CMakeProject& project) {
         extra += std::format("set_source_files_properties({}\n    PROPERTIES COMPILE_OPTIONS "
                              "-fexceptions\n)\n",
                              exceptions);
+    }
+    if (!project.vcpkg_ports.empty()) {
+        std::string ports;
+        for (const std::string& port : project.vcpkg_ports) {
+            ports += " " + cmake_quote(port);
+        }
+        extra += std::format(kVcpkgLink, ports);
     }
     return std::format(
         R"(# このファイルは kirsch が生成した。編集しないこと。
@@ -416,6 +476,13 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
             }
         }
     }
+    if (build.vcpkg) {
+        project.vcpkg_ports = build.vcpkg->ports;
+        if (auto written = write_if_changed(target / "vcpkg.json", build.vcpkg->manifest_json);
+            !written) {
+            return std::unexpected{written.error()};
+        }
+    }
     // プロジェクトの C++ のソース（src/ の .cpp）と、そのヘッダを探す src/
     const std::filesystem::path src = build.root / "src";
     if (std::filesystem::is_directory(src, ec)) {
@@ -464,11 +531,33 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     if (const std::string_view linker = fast_linker(); !linker.empty()) {
         configure.push_back(std::format("-DKIRSCH_LINK_OPTIONS=-fuse-ld={}", linker));
     }
+    if (build.vcpkg) {
+        // vcpkg のツールチェーンが、構成のときに target/vcpkg.json のライブラリをビルドする。
+        // ビルドしたものは debug / release で共有する。vcpkg.json が変われば構成し直す
+        configure.push_back("-DCMAKE_TOOLCHAIN_FILE=" + build.vcpkg->toolchain_file().string());
+        configure.push_back("-DVCPKG_INSTALLED_DIR=" + (target / "vcpkg_installed").string());
+        configure.push_back(std::format("-DKIRSCH_VCPKG_MANIFEST={:016x}",
+                                        hash_text(build.vcpkg->manifest_json)));
+    }
     const std::filesystem::path stamp = cmake_dir / "kirsch-configure.txt";
     const std::string key = join(configure, "\n");
     if (read_file(stamp) != key || !std::filesystem::exists(cmake_dir / "build.ninja", ec)) {
+        if (build.vcpkg) {
+            progress("C/C++ ライブラリを vcpkg で用意している（初めてのときは時間がかかる）");
+        }
         std::filesystem::remove_all(cmake_dir, ec);
         if (auto configured = run_step(configure, "CMake の構成に失敗した"); !configured) {
+            if (build.vcpkg) {
+                // vcpkg がライブラリを用意できなかったことがほとんど（ライブラリの名前の誤りなど）
+                diag::Diagnostic d = diag::Diagnostic::error(
+                    diag::Code::CppDependencyFailed,
+                    "C/C++ ライブラリを用意できない（vcpkg か CMake の構成が失敗した）");
+                for (diag::SubMessage& child : configured.error().children) {
+                    d.children.push_back(std::move(child));
+                }
+                return std::unexpected{std::move(d).help(
+                    "kirsch.toml の [cpp.dependencies] のライブラリの名前と版を確かめる")};
+            }
             return std::unexpected{configured.error()};
         }
         if (auto written = write_file(stamp, key); !written) {

@@ -44,6 +44,7 @@
 #include "codegen/cpp.hpp"
 #include "diag/diagnostic.hpp"
 #include "driver/toolchain.hpp"
+#include "driver/vcpkg.hpp"
 
 #include <cstdint>
 #include <expected>
@@ -71,6 +72,8 @@ struct CMakeProject {
     std::vector<std::filesystem::path> cpp_sources = {};
     // 足すインクルードパス（src/。`import cpp "mylib.hpp"` のヘッダを探す所）。
     std::vector<std::filesystem::path> include_dirs = {};
+    // vcpkg でビルドしてリンクするライブラリ（[cpp.dependencies] の名前。vcpkg.hpp）。
+    std::vector<std::string> vcpkg_ports = {};
 };
 
 // target/CMakeLists.txt の内容。
@@ -86,6 +89,8 @@ struct ProjectBuild {
     // ビルドに使うディレクトリ。空なら target/。`kirsch test` は target/test/ を使い、普段の
     // ビルドの生成物と記録を上書きしない。
     std::filesystem::path target_dir;
+    // C/C++ ライブラリ（[cpp.dependencies]）を用意する vcpkg（prepare_vcpkg）。なければ nullopt。
+    std::optional<VcpkgSetup> vcpkg;
 
     [[nodiscard]] std::filesystem::path target() const {
         return target_dir.empty() ? root / "target" : target_dir;

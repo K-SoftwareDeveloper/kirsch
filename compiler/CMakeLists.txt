@@ -191,12 +191,14 @@ find_package(reproc++ CONFIG REQUIRED)
 find_package(tomlplusplus CONFIG REQUIRED)
 find_package(xxHash CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
+    driver/add.cpp
     driver/compile.cpp
     driver/deps.cpp
     driver/manifest.cpp
     driver/cmake_build.cpp
     driver/project.cpp
     driver/toolchain.cpp
+    driver/vcpkg.cpp
 )
 add_library(kirsch::driver ALIAS kirsch_driver)
 target_include_directories(kirsch_driver PUBLIC

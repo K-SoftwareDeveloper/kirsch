@@ -3,6 +3,7 @@
 
 #include "diag/code.hpp"
 #include "diag/diagnostic.hpp"
+#include "driver/add.hpp"
 #include "driver/cmake_build.hpp"
 #include "driver/compile.hpp"
 #include "driver/manifest.hpp"
@@ -167,6 +168,49 @@ TEST_CASE("driver: generate_cmake_lists", "[driver]") {
     CHECK(text.contains("OUTPUT_NAME \"test\""));
     CHECK(text.contains(R"("/opt/my \"kirsch\"/include")"));
     CHECK(text.contains("-fno-exceptions"));
+    // C++ との連携がなければ、例外を有効にするファイルも vcpkg もない
+    CHECK_FALSE(text.contains("-fexceptions"));
+    CHECK_FALSE(text.contains("vcpkg"));
+}
+
+TEST_CASE("driver: generate_cmake_lists with C++", "[driver]") {
+    const std::string text = kirsch::driver::generate_cmake_lists({
+        .name = "app",
+        .sources = {"main.cpp", "main.bridge.cpp"},
+        .runtime_include = "/rt",
+        .exception_sources = {"main.bridge.cpp"},
+        .cpp_sources = {"/p/src/helper.cpp"},
+        .include_dirs = {"/p/src"},
+        .vcpkg_ports = {"fmt", "zlib"},
+    });
+    CHECK(text.contains("\"gen/main.bridge.cpp\"\n    \"/p/src/helper.cpp\"\n)"));
+    CHECK(text.contains("\"/rt\"\n    \"/p/src\"\n)"));
+    CHECK(text.contains("set_source_files_properties(\n    \"gen/main.bridge.cpp\"\n    "
+                        "\"/p/src/helper.cpp\"\n    PROPERTIES COMPILE_OPTIONS -fexceptions"));
+    CHECK(text.contains("foreach(kirsch_port IN ITEMS \"fmt\" \"zlib\")"));
+    CHECK(text.contains("target_link_libraries\\\\(main PRIVATE ([^)]*)\\\\)"));
+}
+
+TEST_CASE("driver: insert_into_section for kirsch add", "[driver]") {
+    using kirsch::driver::insert_into_section;
+    // 表の最後のキーの後ろ（後ろの空行・コメント・次の表の前）に足す
+    CHECK(insert_into_section("[package]\nname = \"a\"\n\n[cpp.dependencies] # C++\nfmt = \"1\"\n\n"
+                              "# 次\n[build]\n",
+                              "cpp.dependencies", "zlib = \"*\"") ==
+          "[package]\nname = \"a\"\n\n[cpp.dependencies] # C++\nfmt = \"1\"\nzlib = \"*\"\n\n"
+          "# 次\n[build]\n");
+    // 表が空なら見出しの直後
+    CHECK(insert_into_section("[dependencies]\n[build]\n", "dependencies", "x = 1") ==
+          "[dependencies]\nx = 1\n[build]\n");
+    // 表がなければ終わりに作る（最後の改行がなくても）
+    CHECK(insert_into_section("[package]\nname = \"a\"", "dependencies", "x = 1") ==
+          "[package]\nname = \"a\"\n\n[dependencies]\nx = 1\n");
+    // 最後の行が表のキーで、改行がない
+    CHECK(insert_into_section("[dependencies]\na = 1", "dependencies", "b = 2") ==
+          "[dependencies]\na = 1\nb = 2\n");
+    // `[cpp]` は `[cpp.dependencies]` ではない
+    CHECK(insert_into_section("[cpp]\n", "cpp.dependencies", "fmt = \"*\"") ==
+          "[cpp]\n\n[cpp.dependencies]\nfmt = \"*\"\n");
 }
 
 TEST_CASE("driver: build state round-trips", "[driver]") {
@@ -182,6 +226,13 @@ TEST_CASE("driver: build state round-trips", "[driver]") {
     const BuildState parsed = kirsch::driver::parse_state(text + "broken line\nzz main.hpp\n");
     CHECK(parsed.inputs == state.inputs);
     CHECK(parsed.files == state.files);
+
+    // 例外を有効にしてコンパイルするファイル
+    state.exceptions.insert("main.cpp");
+    const BuildState with_exceptions =
+        kirsch::driver::parse_state(kirsch::driver::format_state(state));
+    CHECK(with_exceptions.files == state.files);
+    CHECK(with_exceptions.exceptions == state.exceptions);
     CHECK_FALSE(kirsch::driver::parse_state("").inputs);
 }
 
@@ -202,6 +253,7 @@ TEST_CASE("driver: hash_inputs detects changes to .ks files", "[driver]") {
         .release = false,
         .source_dirs = {dir / "src"},
         .target_dir = {},
+        .vcpkg = std::nullopt,
     };
     const auto first = kirsch::driver::hash_inputs(build);
     REQUIRE(first);

@@ -27,6 +27,9 @@
 //   # このファイルは kirsch が作る。手で書き換えない。
 //   version = 1
 //
+//   [cpp]
+//   vcpkg-baseline = "1d9c66f58d1222d00311679bc5e7c1ebaa44ed35"   # vcpkg.hpp
+//
 //   [[package]]
 //   name = "mathlib"
 //   git = "https://github.com/foo/mathlib"
@@ -40,6 +43,7 @@
 #include "driver/manifest.hpp"
 #include "source/source_manager.hpp"
 
+#include <expected>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -58,6 +62,9 @@ struct LockedPackage {
 
 struct Lockfile {
     std::vector<LockedPackage> packages;
+    // C/C++ ライブラリ（[cpp.dependencies]）の版を決める vcpkg のコミット（vcpkg.hpp）。
+    // なければ空。
+    std::string vcpkg_baseline;
 };
 
 // kirsch.lock の中身 file を読む。誤りは E0017 として diagnostics に報告して nullopt。
@@ -65,6 +72,15 @@ struct Lockfile {
                                                      diag::DiagnosticEngine& diagnostics);
 
 [[nodiscard]] std::string format_lockfile(const Lockfile& lock);
+
+// root（kirsch.toml のあるディレクトリ）の kirsch.lock の vcpkg のベースライン。kirsch.lock が
+// ないか、書いていなければ空。kirsch.lock が正しくなければ E0017 の診断を返す。
+[[nodiscard]] std::expected<std::string, diag::Diagnostic>
+locked_vcpkg_baseline(const std::filesystem::path& root);
+
+// root の kirsch.lock の vcpkg のベースラインを baseline にする（kirsch.lock がなければ作る）。
+[[nodiscard]] std::expected<void, diag::Diagnostic>
+lock_vcpkg_baseline(const std::filesystem::path& root, const std::string& baseline);
 
 // root（kirsch.toml のあるディレクトリ）のプロジェクトが依存するパッケージをすべて用意して
 // （git の依存は取得して）、プログラムを作るパッケージの一覧（先頭が root のパッケージ）を返す。

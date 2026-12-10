@@ -20,6 +20,7 @@
 
 #include "diag/diagnostic.hpp"
 #include "diag/render.hpp"
+#include "driver/add.hpp"
 #include "driver/cmake_build.hpp"
 #include "driver/compile.hpp"
 #include "driver/deps.hpp"
@@ -239,6 +240,7 @@ struct Project {
             .release = release,
             .source_dirs = {root / "src"},
             .target_dir = {},
+            .vcpkg = std::nullopt,
         };
     }
 };
@@ -298,10 +300,11 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
     // 依存するパッケージを用意する（診断が kirsch.toml を指せるよう、同じ SourceManager で
     // 読み直す）
     std::optional<std::vector<kirsch::driver::Package>> packages;
+    std::optional<kirsch::driver::Manifest> manifest;
     {
         SourceManager sources;
         DiagnosticEngine diagnostics;
-        const auto manifest =
+        manifest =
             kirsch::driver::load_manifest(project.root / "kirsch.toml", sources, diagnostics);
         if (manifest) {
             packages =
@@ -311,6 +314,12 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
         if (!packages) {
             return std::nullopt;
         }
+    }
+    // C/C++ ライブラリ（[cpp.dependencies]）のための vcpkg を用意する
+    auto vcpkg = kirsch::driver::prepare_vcpkg(project.root, *manifest);
+    if (!vcpkg) {
+        print_diagnostic(vcpkg.error(), none);
+        return std::nullopt;
     }
 
     kirsch::driver::ProgramOptions options;
@@ -341,6 +350,7 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
     for (const kirsch::driver::Package& package : *packages) {
         build.source_dirs.push_back(package.src_dir);
     }
+    build.vcpkg = std::move(*vcpkg);
     const auto built = kirsch::driver::build_project(build, *toolchain, generate);
     if (!built) {
         print_diagnostic(built.error(), none);
@@ -620,6 +630,25 @@ int run_fmt(std::vector<std::string> files, bool check) {
     return failed ? kFailure : 0;
 }
 
+// `kirsch add`。今いるディレクトリのプロジェクトの kirsch.toml に依存を加える。
+int run_add(const kirsch::driver::AddRequest& request) {
+    const std::optional<Project> project = find_project();
+    if (!project) {
+        return kFailure;
+    }
+    SourceManager sources;
+    DiagnosticEngine diagnostics;
+    const std::optional<std::string> line =
+        kirsch::driver::add_dependency(project->root, request, sources, diagnostics);
+    print_diagnostics(diagnostics, sources);
+    if (!line) {
+        return kFailure;
+    }
+    std::println(stderr, "kirsch.toml の [{}] に `{}` を加えた",
+                 request.cpp ? "cpp.dependencies" : "dependencies", *line);
+    return 0;
+}
+
 int run_new(const std::string& name) {
     const std::filesystem::path dir{name};
     // `kirsch new path/to/myapp` なら、パッケージの名前は最後の部分
@@ -692,6 +721,21 @@ int main(int argc, char** argv) {
                         "The .ks files to format (default: the project's src/)");
     fmt_cmd->add_flag("--check", fmt_check, "Do not write; fail if a file is not formatted");
 
+    kirsch::driver::AddRequest add_request;
+    CLI::App* add_cmd = app.add_subcommand(
+        "add", "Add a dependency (a kirsch package, or a C/C++ library with --cpp) to kirsch.toml");
+    add_cmd->add_option("name", add_request.name, "The package (or library) name")->required();
+    add_cmd->add_flag("--cpp", add_request.cpp, "A C/C++ library from vcpkg");
+    add_cmd->add_option("--git", add_request.git, "The git repository of the package");
+    add_cmd->add_option("--rev", add_request.rev, "The commit to use (with --git)");
+    add_cmd->add_option("--tag", add_request.tag, "The tag to use (with --git)");
+    add_cmd->add_option("--branch", add_request.branch, "The branch to use (with --git)");
+    add_cmd->add_option("--path", add_request.path, "A local directory of the package");
+    add_cmd->add_option("--version", add_request.version,
+                        "The minimum vcpkg version (with --cpp. default: vcpkg's version)");
+    add_cmd->add_option("--features", add_request.features, "vcpkg features (with --cpp)")
+        ->delimiter(',');
+
     CLI::App* lsp_cmd =
         app.add_subcommand("lsp", "Run the language server (LSP) over stdin and stdout");
 
@@ -701,6 +745,9 @@ int main(int argc, char** argv) {
 
     if (new_cmd->parsed()) {
         return run_new(new_name);
+    }
+    if (add_cmd->parsed()) {
+        return run_add(add_request);
     }
     if (build_cmd->parsed()) {
         build_request.output = output;

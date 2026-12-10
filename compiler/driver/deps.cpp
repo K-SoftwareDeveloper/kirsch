@@ -118,7 +118,9 @@ public:
             }
         }
 
-        // kirsch.lock を書き換える（git の依存がなく、kirsch.lock もなければ作らない）
+        // kirsch.lock を書き換える（git の依存がなく、kirsch.lock もなければ作らない）。vcpkg の
+        // ベースラインはここでは決めないので、そのまま残す
+        new_lock_.vcpkg_baseline = old_lock_.vcpkg_baseline;
         if (!new_lock_.packages.empty() || old_lock) {
             const std::string text = format_lockfile(new_lock_);
             if (old_lock != text && !write_file(lock_path, text)) {
@@ -373,6 +375,16 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
         return invalid(std::format("kirsch.lock の version が {} でない", kLockfileVersion));
     }
     Lockfile lock;
+    if (const toml::node* cpp = root.get("cpp")) {
+        const toml::table* table = cpp->as_table();
+        const toml::node* baseline = table != nullptr ? table->get("vcpkg-baseline") : nullptr;
+        if (table == nullptr || (baseline != nullptr && !baseline->is_string())) {
+            return invalid("kirsch.lock の [cpp] vcpkg-baseline は文字列で書く");
+        }
+        if (baseline != nullptr) {
+            lock.vcpkg_baseline = baseline->value<std::string>().value_or("");
+        }
+    }
     const toml::node* packages = root.get("package");
     if (packages == nullptr) {
         return lock;
@@ -410,6 +422,9 @@ std::string format_lockfile(const Lockfile& lock) {
     std::string text = std::format("# このファイルは kirsch が作る。手で書き換えない。\n"
                                    "version = {}\n",
                                    kLockfileVersion);
+    if (!lock.vcpkg_baseline.empty()) {
+        text += std::format("\n[cpp]\nvcpkg-baseline = {}\n", toml_string(lock.vcpkg_baseline));
+    }
     for (const LockedPackage& p : lock.packages) {
         text += std::format("\n[[package]]\nname = {}\ngit = {}\n", toml_string(p.name),
                             toml_string(p.git));
@@ -425,6 +440,57 @@ std::string format_lockfile(const Lockfile& lock) {
         text += std::format("commit = {}\n", toml_string(p.commit));
     }
     return text;
+}
+
+namespace {
+
+// root の kirsch.lock を読む。なければ空の Lockfile。
+std::expected<Lockfile, diag::Diagnostic> read_lockfile(const std::filesystem::path& root) {
+    const std::filesystem::path path = root / "kirsch.lock";
+    const std::optional<std::string> text = read_file(path);
+    if (!text) {
+        return Lockfile{};
+    }
+    source::SourceManager sources;
+    diag::DiagnosticEngine diagnostics;
+    const auto id = sources.add_file(path.string(), *text);
+    if (!id) {
+        return std::unexpected{diag::load_error_diagnostic(id.error())};
+    }
+    std::optional<Lockfile> lock = parse_lockfile(sources.file(*id), diagnostics);
+    if (!lock) {
+        // 位置は表示できない（sources がここで消える）ので、メッセージだけを返す
+        Diagnostic d = diagnostics.diagnostics().front();
+        d.labels.clear();
+        return std::unexpected{std::move(d).note(std::format("ファイル: {}", path.string()))};
+    }
+    return std::move(*lock);
+}
+
+} // namespace
+
+std::expected<std::string, diag::Diagnostic>
+locked_vcpkg_baseline(const std::filesystem::path& root) {
+    auto lock = read_lockfile(root);
+    if (!lock) {
+        return std::unexpected{std::move(lock.error())};
+    }
+    return std::move(lock->vcpkg_baseline);
+}
+
+std::expected<void, diag::Diagnostic> lock_vcpkg_baseline(const std::filesystem::path& root,
+                                                          const std::string& baseline) {
+    auto lock = read_lockfile(root);
+    if (!lock) {
+        return std::unexpected{std::move(lock.error())};
+    }
+    lock->vcpkg_baseline = baseline;
+    const std::filesystem::path path = root / "kirsch.lock";
+    if (!write_file(path, format_lockfile(*lock))) {
+        return std::unexpected{Diagnostic::error(
+            Code::CannotWriteFile, std::format("{} を書き込めない", path.string()))};
+    }
+    return {};
 }
 
 std::optional<std::vector<Package>> resolve_packages(const std::filesystem::path& root,

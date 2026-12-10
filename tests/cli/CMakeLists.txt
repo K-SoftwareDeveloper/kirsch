@@ -38,6 +38,26 @@ set_tests_properties(cli/cpp PROPERTIES
     ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
 )
 
+# vcpkg から取得した C/C++ ライブラリ（kirsch のビルドに vcpkg を使ったときだけ登録する。その
+# vcpkg を使う）
+if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
+    cmake_path(GET CMAKE_TOOLCHAIN_FILE PARENT_PATH kirsch_vcpkg_scripts)
+    cmake_path(GET kirsch_vcpkg_scripts PARENT_PATH kirsch_vcpkg_scripts)
+    cmake_path(GET kirsch_vcpkg_scripts PARENT_PATH kirsch_test_vcpkg_root)
+    add_test(NAME cli/vcpkg
+        COMMAND ${CMAKE_COMMAND}
+            -DKIRSCH=$<TARGET_FILE:kirsch>
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/vcpkg-work
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/vcpkg.cmake
+    )
+    set_tests_properties(cli/vcpkg PROPERTIES
+        LABELS "cli;vcpkg"
+        TIMEOUT 900
+        ENVIRONMENT
+            "KIRSCH_VCPKG_ROOT=${kirsch_test_vcpkg_root};KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+    )
+endif()
+
 # kirsch fmt
 add_test(NAME cli/fmt
     COMMAND ${CMAKE_COMMAND}

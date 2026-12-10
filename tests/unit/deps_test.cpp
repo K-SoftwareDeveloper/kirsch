@@ -4,6 +4,7 @@
 #include "driver/compile.hpp"
 #include "driver/deps.hpp"
 #include "driver/manifest.hpp"
+#include "driver/vcpkg.hpp"
 #include "source/source_manager.hpp"
 
 #include <catch2/catch_test_macros.hpp>
@@ -123,11 +124,50 @@ TEST_CASE("deps: kirsch.lock round-trips", "[deps]") {
     CHECK(kirsch::driver::format_lockfile(*parsed) == text);
 }
 
+TEST_CASE("deps: kirsch.lock keeps the vcpkg baseline", "[deps]") {
+    Lockfile lock;
+    lock.vcpkg_baseline = "1d9c66f58d1222d00311679bc5e7c1ebaa44ed35";
+    const std::string text = kirsch::driver::format_lockfile(lock);
+    CHECK(text.contains("[cpp]\nvcpkg-baseline = \"1d9c66f58d1222d00311679bc5e7c1ebaa44ed35\"\n"));
+    SourceManager sources;
+    DiagnosticEngine diagnostics;
+    const auto id = sources.add_file("kirsch.lock", text);
+    REQUIRE(id);
+    const auto parsed = kirsch::driver::parse_lockfile(sources.file(*id), diagnostics);
+    REQUIRE(parsed);
+    CHECK(parsed->vcpkg_baseline == lock.vcpkg_baseline);
+    CHECK(parsed->packages.empty());
+
+    // ファイルに書いて読む（kirsch.lock がなければ作る）
+    const TempDir dir;
+    CHECK(kirsch::driver::locked_vcpkg_baseline(dir.path()).value_or("x").empty());
+    REQUIRE(kirsch::driver::lock_vcpkg_baseline(dir.path(), "abc123"));
+    CHECK(kirsch::driver::locked_vcpkg_baseline(dir.path()).value_or("") == "abc123");
+}
+
+TEST_CASE("deps: vcpkg.json for [cpp.dependencies]", "[deps]") {
+    const std::vector<kirsch::driver::CppDependency> deps{
+        {.name = "fmt", .version = "12.2.1", .features = {}},
+        {.name = "zlib", .version = "*", .features = {}},
+        {.name = "sdl3", .version = {}, .features = {"vulkan", "x11"}},
+    };
+    CHECK(kirsch::driver::vcpkg_manifest_json(deps, "abc") ==
+          "{\n"
+          "  \"dependencies\": [\n"
+          "    { \"name\": \"fmt\", \"version>=\": \"12.2.1\" },\n"
+          "    \"zlib\",\n"
+          "    { \"name\": \"sdl3\", \"features\": [\"vulkan\", \"x11\"] }\n"
+          "  ],\n"
+          "  \"builtin-baseline\": \"abc\"\n"
+          "}\n");
+}
+
 TEST_CASE("deps: broken kirsch.lock is E0017", "[deps]") {
     for (const char* text : {
              "version = 2\n",
              "version = 1\npackage = 3\n",
              "version = 1\n[[package]]\nname = \"x\"\n",
+             "version = 1\n[cpp]\nvcpkg-baseline = 3\n",
              "= broken",
          }) {
         SourceManager sources;
