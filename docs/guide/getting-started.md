@@ -8,13 +8,31 @@ kirsch は、C++ の速さと表現力を残しつつ、C++ の面倒なとこ�
 
 ## 1. インストール
 
-必要なもの:
+Linux なら、次の 1 行で kirsch と、kirsch に要るものがすべて入ります。
 
-- C++23 のコンパイラ: Clang 19 以上か GCC 14 以上（kirsch が生成した C++ をコンパイルするのに使います）
-- CMake 3.25 以上と Ninja（プロジェクトのビルドに使います）
-- git（git の依存パッケージを使うとき）
+```sh
+curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
+```
 
-ソースからビルドしてインストールします（kirsch 自身のビルドには vcpkg も要ります。README の「開発環境」を見てください）。
+このスクリプト（install.sh）は次のことをします。パッケージを入れる前に、何を入れるかを表示して確かめます。
+
+1. C++23 のコンパイラ（Clang 19 以上か GCC 14 以上）、CMake 3.25 以上、Ninja、git、pkg-config などを、パッケージマネージャー（pacman・apt・dnf・zypper）で入れる。あると便利なもの（窓を開く `gfx` に使う GLFW と Vulkan のドライバ、`kirsch bindgen` に使う libclang）も入れる（`--minimal` を付けると入れない）
+2. vcpkg（C/C++ のライブラリの管理）を `~/.kirsch/vcpkg` に入れる（環境変数 `VCPKG_ROOT` があればそちらを使う）
+3. kirsch の最新のリリースをソースからビルドして、`~/.local/bin/kirsch` に入れる（`--prefix` で場所を変えられる）
+4. `~/.local/bin` が `PATH` にないときなどは、`~/.bashrc` などに設定を足す
+
+終わったら、新しいシェルを開いて確かめます。
+
+```sh
+kirsch --version
+```
+
+新しい版が出たら、`kirsch update` で更新します。新しい版をビルドして入れ直し、新しい版に要る道具（コンパイラや CMake）が足りなければ入れ、vcpkg も新しくします。`kirsch update --check` なら、更新があるかを調べるだけです。
+
+<details>
+<summary>自分でビルドして入れるとき</summary>
+
+必要なもの: Clang 19 以上か GCC 14 以上、CMake 3.25 以上、Ninja、git、vcpkg（README の「開発環境」を見てください）。
 
 ```sh
 git clone https://github.com/K-SoftwareDeveloper/kirsch.git
@@ -24,11 +42,9 @@ cmake --build --preset release
 cmake --install build/release --prefix ~/.local
 ```
 
-`~/.local/bin/kirsch` とランタイム（`~/.local/share/kirsch/runtime/include`）が入ります。`~/.local/bin` を `PATH` に入れておきます。
+`~/.local/bin/kirsch` とランタイム（`~/.local/share/kirsch/runtime/include`）が入ります。`~/.local/bin` を `PATH` に入れておきます。clone したディレクトリで `sh install.sh` を実行しても、そのソースをビルドして入れられます（足りない道具も入れます）。
 
-```sh
-kirsch --version
-```
+</details>
 
 C++ コンパイラは環境変数 `CXX` で選べます（なければ `clang++` → `g++` → `c++` の順に探します）。
 
@@ -48,6 +64,8 @@ kirsch build hello.ks      # 実行ファイル ./hello を作る
 ```
 
 kirsch の見た目は C++ に近く、文は `;` で終わります。`main` は `void main()` か、終了コードを返す `int main()` です。
+
+エラーなどのメッセージは、既定では英語で出ます。日本語にするには、環境変数 `KIRSCH_LANG=ja` を設定するか（`export KIRSCH_LANG=ja` をシェルの設定に書いておくと楽です）、プロジェクト（§10）の `kirsch.toml` に `lang = "ja"` と書きます。
 
 ## 3. 値と型
 
@@ -283,6 +301,15 @@ void main() {
 
 `kirsch build` は変わったモジュールだけをコンパイルし直します。実行ファイルは `target/debug/myapp`（`--release` なら `target/release/myapp`）にできます。
 
+メッセージを日本語にするなら、`kirsch.toml` の `[package]` に `lang = "ja"` と書きます（書かなければ英語）。
+
+```toml
+[package]
+name = "myapp"
+version = "0.1.0"
+lang = "ja"
+```
+
 ほかの kirsch のパッケージは `kirsch.toml` に書いて使います。
 
 ```toml
@@ -396,13 +423,17 @@ void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
     glfw.Window w = g.open_window(640, 480, "kirsch の窓").expect("窓を開けない");
     while (!w.should_close()) {
-        g.wait_events();
+        g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
             w.set_should_close(true);
         }
+        w.clear(0.1, 0.1, 0.12);   // 背景を塗る
+        w.swap_buffers();          // 描いたものを窓に出す
     }
 }
 ```
+
+窓には OpenGL の文脈ができていて、ループの最後の `swap_buffers` で描いたものが窓に出ます。窓のシステム（X11 か Wayland か）を選ぶときは `glfw.Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})` のようにします（GLFW 3.4 以上）。Vulkan で描くときは、`glfw.WindowOptions{api: glfw.ClientApi.None}` を `open_window` の 4 つ目の引数に渡して、OpenGL の文脈を作らずに開きます。
 
 Vulkan で三角形を描くサンプルは examples/gfx/triangle/ にあります。そのディレクトリで `kirsch run` すると、色のついた三角形の窓が開きます。シェーダは GLSL で書いて、glslc で SPIR-V にコンパイルしたものを `io.read_bytes` で読み込みます。詳しくは [言語リファレンス](../reference.md) の 19.1 節を見てください。
 

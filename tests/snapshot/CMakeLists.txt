@@ -196,3 +196,9 @@ kirsch_add_snapshot_tests(snapshot-selftest/pass
     ${CMAKE_CURRENT_SOURCE_DIR}/selftest/pass kirsch_fake_compiler)
 kirsch_add_snapshot_tests(snapshot-selftest/fail
     ${CMAKE_CURRENT_SOURCE_DIR}/selftest/fail kirsch_fake_compiler WILL_FAIL)
+
+# 既存のテストは日本語のメッセージを確かめているので、日本語で走らせる（英語は cli/lang で確かめる）
+get_property(kirsch_tests DIRECTORY PROPERTY TESTS)
+if(kirsch_tests)
+    set_property(TEST ${kirsch_tests} APPEND PROPERTY ENVIRONMENT_MODIFICATION "KIRSCH_LANG=set:ja")
+endif()

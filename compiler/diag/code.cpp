@@ -114,6 +114,11 @@ constexpr std::array kCodes{
         .summary = "`kirsch bindgen` が C のヘッダを読めない",
     },
     CodeInfo{
+        .code = Code::UpdateFailed,
+        .id = "E0022",
+        .summary = "`kirsch update` を始められない",
+    },
+    CodeInfo{
         .code = Code::UnexpectedCharacter,
         .id = "E0100",
         .summary = "ソースコードに使えない文字がある",

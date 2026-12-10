@@ -9,11 +9,51 @@
 ///         if (w.is_key_down(glfw.Key.Escape)) {
 ///             w.set_should_close(true);
 ///         }
+///         w.clear(0.1, 0.1, 0.1);
+///         w.swap_buffers();
 ///     }
 ///
-/// Glfw を作ると GLFW を初期化し、Glfw とその窓がすべてなくなると終わる。窓は Vulkan で描く
-/// ためのもの（OpenGL の文脈は作らない。gfx.vulkan）。生の層は gfx.raw.glfw。
+/// Glfw を作ると GLFW を初期化し、Glfw とその窓がすべてなくなると終わる。
+///
+/// 窓は、ふつうは OpenGL の文脈を作り、それを今の文脈にする（WindowOptions.api）。ループの
+/// 最後で swap_buffers を呼ぶと、描いたものが窓に出る。Vulkan で描く（gfx.vulkan）ときは
+/// `WindowOptions{api: glfw.ClientApi.None}` で開く（文脈を作らない。swap_buffers は何もしない）。
+///
+/// 窓のシステム（X11 / Wayland）は InitOptions.platform で選べる（GLFW 3.4 から）。Wayland では、
+/// 一度も描いていない窓は画面に出ない。生の層は gfx.raw.glfw。
+import cpp "gfx_glfw.h";
+
 import gfx.raw.glfw;
+
+extern cpp {
+    i32 kirsch_gfx_glfw_select_platform(i32 platform);
+    i32 kirsch_gfx_glfw_platform();
+    void kirsch_gfx_gl_clear(f32 r, f32 g, f32 b, f32 a);
+}
+
+/// 窓のシステム。
+public enum Platform {
+    /// GLFW に任せる（Wayland と X11 のどちらも使えるなら、GLFW 3.4 は Wayland を選ぶ）。
+    Any,
+    X11,
+    Wayland,
+}
+
+/// GLFW の初期化のしかた。
+public struct InitOptions {
+    /// 使う窓のシステム。Any 以外は GLFW 3.4 以上が要る。
+    Platform platform = Platform.Any;
+}
+
+/// 窓に作る描画の文脈（GLFW_CLIENT_API）。
+public enum ClientApi {
+    /// 文脈を作らない（GLFW_NO_API）。Vulkan で描くときはこれにする。
+    None,
+    /// OpenGL の文脈（GLFW_OPENGL_API）。
+    OpenGL,
+    /// OpenGL ES の文脈（GLFW_OPENGL_ES_API）。
+    OpenGLES,
+}
 
 /// 窓の作り方。
 public struct WindowOptions {
@@ -21,6 +61,16 @@ public struct WindowOptions {
     bool resizable = true;
     /// 作ったときに見えるなら true。
     bool visible = true;
+    /// 作る描画の文脈。None 以外なら、窓を開いたときにその文脈を今の文脈にする
+    /// （glfwMakeContextCurrent）。
+    ClientApi api = ClientApi.OpenGL;
+    /// 文脈のバージョン（例: 3 と 3 で 3.3）。0 なら GLFW に任せる。
+    int context_major = 0;
+    int context_minor = 0;
+    /// OpenGL の core プロファイルにするなら true（context_major が 3 以上のとき）。
+    bool core_profile = false;
+    /// swap_buffers で画面の更新を待つ（垂直同期。glfwSwapInterval(1)）なら true。
+    bool vsync = true;
 }
 
 /// キー（よく使うものだけ）。
@@ -104,6 +154,30 @@ i32 key_code(Key key) {
     };
 }
 
+i32 api_code(ClientApi api) {
+    return match (api) {
+        ClientApi.None => glfw.GLFW_NO_API,
+        ClientApi.OpenGL => glfw.GLFW_OPENGL_API,
+        ClientApi.OpenGLES => glfw.GLFW_OPENGL_ES_API,
+    };
+}
+
+i32 platform_code(Platform platform) {
+    return match (platform) {
+        Platform.Any => 0,
+        Platform.X11 => 1,
+        Platform.Wayland => 2,
+    };
+}
+
+string platform_name(Platform platform) {
+    return match (platform) {
+        Platform.Any => "Any",
+        Platform.X11 => "X11",
+        Platform.Wayland => "Wayland",
+    };
+}
+
 i32 button_code(MouseButton button) {
     return match (button) {
         MouseButton.Left => 0,
@@ -131,13 +205,23 @@ string last_error(string what) {
 
 /// GLFW を使っている間あるもの。窓はこれから作る。
 public class Glfw {
-    public static Result<Glfw, string> init() {
+    /// GLFW を初期化する。窓のシステムを選ぶときは `Glfw.init(glfw.InitOptions{platform:
+    /// glfw.Platform.X11})` のようにする。
+    public static Result<Glfw, string> init(InitOptions options = InitOptions{}) {
+        i32 selected = 0;
+        unsafe {
+            selected = kirsch_gfx_glfw_select_platform(platform_code(options.platform));
+        }
+        if (selected == 0) {
+            return Err("cannot use the window system {platform_name(options.platform)}"
+                       + " (this needs GLFW 3.4 or later; the window system may also not be running)");
+        }
         i32 ok = 0;
         unsafe {
             ok = glfw.glfwInit();
         }
         if (ok != glfw.GLFW_TRUE) {
-            return Err(last_error("GLFW を初期化できない（画面のない環境かもしれない）"));
+            return Err(last_error("cannot initialize GLFW (there may be no display)"));
         }
         return Ok(Glfw());
     }
@@ -148,21 +232,54 @@ public class Glfw {
         }
     }
 
-    /// 窓を開く（Vulkan で描くための窓）。
+    /// 窓を開く。options.api が None 以外なら、その文脈を作って今の文脈にする。
     public Result<Window, string> open_window(int width, int height, string title,
                                               WindowOptions options = WindowOptions{}) {
         *glfw.GLFWwindow handle = null;
         unsafe {
             glfw.glfwDefaultWindowHints();
-            glfw.glfwWindowHint(glfw.GLFW_CLIENT_API, glfw.GLFW_NO_API);
+            glfw.glfwWindowHint(glfw.GLFW_CLIENT_API, api_code(options.api));
+            if (options.api != ClientApi.None && options.context_major > 0) {
+                glfw.glfwWindowHint(glfw.GLFW_CONTEXT_VERSION_MAJOR, options.context_major);
+                glfw.glfwWindowHint(glfw.GLFW_CONTEXT_VERSION_MINOR, options.context_minor);
+            }
+            if (options.api == ClientApi.OpenGL && options.core_profile) {
+                glfw.glfwWindowHint(glfw.GLFW_OPENGL_PROFILE, glfw.GLFW_OPENGL_CORE_PROFILE);
+            }
             glfw.glfwWindowHint(glfw.GLFW_RESIZABLE, flag(options.resizable));
             glfw.glfwWindowHint(glfw.GLFW_VISIBLE, flag(options.visible));
             handle = glfw.glfwCreateWindow(width, height, title, null, null);
         }
         if (handle == null) {
-            return Err(last_error("窓を開けない"));
+            if (options.api != ClientApi.None) {
+                return Err(last_error("cannot open the window (if an OpenGL context cannot be created, try "
+                                      + "WindowOptions\{api: glfw.ClientApi.None\})"));
+            }
+            return Err(last_error("cannot open the window"));
         }
-        return Ok(Window(this, handle));
+        Window window = Window(this, handle, options.api);
+        if (options.api != ClientApi.None) {
+            window.make_context_current();
+            unsafe {
+                glfw.glfwSwapInterval(flag(options.vsync));
+            }
+        }
+        return Ok(window);
+    }
+
+    /// いま使っている窓のシステム（GLFW 3.3 では、わからないので Any）。
+    public Platform platform() const {
+        i32 code = 0;
+        unsafe {
+            code = kirsch_gfx_glfw_platform();
+        }
+        if (code == 1) {
+            return Platform.X11;
+        }
+        if (code == 2) {
+            return Platform.Wayland;
+        }
+        return Platform.Any;
     }
 
     /// 届いたイベント（キー・マウス・窓の操作）を処理する（待たない）。
@@ -215,11 +332,13 @@ public class Glfw {
 public class Window {
     Glfw glfw_context;
     *glfw.GLFWwindow handle;
+    ClientApi client_api;
 
     /// Glfw.open_window が作る。
-    public Window(Glfw context, *glfw.GLFWwindow h) {
+    public Window(Glfw context, *glfw.GLFWwindow h, ClientApi api) {
         glfw_context = context;
         handle = h;
+        client_api = api;
     }
 
     ~Window() {
@@ -301,6 +420,44 @@ public class Window {
             glfw.glfwGetCursorPos(handle, &x, &y);
         }
         return (x, y);
+    }
+
+    /// 窓に作った描画の文脈。
+    public ClientApi api() const => client_api;
+
+    /// 窓に OpenGL（ES）の文脈があれば true。
+    public bool has_context() const => client_api != ClientApi.None;
+
+    /// この窓の文脈を、このスレッドの今の文脈にする（glfwMakeContextCurrent）。窓を開いたときに
+    /// 一度呼んでいるので、窓を 1 つしか使わないなら呼ばなくてよい。文脈がなければ何もしない。
+    public void make_context_current() {
+        if (client_api == ClientApi.None) {
+            return;
+        }
+        unsafe {
+            glfw.glfwMakeContextCurrent(handle);
+        }
+    }
+
+    /// 描いたものを窓に出す（glfwSwapBuffers）。ループの最後で呼ぶ。文脈がなければ何もしない
+    /// （Vulkan で描くときは gfx.vulkan の Swapchain が窓に出す）。
+    public void swap_buffers() {
+        if (client_api == ClientApi.None) {
+            return;
+        }
+        unsafe {
+            glfw.glfwSwapBuffers(handle);
+        }
+    }
+
+    /// 描く面を 1 色で塗る（OpenGL の glClearColor と glClear）。文脈がなければ何もしない。
+    public void clear(f32 r, f32 g, f32 b, f32 a = 1.0) {
+        if (client_api == ClientApi.None) {
+            return;
+        }
+        unsafe {
+            kirsch_gfx_gl_clear(r, g, b, a);
+        }
     }
 
     /// 生の層の窓（gfx.vulkan が surface を作るのに使う）。

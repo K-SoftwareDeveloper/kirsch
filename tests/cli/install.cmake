@@ -23,7 +23,8 @@ if(NOT code EQUAL 0)
 endif()
 foreach(file bin/kirsch share/kirsch/runtime/include/kirsch/runtime.hpp
              share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.ks
-             share/kirsch/lib/gfx/src/vulkan.ks share/kirsch/lib/gfx/src/raw/vk.ks)
+             share/kirsch/lib/gfx/src/vulkan.ks share/kirsch/lib/gfx/src/raw/vk.ks
+             share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/install.sh)
     if(NOT EXISTS "${prefix}/${file}")
         message(FATAL_ERROR "${file} が入っていない")
     endif()
@@ -39,4 +40,27 @@ execute_process(
 )
 if(NOT code EQUAL 0 OR NOT out STREQUAL "installed\n")
     message(FATAL_ERROR "入れた kirsch で実行できない（${code}）: ${out}${err}")
+endif()
+
+# 入れた kirsch の update は、入れたスクリプト（share/kirsch/install.sh）を使う。最新のリリースは
+# 手元のリポジトリ（KIRSCH_REPO）から調べる（ネットワークを使わない）
+find_program(git git)
+if(git)
+    set(repo "${WORK}/repo")
+    file(MAKE_DIRECTORY "${repo}")
+    set(git_in_repo "${git}" -C "${repo}" -c user.name=kirsch -c user.email=kirsch@example.invalid)
+    execute_process(COMMAND ${git_in_repo} init -q COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND ${git_in_repo} commit -q --allow-empty -m init
+        COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(COMMAND ${git_in_repo} tag v99.0.0 COMMAND_ERROR_IS_FATAL ANY)
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -E env "KIRSCH_REPO=${repo}" "${prefix}/bin/kirsch" update --check
+        WORKING_DIRECTORY "${WORK}"
+        RESULT_VARIABLE code
+        OUTPUT_VARIABLE out
+        ERROR_VARIABLE err
+    )
+    if(NOT code EQUAL 0 OR NOT out MATCHES "→ 99\\.0\\.0")
+        message(FATAL_ERROR "入れた kirsch の update --check が動かない（${code}）: ${out}${err}")
+    endif()
 endif()

@@ -141,8 +141,9 @@ TEST_CASE("deps: kirsch.lock keeps the vcpkg baseline", "[deps]") {
     // ファイルに書いて読む（kirsch.lock がなければ作る）
     const TempDir dir;
     CHECK(kirsch::driver::locked_vcpkg_baseline(dir.path()).value_or("x").empty());
-    REQUIRE(kirsch::driver::lock_vcpkg_baseline(dir.path(), "abc123"));
-    CHECK(kirsch::driver::locked_vcpkg_baseline(dir.path()).value_or("") == "abc123");
+    const std::string baseline = "abcdef0123456789abcdef0123456789abcdef01";
+    REQUIRE(kirsch::driver::lock_vcpkg_baseline(dir.path(), baseline));
+    CHECK(kirsch::driver::locked_vcpkg_baseline(dir.path()).value_or("") == baseline);
 }
 
 TEST_CASE("deps: vcpkg.json for [cpp.dependencies]", "[deps]") {
@@ -169,6 +170,11 @@ TEST_CASE("deps: broken kirsch.lock is E0017", "[deps]") {
              "version = 1\n[[package]]\nname = \"x\"\n",
              "version = 1\n[cpp]\nvcpkg-baseline = 3\n",
              "= broken",
+             // git にオプションとして渡されうるコミット（kirsch.lock
+             // も他人が書いたものかもしれない）
+             "version = 1\n[[package]]\nname = \"x\"\ngit = \"https://e.com/x\"\n"
+             "commit = \"--upload-pack=touch /tmp/pwned\"\n",
+             "version = 1\n[cpp]\nvcpkg-baseline = \"--output=/tmp/x\"\n",
          }) {
         SourceManager sources;
         DiagnosticEngine diagnostics;

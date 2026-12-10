@@ -99,10 +99,52 @@ TEST_CASE("kirsch.toml の誤り", "[manifest]") {
     CHECK(codes(head + "x = { git = \"g\", tag = \"t\", rev = \"r\" }\n") == invalid);
     CHECK(codes(head + "x = { path = \"p\", tag = \"t\" }\n") == invalid);
     CHECK(codes(head + "x = 3\n") == invalid);
+    // git にオプションとして読まれる値（`--upload-pack=...` でコマンドを実行できてしまう）
+    CHECK(codes(head + "x = { git = \"--upload-pack=touch /tmp/pwned\" }\n") == invalid);
+    CHECK(codes(head + "x = { git = \"https://e.com/x\", rev = \"--output=/tmp/x\" }\n") ==
+          invalid);
+    CHECK(codes(head + "x = { git = \"https://e.com/x\", branch = \"a\\nb\" }\n") == invalid);
+    // vcpkg・pkg-config の名前（パスや生成する CMake に入る）
+    const std::string base = "[package]\nname = \"a\"\nversion = \"1\"\n";
+    CHECK(codes(base + "[cpp.dependencies]\n\"../../scripts\" = \"*\"\n") == invalid);
+    CHECK(codes(base + "[cpp.dependencies]\nFmt = \"*\"\n") == invalid);
+    CHECK(codes(base + "[cpp.dependencies]\nfmt = \"1.0\\\" x\"\n") == invalid);
+    CHECK(codes(base + "[cpp.dependencies]\nsdl3 = { features = [\"../x\"] }\n") == invalid);
+    CHECK(codes(base + "[system.dependencies]\n\"a b\" = \"*\"\n") == invalid);
+    CHECK(codes(base + "[system.dependencies]\nglfw3 = \"3.3 \\\"\"\n") == invalid);
+    CHECK(codes(base + "[cpp.dependencies]\nnlohmann-json = \"3.11.3#1\"\n"
+                       "[system.dependencies]\n\"gtk+-3.0\" = \"*\"\nglfw3 = \"3.3\"\n")
+              .empty());
     // 位置の付いたメッセージ
     const Parsed p = parse("[package]\nname = \"a\"\nversion = \"1\"\nedition = 1\n");
     REQUIRE(p.messages.size() == 1);
     CHECK(p.messages.front() == "[package] に知らないキー `edition` がある");
+}
+
+TEST_CASE("kirsch.toml の lang", "[manifest][i18n]") {
+    using kirsch::i18n::Language;
+    const std::string base = "[package]\nname = \"a\"\nversion = \"1\"\n";
+    CHECK_FALSE(parse(base).manifest->lang.has_value());
+    CHECK(parse(base + "lang = \"en\"\n").manifest->lang == Language::English);
+    CHECK(parse(base + "lang = \"ja\"\n").manifest->lang == Language::Japanese);
+    CHECK(parse(base + "lang = \"fr\"\n").codes == std::vector<Code>{Code::InvalidManifest});
+    CHECK(parse(base + "lang = 1\n").codes == std::vector<Code>{Code::InvalidManifest});
+
+    // 読む前に lang だけを読む（誤りがあっても報告しない）
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "kirsch-manifest-lang-test";
+    fs::create_directories(dir);
+    const auto lang_of = [&](const std::string& text) {
+        std::ofstream{dir / "kirsch.toml"} << text;
+        return kirsch::driver::read_manifest_language(dir / "kirsch.toml");
+    };
+    CHECK(lang_of(base + "lang = \"ja\"\n") == Language::Japanese);
+    CHECK(lang_of(base + "lang = \"en\"\nedition = 1\n") == Language::English);
+    CHECK_FALSE(lang_of(base).has_value());
+    CHECK_FALSE(lang_of(base + "lang = \"fr\"\n").has_value());
+    CHECK_FALSE(lang_of("[package\n").has_value());
+    fs::remove_all(dir);
+    CHECK_FALSE(kirsch::driver::read_manifest_language(dir / "kirsch.toml").has_value());
 }
 
 TEST_CASE("プロジェクトのルートを探す", "[manifest]") {

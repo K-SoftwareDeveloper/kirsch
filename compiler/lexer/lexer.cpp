@@ -1,5 +1,6 @@
 #include "lexer/lexer.hpp"
 
+#include "i18n/i18n.hpp"
 #include "lexer/char_class.hpp"
 #include "lexer/literal.hpp"
 
@@ -93,8 +94,9 @@ Token Lexer::next() {
             const std::uint32_t begin = interpolations_.front().string_begin;
             interpolations_.clear();
             diagnostics_.report(
-                Diagnostic::error(Code::UnterminatedString, "文字列リテラルが閉じていない")
-                    .primary(span(begin, pos_), "補間の `{` が `}` で閉じていない"));
+                Diagnostic::error(Code::UnterminatedString,
+                                  i18n::tr("文字列リテラルが閉じていない"))
+                    .primary(span(begin, pos_), i18n::tr("補間の `{` が `}` で閉じていない")));
         }
         return make(TokenKind::Eof, pos_);
     }
@@ -186,11 +188,12 @@ void Lexer::skip_block_comment() {
         }
     }
 
-    auto d = Diagnostic::error(Code::UnterminatedBlockComment, "ブロックコメントが閉じていない")
-                 .primary(span(begin, begin + 2), "ここで始まったコメントに `*/` がない");
+    auto d = Diagnostic::error(Code::UnterminatedBlockComment,
+                               i18n::tr("ブロックコメントが閉じていない"))
+                 .primary(span(begin, begin + 2), i18n::tr("ここで始まったコメントに `*/` がない"));
     if (nested) {
         // C++ のつもりで `/* /* */` と書くと、ここに来る
-        d.note("ブロックコメントは入れ子にできる。内側の `/*` にもそれぞれ `*/` が必要");
+        d.note(i18n::tr("ブロックコメントは入れ子にできる。内側の `/*` にもそれぞれ `*/` が必要"));
     }
     diagnostics_.report(std::move(d));
 }
@@ -216,7 +219,7 @@ bool Lexer::check_digits(std::uint32_t begin, std::uint32_t end, std::string_vie
     const std::string_view digits = text_.substr(begin, end - begin);
     if (digits.find_first_not_of('_') == std::string_view::npos) {
         diagnostics_.report(
-            Diagnostic::error(Code::InvalidNumber, std::format("{}の数字がない", base_name))
+            Diagnostic::error(Code::InvalidNumber, i18n::format("{}の数字がない", base_name))
                 .primary(span(begin == end ? begin - 2 : begin, end)));
         return false;
     }
@@ -228,9 +231,9 @@ bool Lexer::check_digits(std::uint32_t begin, std::uint32_t end, std::string_vie
             i > 0 && i + 1 < digits.size() && digits.at(i - 1) != '_' && digits.at(i + 1) != '_';
         if (!between_digits) {
             diagnostics_.report(
-                Diagnostic::error(Code::InvalidNumber, "区切りの `_` の位置が正しくない")
+                Diagnostic::error(Code::InvalidNumber, i18n::tr("区切りの `_` の位置が正しくない"))
                     .primary(span(begin + i, begin + i + 1))
-                    .help("`_` は数字と数字の間に 1 つずつだけ書ける（例: 1_000_000）"));
+                    .help(i18n::tr("`_` は数字と数字の間に 1 つずつだけ書ける（例: 1_000_000）")));
             return false;
         }
     }
@@ -250,7 +253,7 @@ Token Lexer::lex_number() {
     // 16 進・2 進
     if (peek() == '0' && (peek(1) == 'x' || peek(1) == 'X' || peek(1) == 'b' || peek(1) == 'B')) {
         const bool hex = peek(1) == 'x' || peek(1) == 'X';
-        const std::string_view base_name = hex ? "16進数" : "2進数";
+        const std::string_view base_name = hex ? i18n::tr("16進数") : i18n::tr("2進数");
         pos_ += 2;
         const std::uint32_t digits_begin = pos_;
         // 2 進数でも 0〜9 を数字として読み、2〜9 は後でエラーにする
@@ -274,9 +277,9 @@ Token Lexer::lex_number() {
             if (digit_value(c) >= base) {
                 diagnostics_.report(
                     Diagnostic::error(Code::InvalidNumber,
-                                      std::format("2進数に使えない数字 `{}` がある", c))
+                                      i18n::format("2進数に使えない数字 `{}` がある", c))
                         .primary(span(i, i + 1))
-                        .help("2進数に使える数字は 0 と 1 だけ"));
+                        .help(i18n::tr("2進数に使える数字は 0 と 1 だけ")));
                 return error_token();
             }
             if (value > (std::numeric_limits<std::uint64_t>::max() - digit_value(c)) / base) {
@@ -294,25 +297,26 @@ Token Lexer::lex_number() {
         if (!suffix) {
             diagnostics_.report(
                 Diagnostic::error(Code::InvalidNumericSuffix,
-                                  std::format("`{}` は型サフィックスとして使えない", suffix_text))
+                                  i18n::format("`{}` は型サフィックスとして使えない", suffix_text))
                     .primary(span(suffix_begin, pos_))
-                    .help(std::format("{}のリテラルに付けられる型: i8 i16 i32 i64 isize u8 u16 "
-                                      "u32 u64 usize",
-                                      base_name)));
+                    .help(i18n::format("{}のリテラルに付けられる型: i8 i16 i32 i64 isize u8 u16 "
+                                       "u32 u64 usize",
+                                       base_name)));
             return error_token();
         }
         if (is_float_suffix(*suffix)) {
             diagnostics_.report(
                 Diagnostic::error(Code::InvalidNumericSuffix,
-                                  std::format("{}のリテラルに浮動小数の型 `{}` は付けられない",
-                                              base_name, suffix_text))
+                                  i18n::format("{}のリテラルに浮動小数の型 `{}` は付けられない",
+                                               base_name, suffix_text))
                     .primary(span(suffix_begin, pos_)));
             return error_token();
         }
         if (overflow) {
             diagnostics_.report(
-                Diagnostic::error(Code::NumberTooLarge, "整数リテラルの値が大きすぎる")
-                    .primary(span(begin, pos_), "u64 の最大値 18446744073709551615 を超えている"));
+                Diagnostic::error(Code::NumberTooLarge, i18n::tr("整数リテラルの値が大きすぎる"))
+                    .primary(span(begin, pos_),
+                             i18n::tr("u64 の最大値 18446744073709551615 を超えている")));
             return make(TokenKind::Error, begin);
         }
         return make(TokenKind::IntegerLiteral, begin);
@@ -324,7 +328,7 @@ Token Lexer::lex_number() {
         ++pos_;
     }
     const std::uint32_t int_end = pos_;
-    if (!check_digits(int_begin, int_end, "10進数")) {
+    if (!check_digits(int_begin, int_end, i18n::tr("10進数"))) {
         return error_token();
     }
 
@@ -337,7 +341,7 @@ Token Lexer::lex_number() {
         while (is_digit(peek()) || peek() == '_') {
             ++pos_;
         }
-        if (!check_digits(frac_begin, pos_, "小数部")) {
+        if (!check_digits(frac_begin, pos_, i18n::tr("小数部"))) {
             return error_token();
         }
     }
@@ -349,17 +353,18 @@ Token Lexer::lex_number() {
         while (is_digit(peek()) || peek() == '_') {
             ++pos_;
         }
-        if (!check_digits(exp_begin, pos_, "指数部")) {
+        if (!check_digits(exp_begin, pos_, i18n::tr("指数部"))) {
             return error_token();
         }
     }
 
     // 先頭の 0 は C++ では 8 進数を表すので、紛らわしい書き方を禁止する
     if (text_.at(int_begin) == '0' && int_end - int_begin > 1) {
-        diagnostics_.report(Diagnostic::error(Code::InvalidNumber, "10進数の先頭に 0 は書けない")
-                                .primary(span(int_begin, int_end))
-                                .note("C++ と違い、先頭の 0 で 8 進数を表すことはできない")
-                                .help("10進数なら先頭の 0 を取る"));
+        diagnostics_.report(
+            Diagnostic::error(Code::InvalidNumber, i18n::tr("10進数の先頭に 0 は書けない"))
+                .primary(span(int_begin, int_end))
+                .note(i18n::tr("C++ と違い、先頭の 0 で 8 進数を表すことはできない"))
+                .help(i18n::tr("10進数なら先頭の 0 を取る")));
         return error_token();
     }
 
@@ -372,15 +377,16 @@ Token Lexer::lex_number() {
     const auto suffix = parse_numeric_suffix(suffix_text);
     if (!suffix) {
         if (suffix_text.starts_with('e') || suffix_text.starts_with('E')) {
-            diagnostics_.report(Diagnostic::error(Code::InvalidNumber, "指数 `e` の後に数字がない")
-                                    .primary(span(suffix_begin, pos_))
-                                    .help("指数は 1e9, 2.5e-3 のように書く"));
+            diagnostics_.report(
+                Diagnostic::error(Code::InvalidNumber, i18n::tr("指数 `e` の後に数字がない"))
+                    .primary(span(suffix_begin, pos_))
+                    .help(i18n::tr("指数は 1e9, 2.5e-3 のように書く")));
         } else {
             diagnostics_.report(
                 Diagnostic::error(Code::InvalidNumericSuffix,
-                                  std::format("`{}` は型サフィックスとして使えない", suffix_text))
+                                  i18n::format("`{}` は型サフィックスとして使えない", suffix_text))
                     .primary(span(suffix_begin, pos_))
-                    .help(std::format("数値リテラルに付けられる型: {}", kSuffixList)));
+                    .help(i18n::format("数値リテラルに付けられる型: {}", kSuffixList)));
         }
         return error_token();
     }
@@ -388,9 +394,9 @@ Token Lexer::lex_number() {
         diagnostics_.report(
             Diagnostic::error(
                 Code::InvalidNumericSuffix,
-                std::format("浮動小数のリテラルに整数の型 `{}` は付けられない", suffix_text))
+                i18n::format("浮動小数のリテラルに整数の型 `{}` は付けられない", suffix_text))
                 .primary(span(suffix_begin, pos_))
-                .help("付けられる型は f32 と f64"));
+                .help(i18n::tr("付けられる型は f32 と f64")));
         return error_token();
     }
 
@@ -405,8 +411,9 @@ Token Lexer::lex_number() {
         const auto result = std::from_chars(cleaned.data(), cleaned.data() + cleaned.size(), value);
         if (result.ec != std::errc{}) {
             diagnostics_.report(
-                Diagnostic::error(Code::NumberTooLarge, "浮動小数リテラルが表せる範囲を超えている")
-                    .primary(span(begin, pos_), "f64 で表せない"));
+                Diagnostic::error(Code::NumberTooLarge,
+                                  i18n::tr("浮動小数リテラルが表せる範囲を超えている"))
+                    .primary(span(begin, pos_), i18n::tr("f64 で表せない")));
             return make(TokenKind::Error, begin);
         }
         return make(TokenKind::FloatLiteral, begin);
@@ -421,8 +428,9 @@ Token Lexer::lex_number() {
         const unsigned d = digit_value(c);
         if (value > (std::numeric_limits<std::uint64_t>::max() - d) / 10) {
             diagnostics_.report(
-                Diagnostic::error(Code::NumberTooLarge, "整数リテラルの値が大きすぎる")
-                    .primary(span(begin, pos_), "u64 の最大値 18446744073709551615 を超えている"));
+                Diagnostic::error(Code::NumberTooLarge, i18n::tr("整数リテラルの値が大きすぎる"))
+                    .primary(span(begin, pos_),
+                             i18n::tr("u64 の最大値 18446744073709551615 を超えている")));
             return make(TokenKind::Error, begin);
         }
         value = (value * 10) + d;
@@ -447,13 +455,14 @@ bool Lexer::lex_escape() {
         ++pos_;
         const auto bad = [&](std::string_view label) {
             diagnostics_.report(
-                Diagnostic::error(Code::InvalidEscape, "`\\u` のエスケープが正しくない")
+                Diagnostic::error(Code::InvalidEscape, i18n::tr("`\\u` のエスケープが正しくない"))
                     .primary(span(begin, pos_), std::string{label})
-                    .help("\\u{41} や \\u{1F600} のように、{} の中に 1〜6 桁の 16 進数で書く"));
+                    .help(i18n::tr(
+                        "\\u{41} や \\u{1F600} のように、{} の中に 1〜6 桁の 16 進数で書く")));
             return false;
         };
         if (peek() != '{') {
-            return bad("`\\u` の後に `{` がない");
+            return bad(i18n::tr("`\\u` の後に `{` がない"));
         }
         ++pos_;
         const std::uint32_t digits_begin = pos_;
@@ -462,11 +471,11 @@ bool Lexer::lex_escape() {
         }
         const std::uint32_t digit_count = pos_ - digits_begin;
         if (peek() != '}') {
-            return bad("`}` で閉じていない");
+            return bad(i18n::tr("`}` で閉じていない"));
         }
         ++pos_;
         if (digit_count == 0 || digit_count > 6) {
-            return bad("16 進数は 1〜6 桁で書く");
+            return bad(i18n::tr("16 進数は 1〜6 桁で書く"));
         }
         std::uint32_t cp = 0;
         for (std::uint32_t i = digits_begin; i < digits_begin + digit_count; ++i) {
@@ -475,9 +484,9 @@ bool Lexer::lex_escape() {
         if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) {
             diagnostics_.report(
                 Diagnostic::error(Code::InvalidEscape,
-                                  std::format("U+{:04X} は Unicode のスカラ値ではない", cp))
+                                  i18n::format("U+{:04X} は Unicode のスカラ値ではない", cp))
                     .primary(span(begin, pos_))
-                    .note("使えるのは U+0000〜U+D7FF と U+E000〜U+10FFFF"));
+                    .note(i18n::tr("使えるのは U+0000〜U+D7FF と U+E000〜U+10FFFF")));
             return false;
         }
         return true;
@@ -487,12 +496,12 @@ bool Lexer::lex_escape() {
     if (!simple_escape_value(c)) {
         const std::string_view escape = text_.substr(begin, pos_ - begin);
         const bool printable = is_printable(decode_utf8(escape.substr(1)));
-        diagnostics_.report(Diagnostic::error(Code::InvalidEscape,
-                                              printable
-                                                  ? std::format("`{}` は使えないエスケープ", escape)
-                                                  : std::string{"使えないエスケープがある"})
-                                .primary(span(begin, pos_))
-                                .help(R"(使えるエスケープ: \n \r \t \0 \\ \" \' \{ \} \u{XXXX})"));
+        diagnostics_.report(
+            Diagnostic::error(Code::InvalidEscape,
+                              printable ? i18n::format("`{}` は使えないエスケープ", escape)
+                                        : std::string{i18n::tr("使えないエスケープがある")})
+                .primary(span(begin, pos_))
+                .help(i18n::tr(R"(使えるエスケープ: \n \r \t \0 \\ \" \' \{ \} \u{XXXX})")));
         return false;
     }
     return true;
@@ -519,10 +528,11 @@ Token Lexer::lex_string_rest(std::uint32_t token_begin, std::uint32_t string_beg
         const char c = peek();
         const bool newline = c == '\n' || (c == '\r' && peek(1) == '\n');
         if (at_end() || (newline && !multiline)) {
-            diagnostics_.report(
-                Diagnostic::error(Code::UnterminatedString, "文字列リテラルが閉じていない")
-                    .primary(span(string_begin, pos_),
-                             multiline ? R"(閉じる `"""` がない)" : "閉じる `\"` がない"));
+            diagnostics_.report(Diagnostic::error(Code::UnterminatedString,
+                                                  i18n::tr("文字列リテラルが閉じていない"))
+                                    .primary(span(string_begin, pos_),
+                                             multiline ? i18n::tr(R"(閉じる `"""` がない)")
+                                                       : i18n::tr("閉じる `\"` がない")));
             return make(TokenKind::Error, token_begin);
         }
         if (c == '"') {
@@ -548,10 +558,11 @@ Token Lexer::lex_string_rest(std::uint32_t token_begin, std::uint32_t string_beg
             return make(first ? TokenKind::StringHead : TokenKind::StringMiddle, token_begin);
         }
         if (c == '}' && !raw) {
-            diagnostics_.report(Diagnostic::error(Code::UnsupportedLiteral,
-                                                  "文字列の中の `}` は対応する `{` がない")
-                                    .primary(span(pos_, pos_ + 1))
-                                    .help("`}` そのものを書くなら `\\}` と書く"));
+            diagnostics_.report(
+                Diagnostic::error(Code::UnsupportedLiteral,
+                                  i18n::tr("文字列の中の `}` は対応する `{` がない"))
+                    .primary(span(pos_, pos_ + 1))
+                    .help(i18n::tr("`}` そのものを書くなら `\\}` と書く")));
             ++pos_;
             ok = false;
             continue;
@@ -580,9 +591,10 @@ Token Lexer::lex_format_spec() {
             pos_ += 3;
         }
         diagnostics_.report(
-            Diagnostic::error(Code::InvalidFormatSpec, "書式指定が `}` で閉じていない")
+            Diagnostic::error(Code::InvalidFormatSpec, i18n::tr("書式指定が `}` で閉じていない"))
                 .primary(span(begin, pos_))
-                .secondary(span(top.string_begin, top.string_begin + 1), "この文字列の補間"));
+                .secondary(span(top.string_begin, top.string_begin + 1),
+                           i18n::tr("この文字列の補間")));
         return make(TokenKind::Error, begin);
     }
     return make(TokenKind::FormatSpec, begin);
@@ -597,8 +609,8 @@ Token Lexer::lex_char_literal() {
         const char c = peek();
         if (at_end() || c == '\n' || (c == '\r' && peek(1) == '\n')) {
             diagnostics_.report(
-                Diagnostic::error(Code::UnterminatedString, "文字リテラルが閉じていない")
-                    .primary(span(begin, pos_), "閉じる `'` がない"));
+                Diagnostic::error(Code::UnterminatedString, i18n::tr("文字リテラルが閉じていない"))
+                    .primary(span(begin, pos_), i18n::tr("閉じる `'` がない")));
             return make(TokenKind::Error, begin);
         }
         if (c == '\'') {
@@ -615,9 +627,10 @@ Token Lexer::lex_char_literal() {
     if (ok && count != 1) {
         diagnostics_.report(
             Diagnostic::error(Code::InvalidCharLiteral,
-                              count == 0 ? "文字リテラルが空" : "文字リテラルに 2 文字以上ある")
+                              count == 0 ? i18n::tr("文字リテラルが空")
+                                         : i18n::tr("文字リテラルに 2 文字以上ある"))
                 .primary(span(begin, pos_))
-                .help("文字リテラルには 1 文字だけ書く。文字列なら `\"...\"` と書く"));
+                .help(i18n::tr("文字リテラルには 1 文字だけ書く。文字列なら `\"...\"` と書く")));
         ok = false;
     }
     return make(ok ? TokenKind::CharLiteral : TokenKind::Error, begin);
@@ -786,19 +799,19 @@ Token Lexer::lex_unexpected_characters() {
     if (pos_ - begin == first_length) {
         message =
             is_printable(first)
-                ? std::format("使えない文字 `{}` (U+{:04X}) がある",
-                              text_.substr(begin, first_length), static_cast<std::uint32_t>(first))
-                : std::format("使えない文字 U+{:04X} がある", static_cast<std::uint32_t>(first));
+                ? i18n::format("使えない文字 `{}` (U+{:04X}) がある",
+                               text_.substr(begin, first_length), static_cast<std::uint32_t>(first))
+                : i18n::format("使えない文字 U+{:04X} がある", static_cast<std::uint32_t>(first));
     } else {
-        message = "使えない文字がある";
+        message = i18n::tr("使えない文字がある");
     }
     auto d =
         Diagnostic::error(Code::UnexpectedCharacter, std::move(message)).primary(span(begin, pos_));
     if (first == U'　') {
-        d.help("全角スペースが入っている。半角スペースにする");
+        d.help(i18n::tr("全角スペースが入っている。半角スペースにする"));
     } else if (first >= 0x80) {
-        d.note("識別子に使えるのは ASCII の英字・数字・`_` だけ。"
-               "それ以外の文字は文字列リテラルかコメントの中にだけ書ける");
+        d.note(i18n::tr("識別子に使えるのは ASCII の英字・数字・`_` だけ。"
+                        "それ以外の文字は文字列リテラルかコメントの中にだけ書ける"));
     }
     diagnostics_.report(std::move(d));
     return make(TokenKind::Error, begin);

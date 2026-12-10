@@ -8,6 +8,7 @@
 
 #include "kirsch/generic.hpp"
 #include "kirsch/int.hpp"
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 #include "kirsch/string.hpp"
 
@@ -86,7 +87,7 @@ public:
     // 最後の要素を取り除いて返す。空なら panic。
     T pop(std::source_location loc = std::source_location::current()) {
         if (empty()) {
-            panic("空のリストから pop しようとした", loc);
+            panic(KIRSCH_MSG("空のリストから pop しようとした", "pop from an empty list"), loc);
         }
         std::vector<T>& items = mutable_data();
         T value = std::move(items.back());
@@ -118,11 +119,11 @@ private:
     std::size_t checked_index(I index, std::source_location loc) const {
         if constexpr (std::is_signed_v<I>) {
             if (index < 0) {
-                panic("リストの添字が負の数", loc);
+                panic(KIRSCH_MSG("リストの添字が負の数", "list index is negative"), loc);
             }
         }
         if (static_cast<std::uint64_t>(index) >= size()) {
-            panic("リストの添字が範囲外", loc);
+            panic(KIRSCH_MSG("リストの添字が範囲外", "list index out of range"), loc);
         }
         return static_cast<std::size_t>(index);
     }
@@ -148,7 +149,7 @@ template <typename T>
 [[nodiscard]] std::int32_t len(const List<T>& list,
                                std::source_location loc = std::source_location::current()) {
     if (list.size() > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        panic("長さが int に収まらない", loc);
+        panic(KIRSCH_MSG("長さが int に収まらない", "length does not fit in int"), loc);
     }
     return static_cast<std::int32_t>(list.size());
 }
@@ -268,7 +269,7 @@ list_enumerate(const List<T>& xs, std::source_location loc = std::source_locatio
 split(const String& s, const String& sep,
       std::source_location loc = std::source_location::current()) {
     if (sep.empty()) {
-        panic("split の区切りが空文字列", loc);
+        panic(KIRSCH_MSG("split の区切りが空文字列", "split separator is an empty string"), loc);
     }
     List<String> parts;
     const std::string_view text = s.view();

@@ -1,5 +1,7 @@
 #include "kir/flatten.hpp"
 
+#include "i18n/i18n.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -18,7 +20,7 @@ namespace {
 
 [[noreturn]] void bug(std::string_view message) {
     const std::string text =
-        "kirsch の内部エラー（SeqExpr の展開）: " + std::string{message} + "\n";
+        i18n::tr("kirsch の内部エラー（SeqExpr の展開）: ") + std::string{message} + "\n";
     std::fputs(text.c_str(), stderr);
     std::abort();
 }
@@ -40,7 +42,7 @@ bool is_constant(const Expr& e) {
 template <typename T>
 T& nth(std::span<T> items, std::size_t i) {
     if (i >= items.size()) {
-        bug("範囲外の子の式を参照した");
+        bug(i18n::tr("範囲外の子の式を参照した"));
     }
     return items.subspan(i, 1).front();
 }
@@ -459,7 +461,7 @@ private:
             case StmtKind::Loop: {
                 const auto* l = cast<LoopStmt>(&s);
                 if (has_seq(l->step())) {
-                    bug("for の更新式に SeqExpr がある");
+                    bug(i18n::tr("for の更新式に SeqExpr がある"));
                 }
                 BlockStmt* body = block(*l->body());
                 if (!has_seq(l->cond())) {
@@ -556,7 +558,7 @@ private:
         if (last < all.size()) {
             const Slot& slot = all.at(last);
             if (slot.role == Role::Lazy) {
-                bug("条件付きで評価する子の SeqExpr を展開していない");
+                bug(i18n::tr("条件付きで評価する子の SeqExpr を展開していない"));
             }
             *slot.expr =
                 slot.role == Role::Place ? place(*slot.expr, pre, false) : flat(*slot.expr, pre);
@@ -566,7 +568,7 @@ private:
     // 値を一時変数に入れ、その変数を返す（定数はそのまま）。
     Expr* spill(Expr* value, std::vector<Stmt*>& pre) {
         if (value == nullptr) {
-            bug("値のない式を一時変数に入れようとした");
+            bug(i18n::tr("値のない式を一時変数に入れようとした"));
         }
         if (is_constant(*value)) {
             return value;

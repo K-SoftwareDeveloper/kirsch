@@ -39,6 +39,8 @@
 // ランタイムは例外を使わない（-fno-exceptions でコンパイルできる）。
 #pragma once
 
+#include "kirsch/lang.hpp"
+
 #include <atomic>
 #include <concepts>
 #include <cstddef>
@@ -113,9 +115,15 @@ inline void report_leaks() noexcept {
         return;
     }
     std::fflush(stdout);
-    std::fputs("警告: プログラムの終了時に、解放されていないオブジェクトが ", stderr);
+    std::fputs(
+        KIRSCH_MSG("警告: プログラムの終了時に、解放されていないオブジェクトが ", "warning: "),
+        stderr);
     write_count(total);
-    std::fputs(" 個ある（循環参照の可能性）\n", stderr);
+    std::fputs(
+        KIRSCH_MSG(
+            " 個ある（循環参照の可能性）\n",
+            " object(s) were not freed when the program exited (possibly a reference cycle)\n"),
+        stderr);
     for (const LeakCounter* c = leak_counters(); c != nullptr; c = c->next) {
         if (c->live == 0) {
             continue;
@@ -124,11 +132,13 @@ inline void report_leaks() noexcept {
         std::fwrite(c->name.data(), 1, c->name.size(), stderr);
         std::fputs(": ", stderr);
         write_count(c->live);
-        std::fputs(" 個\n", stderr);
+        std::fputs(KIRSCH_MSG(" 個\n", "\n"), stderr);
     }
-    std::fputs("  = help: 循環する参照の片方を `weak` にする（環境変数 KIRSCH_LEAK_CHECK=0 で"
-               "この報告を止める）\n",
-               stderr);
+    std::fputs(
+        KIRSCH_MSG("  = help: 循環する参照の片方を `weak` にする（環境変数 KIRSCH_LEAK_CHECK=0 で",
+                   "  = help: make one side of the cycle `weak` (set KIRSCH_LEAK_CHECK=0 to ")
+            KIRSCH_MSG("この報告を止める）\n", "silence this report)\n"),
+        stderr);
     std::fflush(stderr);
 }
 
@@ -140,7 +150,7 @@ LeakCounter& leak_counter() noexcept {
             if constexpr (requires { T::kirsch_type_name; }) {
                 return T::kirsch_type_name;
             } else {
-                return "(名前のない型)";
+                return KIRSCH_MSG("(名前のない型)", "(unnamed type)");
             }
         }(),
         .live = 0,

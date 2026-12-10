@@ -1,7 +1,7 @@
 {
   "name": "kirsch",
   "displayName": "kirsch",
-  "description": "kirsch 言語のサポート（色付け・診断・整形・ホバー）",
+  "description": "%description%",
   "version": "0.2.0",
   "publisher": "kirsch-lang",
   "license": "(MIT OR Apache-2.0)",
@@ -18,7 +18,14 @@
     "Formatters"
   ],
   "main": "./dist/extension.js",
+  "l10n": "./l10n",
   "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "%untrustedWorkspaces.description%"
+    }
+  },
   "contributes": {
     "languages": [
       {
@@ -46,8 +53,8 @@
         "kirsch.path": {
           "type": "string",
           "default": "",
-          "scope": "machine-overridable",
-          "markdownDescription": "`kirsch` コマンドの場所。空なら `PATH` から探す。"
+          "scope": "machine",
+          "markdownDescription": "%kirsch.path.description%"
         },
         "kirsch.trace.server": {
           "type": "string",
@@ -57,14 +64,14 @@
             "verbose"
           ],
           "default": "off",
-          "description": "kirsch lsp とのやりとりを出力パネルに記録する（不具合を調べるとき用）。"
+          "description": "%kirsch.trace.server.description%"
         }
       }
     },
     "commands": [
       {
         "command": "kirsch.restartServer",
-        "title": "kirsch: 言語サーバーを再起動する"
+        "title": "%kirsch.restartServer.title%"
       }
     ]
   },
@@ -76,13 +83,16 @@
     "package": "cp ../../LICENSE-MIT ../../LICENSE-APACHE . && vsce package --skip-license --out kirsch.vsix"
   },
   "dependencies": {
-    "vscode-languageclient": "11.0.1"
+    "vscode-languageclient": "12.0.0"
   },
   "devDependencies": {
     "@types/node": "20.19.43",
     "@types/vscode": "1.91.0",
-    "@vscode/vsce": "3.9.2",
+    "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "minimatch": "^11.0.9"
   }
 }

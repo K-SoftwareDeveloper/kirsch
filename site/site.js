@@ -31,10 +31,16 @@
 <symbol id="kPetalS" viewBox="-12 -22 24 24"><path d="${petal}" fill="url(#kBloom)"/></symbol></svg>`;
   document.body.insertAdjacentHTML('afterbegin', sprite);
 
+  // 表示する文（ページの言語で選ぶ。英語のページが既定、日本語は ja/ の下）
+  const ja = root.lang === 'ja';
+  const text = ja
+    ? { dark: 'ダークモードに切り替える', light: 'ライトモードに切り替える', copy: 'コピー', copied: 'コピーしました', failed: 'コピーできませんでした' }
+    : { dark: 'Switch to dark mode', light: 'Switch to light mode', copy: 'Copy', copied: 'Copied', failed: 'Could not copy' };
+
   // テーマ切り替えボタン
   const btn = document.querySelector('.theme-btn');
   const isLight = () => root.dataset.theme ? root.dataset.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
-  const label = () => { if (btn) btn.setAttribute('aria-label', isLight() ? 'ダークモードに切り替える' : 'ライトモードに切り替える'); };
+  const label = () => { if (btn) btn.setAttribute('aria-label', isLight() ? text.dark : text.light); };
   if (btn) {
     label();
     btn.addEventListener('click', () => {
@@ -88,15 +94,15 @@
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'copy';
-    b.textContent = 'コピー';
+    b.textContent = text.copy;
     b.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(code.textContent);
-        b.textContent = 'コピーしました';
+        b.textContent = text.copied;
       } catch (e) {
-        b.textContent = 'コピーできませんでした';
+        b.textContent = text.failed;
       }
-      setTimeout(() => { b.textContent = 'コピー'; }, 1600);
+      setTimeout(() => { b.textContent = text.copy; }, 1600);
     });
     pre.appendChild(b);
   }

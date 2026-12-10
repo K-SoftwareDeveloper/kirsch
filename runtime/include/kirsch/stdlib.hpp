@@ -9,14 +9,15 @@
 
 #include "kirsch/format.hpp"
 #include "kirsch/int.hpp"
+#include "kirsch/lang.hpp"
 #include "kirsch/list.hpp"
 #include "kirsch/panic.hpp"
 #include "kirsch/string.hpp"
 
 #include <array>
-#include <chrono>
 #include <cerrno>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -39,7 +40,9 @@ namespace stdlib_detail {
 // バイト数（位置）を int にする。収まらなければ panic。
 inline std::int32_t to_int(std::size_t value, const std::source_location& loc) noexcept {
     if (value > static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max())) {
-        panic("文字列が長すぎて int で表せない", loc);
+        panic(KIRSCH_MSG("文字列が長すぎて int で表せない",
+                         "string is too long for its length to fit in int"),
+              loc);
     }
     return static_cast<std::int32_t>(value);
 }
@@ -110,15 +113,18 @@ inline std::expected<void, String> write(const String& path, const String& text,
     const std::string name{path.view()};
     std::FILE* file = std::fopen(name.c_str(), mode);
     if (file == nullptr) {
-        return std::unexpected(error_text("ファイルを開けない", path, errno));
+        return std::unexpected(
+            error_text(KIRSCH_MSG("ファイルを開けない", "cannot open file"), path, errno));
     }
     const std::size_t written = std::fwrite(text.view().data(), 1, text.size(), file);
     const int write_error = written == text.size() ? 0 : errno;
     if (std::fclose(file) != 0 && write_error == 0) {
-        return std::unexpected(error_text("ファイルに書けない", path, errno));
+        return std::unexpected(
+            error_text(KIRSCH_MSG("ファイルに書けない", "cannot write file"), path, errno));
     }
     if (write_error != 0) {
-        return std::unexpected(error_text("ファイルに書けない", path, write_error));
+        return std::unexpected(
+            error_text(KIRSCH_MSG("ファイルに書けない", "cannot write file"), path, write_error));
     }
     return {};
 }
@@ -171,7 +177,9 @@ str_find(const String& s, const String& part,
 str_replace(const String& s, const String& from, const String& to,
             const std::source_location loc = std::source_location::current()) {
     if (from.empty()) {
-        panic("replace の置き換える文字列が空", loc);
+        panic(
+            KIRSCH_MSG("replace の置き換える文字列が空", "replace: the string to replace is empty"),
+            loc);
     }
     const std::string_view text = s.view();
     std::string out;
@@ -214,7 +222,7 @@ str_replace(const String& s, const String& from, const String& to,
 str_repeat(const String& s, std::int32_t count,
            const std::source_location loc = std::source_location::current()) {
     if (count < 0) {
-        panic("repeat の回数が負", loc);
+        panic(KIRSCH_MSG("repeat の回数が負", "repeat count is negative"), loc);
     }
     std::string out;
     out.reserve(s.size() * static_cast<std::size_t>(count));
@@ -230,13 +238,15 @@ str_slice(const String& s, std::int32_t start, std::int32_t end,
           const std::source_location loc = std::source_location::current()) {
     const std::string_view text = s.view();
     if (start < 0 || end < start || static_cast<std::size_t>(end) > text.size()) {
-        panic("slice の範囲が文字列の外", loc);
+        panic(KIRSCH_MSG("slice の範囲が文字列の外", "slice range is outside the string"), loc);
     }
     const auto from = static_cast<std::size_t>(start);
     const auto to = static_cast<std::size_t>(end);
     if ((from < text.size() && stdlib_detail::is_continuation(text.at(from))) ||
         (to < text.size() && stdlib_detail::is_continuation(text.at(to)))) {
-        panic("slice の位置が文字の途中", loc);
+        panic(KIRSCH_MSG("slice の位置が文字の途中",
+                         "slice position is in the middle of a character"),
+              loc);
     }
     return String{text.substr(from, to - from)};
 }
@@ -466,7 +476,8 @@ template <Integer T>
     const std::string name{path.view()};
     std::FILE* file = std::fopen(name.c_str(), "rb");
     if (file == nullptr) {
-        return std::unexpected(stdlib_detail::error_text("ファイルを開けない", path, errno));
+        return std::unexpected(stdlib_detail::error_text(
+            KIRSCH_MSG("ファイルを開けない", "cannot open file"), path, errno));
     }
     std::string text;
     std::array<char, 4096> buffer{};
@@ -481,7 +492,8 @@ template <Integer T>
     const int error = errno;
     std::fclose(file);
     if (failed) {
-        return std::unexpected(stdlib_detail::error_text("ファイルを読めない", path, error));
+        return std::unexpected(stdlib_detail::error_text(
+            KIRSCH_MSG("ファイルを読めない", "cannot read file"), path, error));
     }
     return String{text};
 }
@@ -503,7 +515,8 @@ template <Integer T>
     const std::string name{path.view()};
     std::FILE* file = std::fopen(name.c_str(), "rb");
     if (file == nullptr) {
-        return std::unexpected(stdlib_detail::error_text("ファイルを開けない", path, errno));
+        return std::unexpected(stdlib_detail::error_text(
+            KIRSCH_MSG("ファイルを開けない", "cannot open file"), path, errno));
     }
     std::vector<std::uint8_t> bytes;
     std::array<std::uint8_t, 4096> buffer{};
@@ -518,7 +531,8 @@ template <Integer T>
     const int error = errno;
     std::fclose(file);
     if (failed) {
-        return std::unexpected(stdlib_detail::error_text("ファイルを読めない", path, error));
+        return std::unexpected(stdlib_detail::error_text(
+            KIRSCH_MSG("ファイルを読めない", "cannot read file"), path, error));
     }
     return List<std::uint8_t>{std::move(bytes)};
 }
@@ -599,9 +613,9 @@ template <typename T>
 [[noreturn]] void compare_failed(std::string_view what, const T& left, const T& right,
                                  const std::source_location& loc) {
     std::string message{what};
-    message += "\n  左: ";
+    message += KIRSCH_MSG("\n  左: ", "\n  left: ");
     append_value(message, left);
-    message += "\n  右: ";
+    message += KIRSCH_MSG("\n  右: ", "\n  right: ");
     append_value(message, right);
     panic(message, loc);
 }
@@ -611,7 +625,7 @@ template <typename T>
 inline void test_assert(bool condition,
                         const std::source_location loc = std::source_location::current()) noexcept {
     if (!condition) {
-        panic("assert が失敗した", loc);
+        panic(KIRSCH_MSG("assert が失敗した", "assertion failed"), loc);
     }
 }
 
@@ -619,7 +633,9 @@ template <typename T>
 void test_assert_eq(const T& left, const T& right,
                     const std::source_location loc = std::source_location::current()) {
     if (!(left == right)) {
-        stdlib_detail::compare_failed("assert_eq が失敗した（等しくない）", left, right, loc);
+        stdlib_detail::compare_failed(
+            KIRSCH_MSG("assert_eq が失敗した（等しくない）", "assert_eq failed (not equal)"), left,
+            right, loc);
     }
 }
 
@@ -627,7 +643,9 @@ template <typename T>
 void test_assert_ne(const T& left, const T& right,
                     const std::source_location loc = std::source_location::current()) {
     if (left == right) {
-        stdlib_detail::compare_failed("assert_ne が失敗した（等しい）", left, right, loc);
+        stdlib_detail::compare_failed(
+            KIRSCH_MSG("assert_ne が失敗した（等しい）", "assert_ne failed (equal)"), left, right,
+            loc);
     }
 }
 

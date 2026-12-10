@@ -31,7 +31,7 @@ async function startClient(): Promise<void> {
   };
   client = new LanguageClient(
     "kirsch",
-    "kirsch 言語サーバー",
+    vscode.l10n.t("kirsch language server"),
     serverOptions,
     clientOptions,
   );
@@ -40,12 +40,16 @@ async function startClient(): Promise<void> {
   } catch (error) {
     client = undefined;
     const message = error instanceof Error ? error.message : String(error);
+    const openSettings = vscode.l10n.t("Open Settings");
     const choice = await vscode.window.showErrorMessage(
-      `kirsch 言語サーバーを起動できませんでした（${command} lsp）: ${message}。` +
-        "kirsch をインストールするか、設定の kirsch.path に場所を書いてください。",
-      "設定を開く",
+      vscode.l10n.t(
+        "Could not start the kirsch language server ({0} lsp): {1}. Install kirsch, or set its location in the kirsch.path setting.",
+        command,
+        message,
+      ),
+      openSettings,
     );
-    if (choice === "設定を開く") {
+    if (choice === openSettings) {
       await vscode.commands.executeCommand(
         "workbench.action.openSettings",
         "kirsch.path",

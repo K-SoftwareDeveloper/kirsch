@@ -20,6 +20,7 @@
 #pragma once
 
 #include "kirsch/int.hpp"
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 
 #include <cmath>
@@ -45,7 +46,9 @@ constexpr To int_to_int(From value, const std::source_location& location) noexce
         return static_cast<To>(value);
     }
     if constexpr (kOverflowChecks) {
-        panic("整数の型変換で値が変換先の型に収まらない", location);
+        panic(KIRSCH_MSG("整数の型変換で値が変換先の型に収まらない",
+                         "integer conversion: the value does not fit in the target type"),
+              location);
     }
     // C++20 から、整数どうしの変換は 2 の補数で下位ビットを残すと決まっている
     return static_cast<To>(value);
@@ -62,7 +65,11 @@ To float_to_int(From value, const std::source_location& location) noexcept {
         return static_cast<To>(truncated);
     }
     if constexpr (kOverflowChecks) {
-        panic("浮動小数を整数に変換できない（NaN か、変換先の型の範囲外）", location);
+        panic(
+            KIRSCH_MSG(
+                "浮動小数を整数に変換できない（NaN か、変換先の型の範囲外）",
+                "cannot convert a float to an integer (NaN, or out of range for the target type)"),
+            location);
     }
     if (std::isnan(value)) {
         return To{0};
@@ -105,7 +112,9 @@ convert(From value,
             valid = value >= From{0};
         }
         if (!valid || !convert_detail::is_scalar_value(static_cast<std::uint64_t>(value))) {
-            panic("char に変換できない値（Unicode のスカラ値ではない）", location);
+            panic(KIRSCH_MSG("char に変換できない値（Unicode のスカラ値ではない）",
+                             "value cannot be converted to char (not a Unicode scalar value)"),
+                  location);
         }
         return static_cast<char32_t>(value);
     } else {

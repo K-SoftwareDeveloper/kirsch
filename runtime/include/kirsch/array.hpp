@@ -5,6 +5,7 @@
 #pragma once
 
 #include "kirsch/int.hpp"
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 
 #include <array>
@@ -54,11 +55,11 @@ private:
     static std::size_t checked_index(I index, std::source_location loc) {
         if constexpr (std::is_signed_v<I>) {
             if (index < 0) {
-                panic("配列の添字が負の数", loc);
+                panic(KIRSCH_MSG("配列の添字が負の数", "array index is negative"), loc);
             }
         }
         if (static_cast<std::uint64_t>(index) >= N) {
-            panic("配列の添字が範囲外", loc);
+            panic(KIRSCH_MSG("配列の添字が範囲外", "array index out of range"), loc);
         }
         return static_cast<std::size_t>(index);
     }

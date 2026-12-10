@@ -25,6 +25,16 @@ void main() {
 }
 ```
 
+## インストール
+
+Linux なら、kirsch と、kirsch に要るもの（C++ コンパイラ・CMake・Ninja・git・vcpkg など）をまとめて入れられる。
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
+```
+
+新しい版が出たら `kirsch update`（要る道具も必要なら新しくする。`--check` で調べるだけ）。詳しくは[入門ガイド](docs/guide/getting-started.md)の 1 節。
+
 ## 使い方
 
 ```sh
@@ -37,14 +47,18 @@ kirsch fmt                # 整形する
 kirsch add --cpp fmt      # vcpkg の C/C++ ライブラリを依存に加える
 kirsch bindgen glfw3.h --prefix glfw -o src/glfw.ks   # C のヘッダから宣言を生成する
 kirsch lsp                # 言語サーバー（エディタが起動する）
+kirsch update             # kirsch を最新のリリースに更新する
 
 kirsch run hello.ks       # ファイル 1 つでもビルド・実行できる
 ```
 
 C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `g++` → `c++`）で、生成した C++ をコンパイルする。プロジェクトのビルドには CMake と Ninja を使う。
 
+エラーなどのメッセージは既定で英語。日本語にするには、kirsch.toml の `[package]` に `lang = "ja"` と書くか、環境変数 `KIRSCH_LANG=ja` を設定する（環境変数が優先）。
+
 ## ドキュメント
 
+- [公式サイト](https://k-softwaredeveloper.github.io/kirsch/)
 - [入門ガイド](docs/guide/getting-started.md)
 - [言語リファレンス](docs/reference.md)
 - [デバッガで調べる](docs/debugging.md)
@@ -105,3 +119,7 @@ GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、
 ### コントリビューション
 
 明示的な意思表示がない限り、あなたがこのプロジェクトに意図的に提出したコントリビューションは、Apache-2.0 ライセンスの定義に従い、追加の条件なしで上記のデュアルライセンスの下で提供されるものとします。
+
+## セキュリティ
+
+脆弱性は公開の Issue ではなく、GitHub の非公開の報告で知らせてください（[SECURITY.md](SECURITY.md)）。

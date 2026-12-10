@@ -57,6 +57,8 @@ strong{font-weight:500;color:var(--fg)}
 .site-nav{display:flex;flex-wrap:wrap;align-items:center;gap:0 28px;font-size:15px;letter-spacing:.04em}
 .site-nav a{color:var(--muted);padding:12px 0;background:linear-gradient(var(--accent),var(--accent)) no-repeat left bottom 8px/0 1px;transition:background-size .4s,color .25s}
 .site-nav a:hover,.site-nav a[aria-current=page]{color:var(--fg);text-decoration:none;background-size:100% 1px}
+.site-nav .lang-switch{padding:6px 12px;border:1px solid var(--line2);border-radius:2px;background:none;font-size:14px;letter-spacing:.02em}
+.site-nav .lang-switch:hover{color:var(--accent);border-color:var(--accent);background:none}
 .theme-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;background:transparent;color:var(--muted);border:1px solid var(--line2);border-radius:2px;cursor:pointer;transition:color .3s,border-color .3s,transform .5s cubic-bezier(.2,.7,.2,1)}
 .theme-btn:hover{color:var(--accent);border-color:var(--accent);transform:rotate(20deg)}
 .theme-btn .sun{display:none}
@@ -128,6 +130,8 @@ p{margin:0}
 .closing{text-align:center}
 .closing .wrap{display:flex;flex-direction:column;align-items:center;gap:28px}
 .closing svg{animation:kFloat 6s ease-in-out infinite}
+.closing pre.install{margin:0;max-width:100%;text-align:left;padding-right:84px}
+.closing p{max-width:640px;margin:0}
 
 /* tables */
 .table{overflow-x:auto;border:1px solid var(--line);border-radius:2px;margin:24px 0}
@@ -221,6 +225,8 @@ pre:hover .copy,.copy:focus-visible{opacity:1}
   .term dd{margin-bottom:10px}
   .track li{grid-template-columns:minmax(0,1fr);gap:4px}
   th,td{padding:10px 12px}
+  .table table{min-width:540px}
+  .closing pre.install{padding-right:16px;padding-top:44px}
   pre{padding:16px;font-size:13px}
   .feature{padding:22px}
 }

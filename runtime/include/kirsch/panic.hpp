@@ -13,6 +13,8 @@
 // 確かめるたびにコアダンプやクラッシュの通知が出てしまうため。
 #pragma once
 
+#include "kirsch/lang.hpp"
+
 #include <array>
 #include <charconv>
 #include <cstddef>
@@ -64,7 +66,9 @@ panic(std::string_view message,
 // 到達したら kirsch のバグ。
 [[noreturn]] inline void
 unreachable(const std::source_location location = std::source_location::current()) noexcept {
-    panic("到達しないはずのコードに到達した（kirsch のバグ）", location);
+    panic(KIRSCH_MSG("到達しないはずのコードに到達した（kirsch のバグ）",
+                     "reached code that should be unreachable (a kirsch bug)"),
+          location);
 }
 
 } // namespace kirsch::rt

@@ -17,6 +17,18 @@ target_include_directories(kirsch_version INTERFACE
     ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 
+# メッセージの言語（英語・日本語）と対訳の表（i18n/i18n.hpp）。
+add_library(kirsch_i18n STATIC
+    i18n/i18n.cpp
+)
+add_library(kirsch::i18n ALIAS kirsch_i18n)
+target_include_directories(kirsch_i18n PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_i18n PRIVATE
+    kirsch::warnings
+)
+
 # ソース管理: ファイルの読み込みと位置情報（行・列）。
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 add_library(kirsch_source STATIC
@@ -26,8 +38,11 @@ add_library(kirsch::source ALIAS kirsch_source)
 target_include_directories(kirsch_source PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
-target_link_libraries(kirsch_source PRIVATE
-    kirsch::warnings
+target_link_libraries(kirsch_source
+    PUBLIC
+        kirsch::i18n
+    PRIVATE
+        kirsch::warnings
 )
 
 # エラーメッセージ（診断）: エラーコード、診断の組み立て、rustc 風の表示。
@@ -199,6 +214,7 @@ add_library(kirsch_driver STATIC
     driver/cmake_build.cpp
     driver/project.cpp
     driver/toolchain.cpp
+    driver/update.cpp
     driver/vcpkg.cpp
 )
 add_library(kirsch::driver ALIAS kirsch_driver)
@@ -227,6 +243,7 @@ target_link_libraries(kirsch_driver
 target_compile_definitions(kirsch_driver PRIVATE
     KIRSCH_SOURCE_RUNTIME_INCLUDE="${PROJECT_SOURCE_DIR}/runtime/include"
     KIRSCH_SOURCE_LIB_DIR="${PROJECT_SOURCE_DIR}/lib"
+    KIRSCH_SOURCE_INSTALL_SCRIPT="${PROJECT_SOURCE_DIR}/install.sh"
 )
 
 # LSP サーバー（`kirsch lsp`。docs/tech-stack.md §5.1）。
@@ -316,4 +333,8 @@ install(TARGETS kirsch RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 # 同梱のライブラリ（driver/bundled.hpp）: share/kirsch/lib
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/lib/
     DESTINATION ${CMAKE_INSTALL_DATADIR}/kirsch/lib
+)
+# セットアップ・更新のスクリプト（driver/update.hpp。`kirsch update` が呼ぶ）: share/kirsch/install.sh
+install(PROGRAMS ${PROJECT_SOURCE_DIR}/install.sh
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/kirsch
 )

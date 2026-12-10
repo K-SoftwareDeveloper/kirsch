@@ -35,6 +35,7 @@
 // panic のメッセージに出す位置は、呼び出し元の std::source_location（kirsch/panic.hpp）。
 #pragma once
 
+#include "kirsch/lang.hpp"
 #include "kirsch/panic.hpp"
 
 #include <concepts>
@@ -113,8 +114,9 @@ template <Integer T>
 [[nodiscard]] T
 add(T a, T b, const std::source_location location = std::source_location::current()) noexcept {
     T result{};
-    int_detail::check_overflow(__builtin_add_overflow(a, b, &result),
-                               "整数の加算でオーバーフローした", location);
+    int_detail::check_overflow(
+        __builtin_add_overflow(a, b, &result),
+        KIRSCH_MSG("整数の加算でオーバーフローした", "integer addition overflowed"), location);
     return result;
 }
 
@@ -122,8 +124,9 @@ template <Integer T>
 [[nodiscard]] T
 sub(T a, T b, const std::source_location location = std::source_location::current()) noexcept {
     T result{};
-    int_detail::check_overflow(__builtin_sub_overflow(a, b, &result),
-                               "整数の減算でオーバーフローした", location);
+    int_detail::check_overflow(
+        __builtin_sub_overflow(a, b, &result),
+        KIRSCH_MSG("整数の減算でオーバーフローした", "integer subtraction overflowed"), location);
     return result;
 }
 
@@ -131,8 +134,10 @@ template <Integer T>
 [[nodiscard]] T
 mul(T a, T b, const std::source_location location = std::source_location::current()) noexcept {
     T result{};
-    int_detail::check_overflow(__builtin_mul_overflow(a, b, &result),
-                               "整数の乗算でオーバーフローした", location);
+    int_detail::check_overflow(
+        __builtin_mul_overflow(a, b, &result),
+        KIRSCH_MSG("整数の乗算でオーバーフローした", "integer multiplication overflowed"),
+        location);
     return result;
 }
 
@@ -140,11 +145,13 @@ template <Integer T>
 [[nodiscard]] T
 div(T a, T b, const std::source_location location = std::source_location::current()) noexcept {
     if (b == 0) [[unlikely]] {
-        panic("0 で割った", location);
+        panic(KIRSCH_MSG("0 で割った", "division by zero"), location);
     }
     if constexpr (std::is_signed_v<T>) {
         if (a == std::numeric_limits<T>::min() && b == -1) [[unlikely]] {
-            int_detail::check_overflow(true, "整数の除算でオーバーフローした", location);
+            int_detail::check_overflow(
+                true, KIRSCH_MSG("整数の除算でオーバーフローした", "integer division overflowed"),
+                location);
             return a;
         }
     }
@@ -155,11 +162,13 @@ template <Integer T>
 [[nodiscard]] T
 rem(T a, T b, const std::source_location location = std::source_location::current()) noexcept {
     if (b == 0) [[unlikely]] {
-        panic("0 で割った余りを求めた", location);
+        panic(KIRSCH_MSG("0 で割った余りを求めた", "remainder by zero"), location);
     }
     if constexpr (std::is_signed_v<T>) {
         if (a == std::numeric_limits<T>::min() && b == -1) [[unlikely]] {
-            int_detail::check_overflow(true, "整数の剰余でオーバーフローした", location);
+            int_detail::check_overflow(
+                true, KIRSCH_MSG("整数の剰余でオーバーフローした", "integer remainder overflowed"),
+                location);
             return T{0};
         }
     }
@@ -172,8 +181,9 @@ template <Integer T>
 [[nodiscard]] T
 neg(T a, const std::source_location location = std::source_location::current()) noexcept {
     T result{};
-    int_detail::check_overflow(__builtin_sub_overflow(T{0}, a, &result),
-                               "整数の符号反転でオーバーフローした", location);
+    int_detail::check_overflow(
+        __builtin_sub_overflow(T{0}, a, &result),
+        KIRSCH_MSG("整数の符号反転でオーバーフローした", "integer negation overflowed"), location);
     return result;
 }
 
@@ -182,7 +192,10 @@ template <Integer T, Integer A>
 [[nodiscard]] T
 shl(T a, A amount, const std::source_location location = std::source_location::current()) noexcept {
     const unsigned n = int_detail::shift_amount<T>(
-        amount, "シフト量が範囲外（0 以上、型のビット数未満）", location);
+        amount,
+        KIRSCH_MSG("シフト量が範囲外（0 以上、型のビット数未満）",
+                   "shift amount out of range (must be at least 0 and less than the bit width)"),
+        location);
     return static_cast<T>(static_cast<int_detail::Unsigned<T>>(a) << n);
 }
 
@@ -191,7 +204,10 @@ template <Integer T, Integer A>
 [[nodiscard]] T
 shr(T a, A amount, const std::source_location location = std::source_location::current()) noexcept {
     const unsigned n = int_detail::shift_amount<T>(
-        amount, "シフト量が範囲外（0 以上、型のビット数未満）", location);
+        amount,
+        KIRSCH_MSG("シフト量が範囲外（0 以上、型のビット数未満）",
+                   "shift amount out of range (must be at least 0 and less than the bit width)"),
+        location);
     // 符号付きの右シフトは C++20 から算術シフトと決まっている。わざと符号付きのままシフトする
     return static_cast<T>(a >> n); // NOLINT(bugprone-signed-bitwise)
 }

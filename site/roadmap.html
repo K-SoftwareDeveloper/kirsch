@@ -1,31 +1,52 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch ロードマップ</title>
-<meta name="claude:search" content="プログラミング言語 kirsch のロードマップと変更履歴。v0.1 と v0.2 で使える機能（C++ ライブラリの呼び出し、並行・並列処理、ゲーム開発向けのライブラリ GLFW・Vulkan など）と、macOS と Windows 対応、エディタでの補完など、これから入る予定の機能をやさしく説明するページ。">
-<meta name="claude:viewport-fit-sides" content="cover">
+<title>kirsch roadmap</title>
+<meta name="description" content="The roadmap and changelog of the kirsch programming language: what landed in v0.1 and v0.2, and what is planned next.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0B0006" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FBF7F8" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/roadmap.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/roadmap.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/roadmap.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/roadmap.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="kirsch">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="kirsch roadmap">
+<meta property="og:description" content="The roadmap and changelog of the kirsch programming language: what landed in v0.1 and v0.2, and what is planned next.">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/roadmap.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&amp;family=Noto+Sans+JP:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#main">本文へ移動</a>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<a class="brand" href="index.html" aria-label="kirsch home">
 <svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
 <span>Kirsch</span>
 </a>
-<nav class="site-nav" aria-label="メイン">
-<a href="guide.html">入門ガイド</a>
-<a href="reference.html">リファレンス</a>
-<a href="tools.html">ツール</a>
-<a href="roadmap.html" aria-current="page">ロードマップ</a>
+<nav class="site-nav" aria-label="Main">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="tools.html">Tools</a>
+<a href="roadmap.html" aria-current="page">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
-<button type="button" class="theme-btn" aria-label="テーマを切り替える">
+<a class="lang-switch" href="ja/roadmap.html" hreflang="ja" lang="ja">日本語</a>
+<button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
@@ -36,23 +57,23 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">プロジェクト</span>
-<h1>ロードマップ</h1>
-<p class="lead">kirsch がいまどこまでできていて、これから何が入るのかをまとめました。いまの版は v0.2 で、言語の中心と毎日使うツールに加えて、C++ との連携、並行・並列処理、ゲーム開発向けのライブラリが使えます。</p>
+<span class="eyebrow">Project</span>
+<h1>Roadmap</h1>
+<p class="lead">Where kirsch stands today and what comes next. The current version is v0.2: on top of the core language and everyday tools, it offers C++ interop, concurrency and parallelism, and libraries for game development.</p>
 </div>
 </section>
 
 <div class="wrap doc">
-<nav class="toc" aria-label="目次">
+<nav class="toc" aria-label="Contents">
 <details open>
-<summary>目次を開く</summary>
-<b>目次</b>
+<summary>Open contents</summary>
+<b>Contents</b>
 <ol>
-<li><a href="#now">いまの状態</a></li>
-<li><a href="#v01">v0.1 でできること</a></li>
-<li><a href="#v02">v0.2 で入ったもの</a></li>
-<li><a href="#later">これから入るもの</a></li>
-<li><a href="#changelog">変更履歴</a></li>
+<li><a href="#now">Status</a></li>
+<li><a href="#v01">What v0.1 can do</a></li>
+<li><a href="#v02">What v0.2 added</a></li>
+<li><a href="#later">Coming later</a></li>
+<li><a href="#changelog">Changelog</a></li>
 </ol>
 </details>
 </nav>
@@ -60,114 +81,115 @@
 <article class="prose">
 
 <section id="now">
-<h2><span class="n">01</span>いまの状態</h2>
+<h2><span class="n">01</span>Status</h2>
 <ul class="track">
-<li><span class="tag">v0.1.0</span><div><h3>最初の公開版 <span class="pill ok">リリース済み</span></h3><p>言語の中心になる機能、標準ライブラリ、テスト、整形、デバッガ対応、VS Code 拡張がそろいました。Linux で動作を確かめています。</p></div></li>
-<li><span class="tag">v0.2.0</span><div><h3>C++ との連携・並列処理・ゲーム開発向けのライブラリ <span class="pill ok">リリース済み</span></h3><p>C++ と C のライブラリの呼び出し、安全な並行・並列処理、窓を開いて Vulkan で描く同梱ライブラリが入りました。</p></div></li>
-<li><span class="tag">これから</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、エディタでの補完や定義への移動などです。</p></div></li>
+<li><span class="tag">v0.1.0</span><div><h3>First public release <span class="pill ok">Released</span></h3><p>The core language, the standard library, testing, formatting, debugger support and the VS Code extension. Tested on Linux.</p></div></li>
+<li><span class="tag">v0.2.0</span><div><h3>C++ interop, parallelism and game development libraries <span class="pill ok">Released</span></h3><p>Calling C++ and C libraries, safe concurrency and parallelism, and bundled libraries for opening windows and drawing with Vulkan.</p></div></li>
+<li><span class="tag">Next</span><div><h3>Easy setup and updates <span class="pill">In progress</span></h3><p>install.sh, which sets up kirsch and everything it needs in one line, and <code>kirsch update</code> to move to a new version. OpenGL contexts and X11 / Wayland selection for windows. Messages in English and Japanese. Security hardening.</p></div></li>
+<li><span class="tag">Later</span><div><h3>More platforms and tools <span class="pill">Planned</span></h3><p>macOS and Windows support, plus completion and go-to-definition in editors.</p></div></li>
 </ul>
-<p class="muted">予定の順番や中身は、開発の進み方によって変わることがあります。</p>
+<p class="muted">The order and contents of planned work may change as development goes on.</p>
 </section>
 
 <section id="v01">
-<h2><span class="n">02</span>v0.1 でできること</h2>
-<p>kirsch で書いた <code>.ks</code> のファイルを C++23 に変換し、C++ のコンパイラでネイティブの実行ファイルにします。</p>
-<h3>言語</h3>
+<h2><span class="n">02</span>What v0.1 can do</h2>
+<p>kirsch translates your <code>.ks</code> files to C++23 and builds a native executable with a C++ compiler.</p>
+<h3>Language</h3>
 <ul>
-<li>組み込みの型（整数、小数、<code>bool</code>、<code>char</code>、<code>string</code>）とタプル。数の型は勝手に変わらず、ふだんのビルドでは整数のあふれを見つけて止まります</li>
-<li>関数: 同じ名前の関数（オーバーロード）、デフォルト引数、名前付き引数、<code>=&gt;</code> の短い書き方、<code>ref</code> と <code>const ref</code> の引数</li>
-<li>制御構文: <code>if</code>、<code>while</code>、C の書き方と範囲の <code>for</code>、分けて受け取る書き方、<code>defer</code></li>
-<li>コピーされる型 <code>struct</code>: メソッド、演算子の定義、<code>static</code> のメンバ、<code>const</code> のメソッド</li>
-<li>共有される型 <code>class</code>: 参照カウントによる自動の片付け、デストラクタ、継承、<code>virtual</code> / <code>override</code>、アクセスの制限、<code>weak</code></li>
-<li><code>interface</code>: struct と class が実装でき、ジェネリクスの条件にも使える</li>
-<li>null 安全: <code>T?</code>、<code>?.</code>、<code>??</code>、<code>if (T x = opt)</code></li>
-<li>値を持てる <code>enum</code> と、書き漏れを見つける <code>match</code></li>
-<li>エラー処理: <code>Result&lt;T, E&gt;</code>、<code>?</code> による受け渡し、<code>unwrap</code> / <code>expect</code>、panic</li>
-<li>ジェネリクス: 関数、struct、class。条件（<code>Equatable</code> / <code>Comparable</code> / interface）と型の推論</li>
-<li>ラムダと関数の型、リストのメソッド（<code>map</code>、<code>filter</code>、<code>reduce</code>、<code>sort</code> など）</li>
-<li>コレクション: <code>List&lt;T&gt;</code>、<code>Map&lt;K, V&gt;</code>、<code>Set&lt;T&gt;</code></li>
-<li>コピーできない <code>unique struct</code> と、最後に使ったところでの持ち主の移動</li>
-<li>文字列への値の埋め込みと書式の指定</li>
-<li>モジュール: 1 ファイル 1 モジュール、<code>public</code>、ぐるりと回る import の検出</li>
+<li>Built-in types (integers, floats, <code>bool</code>, <code>char</code>, <code>string</code>) and tuples. Numeric types never change implicitly, and ordinary builds detect integer overflow and stop</li>
+<li>Functions: overloading, default arguments, named arguments, the short <code>=&gt;</code> form, <code>ref</code> and <code>const ref</code> parameters</li>
+<li>Control flow: <code>if</code>, <code>while</code>, C-style and range <code>for</code>, destructuring, <code>defer</code></li>
+<li>Copied types, <code>struct</code>: methods, operator definitions, <code>static</code> members, <code>const</code> methods</li>
+<li>Shared types, <code>class</code>: automatic cleanup by reference counting, destructors, inheritance, <code>virtual</code> / <code>override</code>, access control, <code>weak</code></li>
+<li><code>interface</code>: implemented by structs and classes, and usable as a generic constraint</li>
+<li>Null safety: <code>T?</code>, <code>?.</code>, <code>??</code>, <code>if (T x = opt)</code></li>
+<li><code>enum</code> with values, and <code>match</code> that finds missing cases</li>
+<li>Error handling: <code>Result&lt;T, E&gt;</code>, propagation with <code>?</code>, <code>unwrap</code> / <code>expect</code>, panic</li>
+<li>Generics: functions, structs and classes, with constraints (<code>Equatable</code> / <code>Comparable</code> / interfaces) and type inference</li>
+<li>Lambdas and function types, list methods (<code>map</code>, <code>filter</code>, <code>reduce</code>, <code>sort</code> and more)</li>
+<li>Collections: <code>List&lt;T&gt;</code>, <code>Map&lt;K, V&gt;</code>, <code>Set&lt;T&gt;</code></li>
+<li>Non-copyable <code>unique struct</code>, with ownership moved at the last use</li>
+<li>String interpolation and format specs</li>
+<li>Modules: one file per module, <code>public</code>, detection of circular imports</li>
 </ul>
-<h3>標準ライブラリ</h3>
+<h3>Standard library</h3>
 <ul>
-<li>文字列と文字のメソッド（<code>trim</code>、<code>replace</code>、<code>find</code>、<code>lines</code>、<code>parse_int</code> など）</li>
-<li><code>std.math</code>（数学）、<code>std.io</code>（ファイルの読み書きは <code>Result</code> で返す）、<code>std.test</code>（テスト）</li>
-<li><code>print</code> と <code>println</code></li>
+<li>String and char methods (<code>trim</code>, <code>replace</code>, <code>find</code>, <code>lines</code>, <code>parse_int</code> and more)</li>
+<li><code>std.math</code> (math), <code>std.io</code> (file I/O returns <code>Result</code>), <code>std.test</code> (testing)</li>
+<li><code>print</code> and <code>println</code></li>
 </ul>
-<h3>ツール</h3>
+<h3>Tools</h3>
 <ul>
 <li><code>kirsch new</code> / <code>build</code> / <code>run</code> / <code>test</code> / <code>fmt</code></li>
-<li><code>kirsch.toml</code> によるパッケージと、フォルダ・git からの依存（<code>kirsch.lock</code>）</li>
-<li>変わったモジュールだけをコンパイルし直す、速いビルド</li>
-<li>gdb / lldb で <code>.ks</code> の行のまま調べられるデバッグ</li>
-<li>ふだんのビルドで、循環参照で片付かないオブジェクトを知らせる</li>
-<li>番号付き、色付きのエラーメッセージ</li>
-<li>VS Code 拡張と <code>kirsch lsp</code>: 色付け、書き間違いの波線、整形、型の表示</li>
+<li>Packages with <code>kirsch.toml</code>, and dependencies from folders and git (<code>kirsch.lock</code>)</li>
+<li>Fast builds that recompile only changed modules</li>
+<li>Debugging with gdb / lldb, line by line in your <code>.ks</code> files</li>
+<li>Ordinary builds report objects left uncleaned because of reference cycles</li>
+<li>Numbered, colored error messages</li>
+<li>The VS Code extension and <code>kirsch lsp</code>: highlighting, squiggles for mistakes, formatting, type info</li>
 </ul>
 </section>
 
 <section id="v02">
-<h2><span class="n">03</span>v0.2 で入ったもの</h2>
-<h3>C++ との連携</h3>
+<h2><span class="n">03</span>What v0.2 added</h2>
+<h3>C++ interop</h3>
 <ul>
-<li>C++ のヘッダを読み込む <code>import cpp "..."</code> と、C++ の関数と型を宣言する <code>extern cpp</code></li>
-<li>C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.ks</code> の行を表示する</li>
-<li>vcpkg（C++ のパッケージ管理）のライブラリを <code>kirsch.toml</code> に書いて使う。<code>kirsch add</code> コマンド</li>
-<li>ポインタを直接扱う、コンパイラが安全を確かめられない処理を書くための <code>unsafe</code></li>
+<li><code>import cpp "..."</code> to include C++ headers, and <code>extern cpp</code> to declare C++ functions and types</li>
+<li>When a C++ function throws an exception, the program stops safely and shows the <code>.ks</code> line that called it</li>
+<li>Use vcpkg (the C++ package manager) libraries by listing them in <code>kirsch.toml</code>. The <code>kirsch add</code> command</li>
+<li><code>unsafe</code>, for code that handles pointers directly and that the compiler cannot prove safe</li>
 </ul>
-<h3>並行・並列処理</h3>
+<h3>Concurrency and parallelism</h3>
 <ul>
-<li>いくつもの処理から安全に共有できる <code>shared class</code>、<code>Mutex</code>・<code>Atomic</code>・<code>Channel</code></li>
-<li>スレッドを扱う <code>std.thread</code>（スコープを抜けるときに、すべての処理が終わるのを待つ）</li>
-<li>リストの処理を同時に行う <code>par_map</code>・<code>par_filter</code>・<code>par_for_each</code>・<code>par_reduce</code></li>
-<li>共有してはいけない値を別の処理に渡すと、コンパイルのときにエラーになる</li>
+<li><code>shared class</code>, which can be safely shared across tasks, plus <code>Mutex</code>, <code>Atomic</code> and <code>Channel</code></li>
+<li><code>std.thread</code> for threads (leaving a scope waits for all of its tasks to finish)</li>
+<li><code>par_map</code>, <code>par_filter</code>, <code>par_for_each</code> and <code>par_reduce</code> to process lists in parallel</li>
+<li>Passing a value that must not be shared to another task is a compile-time error</li>
 </ul>
-<h3>C のライブラリとゲーム開発</h3>
+<h3>C libraries and game development</h3>
 <ul>
-<li>C のライブラリを扱う機能: 定数、構造体、コールバック、固定長の配列</li>
-<li>C のヘッダから kirsch の宣言を作る <code>kirsch bindgen</code></li>
-<li>パソコンに入っているライブラリを使う <code>[system.dependencies]</code></li>
-<li>kirsch に付いてくるライブラリ <code>gfx</code>: 窓（GLFW）と Vulkan での描画を、<code>unsafe</code> を書かずに使える</li>
-<li>バイト列のファイルの読み書きと、時計（<code>std.time</code>）</li>
+<li>Features for C libraries: constants, structs, callbacks, fixed-size arrays</li>
+<li><code>kirsch bindgen</code>, which generates kirsch declarations from C headers</li>
+<li><code>[system.dependencies]</code>, for libraries installed on your system</li>
+<li>The bundled <code>gfx</code> library: windows (GLFW) and drawing with Vulkan, without writing <code>unsafe</code></li>
+<li>Reading and writing binary files, and clocks (<code>std.time</code>)</li>
 </ul>
 </section>
 
 <section id="later">
-<h2><span class="n">04</span>これから入るもの</h2>
-<p>次のものは、言語の設計には含まれていますが、まだ入っていません。どれも将来入れる予定です。</p>
+<h2><span class="n">04</span>Coming later</h2>
+<p>The following are part of the language design but not implemented yet. All of them are planned.</p>
 
-<h3>C++ との連携の続き</h3>
+<h3>More C++ interop</h3>
 <ul>
-<li>C++ のヘッダから宣言を自動で読み込むこと: 今は使う関数と型を <code>extern cpp</code> に書きます（C のヘッダなら <code>kirsch bindgen</code> で作れます）。</li>
-<li>C++ のテンプレートをそのまま使うこと</li>
-<li>C++ から kirsch のコードを呼べるようにすること</li>
+<li>Reading declarations from C++ headers automatically: for now you write the functions and types you use in <code>extern cpp</code> (for C headers, <code>kirsch bindgen</code> can generate them).</li>
+<li>Using C++ templates directly</li>
+<li>Calling kirsch code from C++</li>
 </ul>
 
 
-<h3>言語の細かい機能</h3>
+<h3>Smaller language features</h3>
 <ul>
-<li><code>panic("...")</code> の文: 自分でプログラムを止めるための書き方です。今は <code>expect(msg)</code> などで代わりにできます。</li>
-<li>match の <code>|</code> パターン: <code>1 | 2 =&gt; ...</code> のように、いくつかの場合をまとめて書く書き方です。</li>
-<li>小数のパターン: match で小数の値を直接書くことです。</li>
+<li>A <code>panic("...")</code> statement, to stop the program yourself. For now, <code>expect(msg)</code> and similar can do this.</li>
+<li><code>|</code> patterns in match: writing several cases together, like <code>1 | 2 =&gt; ...</code>.</li>
+<li>Float patterns: writing float values directly in match.</li>
 </ul>
 
-<h3>環境と道具</h3>
+<h3>Platforms and tools</h3>
 <ul>
-<li>macOS と Windows への対応</li>
-<li>ゲーム開発向けのライブラリを広げること: Vulkan の定義ファイル（vk.xml）から宣言を作り、新しい版の機能も使えるようにします。Windows に対応したあとは DirectX 12 も入れる予定です。</li>
-<li>エディタの機能を増やすこと: 補完、定義への移動、使っている場所の一覧、名前の変更など。VS Code 以外のエディタ向けの色付けも用意します。</li>
-<li>デバッガで、kirsch の名前のまま変数を見られるようにすること</li>
+<li>macOS and Windows support</li>
+<li>Expanding the game development libraries: generating declarations from the Vulkan registry (vk.xml) so that newer features can be used. DirectX 12 is planned after Windows support.</li>
+<li>More editor features: completion, go-to-definition, find references, rename and more. Highlighting for editors other than VS Code too.</li>
+<li>Showing variables under their kirsch names in debuggers</li>
 </ul>
 </section>
 
 <section id="changelog">
-<h2><span class="n">05</span>変更履歴</h2>
-<h3>v0.2.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>
-<p>C++ との連携、並行・並列処理、C のライブラリを扱う機能と、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）を加えた版です。中身は上の「<a href="#v02">v0.2 で入ったもの</a>」のとおりです。</p>
-<h3>v0.1.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>
-<p>kirsch の最初の公開版です。中身は上の「<a href="#v01">v0.1 でできること</a>」のとおりです。くわしい履歴は GitHub の <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/CHANGELOG.md">CHANGELOG.md</a> にあります。</p>
+<h2><span class="n">05</span>Changelog</h2>
+<h3>v0.2.0 (2026-12-10) <span class="pill ok">Released</span></h3>
+<p>Adds C++ interop, concurrency and parallelism, support for C libraries, and bundled libraries for game development (GLFW, Vulkan). See “<a href="#v02">What v0.2 added</a>” above.</p>
+<h3>v0.1.0 (2026-12-10) <span class="pill ok">Released</span></h3>
+<p>The first public release of kirsch. See “<a href="#v01">What v0.1 can do</a>” above. The full history is in <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/CHANGELOG.md">CHANGELOG.md</a> on GitHub.</p>
 </section>
 
 </article>
@@ -176,18 +198,19 @@
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<a class="brand" href="index.html" aria-label="kirsch home">
 <svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
 <span>Kirsch</span>
 </a>
-<nav aria-label="フッター">
-<a href="guide.html">入門ガイド</a>
-<a href="reference.html">リファレンス</a>
-<a href="tools.html">ツール</a>
-<a href="roadmap.html">ロードマップ</a>
+<nav aria-label="Footer">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="tools.html">Tools</a>
+<a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>kirsch is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

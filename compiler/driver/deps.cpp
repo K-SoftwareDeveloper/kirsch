@@ -1,6 +1,7 @@
 #include "driver/deps.hpp"
 
 #include "driver/toolchain.hpp"
+#include "i18n/i18n.hpp"
 
 #include <toml++/toml.hpp>
 
@@ -78,7 +79,7 @@ std::string describe_ref(const Dependency& dep) {
     if (!dep.branch.empty()) {
         return std::format("branch {}", dep.branch);
     }
-    return "既定のブランチ";
+    return i18n::tr("既定のブランチ");
 }
 
 class Resolver {
@@ -104,7 +105,7 @@ public:
         }
 
         packages_.push_back({.name = manifest.name, .src_dir = root_ / "src", .dependencies = {}});
-        sources_of_.emplace(manifest.name, "（このプロジェクト）");
+        sources_of_.emplace(manifest.name, i18n::tr("（このプロジェクト）"));
         // パッケージを足しながら先頭から順に、その依存を用意する
         std::vector<std::pair<Manifest, std::filesystem::path>> queue;
         queue.emplace_back(manifest, root_);
@@ -125,7 +126,7 @@ public:
             const std::string text = format_lockfile(new_lock_);
             if (old_lock != text && !write_file(lock_path, text)) {
                 diagnostics_.report(Diagnostic::error(
-                    Code::CannotWriteFile, std::format("{} を書き込めない", lock_path.string())));
+                    Code::CannotWriteFile, i18n::format("{} を書き込めない", lock_path.string())));
                 return std::nullopt;
             }
         }
@@ -161,23 +162,23 @@ private:
                                    std::vector<std::pair<Manifest, std::filesystem::path>>& queue) {
         if (dep.git.empty() && dep.path.empty()) {
             fail(dep,
-                 std::format("依存 `{}` はバージョンだけでは取得できない（パッケージの置き場所が"
-                             "まだない）",
-                             dep.name),
-                 "`{ git = \"URL\" }` か `{ path = \"ディレクトリ\" }` で取得元を書く");
+                 i18n::format("依存 `{}` はバージョンだけでは取得できない（パッケージの置き場所が"
+                              "まだない）",
+                              dep.name),
+                 i18n::tr("`{ git = \"URL\" }` か `{ path = \"ディレクトリ\" }` で取得元を書く"));
             return std::nullopt;
         }
         std::error_code ec;
         std::string source;
         if (!dep.git.empty()) {
-            source = std::format("git {}（{}）", dep.git, describe_ref(dep));
+            source = i18n::format("git {}（{}）", dep.git, describe_ref(dep));
         } else {
             source = std::filesystem::weakly_canonical(manifest_dir / dep.path, ec).string();
         }
         if (const auto known = sources_of_.find(dep.name); known != sources_of_.end()) {
             if (known->second != source) {
-                fail(dep, std::format("パッケージ `{}` を 2 つの取得元から使っている", dep.name),
-                     std::format("取得元: {} と {}", known->second, source));
+                fail(dep, i18n::format("パッケージ `{}` を 2 つの取得元から使っている", dep.name),
+                     i18n::format("取得元: {} と {}", known->second, source));
                 return std::nullopt;
             }
             return index_of_.at(dep.name);
@@ -193,7 +194,7 @@ private:
         } else {
             dir = source;
             if (!std::filesystem::is_directory(dir, ec)) {
-                fail(dep, std::format("依存 `{}` のディレクトリ {} がない", dep.name, source));
+                fail(dep, i18n::format("依存 `{}` のディレクトリ {} がない", dep.name, source));
                 return std::nullopt;
             }
         }
@@ -201,15 +202,16 @@ private:
         std::optional<Manifest> manifest =
             load_manifest(dir / "kirsch.toml", sources_, diagnostics_);
         if (!manifest) {
-            fail(dep, std::format("依存 `{}` の kirsch.toml を読めない", dep.name),
-                 std::format("{} に kirsch.toml がいる", dir.string()));
+            fail(dep, i18n::format("依存 `{}` の kirsch.toml を読めない", dep.name),
+                 i18n::format("{} に kirsch.toml がいる", dir.string()));
             return std::nullopt;
         }
         if (manifest->name != dep.name) {
             fail(dep,
-                 std::format("依存 `{}` のパッケージの名前が `{}` になっている", dep.name,
-                             manifest->name),
-                 "依存に付ける名前は、そのパッケージの kirsch.toml の `name` と同じにする");
+                 i18n::format("依存 `{}` のパッケージの名前が `{}` になっている", dep.name,
+                              manifest->name),
+                 i18n::tr(
+                     "依存に付ける名前は、そのパッケージの kirsch.toml の `name` と同じにする"));
             return std::nullopt;
         }
         const std::size_t index = packages_.size();
@@ -220,19 +222,28 @@ private:
         return index;
     }
 
+    // git に渡す環境変数。認証を尋ねて止まらないようにし、使える転送のしかた（プロトコル）を
+    // 決まったものに絞る（`ext::` のように、URL でコマンドを実行できるものを使わせない）。
+    static std::vector<std::pair<std::string, std::string>> git_environment() {
+        return {
+            {"GIT_TERMINAL_PROMPT", "0"},
+            {"GIT_ALLOW_PROTOCOL", "https:http:ssh:git:file"},
+        };
+    }
+
     // git を実行する。失敗したら dep のエラーを報告して nullopt。
     std::optional<std::string> git(const Dependency& dep, std::vector<std::string> args,
                                    std::string_view what) {
         const std::optional<std::filesystem::path> program = find_in_path("git");
         if (!program) {
-            fail(dep, std::format("依存 `{}` を取得するのに git がいるが、見つからない", dep.name));
+            fail(dep,
+                 i18n::format("依存 `{}` を取得するのに git がいるが、見つからない", dep.name));
             return std::nullopt;
         }
         args.insert(args.begin(), program->string());
-        // 認証を尋ねて止まらないようにする
-        const auto result = run_command(args, {{"GIT_TERMINAL_PROMPT", "0"}});
+        const auto result = run_command(args, git_environment());
         if (!result) {
-            fail(dep, std::format("依存 `{}` の{}に失敗した", dep.name, what), result.error());
+            fail(dep, i18n::format("依存 `{}` の{}に失敗した", dep.name, what), result.error());
             return std::nullopt;
         }
         if (result->status != 0) {
@@ -241,8 +252,8 @@ private:
                 command += command.empty() ? "" : " ";
                 command += arg;
             }
-            fail(dep, std::format("依存 `{}` の{}に失敗した", dep.name, what),
-                 std::format("実行したコマンド: {}\n{}", command, result->output));
+            fail(dep, i18n::format("依存 `{}` の{}に失敗した", dep.name, what),
+                 i18n::format("実行したコマンド: {}\n{}", command, result->output));
             return std::nullopt;
         }
         std::string out = result->output;
@@ -266,6 +277,14 @@ private:
                 commit = locked.commit;
             }
         }
+        // kirsch.toml を読むときにも確かめているが、git に渡す前にもう一度確かめる
+        for (const std::string* value : {&dep.git, &dep.rev, &dep.tag, &dep.branch}) {
+            if (!value->empty() && !is_safe_git_argument(*value)) {
+                fail(dep, i18n::format("依存 `{}` の取得元に使えない値がある（`{}`）", dep.name,
+                                       *value));
+                return std::nullopt;
+            }
+        }
         const bool cloned = std::filesystem::exists(dir / ".git", ec);
         if (!commit.empty() && cloned && read_file(stamp) == commit) {
             lock(dep, commit);
@@ -276,7 +295,8 @@ private:
         if (!cloned) {
             std::filesystem::remove_all(dir, ec);
             std::filesystem::create_directories(deps, ec);
-            if (!git(dep, {"clone", "--quiet", dep.git, dir.string()}, "取得（git clone）")) {
+            if (!git(dep, {"clone", "--quiet", "--", dep.git, dir.string()},
+                     i18n::tr("取得（git clone）"))) {
                 std::filesystem::remove_all(dir, ec);
                 return std::nullopt;
             }
@@ -288,7 +308,7 @@ private:
             }
             fetched = true;
             return git(dep, {"-C", dir.string(), "fetch", "--quiet", "--tags", "origin"},
-                       "取得（git fetch）")
+                       i18n::tr("取得（git fetch）"))
                 .has_value();
         };
 
@@ -307,7 +327,7 @@ private:
             }
             std::optional<std::string> resolved =
                 git(dep, {"-C", dir.string(), "rev-parse", "--verify", ref + "^{commit}"},
-                    std::format("{} を探すの", describe_ref(dep)));
+                    i18n::format("{} を探すの", describe_ref(dep)));
             if (!resolved) {
                 return std::nullopt;
             }
@@ -318,7 +338,7 @@ private:
             return std::nullopt;
         }
         if (!git(dep, {"-C", dir.string(), "checkout", "--quiet", "--force", "--detach", commit},
-                 std::format("コミット {} の取り出し", commit))) {
+                 i18n::format("コミット {} の取り出し", commit))) {
             return std::nullopt;
         }
         if (!write_file(stamp, commit)) {
@@ -335,7 +355,7 @@ private:
             return false;
         }
         args.insert(args.begin(), program->string());
-        const auto result = run_command(args, {{"GIT_TERMINAL_PROMPT", "0"}});
+        const auto result = run_command(args, git_environment());
         return result && result->status == 0;
     }
 
@@ -359,7 +379,7 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
     const auto invalid = [&](std::string message) -> std::optional<Lockfile> {
         diagnostics.report(Diagnostic::error(Code::DependencyFailed, std::move(message))
                                .primary(whole)
-                               .help("kirsch.lock を消すと、次のビルドで作り直す"));
+                               .help(i18n::tr("kirsch.lock を消すと、次のビルドで作り直す")));
         return std::nullopt;
     };
     toml::table root;
@@ -368,21 +388,26 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
     try {
         root = toml::parse(file.text(), std::string_view{file.path()});
     } catch (const toml::parse_error& e) {
-        return invalid(std::format("kirsch.lock の構文が正しくない: {}", e.description()));
+        return invalid(i18n::format("kirsch.lock の構文が正しくない: {}", e.description()));
     }
     const toml::node* version = root.get("version");
     if (version == nullptr || version->value<std::int64_t>() != kLockfileVersion) {
-        return invalid(std::format("kirsch.lock の version が {} でない", kLockfileVersion));
+        return invalid(i18n::format("kirsch.lock の version が {} でない", kLockfileVersion));
     }
     Lockfile lock;
     if (const toml::node* cpp = root.get("cpp")) {
         const toml::table* table = cpp->as_table();
         const toml::node* baseline = table != nullptr ? table->get("vcpkg-baseline") : nullptr;
         if (table == nullptr || (baseline != nullptr && !baseline->is_string())) {
-            return invalid("kirsch.lock の [cpp] vcpkg-baseline は文字列で書く");
+            return invalid(i18n::tr("kirsch.lock の [cpp] vcpkg-baseline は文字列で書く"));
         }
         if (baseline != nullptr) {
             lock.vcpkg_baseline = baseline->value<std::string>().value_or("");
+            if (!lock.vcpkg_baseline.empty() && !is_git_commit(lock.vcpkg_baseline)) {
+                return invalid(
+                    i18n::tr("kirsch.lock の [cpp] vcpkg-baseline がコミットの名前（16 進数の "
+                             "40 文字）ではない"));
+            }
         }
     }
     const toml::node* packages = root.get("package");
@@ -391,12 +416,12 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
     }
     const toml::array* array = packages->as_array();
     if (array == nullptr) {
-        return invalid("kirsch.lock の package は [[package]] の並びで書く");
+        return invalid(i18n::tr("kirsch.lock の package は [[package]] の並びで書く"));
     }
     for (const toml::node& node : *array) {
         const toml::table* table = node.as_table();
         if (table == nullptr) {
-            return invalid("kirsch.lock の package は [[package]] の並びで書く");
+            return invalid(i18n::tr("kirsch.lock の package は [[package]] の並びで書く"));
         }
         const auto get = [&](std::string_view key) -> std::string {
             const toml::node* value = table->get(key);
@@ -411,7 +436,13 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
             .commit = get("commit"),
         };
         if (locked.name.empty() || locked.git.empty() || locked.commit.empty()) {
-            return invalid("kirsch.lock の [[package]] に name・git・commit がない");
+            return invalid(i18n::tr("kirsch.lock の [[package]] に name・git・commit がない"));
+        }
+        // kirsch.lock も他人が書いたものかもしれない。git に渡す値を確かめる
+        if (!is_git_commit(locked.commit)) {
+            return invalid(i18n::format("kirsch.lock の [[package]] {} の commit `{}` がコミットの"
+                                        "名前（16 進数の 40 文字）ではない",
+                                        locked.name, locked.commit));
         }
         lock.packages.push_back(std::move(locked));
     }
@@ -419,7 +450,7 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
 }
 
 std::string format_lockfile(const Lockfile& lock) {
-    std::string text = std::format("# このファイルは kirsch が作る。手で書き換えない。\n"
+    std::string text = std::format("# Generated by kirsch. Do not edit by hand.\n"
                                    "version = {}\n",
                                    kLockfileVersion);
     if (!lock.vcpkg_baseline.empty()) {
@@ -462,7 +493,7 @@ std::expected<Lockfile, diag::Diagnostic> read_lockfile(const std::filesystem::p
         // 位置は表示できない（sources がここで消える）ので、メッセージだけを返す
         Diagnostic d = diagnostics.diagnostics().front();
         d.labels.clear();
-        return std::unexpected{std::move(d).note(std::format("ファイル: {}", path.string()))};
+        return std::unexpected{std::move(d).note(i18n::format("ファイル: {}", path.string()))};
     }
     return std::move(*lock);
 }
@@ -487,8 +518,8 @@ std::expected<void, diag::Diagnostic> lock_vcpkg_baseline(const std::filesystem:
     lock->vcpkg_baseline = baseline;
     const std::filesystem::path path = root / "kirsch.lock";
     if (!write_file(path, format_lockfile(*lock))) {
-        return std::unexpected{Diagnostic::error(
-            Code::CannotWriteFile, std::format("{} を書き込めない", path.string()))};
+        return std::unexpected{Diagnostic::error(Code::CannotWriteFile,
+                                                 i18n::format("{} を書き込めない", path.string()))};
     }
     return {};
 }

@@ -11,12 +11,42 @@
 
 安全な層は、生の層を unsafe の中で呼んで包む。使う人は unsafe を書かなくてよい。
 
+## 窓と描画の文脈
+
+`gfx.glfw` の窓は、ふつうは OpenGL の文脈を作り、窓を開いたときに今の文脈にする
+（glfwMakeContextCurrent）。ループの最後で `swap_buffers()`（glfwSwapBuffers）を呼ぶと、描いた
+ものが窓に出る。
+
+```cpp
+glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+glfw.Window w = g.open_window(640, 480, "kirsch").expect("窓");
+while (!w.should_close()) {
+    g.poll_events();
+    w.clear(0.1, 0.1, 0.12);
+    w.swap_buffers();
+}
+```
+
+| 設定 | 内容 |
+|---|---|
+| `WindowOptions.api` | `ClientApi.OpenGL`（既定）/ `OpenGLES` / `None`（GLFW_CLIENT_API）。`None` は文脈を作らない（`swap_buffers`・`clear` は何もしない）。Vulkan で描く窓は `None` にする |
+| `WindowOptions.context_major` / `context_minor` / `core_profile` | 文脈のバージョンと core プロファイル（0 なら GLFW に任せる） |
+| `WindowOptions.vsync` | `swap_buffers` で画面の更新を待つ（glfwSwapInterval(1)。既定は true） |
+| `InitOptions.platform` | 窓のシステム: `Platform.Any`（既定）/ `X11` / `Wayland`（GLFW 3.4 以上） |
+
+Wayland では、一度も描いていない窓は画面に出ない。文脈なしで開き、何も描かない窓は見えないので、
+OpenGL の文脈を作って `swap_buffers` するか、X11（XWayland）を選ぶ。
+
+`clear` の glClearColor・glClear は glfwGetProcAddress で読み込む（src/gfx_glfw.h。libGL は
+リンクしない）。ほかの OpenGL の関数を使うときは、自分で読み込む。
+
 ## 使うもの
 
 - GLFW 3.3 以上: システムのもの（`[system.dependencies]` の `glfw3`。pkg-config で探す）
 - Vulkan のローダー: vcpkg の volk（`[cpp.dependencies]`）。実行時に libvulkan を読み込むので、
   Vulkan SDK は要らない。Vulkan のドライバは要る
 - src/gfx_vulkan_glfw.h: volk と GLFW を正しい順に include し、`glfwCreateWindowSurface` を宣言する
+- src/gfx_glfw.h: GLFW のバージョンの違い（窓のシステムの選択は 3.4 から）と、`clear` の OpenGL の関数の読み込み
 
 ## 生の層を作り直す
 

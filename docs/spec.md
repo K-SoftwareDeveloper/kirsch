@@ -803,6 +803,7 @@ kirsch run              # ビルドして実行
 kirsch test             # テスト実行（§12.5）
 kirsch add json         # 依存パッケージを追加
 kirsch fmt              # フォーマッタ（§11.3）
+kirsch update           # kirsch と、kirsch に要る道具を新しくする（§11.5）
 ```
 
 ### 11.1 kirsch.toml
@@ -811,6 +812,7 @@ kirsch fmt              # フォーマッタ（§11.3）
 [package]
 name = "myapp"
 version = "0.1.0"
+lang = "en"                                         # メッセージの言語（"en" か "ja"。省略すると英語）
 
 [dependencies]
 json = "1.2"                                        # kirsch パッケージ
@@ -832,6 +834,8 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - `import mathlib.geo.point;` のように、パスの先頭が依存の名前ならそのパッケージの `src/geo/point.ks`、`import mathlib;` だけなら `src/lib.ks` を読む。依存と同じ名前の自分のモジュール（`src/mathlib.ks`）は import できない。依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す。
   - git の依存は `target/deps/<名前>/` に clone し、決めたコミットを `kirsch.lock` に書く。次からはそのコミットを使う（依存の先が進んでも変わらない。kirsch.lock を消すか、kirsch.toml の git / rev / tag / branch を変えると決め直す）。取得済みなら git を呼ばない。path の依存は kirsch.lock に書かない。
   - 知らないキーはエラー（E0010）。書き間違いに気づけるように。
+  - `[package] lang` は kirsch が表示するメッセージ（エラー・警告・ヘルプ、言語サーバーの診断とホバー、生成したプログラムの panic）の言語。`"en"`（英語）か `"ja"`（日本語）で、ほかの値は E0010。書かなければ英語。環境変数 `KIRSCH_LANG`（`en` / `ja`）があればそちらを優先する（仮決め。英語で読みたい人が、日本語のプロジェクトでも英語にできるように）。kirsch コマンドは今いるディレクトリのプロジェクトの、言語サーバーは開いたファイルのプロジェクトの lang を使う。依存するパッケージの lang は使わない。プロジェクトの外の .ks ファイルは `KIRSCH_LANG` か英語。
+  - `git` / `rev` / `tag` / `branch` に、`-` で始まる値と制御文字（改行など）を含む値は書けない（E0010。git がオプションとして読み、`--upload-pack=...` でコマンドを実行できてしまうため）。kirsch.lock の `commit` と `vcpkg-baseline` は 16 進数の 40 文字（か 64 文字）でなければ E0017。git は `GIT_ALLOW_PROTOCOL=https:http:ssh:git:file` で呼ぶ（`ext::` のような、URL でコマンドを実行できる転送を使わせない）。
   - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
   - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.ks`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
   - `kirsch build` / `kirsch run` に .ks ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
@@ -849,6 +853,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - vcpkg は、環境変数 `VCPKG_ROOT` があればそれを、なければ `~/.kirsch/vcpkg` を使う（なければ初回のビルドで取得して bootstrap する。git が要る）。
   - ライブラリの版は vcpkg のベースライン（コミット）で決まる。最初にビルドしたときの vcpkg の先頭のコミットを `kirsch.lock` の `[cpp] vcpkg-baseline` に書き、次からはそれを使う（kirsch.lock から消すと決め直す）。手元の vcpkg にそのコミットがなければ `git fetch` する。
   - ビルドでは `target/vcpkg.json` を生成し、CMake の構成のときに vcpkg がライブラリをビルドする（`target/vcpkg_installed/`。debug と release で共有する）。リンクするターゲットは、ライブラリの usage ファイルか CMake の設定ファイル（`find_package` で読むもの）から決める。インクルードパスも自動で足す。
+  - `[cpp.dependencies]` の名前と `features` は vcpkg の名前の形（英小文字・数字を `-` でつないだもの）、`[system.dependencies]` の名前は pkg-config の名前の形（英数字と `.` `_` `+` `-`）でなければ E0010。版は英数字と `.` `_` `+` `~` `-` `#` か `"*"`。名前はパス（`ports/<名前>`）と生成する CMake に入るので、`..` や引用符を通さない。
   - ライブラリの名前が vcpkg になければ、vcpkg を呼ぶ前に E0020。vcpkg の取得・ビルドに失敗したときも E0020。
   - 依存する kirsch パッケージの `[cpp.dependencies]` はまだ見ない（入口のプロジェクトのものだけ）。
   - `[system.dependencies]` には、vcpkg ではなくシステムに入っているライブラリを pkg-config の名前で書く（`glfw3 = "3.3"`。その版以上。`"*"` なら版を問わない）。CMake の `pkg_check_modules` で探してインクルードパスとリンクを足す（pkg-config が要る）。見つからなければビルドに失敗する（ライブラリを OS のパッケージで入れる）。依存するパッケージ・同梱のライブラリ（§11.4）の `[system.dependencies]` も使う。
@@ -883,7 +888,9 @@ import gfx.vulkan;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓");
+    // Vulkan で描く窓は OpenGL の文脈を作らずに開く
+    glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+    glfw.Window w = g.open_window(800, 600, "三角形", options).expect("窓");
     vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
     // シェーダ・スワップチェーン・パイプラインを作り、毎回 swapchain.render(...) で描く
 }
@@ -895,6 +902,19 @@ void main() {
   - 同梱のライブラリの `[cpp.dependencies]`（vcpkg）・`[system.dependencies]`（pkg-config）と src/ の C++ のソースも使う。
   - `gfx` は Vulkan のローダーを vcpkg の volk で読み込み（Vulkan SDK は要らない。実行には Vulkan のドライバが要る）、GLFW はシステムのもの（pkg-config の `glfw3`。Ubuntu なら `libglfw3-dev`、Arch なら `glfw`）を使う。サンプルは examples/gfx/。
   - Vulkan のオブジェクトは class で包み、デストラクタで片付ける（GPU の仕事が終わるのを待ってから）。各オブジェクトは作った `Gpu` を持つ。エラーは `Result<T, string>`。
+  - `gfx.glfw` の窓は、`WindowOptions.api`（`glfw.ClientApi.OpenGL`（既定）/ `OpenGLES` / `None`）で描画の文脈（GLFW_CLIENT_API）を選ぶ。`None` 以外なら、窓を開いたときにその文脈を今の文脈にし（glfwMakeContextCurrent）、`vsync` に従って glfwSwapInterval を呼ぶ。ループの最後で `w.swap_buffers()`（glfwSwapBuffers）を呼ぶと、描いたものが窓に出る。`w.clear(r, g, b)` は OpenGL で 1 色に塗る（glClearColor・glClear を glfwGetProcAddress で読み込むので、libGL はリンクしない）。`None` の窓では `swap_buffers` と `clear` は何もしない。`Gpu.create_for_window` は文脈のある窓を受け付けない（Vulkan の surface を作れないため）。
+  - 窓のシステムは `Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})` のように選べる（`Any`（既定）/ `X11` / `Wayland`。GLFW 3.4 以上。GLFW 3.3 や、その窓のシステムが使えないときは `init` が Err）。`g.platform()` は使っている窓のシステム。Wayland では、一度も描いていない窓は画面に出ないので、文脈なしで開いて何も描かない窓は見えない。
+
+### 11.5 セットアップと更新（install.sh・kirsch update）
+
+- リポジトリの `install.sh` は、kirsch に要るもの（Clang 19 以上か GCC 14 以上・CMake 3.25 以上・Ninja・git・curl・zip・unzip・tar・pkg-config と、なくてもよい GLFW・Vulkan のドライバ・libclang）をパッケージマネージャー（pacman・apt・dnf・zypper）で入れ、vcpkg を取得し、kirsch をソースからビルドして入れる。初めては `curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh` のように使う。
+- `kirsch update` は、インストールした `<prefix>/share/kirsch/install.sh` を `--update --prefix <prefix> --current <今の版>` で呼ぶ。スクリプトは、kirsch のリポジトリのタグ（`vX.Y.Z`。プレリリースは数えない）から最新のリリースを調べ、新しければソースを取得して（`~/.kirsch/src`）その版のスクリプトで続け（新しい版で要るものが変わったときのため）、ビルドして同じ場所に入れ直す。最新でも、足りない・古い道具は入れ、vcpkg は `git pull` で新しくする。
+  - `--check`: 何も入れず、新しい版があるか・足りないものがあるかだけ表示する。`-y` / `--yes`: パッケージを入れる前に確かめない。`--force`: 同じ版でもビルドし直す。`--version <版>`: 入れる版（`v0.3.0` や `main`）。
+- 今の実装の規則（仮決め）:
+  - Linux だけ。パッケージを入れるときは、何を入れるかを表示して確かめる（root でなければ sudo を使う）。ディストリビューションの CMake が古ければ、CMake の公式のバイナリを `~/.kirsch/tools` に入れる。ディストリビューションの既定のコンパイラが古ければ、版付きのパッケージ（`g++-14` など）を入れる。なくてもよいものは初めてのときだけ入れる（`--minimal` で入れない）。
+  - kirsch の置き場所は `--prefix`（既定は `~/.local`）。ソース・ビルド・vcpkg（`VCPKG_ROOT` がなければ）・CMake は `~/.kirsch`（環境変数 `KIRSCH_HOME`）に置く。
+  - `<prefix>/bin` が PATH にないときや、kirsch が CXX なしで選ぶコンパイラ（clang++ → g++ → c++ の順で最初に見つかったもの）が古いときは、PATH・CXX を設定する `~/.kirsch/env` を書き、`~/.bashrc`・`~/.zshrc`・`~/.profile`（あるもの）から読むようにする（`--no-modify-path` で書き換えない）。
+  - ソースツリーの install.sh を直接実行すると、そのツリーをビルドして入れる。インストールしていない kirsch（ビルドしたディレクトリのもの）の `kirsch update` は `--check` だけ使える（それ以外は E0022）。最新のリリースの取得元は環境変数 `KIRSCH_REPO` で変えられる（テスト用）。
 
 ## 12. 標準ライブラリ（初期スコープ）
 

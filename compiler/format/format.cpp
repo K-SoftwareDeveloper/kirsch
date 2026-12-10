@@ -2,6 +2,7 @@
 
 #include "ast/ast.hpp"
 #include "diag/render.hpp"
+#include "i18n/i18n.hpp"
 #include "lexer/lexer.hpp"
 #include "lexer/token.hpp"
 #include "parser/parser.hpp"
@@ -453,8 +454,8 @@ std::optional<std::string> format_source(const source::SourceFile& file,
         diagnostics.report(
             diag::Diagnostic::error(
                 diag::Code::FormatFailed,
-                std::format("{} を整形できない（整形するとトークンが変わる）", file.path()))
-                .note("kirsch のバグ。ファイルは書き換えていない"));
+                i18n::format("{} を整形できない（整形するとトークンが変わる）", file.path()))
+                .note(i18n::tr("kirsch のバグ。ファイルは書き換えていない")));
         return std::nullopt;
     }
     return result;
