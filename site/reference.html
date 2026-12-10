@@ -449,6 +449,9 @@ public struct Vec2 { ... }          // public を付けたものだけが外か�
 <li>C++ との連携: <code>extern cpp</code>、<code>import cpp "..."</code>、vcpkg の依存（<code>[cpp.dependencies]</code>）、<code>kirsch add</code></li>
 <li><code>unsafe</code> と生のポインタ</li>
 <li>並行・並列処理: <code>shared class</code>、<code>std.thread</code>、<code>par_map</code> など</li>
+<li>C のライブラリを扱う機能: <code>extern cpp</code> の定数、C の構造体、コールバック（<code>extern fn</code>）、固定長の配列 <code>T[N]</code>、C のヘッダから宣言を作る <code>kirsch bindgen</code></li>
+<li>同梱のライブラリ <code>gfx</code>: 窓（<code>gfx.glfw</code>）と Vulkan での描画（<code>gfx.vulkan</code>）。<code>unsafe</code> を書かずに使える</li>
+<li>バイト列（<code>read_bytes</code> / <code>write_bytes</code>、<code>bytes()</code>）と時計（<code>std.time</code>）</li>
 <li>match の <code>|</code> パターン（<code>1 | 2 =&gt;</code>）と、小数のパターン</li>
 <li><code>panic("...")</code> の文（予約語だけがある）</li>
 </ul>
