@@ -22,3 +22,7 @@ compile_commands.json
 *.swp
 *~
 .DS_Store
+
+# サンプルのビルド成果物
+/examples/**/target/
+/examples/**/kirsch.lock

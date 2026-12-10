@@ -138,6 +138,53 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
     endforeach()
 endif()
 
+# 同梱の gfx ライブラリ（GLFW・Vulkan。lib/gfx）を使うプロジェクト（tests/projects-gfx/<名前>/）と、
+# そのサンプル（examples/gfx/<名前>/。窓を開くので、ビルドだけ確かめる）。
+# vcpkg（volk）と、システムの GLFW（pkg-config の glfw3）があるときだけ登録する。実行には Vulkan の
+# ドライバが要る（画面のない環境ではソフトウェアの lavapipe でよい）。
+if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(KIRSCH_TEST_GLFW3 QUIET glfw3)
+    endif()
+    if(KIRSCH_TEST_GLFW3_FOUND)
+        file(GLOB gfx_manifests CONFIGURE_DEPENDS
+            ${PROJECT_SOURCE_DIR}/tests/projects-gfx/*/kirsch.toml)
+        foreach(manifest IN LISTS gfx_manifests)
+            get_filename_component(project_dir ${manifest} DIRECTORY)
+            get_filename_component(name ${project_dir} NAME)
+            add_test(NAME project-gfx/${name}
+                COMMAND kirsch_snapshot_runner $<TARGET_FILE:kirsch> ${project_dir}
+            )
+            set_tests_properties(project-gfx/${name} PROPERTIES
+                LABELS "snapshot;vcpkg;gfx"
+                TIMEOUT 900
+                ENVIRONMENT
+                    "VCPKG_ROOT=${vcpkg_root};KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+            )
+        endforeach()
+        file(GLOB example_manifests CONFIGURE_DEPENDS
+            ${PROJECT_SOURCE_DIR}/examples/gfx/*/kirsch.toml)
+        foreach(manifest IN LISTS example_manifests)
+            get_filename_component(project_dir ${manifest} DIRECTORY)
+            get_filename_component(name ${project_dir} NAME)
+            add_test(NAME example-gfx/${name}
+                COMMAND ${CMAKE_COMMAND}
+                    -DKIRSCH=$<TARGET_FILE:kirsch>
+                    -DPROJECT=${project_dir}
+                    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/example-gfx-${name}
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/build_example.cmake
+            )
+            set_tests_properties(example-gfx/${name} PROPERTIES
+                LABELS "vcpkg;gfx"
+                TIMEOUT 900
+                ENVIRONMENT
+                    "VCPKG_ROOT=${vcpkg_root};KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+            )
+        endforeach()
+    endif()
+endif()
+
 # 仕組み自体のテスト（偽のコンパイラを使う）
 add_executable(kirsch_fake_compiler
     selftest/fake_kirsch.cpp

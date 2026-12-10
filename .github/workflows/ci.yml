@@ -57,8 +57,12 @@ jobs:
           sudo apt-get update
           # libclang-rt-19-dev: Clang 19 のサニタイザのランタイム
           # clang-tools-19: clang-scan-deps（C++20 以降では CMake が try_compile でも使う）
+          # libclang-19-dev: kirsch bindgen（libclang を実行時に読み込む）
+          # pkg-config・libglfw3-dev・mesa-vulkan-drivers: 同梱の gfx ライブラリのテスト
+          #   （GLFW はシステムのものを使う。Vulkan はソフトウェアの lavapipe で描く）
           sudo apt-get install -y --no-install-recommends \
-            ninja-build g++-14 clang-19 clang-tools-19 libclang-rt-19-dev
+            ninja-build g++-14 clang-19 clang-tools-19 libclang-rt-19-dev libclang-19-dev \
+            pkg-config libglfw3-dev libvulkan1 mesa-vulkan-drivers
           cmake --version
           ninja --version
           "$CXX" --version

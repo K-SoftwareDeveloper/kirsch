@@ -1,0 +1,33 @@
+// Vulkan で三角形を描く（同梱の gfx ライブラリ。docs/spec.md §11.4）。unsafe は書かない。
+// シェーダは shaders/ の GLSL を SPIR-V にコンパイルしたもの（shaders/build.sh）。
+// プロジェクトのディレクトリで `kirsch run` する。Esc か窓を閉じると終わる。
+import gfx.glfw;
+import gfx.vulkan;
+import std.io;
+
+vulkan.Shader load_shader(vulkan.Gpu gpu, string path) {
+    List<u8> spirv = io.read_bytes(path).expect("{path} を読めない（プロジェクトのディレクトリで実行する）");
+    return gpu.create_shader(spirv).expect("シェーダを作れない");
+}
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
+    glfw.Window w = g.open_window(800, 600, "三角形").expect("窓を開けない");
+    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan を使えない");
+    println("GPU: {gpu.device_name()}");
+
+    vulkan.Shader vertex = load_shader(gpu, "shaders/triangle.vert.spv");
+    vulkan.Shader fragment = load_shader(gpu, "shaders/triangle.frag.spv");
+    vulkan.Swapchain swapchain = gpu.create_swapchain().expect("スワップチェーンを作れない");
+    vulkan.Pipeline pipeline = swapchain.create_pipeline(vertex, fragment).expect("パイプラインを作れない");
+
+    vulkan.Color background = vulkan.Color{0.08, 0.08, 0.12};
+    while (!w.should_close()) {
+        g.poll_events();
+        if (w.is_key_down(glfw.Key.Escape)) {
+            w.set_should_close(true);
+        }
+        swapchain.render(background, (vulkan.Frame frame) => frame.draw(pipeline, 3))
+            .expect("描画に失敗した");
+    }
+}

@@ -21,7 +21,9 @@ execute_process(
 if(NOT code EQUAL 0)
     message(FATAL_ERROR "cmake --install に失敗した: ${err}")
 endif()
-foreach(file bin/kirsch share/kirsch/runtime/include/kirsch/runtime.hpp)
+foreach(file bin/kirsch share/kirsch/runtime/include/kirsch/runtime.hpp
+             share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.ks
+             share/kirsch/lib/gfx/src/vulkan.ks share/kirsch/lib/gfx/src/raw/vk.ks)
     if(NOT EXISTS "${prefix}/${file}")
         message(FATAL_ERROR "${file} が入っていない")
     endif()

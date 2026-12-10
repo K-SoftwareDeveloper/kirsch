@@ -1,0 +1,13 @@
+# kirsch に同梱するゲーム開発向けのライブラリ（docs/spec.md §11.3）。
+# `import gfx.glfw;` / `import gfx.vulkan;` と書くと使える（kirsch.toml に書かなくてよい）。
+[package]
+name = "gfx"
+version = "0.1.0"
+
+# Vulkan のヘッダとローダー（volk。libvulkan を実行時に読み込む）
+[cpp.dependencies]
+volk = "*"
+
+# GLFW は OS のものを使う（窓のシステム X11 / Wayland と一緒に入れるため）
+[system.dependencies]
+glfw3 = "3.3"
