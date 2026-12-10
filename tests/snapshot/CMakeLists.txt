@@ -93,6 +93,30 @@ foreach(manifest IN LISTS project_manifests)
     )
 endforeach()
 
+# vcpkg から取得した C/C++ ライブラリを使うプロジェクト（tests/projects-vcpkg/<名前>/）。
+# kirsch のビルドに vcpkg を使ったときだけ登録し、その vcpkg を使う（VCPKG_ROOT）。
+# ライブラリのソースを取得するので、ネットワークが要る（vcpkg のバイナリキャッシュにあれば要らない）。
+if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
+    cmake_path(GET CMAKE_TOOLCHAIN_FILE PARENT_PATH vcpkg_scripts)
+    cmake_path(GET vcpkg_scripts PARENT_PATH vcpkg_scripts)
+    cmake_path(GET vcpkg_scripts PARENT_PATH vcpkg_root)
+    file(GLOB vcpkg_manifests CONFIGURE_DEPENDS
+        ${PROJECT_SOURCE_DIR}/tests/projects-vcpkg/*/kirsch.toml)
+    foreach(manifest IN LISTS vcpkg_manifests)
+        get_filename_component(project_dir ${manifest} DIRECTORY)
+        get_filename_component(name ${project_dir} NAME)
+        add_test(NAME project-vcpkg/${name}
+            COMMAND kirsch_snapshot_runner $<TARGET_FILE:kirsch> ${project_dir}
+        )
+        set_tests_properties(project-vcpkg/${name} PROPERTIES
+            LABELS "snapshot;vcpkg"
+            TIMEOUT 900
+            ENVIRONMENT
+                "VCPKG_ROOT=${vcpkg_root};KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+        )
+    endforeach()
+endif()
+
 # 仕組み自体のテスト（偽のコンパイラを使う）
 add_executable(kirsch_fake_compiler
     selftest/fake_kirsch.cpp

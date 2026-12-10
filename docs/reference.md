@@ -312,6 +312,8 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 | `kirsch run [file.ks] [--release] [-- 引数...]` | ビルドして実行する |
 | `kirsch test [file.ks] [名前]` | テストを走らせる |
 | `kirsch fmt [files...] [--check]` | 整形する |
+| `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える（次のバージョンから） |
+| `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える（次のバージョンから） |
 
 `kirsch.toml`:
 
@@ -323,16 +325,61 @@ version = "0.1.0"
 [dependencies]
 mathlib = { path = "../mathlib" }
 utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
+
+[cpp.dependencies]                  # vcpkg のライブラリ（次のバージョンから）
+fmt = "12.2.1"
 ```
 
 （仕様 §11、デバッグは [debugging.md](debugging.md)）
 
-## 19. v0.1 でまだ使えないもの
+## 19. C++ 連携と unsafe（次のバージョンから）
 
-次のものは仕様にあるが、v0.1 では実装していない（v0.1 の後に入る予定）。
+C++ のヘッダを `import cpp` でインクルードし、使う関数と型を `extern cpp` に書いて使う。C++ の関数が投げた例外は、境界で捕まえて panic する。
 
-- C++ 連携: `extern cpp`、`import cpp "..."`、vcpkg の依存（`[cpp.dependencies]`）、`kirsch add`（仕様 §9、§11.2）
-- `unsafe` と生ポインタ（仕様 §5.8）
+```cpp
+import cpp "<cmath>";
+import cpp "<fmt/format.h>";
+
+extern cpp "std" {
+    f64 sqrt(f64 x);
+}
+
+extern cpp "fmt" {
+    struct format_int {             // C++ の型（kirsch では値型）
+        format_int(i64 value);
+        string str() const;
+    }
+}
+
+void main() {
+    println(sqrt(2.0));
+    println(format_int(42).str());
+}
+```
+
+- 受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct。
+- プロジェクトの `src/` の `.cpp` は一緒にコンパイルする（テンプレートのラッパーを書く所）。
+- vcpkg のライブラリは `[cpp.dependencies]` に書く（`kirsch add --cpp fmt`）。版は `kirsch.lock` の vcpkg のベースラインで固定する。
+
+`unsafe` の中では、生ポインタ `*T` / `*const T` を使った低レベルの操作ができる。
+
+```cpp
+unsafe {
+    i32 x = 10;
+    *i32 p = &x;           // アドレスの取得
+    *p = 20;               // 参照外し
+    *i32 q = p + 1;        // ポインタ演算
+    usize a = cast<usize>(p);
+}
+```
+
+生ポインタを受け渡すのと null との比較は unsafe の外でもよい。生ポインタを受け渡す C++ の関数と、`unsafe` を付けた関数は unsafe の中でだけ呼べる。（仕様 §5.8、§9、§11.2）
+
+## 20. まだ使えないもの
+
+次のものは仕様にあるが、まだ実装していない。
+
+- C++ のヘッダの自動の取り込み（libclang。仕様 §9.1 の Phase 2）と、C++ のテンプレートをそのまま使うこと（Phase 3）
 - 並行・並列処理: `shared class`、`std.thread`、`par_map` など（仕様 §14）
 - match の `|` パターン（`1 | 2 =>`）、浮動小数のパターン
 - `panic("...")` の文（予約語だけある）

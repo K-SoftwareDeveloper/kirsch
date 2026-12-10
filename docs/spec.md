@@ -331,6 +331,16 @@ unsafe void fill(*u8 buf, usize len) { ... }   // 呼ぶ側も unsafe ブロッ�
 - 生ポインタは参照カウントに関与しない。`class` のオブジェクトから生ポインタを取り出しても寿命は延びない（指す先が先に消えるのはユーザーの責任）。
 - `unsafe` は「ここは人間が安全性を保証する」という印。コードレビューで `unsafe` を検索すれば危険な箇所がすべて見つかる状態を保つ。
 
+今の実装の規則（仮決め）:
+
+- `unsafe` 関数の本体は、全体が unsafe の中として扱う。unsafe ブロックの中のラムダも unsafe の中。`unsafe` 関数は値（関数型）として使えない（呼ぶ所の検査を逃れられないように）。
+- `&x` の x にできるのは、変数・フィールド・`*p`。書き換えられない値（const の変数、`ref` のない引数、const メソッドの中のフィールドなど）のアドレスは `*const T`、ほかは `*T`。`*T` は `*const T` として使える（逆はできない）。`*const T` の指す値（`*p`）には代入できない。
+- `*void` は参照外しもポインタ演算もできない（`cast` で指す先の型のあるポインタにしてから使う）。
+- ポインタ演算は `p + n` / `p - n` / `p += n` / `p -= n`（n はどの整数型でもよい）と、`p - q`（指す先の型が同じポインタ。結果は要素の数の差で `isize`）。`==` / `!=` と null との比較は unsafe の外でもよい。大小の比較は unsafe の中だけ。
+- 変換は `cast<T>(x)` と書く（unsafe の中だけ）。ポインタどうし（`*const T` から `*U` にもできる）と、ポインタと整数の間で変換する。数値どうしの変換は今までどおり `i64(x)`。
+- 構造体のフィールドは `(*p).x` で読み書きする（`p.x` / `p->x` の書き方はない）。
+- 誤りは E0359（unsafe の外で使った）と E0360（ポインタの使い方の誤り）。
+
 ---
 
 ## 6. 宣言
@@ -650,6 +660,45 @@ void main() {
   - 例外を捕まえるラッパーの部分だけは例外を有効にしてコンパイルする。kirsch が生成するコード本体は例外を使わない。
 - kirsch から C++ 向けのヘッダを出力し、C++ 側から kirsch のコードを呼べるようにする（将来）。
 
+### 9.3 今の実装の規則（Phase 1。仮決め）
+
+```cpp
+import cpp "<cmath>";              // #include <cmath>
+import cpp "mylib/engine.hpp";     // #include "mylib/engine.hpp"
+
+extern cpp "std" {                 // 中の宣言は C++ の名前空間 std のもの（書かなければグローバル）
+    f64 sqrt(f64 x);
+}
+
+extern cpp "mylib" {
+    public string version();       // public を付ければ、ほかのモジュールからも使える
+    unsafe void fill(*u8 buf, usize n);
+
+    struct Engine {                // C++ の型 mylib::Engine（kirsch では値型）
+        i32 frames;                // フィールド（C++ のメンバの名前そのもの）
+        static i32 max_frames;
+        Engine(string config);     // コンストラクタ（`Engine("a.json")` で作る）
+        void step(f64 dt);         // メソッド（const を付けなければ自身を書き換える）
+        string name() const;
+        static Engine make();
+        bool operator==(Engine other) const;
+    }
+}
+```
+
+- `import cpp "..."` はファイルの先頭（ほかの import と同じ所）に書く。`<...>` で囲めばシステムのヘッダ。ヘッダは、.ks ファイルを直接ビルドするならそのファイルのディレクトリから、プロジェクトなら `src/` から探す（vcpkg のライブラリのヘッダも探せる。§11.2）。
+- `extern cpp` には、本体のない関数と、C++ の型を表す struct だけを書ける。関数・型の名前は C++ の名前そのもの（名前空間は `extern cpp "a::b"` で書く）。テンプレートはまだ宣言できない（型を決めた C++ のラッパーを書くか、型ごとにオーバーロードして宣言する）。
+- C++ の関数・型の名前は、kirsch の名前と同じようにモジュールのトップレベルに入る（同じ名前は宣言できない）。`public` を付けたものだけがほかのモジュールから使える。
+- C++ との間で受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct（戻り値は `void` も）。ほかの型（List、`T?`、kirsch の struct・class など）は E0361。`ref` の引数は C++ の参照（`T&`）に渡す。
+  - `string` は `std::string` / `std::string_view` / `const char*` のどれの引数にも渡せる。戻り値もこれらから kirsch の `string` にする（`const char*` の nullptr は空文字列）。
+  - `*u8` / `*i8` は `char*` / `unsigned char*` / `signed char*` / `std::byte*` / `void*` のどれの引数にも渡せる（C の関数の `char*` に渡せるように）。
+- C++ の型は kirsch の値型として扱う。コピー・ムーブ・デストラクタは C++ のもの。コピーできない C++ の型は `unique struct` と宣言する（§5.6）。struct のリテラル（`Engine{...}`）では作れず、宣言したコンストラクタで作る（宣言していなければ E0361）。デストラクタは書かない。フィールドのデフォルト値は書けない。class のフィールドや初期値のない変数に使うには、C++ 側に引数なしのコンストラクタが要る。
+- 生ポインタを受け取る・返す C++ の関数（メソッド・コンストラクタも）と `unsafe` を付けた C++ の関数は、unsafe の中でだけ呼べる（E0359）。
+- C++ の関数・メソッドは、生成した C++ のラッパーを通して呼ぶ。ラッパーは C++ の例外を捕まえて panic する（``panic: C++ の関数 `mylib::load` が例外を投げた: <what()>``。std::exception でない例外なら、そのことを表示する）。panic の位置は、C++ の関数を呼んだ .ks の行。
+- ラッパーは別のファイル（`<モジュール>.bridge.cpp`）に生成して、例外を有効にしてコンパイルする。C++ のヘッダは例外を使うことがある（インライン関数の `throw` など）ので、`import cpp` したモジュール（それを import したモジュールも）の C++ も例外を有効にしてコンパイルする。kirsch のコード自体は例外を使わない。C++ の型のコピーコンストラクタなど、ラッパーを通らずに呼ぶ C++ のコードが投げた例外は捕まえられない（プログラムが異常終了する）。
+- プロジェクトの `src/` の `.cpp` は、kirsch のコードと一緒に（例外を有効にして）コンパイルしてリンクする。テンプレートを使う C++ のライブラリは、ここに型を決めた薄いラッパーを書いて使う。
+- C++ の関数（ポインタを受け渡さないもの）は値（関数型）としても使える。
+
 ---
 
 ## 10. モジュールシステム
@@ -730,7 +779,7 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
   - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
   - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.ks`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
   - `kirsch build` / `kirsch run` に .ks ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
-  - プロジェクトのビルドでは、生成した C++ を `target/gen/` に置き、`target/CMakeLists.txt` を生成して CMake + Ninja でビルドする（CMake 3.25 以上と Ninja が必要。なければ E0015）。`-o` と `--emit-cpp` はプロジェクトのビルドでは使えない。`kirsch build` は成功すると、実行ファイルのパスを標準エラー出力に 1 行表示する。`kirsch run` は何も表示せずにプログラムを実行する（終了コードはプログラムのもの）。`kirsch run -- a b` の `a b` はプログラムに渡す。`[cpp.dependencies]`（vcpkg）はまだ扱わない。
+  - プロジェクトのビルドでは、生成した C++ を `target/gen/` に置き、`target/CMakeLists.txt` を生成して CMake + Ninja でビルドする（CMake 3.25 以上と Ninja が必要。なければ E0015）。`-o` と `--emit-cpp` はプロジェクトのビルドでは使えない。`kirsch build` は成功すると、実行ファイルのパスを標準エラー出力に 1 行表示する。`kirsch run` は何も表示せずにプログラムを実行する（終了コードはプログラムのもの）。`kirsch run -- a b` の `a b` はプログラムに渡す。`[cpp.dependencies]` は §11.2。
 
 ### 11.2 C/C++ ライブラリの管理（vcpkg）
 
@@ -739,6 +788,14 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 - 取得したバージョンはロックファイル（`kirsch.lock`）に記録し、同じバージョンでビルドできるようにする。
 - `kirsch add --cpp fmt` で C++ ライブラリを追加できる。
 - ビルドは差分ビルド（変更したモジュールだけを再コンパイル）。
+- 今の実装の規則（仮決め）:
+  - `[cpp.dependencies]` の値は vcpkg の版（`fmt = "12.2.1"`。その版以上を使う）か、版と機能の表（`sdl3 = { version = "3.4.22", features = ["vulkan"] }`）。版を決めないなら `"*"`（ベースラインの版を使う）。版は vcpkg の版の名前をそのまま書く（vcpkg にない版はエラー）。
+  - vcpkg は、環境変数 `VCPKG_ROOT` があればそれを、なければ `~/.kirsch/vcpkg` を使う（なければ初回のビルドで取得して bootstrap する。git が要る）。
+  - ライブラリの版は vcpkg のベースライン（コミット）で決まる。最初にビルドしたときの vcpkg の先頭のコミットを `kirsch.lock` の `[cpp] vcpkg-baseline` に書き、次からはそれを使う（kirsch.lock から消すと決め直す）。手元の vcpkg にそのコミットがなければ `git fetch` する。
+  - ビルドでは `target/vcpkg.json` を生成し、CMake の構成のときに vcpkg がライブラリをビルドする（`target/vcpkg_installed/`。debug と release で共有する）。リンクするターゲットは、ライブラリの usage ファイルか CMake の設定ファイル（`find_package` で読むもの）から決める。インクルードパスも自動で足す。
+  - ライブラリの名前が vcpkg になければ、vcpkg を呼ぶ前に E0020。vcpkg の取得・ビルドに失敗したときも E0020。
+  - 依存する kirsch パッケージの `[cpp.dependencies]` はまだ見ない（入口のプロジェクトのものだけ）。
+  - `kirsch add <名前> --git <URL> [--tag | --rev | --branch]` / `kirsch add <名前> --path <ディレクトリ>` は `[dependencies]` に、`kirsch add --cpp <名前> [--version <版>] [--features a,b]` は `[cpp.dependencies]` に 1 行足す（ほかの行やコメントはそのまま）。`--cpp` で版を書かなければ、vcpkg があればベースラインでの版を、なければ `"*"` を書く。`kirsch add json` のような名前だけの指定は、パッケージの置き場所ができるまで使えない（E0010）。
 
 ---
 
@@ -957,3 +1014,4 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 | 11 | C++ 例外の境界での扱い | 決定 | 境界で捕まえて `panic` | §9.2 |
 | 12 | unsafe と生ポインタ | 決定 | `unsafe` ブロック / 関数、`*T` / `*const T` | §5.8 |
 | 13 | 循環 import | 決定 | 許可しない（E0014） | §10 |
+| 14 | C++ のヘッダをインクルードするモジュールの例外 | 仮決め | そのモジュールの C++ は例外を有効にしてコンパイルする（C++ のヘッダが `throw` を含むことがあるため。kirsch のコードは例外を使わない） | §9.3 |

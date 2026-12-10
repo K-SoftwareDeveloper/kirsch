@@ -34,6 +34,7 @@ kirsch run                # ビルドして実行する（target/debug/myapp）
 kirsch build --release    # 最適化してビルドする（target/release/myapp）
 kirsch test               # テストを走らせる
 kirsch fmt                # 整形する
+kirsch add --cpp fmt      # vcpkg の C/C++ ライブラリを依存に加える（次のバージョンから）
 kirsch lsp                # 言語サーバー（エディタが起動する）
 
 kirsch run hello.ks       # ファイル 1 つでもビルド・実行できる

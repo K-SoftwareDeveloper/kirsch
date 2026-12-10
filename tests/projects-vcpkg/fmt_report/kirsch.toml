@@ -1,0 +1,6 @@
+[package]
+name = "fmt_report"
+version = "0.1.0"
+
+[cpp.dependencies]
+fmt = "*"

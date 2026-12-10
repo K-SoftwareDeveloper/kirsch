@@ -334,6 +334,45 @@ code --install-extension kirsch.vsix   # GitHub のリリースのページか�
 
 拡張は裏で `kirsch lsp` を起動します。`kirsch` が `PATH` にないときは、VS Code の設定 `kirsch.path` にコマンドの場所を書きます。LSP を使えるほかのエディタでも、言語サーバーのコマンドに `kirsch lsp` を指定すれば同じように使えます。拡張を自分でビルドする方法は [editors/vscode/README.md](../../editors/vscode/README.md) にあります。
 
+## 14. C++ のライブラリを使う（次のバージョンから）
+
+C++ のヘッダを `import cpp` でインクルードし、使う関数と型を `extern cpp` に書くと、kirsch から呼べます。C++ の関数が例外を投げたときは、プログラムを panic で止めます。
+
+```cpp
+import cpp "<cmath>";
+
+extern cpp "std" {
+    f64 sqrt(f64 x);
+}
+
+void main() {
+    println(sqrt(2.0));
+}
+```
+
+vcpkg のライブラリは `kirsch add --cpp` で加えます。初めてのビルドで vcpkg がライブラリを取得してビルドします（`VCPKG_ROOT` がなければ、vcpkg 自体も `~/.kirsch/vcpkg` に取得します）。
+
+```sh
+kirsch add --cpp fmt    # kirsch.toml の [cpp.dependencies] に fmt = "<版>" を加える
+```
+
+```cpp
+import cpp "<fmt/format.h>";
+
+extern cpp "fmt" {
+    struct format_int {             // C++ の型は kirsch の値として使える
+        format_int(i64 value);
+        string str() const;
+    }
+}
+
+void main() {
+    println(format_int(1234567890).str());
+}
+```
+
+`fmt::format` のようなテンプレートは、`src/` に型を決めた C++ の関数（`.hpp` と `.cpp`）を書いて、それを `extern cpp` で宣言します。`src/` の `.cpp` は kirsch のコードと一緒にコンパイルされます。生ポインタを受け渡す C++ の関数は `unsafe { ... }` の中で呼びます。詳しくは [言語リファレンス](../reference.md) の 19 節を見てください。
+
 ## 次に読むもの
 
 - [言語リファレンス](../reference.md): 言語の機能の一覧
