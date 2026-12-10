@@ -83,6 +83,9 @@ std::string describe(const sema::Function& fn) {
     if (fn.is_static()) {
         signature += "static ";
     }
+    if (fn.decl().is_unsafe()) {
+        signature += "unsafe ";
+    }
     if (fn.is_constructor() || fn.is_destructor()) {
         signature += std::format("{}({})", name, params);
     } else {
@@ -344,6 +347,8 @@ private:
             expr(rs->value());
         } else if (const auto* ds = ast::dyn_cast<ast::DeferStmt>(stmt)) {
             this->stmt(ds->body());
+        } else if (const auto* us = ast::dyn_cast<ast::UnsafeStmt>(stmt)) {
+            this->stmt(us->body());
         }
     }
 

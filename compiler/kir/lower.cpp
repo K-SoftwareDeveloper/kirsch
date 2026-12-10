@@ -416,6 +416,9 @@ private:
             case ast::StmtKind::Defer:
                 return make<DeferStmt>(stmt.span(),
                                        lower_as_block(ast::cast<ast::DeferStmt>(&stmt)->body()));
+            case ast::StmtKind::Unsafe:
+                // unsafe は意味解析の検査だけに使う（C++ では普通のブロック）
+                return lower_block(*ast::cast<ast::UnsafeStmt>(&stmt)->body());
         }
         std::abort();
     }
@@ -797,6 +800,12 @@ private:
             return nullptr; // `null == null` は意味解析でエラーになる
         }
         Expr* value = lower_expr(null_lhs ? *expr.rhs() : *expr.lhs());
+        if (value->type().is_pointer()) {
+            // 生ポインタは C++ の nullptr と比べる
+            Expr* null = builtin(expr.span(), value->type(), Builtin::OptionalNone, {});
+            return make<BinaryExpr>(expr.span(), Type{TypeKind::Bool},
+                                    eq ? BinaryOp::Eq : BinaryOp::Ne, value, null);
+        }
         Expr* has_value =
             builtin(expr.span(), Type{TypeKind::Bool}, Builtin::OptionalHasValue, {value});
         return eq ? make<UnaryExpr>(expr.span(), UnaryOp::Not, has_value) : has_value;
@@ -1201,8 +1210,10 @@ private:
     // 代入先（変数・フィールド・リストの要素）。
     Expr* lower_place(const ast::Expr& expr) {
         const ast::Expr* inner = strip_parens(&expr);
+        const auto* unary = ast::dyn_cast<ast::UnaryExpr>(inner);
         if (!ast::isa<ast::NameExpr>(*inner) && !ast::isa<ast::MemberExpr>(*inner) &&
-            !ast::isa<ast::IndexExpr>(*inner)) {
+            !ast::isa<ast::IndexExpr>(*inner) &&
+            (unary == nullptr || unary->op() != ast::UnaryOp::Deref)) {
             bug("変数でもフィールドでもリストの要素でもないものに代入している");
         }
         return lower_lvalue(expr);
@@ -1273,6 +1284,10 @@ private:
                 return make<IncDecExpr>(expr.span(), true, false, lower_place(*expr.operand()));
             case ast::UnaryOp::PostDec:
                 return make<IncDecExpr>(expr.span(), false, false, lower_place(*expr.operand()));
+            case ast::UnaryOp::AddrOf:
+                return make<AddrOfExpr>(expr.span(), type_of(expr), lower_lvalue(*expr.operand()));
+            case ast::UnaryOp::Deref:
+                return make<DerefExpr>(expr.span(), type_of(expr), lower_expr(*expr.operand()));
         }
         std::abort();
     }

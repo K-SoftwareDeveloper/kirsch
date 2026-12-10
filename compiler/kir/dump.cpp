@@ -470,6 +470,16 @@ public:
                 out_ += ')';
                 return;
             }
+            case ExprKind::AddrOf:
+                open("addr-of", e);
+                operand(*cast<AddrOfExpr>(&e)->place());
+                out_ += ')';
+                return;
+            case ExprKind::Deref:
+                open("deref", e);
+                operand(*cast<DerefExpr>(&e)->pointer());
+                out_ += ')';
+                return;
             case ExprKind::CaseField: {
                 const auto& f = *cast<CaseFieldExpr>(&e);
                 open(std::format("case-field {} {}", f.case_index(), f.field_index()), e);

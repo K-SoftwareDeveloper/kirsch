@@ -404,6 +404,12 @@ private:
             case ExprKind::TupleField:
                 out.push_back({.expr = &cast<TupleFieldExpr>(&e)->object_, .role = Role::Value});
                 break;
+            case ExprKind::AddrOf:
+                out.push_back({.expr = &cast<AddrOfExpr>(&e)->place_, .role = Role::Place});
+                break;
+            case ExprKind::Deref:
+                out.push_back({.expr = &cast<DerefExpr>(&e)->pointer_, .role = Role::Value});
+                break;
         }
         return out;
     }

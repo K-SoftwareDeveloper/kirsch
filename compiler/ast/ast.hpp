@@ -97,6 +97,8 @@ enum class TypeExprKind : std::uint8_t {
     Function,
     // タプル型 `(int, string)`（要素は 2 個以上）。
     Tuple,
+    // 生ポインタ `*T` / `*const T`（docs/spec.md §5.8）。
+    Pointer,
     // 構文エラーで型を読めなかったところ（エラーは報告済み）。
     Error,
 };
@@ -198,6 +200,24 @@ private:
     std::span<TypeExpr*> elements_;
 };
 
+// 生ポインタ `*T`（書き換えられる）/ `*const T`（読み取り専用）。
+class PointerTypeExpr final : public TypeExpr {
+public:
+    static constexpr TypeExprKind kKind = TypeExprKind::Pointer;
+
+    PointerTypeExpr(source::Span span, TypeExpr* pointee, bool is_const)
+        : TypeExpr(kKind, span), pointee_(pointee), is_const_(is_const) {}
+
+    [[nodiscard]] TypeExpr* pointee() const { return pointee_; }
+
+    // `*const T` なら true。
+    [[nodiscard]] bool is_const() const { return is_const_; }
+
+private:
+    TypeExpr* pointee_;
+    bool is_const_;
+};
+
 class ErrorTypeExpr final : public TypeExpr {
 public:
     static constexpr TypeExprKind kKind = TypeExprKind::Error;
@@ -247,6 +267,8 @@ enum class UnaryOp : std::uint8_t {
     PreDec,  // --x
     PostInc, // x++
     PostDec, // x--
+    AddrOf,  // &x（unsafe の中だけ。docs/spec.md §5.8）
+    Deref,   // *p（unsafe の中だけ）
 };
 
 enum class BinaryOp : std::uint8_t {
@@ -914,6 +936,7 @@ enum class StmtKind : std::uint8_t {
     Break,
     Continue,
     Defer,
+    Unsafe,
 };
 
 class Stmt {
@@ -1117,6 +1140,20 @@ private:
     Stmt* body_;
 };
 
+// `unsafe { ... }`。中では生ポインタの参照外しなど、安全検査を外す操作ができる
+// （docs/spec.md §5.8）。
+class UnsafeStmt final : public Stmt {
+public:
+    static constexpr StmtKind kKind = StmtKind::Unsafe;
+
+    UnsafeStmt(source::Span span, BlockStmt* body) : Stmt(kKind, span), body_(body) {}
+
+    [[nodiscard]] BlockStmt* body() const { return body_; }
+
+private:
+    BlockStmt* body_;
+};
+
 class BreakStmt final : public Stmt {
 public:
     static constexpr StmtKind kKind = StmtKind::Break;
@@ -1235,6 +1272,8 @@ struct FunctionModifiers {
     bool is_override = false;
     // 演算子オーバーロード（`operator+`）なら、その演算子。
     std::optional<OverloadableOp> op;
+    // `unsafe`（呼ぶ側も unsafe の中でなければならない関数。docs/spec.md §5.8）。
+    bool is_unsafe = false;
 };
 
 // 関数の宣言 `int add(int a, int b) { ... }`。struct のメソッドもこれで表す。
@@ -1264,6 +1303,8 @@ public:
     [[nodiscard]] bool is_virtual() const { return modifiers_.is_virtual; }
 
     [[nodiscard]] bool is_override() const { return modifiers_.is_override; }
+
+    [[nodiscard]] bool is_unsafe() const { return modifiers_.is_unsafe; }
 
     [[nodiscard]] Access access() const { return modifiers_.access; }
 

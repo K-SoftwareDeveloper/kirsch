@@ -144,6 +144,8 @@ enum class ExprKind : std::uint8_t {
     Invoke,
     FunctionRef,
     TupleField,
+    AddrOf,
+    Deref,
 };
 
 enum class UnaryOp : std::uint8_t {
@@ -842,6 +844,41 @@ private:
 
     Expr* object_;
     std::uint32_t index_;
+};
+
+// アドレスの取得 `&x`（docs/spec.md §5.8）。型は `*T` か `*const T`。place は変数・
+// フィールド・DerefExpr（書き換えられる場所を指す式）。
+class AddrOfExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::AddrOf;
+
+    AddrOfExpr(source::Span span, Type type, Expr* place)
+        : Expr(kKind, type, span), place_(place) {}
+
+    [[nodiscard]] Expr* place() const { return place_; }
+
+private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
+    Expr* place_;
+};
+
+// 参照外し `*p`。型はポインタの指す先の型。代入先にもなる。
+class DerefExpr final : public Expr {
+public:
+    static constexpr ExprKind kKind = ExprKind::Deref;
+
+    DerefExpr(source::Span span, Type type, Expr* pointer)
+        : Expr(kKind, type, span), pointer_(pointer) {}
+
+    [[nodiscard]] Expr* pointer() const { return pointer_; }
+
+private:
+    // flatten() が子の式を置き換える。
+    friend class Flattener;
+
+    Expr* pointer_;
 };
 
 // 添字アクセス `xs[i]`。範囲外なら panic。is_write なら代入先・書き換えるメソッドの対象として

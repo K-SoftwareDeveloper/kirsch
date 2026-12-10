@@ -72,6 +72,9 @@ enum class TypeKind : std::uint8_t {
     Function,
     // タプル型 `(int, string)`（`std::tuple`）。要素の型は TypeNode::args。
     Tuple,
+    // 生ポインタ `*T` / `*const T`（docs/spec.md §5.8）。指す先の型は TypeNode::element（void の
+    // こともある）、`*const T` なら TypeNode::const_pointee が true。
+    Pointer,
 };
 
 class Type {
@@ -136,6 +139,12 @@ public:
     // タプル型なら true。
     [[nodiscard]] constexpr bool is_tuple() const { return kind_ == TypeKind::Tuple; }
 
+    // 生ポインタの型なら true。
+    [[nodiscard]] constexpr bool is_pointer() const { return kind_ == TypeKind::Pointer; }
+
+    // `*const T` なら true。
+    [[nodiscard]] bool is_const_pointer() const;
+
     // タプル型の要素の型。タプル型でなければ空。
     [[nodiscard]] std::span<const Type> elements() const;
 
@@ -150,8 +159,8 @@ public:
     // ジェネリックでなければ空。
     [[nodiscard]] std::span<const Type> args() const;
 
-    // リスト・集合の要素の型、辞書の値の型、`T?` の T、`Result<T, E>` の T。どれでもなければ
-    // TypeKind::Error。
+    // リスト・集合の要素の型、辞書の値の型、`T?` の T、`Result<T, E>` の T、ポインタの指す先の
+    // 型。どれでもなければ TypeKind::Error。
     [[nodiscard]] Type element() const;
 
     // 辞書のキーの型、`Result<T, E>` の E。どちらでもなければ TypeKind::Error。
@@ -206,6 +215,8 @@ struct TypeNode {
     // られる。Equatable も含む）。
     bool equatable = false;
     bool comparable = false;
+    // TypeKind::Pointer のとき、`*const T` なら true。
+    bool const_pointee = false;
 };
 
 inline std::span<const Type> Type::args() const {
@@ -233,9 +244,13 @@ inline Type Type::return_type() const {
     return kind_ == TypeKind::Function && node_ != nullptr ? node_->element : Type{TypeKind::Error};
 }
 
+inline bool Type::is_const_pointer() const {
+    return kind_ == TypeKind::Pointer && node_ != nullptr && node_->const_pointee;
+}
+
 inline Type Type::element() const {
     return (kind_ == TypeKind::List || kind_ == TypeKind::Optional || kind_ == TypeKind::Map ||
-            kind_ == TypeKind::Set || kind_ == TypeKind::Result) &&
+            kind_ == TypeKind::Set || kind_ == TypeKind::Result || kind_ == TypeKind::Pointer) &&
                    node_ != nullptr
                ? node_->element
                : Type{TypeKind::Error};

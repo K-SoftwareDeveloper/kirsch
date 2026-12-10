@@ -171,6 +171,10 @@ std::optional<ast::UnaryOp> prefix_op(TokenKind kind) {
             return ast::UnaryOp::PreInc;
         case TokenKind::MinusMinus:
             return ast::UnaryOp::PreDec;
+        case TokenKind::Amp:
+            return ast::UnaryOp::AddrOf;
+        case TokenKind::Star:
+            return ast::UnaryOp::Deref;
         default:
             return std::nullopt;
     }
@@ -217,7 +221,6 @@ bool is_unsupported_keyword(TokenKind kind) {
         case TokenKind::KwRef:
         case TokenKind::KwSelf:
         case TokenKind::KwShared:
-        case TokenKind::KwUnsafe:
         case TokenKind::KwVirtual: // メンバの先頭だけで読む（parse_member）
         case TokenKind::KwOverride:
         case TokenKind::KwWeak: // フィールドの先頭だけで読む（parse_member）
@@ -282,8 +285,12 @@ public:
                 public_at = advance().span;
             }
             ast::Decl* decl = nullptr;
-            if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) || at(TokenKind::KwInterface) ||
-                at(TokenKind::KwUnique)) {
+            if (at(TokenKind::KwUnsafe) && looks_like_function_start(1)) {
+                // `unsafe` 関数（docs/spec.md §5.8）
+                const std::uint32_t begin = advance().span.begin;
+                decl = parse_function(begin, true);
+            } else if (at(TokenKind::KwStruct) || at(TokenKind::KwClass) ||
+                       at(TokenKind::KwInterface) || at(TokenKind::KwUnique)) {
                 decl = parse_struct();
             } else if (at(TokenKind::KwEnum)) {
                 decl = parse_enum();
@@ -499,6 +506,12 @@ private:
     // offset 番目のトークンから型（`int`、`List<List<int>>`）が書かれているように見えれば、
     // そのトークンの数。
     [[nodiscard]] std::optional<std::size_t> type_length_at(std::size_t offset) const {
+        if (peek(offset).is(TokenKind::Star)) {
+            // 生ポインタ `*T` / `*const T`
+            const std::size_t prefix = peek(offset + 1).is(TokenKind::KwConst) ? 2 : 1;
+            const std::optional<std::size_t> n = type_length_at(offset + prefix);
+            return n ? std::optional<std::size_t>{*n + prefix} : std::nullopt;
+        }
         const std::optional<std::size_t> n = base_type_length_at(offset);
         if (n && peek(offset + *n).is(TokenKind::Question)) {
             return *n + 1;
@@ -540,7 +553,8 @@ private:
             } else if (kind == TokenKind::GreaterGreater) {
                 depth -= 2;
             } else if (kind != TokenKind::Identifier && kind != TokenKind::Comma &&
-                       kind != TokenKind::Question) {
+                       kind != TokenKind::Question && kind != TokenKind::Star &&
+                       kind != TokenKind::KwConst) {
                 return std::nullopt;
             }
             if (depth < 0) {
@@ -702,14 +716,14 @@ private:
         }
     }
 
-    // `型 名前 (` / `型 名前<T> (` の並び（関数の宣言の始まり）。
-    [[nodiscard]] bool looks_like_function_start() const {
-        const std::optional<std::size_t> n = type_length_at(0);
-        if (!n || !peek(*n).is(TokenKind::Identifier)) {
+    // `型 名前 (` / `型 名前<T> (` の並び（関数の宣言の始まり）。offset 番目のトークンから調べる。
+    [[nodiscard]] bool looks_like_function_start(std::size_t offset = 0) const {
+        const std::optional<std::size_t> n = type_length_at(offset);
+        if (!n || !peek(offset + *n).is(TokenKind::Identifier)) {
             return false;
         }
-        const std::size_t params = type_params_length_at(*n + 1).value_or(0);
-        return peek(*n + 1 + params).is(TokenKind::LParen);
+        const std::size_t params = type_params_length_at(offset + *n + 1).value_or(0);
+        return peek(offset + *n + 1 + params).is(TokenKind::LParen);
     }
 
     // 式の中の `名前<型, ...>` の後ろに `(` か（struct のリテラルを書ける所なら）`{` が続けば、
@@ -960,12 +974,16 @@ private:
 
     // `型 名前 ( 引数, ... ) { ... }`。looks_like_function_start() のときに呼ぶ。
     // 本体の `{` がなければ、本体を空とみなして次の宣言まで読み飛ばす。
-    ast::FunctionDecl* parse_function() {
-        const std::uint32_t begin = peek().span.begin;
+    // トップレベルの関数。`unsafe` を読んだ後なら begin はその位置で、is_unsafe は true。
+    ast::FunctionDecl* parse_function(std::optional<std::uint32_t> begin = std::nullopt,
+                                      bool is_unsafe = false) {
+        const std::uint32_t start = begin.value_or(peek().span.begin);
         ast::TypeExpr* return_type = parse_type();
         const ast::Identifier name = identifier(advance());
         const std::span<ast::TypeParam> type_params = parse_type_params();
-        return parse_function_rest(begin, return_type, name, ast::FunctionModifiers(), type_params);
+        ast::FunctionModifiers modifiers;
+        modifiers.is_unsafe = is_unsafe;
+        return parse_function_rest(start, return_type, name, modifiers, type_params);
     }
 
     // 型引数の宣言 `<T, U: Comparable + Drawable>`。`<` がなければ空。
@@ -1347,6 +1365,7 @@ private:
         const bool is_virtual = eat(TokenKind::KwVirtual);
         const bool is_override = !is_virtual && eat(TokenKind::KwOverride);
         const bool is_static = eat(TokenKind::KwStatic);
+        const bool is_unsafe = eat(TokenKind::KwUnsafe);
         const Token& weak = peek();
         const bool is_weak = eat(TokenKind::KwWeak);
         ast::TypeExpr* type = parse_type();
@@ -1372,6 +1391,7 @@ private:
                                                           .is_virtual = is_virtual,
                                                           .is_override = is_override,
                                                           .op = op,
+                                                          .is_unsafe = is_unsafe,
                                                       }));
                 return;
             }
@@ -1402,6 +1422,7 @@ private:
                                                       .is_virtual = is_virtual,
                                                       .is_override = is_override,
                                                       .op = std::nullopt,
+                                                      .is_unsafe = is_unsafe,
                                                   },
                                                   type_params));
             return;
@@ -1503,6 +1524,16 @@ private:
     ast::TypeExpr* parse_type() {
         if (at(TokenKind::KwAuto)) {
             return arena_.make<ast::AutoTypeExpr>(advance().span);
+        }
+        if (at(TokenKind::Star)) {
+            // 生ポインタ `*T` / `*const T`（docs/spec.md §5.8）
+            const std::uint32_t begin = advance().span.begin;
+            const bool is_const = eat(TokenKind::KwConst);
+            ast::TypeExpr* pointee = parse_type();
+            if (ast::isa<ast::ErrorTypeExpr>(*pointee)) {
+                return pointee;
+            }
+            return arena_.make<ast::PointerTypeExpr>(span_from(begin), pointee, is_const);
         }
         if (at(TokenKind::KwFn)) {
             return parse_function_type();
@@ -1626,6 +1657,13 @@ private:
             case TokenKind::KwBreak:
             case TokenKind::KwContinue:
                 return parse_jump();
+            case TokenKind::KwUnsafe:
+                if (peek(1).is(TokenKind::LBrace)) {
+                    const std::uint32_t begin = advance().span.begin; // `unsafe`
+                    ast::BlockStmt* body = parse_block();
+                    return arena_.make<ast::UnsafeStmt>(span_from(begin), body);
+                }
+                break;
             case TokenKind::Semicolon:
                 return parse_empty_stmt();
             case TokenKind::KwMatch: {

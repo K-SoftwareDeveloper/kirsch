@@ -67,6 +67,10 @@ std::string_view op_spelling(UnaryOp op) {
         case UnaryOp::PreDec:
         case UnaryOp::PostDec:
             return "--";
+        case UnaryOp::AddrOf:
+            return "&";
+        case UnaryOp::Deref:
+            return "*";
     }
     std::abort();
 }

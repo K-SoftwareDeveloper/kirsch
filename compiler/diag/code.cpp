@@ -104,6 +104,11 @@ constexpr std::array kCodes{
         .summary = "整形されていないファイルがある（`kirsch fmt --check`）",
     },
     CodeInfo{
+        .code = Code::CppDependencyFailed,
+        .id = "E0020",
+        .summary = "C/C++ ライブラリ（vcpkg）を用意できない",
+    },
+    CodeInfo{
         .code = Code::UnexpectedCharacter,
         .id = "E0100",
         .summary = "ソースコードに使えない文字がある",
@@ -472,6 +477,21 @@ constexpr std::array kCodes{
         .code = Code::NotPublic,
         .id = "E0358",
         .summary = "ほかのモジュールの、`public` を付けていない宣言を使っている",
+    },
+    CodeInfo{
+        .code = Code::RequiresUnsafe,
+        .id = "E0359",
+        .summary = "`unsafe` の中でしか使えない操作を、`unsafe` の外で使っている",
+    },
+    CodeInfo{
+        .code = Code::InvalidPointer,
+        .id = "E0360",
+        .summary = "生ポインタの使い方が正しくない",
+    },
+    CodeInfo{
+        .code = Code::InvalidExternCpp,
+        .id = "E0361",
+        .summary = "`extern cpp` の宣言が正しくない",
     },
     CodeInfo{
         .code = Code::UnreachablePattern,

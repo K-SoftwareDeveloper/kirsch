@@ -297,6 +297,12 @@ private:
             uses.push_back(ref->local().index());
             return;
         }
+        if (auto* addr = dyn_cast<AddrOfExpr>(&e)) {
+            // アドレスを取った変数は、後でポインタから使われうるので移さない
+            pin_all(addr->place());
+            collect_uses(*addr->place(), uses);
+            return;
+        }
         if (auto* lambda = dyn_cast<LambdaExpr>(&e)) {
             for (const Capture& c : lambda->captures()) {
                 uses.push_back(c.local->index());

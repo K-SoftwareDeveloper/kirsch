@@ -170,6 +170,9 @@ public:
         if (fn->is_static()) {
             out_ += "static ";
         }
+        if (fn->is_unsafe()) {
+            out_ += "unsafe ";
+        }
         type(*fn->return_type());
         out_ += ' ';
         out_ += fn->name().name;
@@ -325,6 +328,11 @@ public:
             case StmtKind::Defer:
                 out_ += "(defer";
                 child_stmt(cast<DeferStmt>(&s)->body());
+                out_ += ')';
+                return;
+            case StmtKind::Unsafe:
+                out_ += "(unsafe";
+                child_stmt(cast<UnsafeStmt>(&s)->body());
                 out_ += ')';
                 return;
         }
@@ -729,6 +737,12 @@ public:
                     type(*element);
                 }
                 out_ += ')';
+                return;
+            }
+            case TypeExprKind::Pointer: {
+                const auto* p = cast<PointerTypeExpr>(&t);
+                out_ += p->is_const() ? "*const " : "*";
+                type(*p->pointee());
                 return;
             }
             case TypeExprKind::Error:

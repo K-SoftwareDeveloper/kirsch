@@ -544,9 +544,15 @@ Type Analysis::map_type(Type key, Type value) const {
     return {TypeKind::Map, p};
 }
 
-Type Analysis::compound_type(TypeKind kind, Type element) const {
+Type Analysis::pointer_type(Type pointee, bool is_const) const {
+    return compound_type(TypeKind::Pointer, pointee, is_const);
+}
+
+Type Analysis::compound_type(TypeKind kind, Type element, bool flag) const {
     auto& by_kind = list_types_[element.node()];
-    const auto key = static_cast<std::uint16_t>((static_cast<unsigned>(kind) << 8U) |
+    // 種類（7 ビット）・flag（1 ビット）・中の型の種類（8 ビット）
+    const auto key = static_cast<std::uint16_t>((static_cast<unsigned>(kind) << 9U) |
+                                                (flag ? 0x100U : 0U) |
                                                 static_cast<unsigned>(element.kind()));
     if (const auto it = by_kind.find(key); it != by_kind.end()) {
         return {kind, it->second};
@@ -554,6 +560,9 @@ Type Analysis::compound_type(TypeKind kind, Type element) const {
     auto node = std::make_unique<TypeNode>();
     if (kind == TypeKind::List) {
         node->name = std::format("List<{}>", element.name());
+    } else if (kind == TypeKind::Pointer) {
+        node->name = std::format("*{}{}", flag ? "const " : "", element.name());
+        node->const_pointee = flag;
     } else if (kind == TypeKind::Set) {
         node->name = std::format("Set<{}>", element.name());
     } else {
@@ -721,6 +730,11 @@ Type Analysis::substitute(Type type, std::span<const Type> params,
                 return list_type(element);
             }
             return type.is_set() ? set_type(element) : optional_type(element);
+        }
+        case TypeKind::Pointer: {
+            const Type element = sub(type.element());
+            return element.is_error() ? Type{TypeKind::Error}
+                                      : pointer_type(element, type.is_const_pointer());
         }
         case TypeKind::Map:
         case TypeKind::Result: {
@@ -1020,6 +1034,8 @@ private:
     std::vector<Loop> loops_;
     // 検査している defer の本体の深さ（0 なら defer の外）。
     int defer_depth_ = 0;
+    // 検査している unsafe ブロックの深さ（unsafe 関数の本体なら 1 から。0 なら unsafe の外）。
+    int unsafe_depth_ = 0;
     // 検査中のコンストラクタの最初の文の `super(...)`（なければ nullptr）。
     const ast::CallExpr* allowed_super_call_ = nullptr;
     const ast::CallExpr* super_call_ = nullptr;
@@ -1688,6 +1704,13 @@ private:
         if (const auto* tuple = ast::dyn_cast<ast::TupleTypeExpr>(type)) {
             return resolve_tuple_type(*tuple);
         }
+        if (const auto* pointer = ast::dyn_cast<ast::PointerTypeExpr>(type)) {
+            const Type pointee = resolve_type(pointer->pointee());
+            if (pointee.is_error()) {
+                return TypeKind::Error;
+            }
+            return result_.pointer_type(pointee, pointer->is_const());
+        }
         if (ast::isa<ast::AutoTypeExpr>(*type)) {
             report(Diagnostic::error(Code::CannotInferType,
                                      "`auto` は変数の宣言と範囲 for の変数にだけ書ける")
@@ -2066,6 +2089,7 @@ private:
             case TypeKind::List:
             case TypeKind::Set:
             case TypeKind::Optional:
+            case TypeKind::Pointer:
                 return has_unbound(type.element(), s);
             case TypeKind::Map:
             case TypeKind::Result:
@@ -2109,6 +2133,7 @@ private:
             case TypeKind::List:
             case TypeKind::Set:
             case TypeKind::Optional:
+            case TypeKind::Pointer:
                 unify(pattern.element(), actual.element(), s);
                 return;
             case TypeKind::Map:
@@ -3365,6 +3390,8 @@ private:
         function_ = &fn;
         flow_ = FlowState{};
         loops_.clear();
+        // unsafe 関数の本体は、全体が unsafe の中（docs/spec.md §5.8）
+        unsafe_depth_ = fn.decl().is_unsafe() ? 1 : 0;
         const std::size_t saved_type_params = push_type_params(fn.owner(), &fn);
 
         // メソッドの中では、struct のメンバを名前だけで参照できる（引数とローカル変数が優先）
@@ -3448,6 +3475,7 @@ private:
         }
         pop_type_params(saved_type_params);
         function_ = nullptr;
+        unsafe_depth_ = 0;
     }
 
     // 値を必ず指定しなければならないフィールドなら true（デフォルト値がなく、`T?` でもない）。
@@ -3591,6 +3619,11 @@ private:
                 return;
             case ast::StmtKind::Return:
                 check_return(*ast::cast<ast::ReturnStmt>(stmt));
+                return;
+            case ast::StmtKind::Unsafe:
+                ++unsafe_depth_;
+                check_stmt_inner(ast::cast<ast::UnsafeStmt>(stmt)->body());
+                --unsafe_depth_;
                 return;
             case ast::StmtKind::Break:
             case ast::StmtKind::Continue:
@@ -4194,6 +4227,10 @@ private:
         if (const std::optional<int> cost = upcast_cost(from, to)) {
             return cost;
         }
+        if (from.is_pointer() && to.is_const_pointer() && !from.is_const_pointer() &&
+            from.element() == to.element()) {
+            return 1; // `*T` は `*const T` として使える
+        }
         if (needs_box(from, to)) {
             return kBoxCost;
         }
@@ -4297,6 +4334,9 @@ private:
             case ast::ExprKind::NullLiteral:
                 if (null_hint) {
                     return record(expr, *null_hint);
+                }
+                if (original_hint && original_hint->is_pointer()) {
+                    return record(expr, *original_hint); // 生ポインタも null になりうる
                 }
                 if (original_hint && original_hint->is_error()) {
                     return record(expr, TypeKind::Error); // 型のエラーは報告済み
@@ -4479,7 +4519,7 @@ private:
     // 関数 fn を値として使うときの型（`fn(int) -> int`）。値として使えなければ nullopt。
     std::optional<Type> function_value_type(const Function& fn) {
         if (fn.is_method() || fn.is_generic() || overloads_of(fn).size() != 1 ||
-            fn.return_type().is_error()) {
+            fn.return_type().is_error() || requires_unsafe(fn)) {
             return std::nullopt;
         }
         std::vector<Type> params;
@@ -6747,6 +6787,18 @@ private:
         if (const auto* index = ast::dyn_cast<ast::IndexExpr>(e)) {
             return read_only_root(index->object());
         }
+        if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(e);
+            unary != nullptr && unary->op() == ast::UnaryOp::Deref) {
+            // `*const T` の指す値は書き換えられない（ポインタの変数が const かどうかは関係ない）
+            const std::optional<Type> pointer = result_.type_of(*unary->operand());
+            if (pointer && pointer->is_const_pointer()) {
+                return ReadOnly{
+                    .span = unary->operand()->span(),
+                    .what = std::format("{} の指す値", quoted(*pointer)),
+                    .declared = std::nullopt,
+                };
+            }
+        }
         return std::nullopt;
     }
 
@@ -6772,11 +6824,14 @@ private:
     // 書き換えられない値を書き換えようとしていることを報告する。method は、自身を書き換える
     // メソッドを呼んだときのメソッド名。
     void report_read_only(const ReadOnly& ro, Span target, const ast::Identifier* method) {
+        // `x` のように ` で終わる説明の後ろにだけ空白を入れる
+        const std::string_view sep = ro.what.ends_with('`') ? " " : "";
         auto d = Diagnostic::error(
             Code::AssignToReadOnly,
-            method == nullptr ? std::format("{} は書き換えられない", ro.what)
-                              : std::format("{} に対して、自身を書き換えるメソッド `{}` は呼べない",
-                                            ro.what, method->name));
+            method == nullptr
+                ? std::format("{}{}は書き換えられない", ro.what, sep)
+                : std::format("{}{}に対して、自身を書き換えるメソッド `{}` は呼べない", ro.what,
+                              sep, method->name));
         d.primary(method == nullptr ? target : method->span,
                   method == nullptr ? "読み取り専用の値を書き換えている"
                                     : "このメソッドは const ではない");
@@ -6817,6 +6872,13 @@ private:
             place = place_of_member(*member);
         } else if (const auto* index = ast::dyn_cast<ast::IndexExpr>(inner)) {
             place = place_of_index(*index);
+        } else if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(inner);
+                   unary != nullptr && unary->op() == ast::UnaryOp::Deref) {
+            // `*p = v`（unsafe の中だけ）
+            const Type type = check_deref(*unary);
+            if (!type.is_error()) {
+                place = Place{.type = type, .var = nullptr, .declared = std::nullopt};
+            }
         } else {
             const Type type = check_expr(target, std::nullopt);
             if (!type.is_error()) {
@@ -6977,12 +7039,140 @@ private:
         if (const auto* index = ast::dyn_cast<ast::IndexExpr>(e)) {
             return is_place_expr(index->object());
         }
+        if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(e)) {
+            return unary->op() == ast::UnaryOp::Deref;
+        }
         return false;
+    }
+
+    // unsafe の中なら true。外なら what（「`&` でのアドレスの取得」など）を報告して false。
+    bool require_unsafe(Span at, std::string_view what) {
+        if (unsafe_depth_ > 0) {
+            return true;
+        }
+        report(Diagnostic::error(Code::RequiresUnsafe,
+                                 std::format("{}は `unsafe` の中でしか使えない", what))
+                   .primary(at)
+                   .help("`unsafe { ... }` で囲む（安全であることは書いた人が保証する）"));
+        return false;
+    }
+
+    // 呼ぶ側が unsafe の中でなければならない関数なら true（`unsafe` を付けた関数）。
+    static bool requires_unsafe(const Function& fn) { return fn.decl().is_unsafe(); }
+
+    // fn の呼び出しが unsafe の中にあることを確かめる。
+    void check_unsafe_call(const Function& fn, Span at) {
+        if (requires_unsafe(fn)) {
+            require_unsafe(at, std::format("unsafe 関数 `{}` の呼び出し", fn.name()));
+        }
+    }
+
+    // `&x` の x にできる式（変数・フィールド・`*p`）なら true。
+    bool is_addressable(const ast::Expr* e) const {
+        e = strip_parens(e);
+        if (const auto* unary = ast::dyn_cast<ast::UnaryExpr>(e)) {
+            return unary->op() == ast::UnaryOp::Deref;
+        }
+        if (const auto* name = ast::dyn_cast<ast::NameExpr>(e)) {
+            const std::optional<Symbol> symbol = result_.symbol_of(*name);
+            return symbol && (std::holds_alternative<const Variable*>(*symbol) ||
+                              std::holds_alternative<const Field*>(*symbol));
+        }
+        if (const auto* member = ast::dyn_cast<ast::MemberExpr>(e)) {
+            const std::optional<Member> m = result_.member_of(*member);
+            return !member->is_optional() && m && std::holds_alternative<const Field*>(*m) &&
+                   !std::get<const Field*>(*m)->is_weak() && is_place_expr(member);
+        }
+        return false;
+    }
+
+    // `&x`（unsafe の中だけ）。書き換えられない値なら `*const T`、そうでなければ `*T`。
+    Type check_addr_of(const ast::UnaryExpr& expr) {
+        const Type type = check_expr(expr.operand(), std::nullopt);
+        if (type.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        require_unsafe(expr.span(), "`&` でのアドレスの取得");
+        if (!is_addressable(expr.operand())) {
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     "`&` でアドレスを取れるのは変数・フィールド・`*p` だけ")
+                       .primary(expr.operand()->span(), "一時的な値のアドレスは取れない")
+                       .help("値をいったん変数に入れてから、そのアドレスを取る"));
+            return record(&expr, TypeKind::Error);
+        }
+        const bool is_const = read_only_root(expr.operand()).has_value();
+        return record(&expr, result_.pointer_type(type, is_const));
+    }
+
+    // `*p`（unsafe の中だけ）。型は p の指す先の型。
+    Type check_deref(const ast::UnaryExpr& expr) {
+        const Type type = check_expr(expr.operand(), std::nullopt);
+        if (type.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        require_unsafe(expr.span(), "`*` での参照外し");
+        if (!type.is_pointer()) {
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     std::format("`*` で参照外しできるのは生ポインタだけだが、{} "
+                                                 "の値",
+                                                 quoted(type)))
+                       .primary(expr.operand()->span(),
+                                std::format("この式の型は {}", quoted(type))));
+            return record(&expr, TypeKind::Error);
+        }
+        if (type.element().is_void()) {
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     std::format("{} は参照外しできない", quoted(type)))
+                       .primary(expr.operand()->span())
+                       .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
+            return record(&expr, TypeKind::Error);
+        }
+        return record(&expr, type.element());
+    }
+
+    // `cast<T>(x)`（unsafe の中だけ）。ポインタどうしと、ポインタと整数の間で変換する。
+    Type check_cast(const ast::CallExpr& expr, const ast::NameExpr& callee) {
+        if (callee.type_args().size() != 1) {
+            report(Diagnostic::error(Code::InvalidConversion, "`cast` には型を 1 つ書く")
+                       .primary(callee.span())
+                       .help("`cast<*u8>(p)` のように書く"));
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const Type target = resolve_type(callee.type_args().front());
+        if (!reject_named_args(expr, "cast") || !check_arg_count(expr, "cast", 1, std::nullopt)) {
+            check_args_without_types(expr);
+            return record(&expr, TypeKind::Error);
+        }
+        const ast::Expr* arg = expr.args().front();
+        const Type from =
+            check_expr(arg, target.is_integer() ? std::optional<Type>{target} : std::nullopt);
+        if (from.is_error() || target.is_error()) {
+            return record(&expr, TypeKind::Error);
+        }
+        require_unsafe(expr.span(), "`cast` での変換");
+        const bool ok = (from.is_pointer() && (target.is_pointer() || target.is_integer())) ||
+                        (from.is_integer() && target.is_pointer());
+        if (!ok) {
+            report(Diagnostic::error(Code::InvalidConversion,
+                                     std::format("`cast` で {} を {} に変換できない", quoted(from),
+                                                 quoted(target)))
+                       .primary(arg->span(), std::format("この式の型は {}", quoted(from)))
+                       .note("`cast` で変換できるのは、ポインタどうしと、ポインタと整数の間だけ")
+                       .help("数値の変換は `i64(x)` のように書く"));
+            return record(&expr, TypeKind::Error);
+        }
+        result_.conversions_.insert_or_assign(&expr, target);
+        return record(&expr, target);
     }
 
     Type check_unary(const ast::UnaryExpr& expr, std::optional<Type> hint) {
         const ast::UnaryOp op = expr.op();
         switch (op) {
+            case ast::UnaryOp::AddrOf:
+                return check_addr_of(expr);
+            case ast::UnaryOp::Deref:
+                return check_deref(expr);
             case ast::UnaryOp::PreInc:
             case ast::UnaryOp::PreDec:
             case ast::UnaryOp::PostInc:
@@ -7220,7 +7410,7 @@ private:
         const ast::Expr* null = null_on_left ? expr.lhs() : expr.rhs();
         const Type type =
             is_null_literal(value) ? Type{TypeKind::Error} : check_expr(value, std::nullopt);
-        if (type.is_optional()) {
+        if (type.is_optional() || type.is_pointer()) {
             check_expr(null, type);
             return record(&expr, TypeKind::Bool);
         }
@@ -7230,7 +7420,8 @@ private:
             report(
                 Diagnostic::error(
                     Code::InvalidOperandType,
-                    std::format("`null` と比べられるのは `T?` の値だけだが、{} の値", quoted(type)))
+                    std::format("`null` と比べられるのは `T?` の値と生ポインタだけだが、{} の値",
+                                quoted(type)))
                     .primary(value->span(), std::format("この式の型は {}", quoted(type)))
                     .note(std::format("{} の値は `null` にならない", quoted(type))));
         }
@@ -7264,6 +7455,47 @@ private:
             return record(&expr, TypeKind::Bool);
         }
         require_same(expr, l, r);
+        return record(&expr, TypeKind::Error);
+    }
+
+    // 生ポインタの比較。`==` / `!=` は unsafe の外でも、大小の比較は unsafe の中だけ。両辺は
+    // 指す先の型が同じポインタ（`*T` と `*const T` は比べられる）。
+    Type check_pointer_comparison(const ast::BinaryExpr& expr, Type l, Type r) {
+        if (!l.is_pointer() || !r.is_pointer() || l.element() != r.element()) {
+            require_same(expr, l, r);
+            return record(&expr, TypeKind::Error);
+        }
+        if (expr.op() != ast::BinaryOp::Eq && expr.op() != ast::BinaryOp::Ne) {
+            require_unsafe(expr.span(), "ポインタの大小の比較");
+        }
+        return record(&expr, TypeKind::Bool);
+    }
+
+    // ポインタ演算（unsafe の中だけ）。`p + n` / `p - n`（n は整数）はポインタ、`p - q`（指す先の
+    // 型が同じポインタ）は要素の数の差（isize）。
+    Type check_pointer_arithmetic(const ast::BinaryExpr& expr, Type l, Type r) {
+        const ast::BinaryOp op = expr.op();
+        const std::string_view spelling = ast::op_spelling(op);
+        if (!l.is_pointer() || (op != ast::BinaryOp::Add && op != ast::BinaryOp::Sub)) {
+            report_invalid_operand(l.is_pointer() ? expr.lhs() : expr.rhs(), spelling,
+                                   l.is_pointer() ? l : r);
+            return record(&expr, TypeKind::Error);
+        }
+        require_unsafe(expr.span(), "ポインタ演算");
+        if (l.element().is_void()) {
+            report(Diagnostic::error(Code::InvalidPointer,
+                                     std::format("{} にはポインタ演算を使えない", quoted(l)))
+                       .primary(expr.lhs()->span())
+                       .help("`cast<*u8>(p)` のように、指す先の型のあるポインタに変換してから使う"));
+            return record(&expr, TypeKind::Error);
+        }
+        if (r.is_integer()) {
+            return record(&expr, l);
+        }
+        if (op == ast::BinaryOp::Sub && r.is_pointer() && r.element() == l.element()) {
+            return record(&expr, TypeKind::ISize);
+        }
+        report_invalid_operand(expr.rhs(), spelling, r);
         return record(&expr, TypeKind::Error);
     }
 
@@ -7324,6 +7556,9 @@ private:
                 if (l.is_optional() || r.is_optional()) {
                     return check_optional_comparison(expr, l, r);
                 }
+                if (l.is_pointer() || r.is_pointer()) {
+                    return check_pointer_comparison(expr, l, r);
+                }
                 if (l.is_struct()) {
                     if (const Function* method = binary_operator(l, op)) {
                         return check_operator_call(expr, *method, expr.rhs(), r);
@@ -7365,6 +7600,9 @@ private:
                 const auto [l, r] = check_operands(expr.lhs(), expr.rhs(), hint, op);
                 if (l.is_error() || r.is_error()) {
                     return record(&expr, TypeKind::Error);
+                }
+                if (l.is_pointer() || r.is_pointer()) {
+                    return check_pointer_arithmetic(expr, l, r);
                 }
                 if (l.is_struct()) {
                     if (const Function* method = binary_operator(l, op)) {
@@ -7441,6 +7679,22 @@ private:
             return record(&expr, TypeKind::Error);
         }
         const Type type = place->type;
+        if (type.is_pointer() &&
+            (binary_op == ast::BinaryOp::Add || binary_op == ast::BinaryOp::Sub)) {
+            // `p += n`（ポインタ演算。unsafe の中だけ）
+            require_unsafe(expr.span(), "ポインタ演算");
+            if (type.element().is_void()) {
+                report(Diagnostic::error(Code::InvalidPointer,
+                                         std::format("{} にはポインタ演算を使えない", quoted(type)))
+                           .primary(expr.target()->span()));
+                return record(&expr, TypeKind::Error);
+            }
+            if (!value.is_error() && !value.is_integer()) {
+                report_invalid_operand(expr.value(), ast::op_spelling(op), value);
+                return record(&expr, TypeKind::Error);
+            }
+            return record(&expr, type);
+        }
         if (type.is_struct()) {
             // `v += w` は `v = v + w`
             if (method == nullptr) {
@@ -7727,6 +7981,9 @@ private:
         }
 
         const Entry* entry = lookup(callee->name());
+        if (entry == nullptr && callee->name().name == "cast") {
+            return check_cast(expr, *callee);
+        }
         if (!callee->type_args().empty()) {
             const auto* const* fn =
                 entry != nullptr ? std::get_if<const Function*>(&entry->symbol) : nullptr;
@@ -7837,6 +8094,7 @@ private:
             return record(&expr, TypeKind::Error);
         }
         result_.symbols_.insert_or_assign(callee, fn);
+        check_unsafe_call(*fn, expr.span());
         // メソッドの中で書いた `length()`（`this.length()` の意味）
         if (fn->is_method() && !fn->is_static() && !check_implicit_this_call(callee->name(), *fn)) {
             return record(&expr, TypeKind::Error);
@@ -7940,6 +8198,7 @@ private:
             return record(&expr, TypeKind::Error);
         }
         result_.members_.insert_or_assign(&callee, chosen);
+        check_unsafe_call(*chosen, expr.span());
         if (!resolved->via_type && !chosen->is_const()) {
             if (callee.is_optional()) {
                 check_chain_mutation(callee);
@@ -8644,6 +8903,9 @@ private:
                          .note("変換できるのは数値型どうしと、`char` と整数型の間だけ");
             if (from.is_bool() && target.is_numeric()) {
                 d.help("`b ? 1 : 0` のように条件で書き分ける");
+            }
+            if (from.is_pointer() || target.is_pointer()) {
+                d.help("ポインタの変換は、unsafe の中で `cast<型>(x)` と書く");
             }
             report(std::move(d));
             return record(&expr, TypeKind::Error);

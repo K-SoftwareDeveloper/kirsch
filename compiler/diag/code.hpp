@@ -40,6 +40,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     DependencyFailed,             // E0017
     FormatFailed,                 // E0018
     NotFormatted,                 // E0019
+    CppDependencyFailed,          // E0020
 
     // 字句解析
     UnexpectedCharacter,      // E0100
@@ -120,6 +121,9 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     MovedValue,               // E0356
     NotCopyable,              // E0357
     NotPublic,                // E0358
+    RequiresUnsafe,           // E0359
+    InvalidPointer,           // E0360
+    InvalidExternCpp,         // E0361
 
     // 警告
     UnreachablePattern, // W0001

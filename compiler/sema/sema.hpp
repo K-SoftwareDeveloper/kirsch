@@ -791,6 +791,9 @@ public:
     // 要素の型が elements（2 個以上）のタプル型 `(int, string)`。
     [[nodiscard]] Type tuple_type(std::span<const Type> elements) const;
 
+    // 指す先の型が pointee の生ポインタ `*T`（is_const なら `*const T`）。
+    [[nodiscard]] Type pointer_type(Type pointee, bool is_const) const;
+
     // ジェネリックな struct / class st に型引数 args を与えた型（`Stack<int>`）。args が
     // st の型引数そのものなら st.type()。
     [[nodiscard]] Type instance_type(const Struct& st, std::span<const Type> args) const;
@@ -961,7 +964,7 @@ private:
                      const TypeNode*>
         result_types_;
 
-    [[nodiscard]] Type compound_type(TypeKind kind, Type element) const;
+    [[nodiscard]] Type compound_type(TypeKind kind, Type element, bool flag = false) const;
     std::vector<std::unique_ptr<Function>> functions_;
     std::vector<std::unique_ptr<Variable>> variables_;
     std::unordered_map<std::string_view, const Function*> functions_by_name_;

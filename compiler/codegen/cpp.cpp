@@ -41,6 +41,14 @@ constexpr std::string_view kRuntime = "::kirsch::rt::";
 
 std::string cpp_type(Type type);
 
+// 読み取り専用の型 `const T`。ポインタは `T* const`（`const T*` は指す先が読み取り専用になる）。
+std::string const_type(Type type) {
+    if (type.is_pointer()) {
+        return cpp_type(type) + " const";
+    }
+    return "const " + cpp_type(type);
+}
+
 // struct / class / enum の C++ の名前（型引数を付けない名前。ジェネリックな型のテンプレートの
 // 名前、コンストラクタ・デストラクタの名前）。
 // ほかのモジュールで宣言した型には、モジュールを表す文字列（TypeNode::cpp_prefix）を付ける。
@@ -163,6 +171,9 @@ std::string cpp_type(Type type) {
             }
             return std::format("std::tuple<{}>", elements);
         }
+        case TypeKind::Pointer:
+            return std::format("{}{}*", type.is_const_pointer() ? "const " : "",
+                               cpp_type(type.element()));
         case TypeKind::Error:
             break;
     }
@@ -222,7 +233,8 @@ std::string_view generic_comparison(BinaryOp op) {
 }
 
 bool may_panic(BinaryOp op, Type operand_type) {
-    if (operand_type.is_float() || operand_type.kind() == TypeKind::String) {
+    if (operand_type.is_float() || operand_type.kind() == TypeKind::String ||
+        operand_type.is_pointer()) {
         return false;
     }
     switch (op) {
@@ -352,6 +364,11 @@ Effects effects_of(const kir::Expr& expr) {
             return effects_of(*kir::cast<kir::CaseFieldExpr>(&expr)->value());
         case ExprKind::TupleField:
             return effects_of(*kir::cast<kir::TupleFieldExpr>(&expr)->object());
+        case ExprKind::AddrOf:
+            return effects_of(*kir::cast<kir::AddrOfExpr>(&expr)->place());
+        case ExprKind::Deref:
+            return effects_of(*kir::cast<kir::DerefExpr>(&expr)->pointer()) |
+                   Effects{.reads = true};
         case ExprKind::Seq:
             bug("SeqExpr が展開されていない");
         case ExprKind::Lambda:
@@ -1428,14 +1445,16 @@ private:
                                  cpp_type(param->type()), local_name(*param));
             } else if (param->is_const_ref()) {
                 // const ref 引数は呼び出し元の値を指す読み取り専用の参照
-                s += std::format("{}const {}& {}", definition ? "[[maybe_unused]] " : "",
-                                 cpp_type(param->type()), local_name(*param));
+                s += std::format("{}{}& {}", definition ? "[[maybe_unused]] " : "",
+                                 const_type(param->type()), local_name(*param));
             } else if (definition) {
                 // 引数は読み取り専用（docs/spec.md §4.5）。ただし最後の使用で値を移せるように、
                 // 移すとコピーが減る型は const にしない（書き換えないことは意味解析で確かめてある）
-                s += std::format("[[maybe_unused]] {}{} {}",
-                                 kir::is_movable_type(module_, param->type()) ? "" : "const ",
-                                 cpp_type(param->type()), local_name(*param));
+                s += std::format("[[maybe_unused]] {} {}",
+                                 kir::is_movable_type(module_, param->type())
+                                     ? cpp_type(param->type())
+                                     : const_type(param->type()),
+                                 local_name(*param));
             } else {
                 s += std::format("{} {}", cpp_type(param->type()), local_name(*param));
             }
@@ -1654,8 +1673,9 @@ private:
                 const kir::Local& local = let->local();
                 line_directive(s.span());
                 if (let->init() != nullptr) {
-                    line(std::format("[[maybe_unused]] {}{} {} = {};",
-                                     local.is_const() ? "const " : "", cpp_type(local.type()),
+                    line(std::format("[[maybe_unused]] {} {} = {};",
+                                     local.is_const() ? const_type(local.type())
+                                                      : cpp_type(local.type()),
                                      local_name(local), expr(*let->init())));
                 } else {
                     // 代入する前に読まないことは意味解析で確かめてある。C++ コンパイラの
@@ -1877,8 +1897,11 @@ private:
             }
             case ExprKind::Convert: {
                 const auto* convert = kir::cast<kir::ConvertExpr>(&e);
-                return std::format("{}convert<{}>({})", kRuntime, cpp_type(convert->type()),
-                                   expr(*convert->operand()));
+                // ポインタの変換は `cast<T>(x)`（kirsch/pointer.hpp）
+                const bool pointer =
+                    convert->type().is_pointer() || convert->operand()->type().is_pointer();
+                return std::format("{}{}<{}>({})", kRuntime, pointer ? "ptr_cast" : "convert",
+                                   cpp_type(convert->type()), expr(*convert->operand()));
             }
             case ExprKind::EnumCase:
                 return enum_case(*kir::cast<kir::EnumCaseExpr>(&e));
@@ -1890,6 +1913,10 @@ private:
                 const auto* f = kir::cast<kir::TupleFieldExpr>(&e);
                 return std::format("std::get<{}>({})", f->index(), expr(*f->object()));
             }
+            case ExprKind::AddrOf:
+                return std::format("(&{})", expr(*kir::cast<kir::AddrOfExpr>(&e)->place()));
+            case ExprKind::Deref:
+                return std::format("(*{})", expr(*kir::cast<kir::DerefExpr>(&e)->pointer()));
             case ExprKind::Seq:
                 bug("SeqExpr が展開されていない");
         }
@@ -1921,7 +1948,7 @@ private:
             return std::format("{}{}({}, {})", kRuntime, generic_comparison(op), lhs, rhs);
         }
         if (kir::is_comparison(op) || kir::is_logical(op) || operand_type.is_float() ||
-            operand_type.kind() == TypeKind::String) {
+            operand_type.kind() == TypeKind::String || operand_type.is_pointer()) {
             if (!parenthesize) {
                 return std::format("{} {} {}", lhs, kir::op_spelling(op), rhs);
             }
@@ -2068,8 +2095,8 @@ private:
                 // ならない）のコピーどうしで共有する入れ物に移す。本体では読み取り専用の参照で使う
                 captures.push_back(std::format("k_{0} = std::make_shared<{1}>(std::move({0}))",
                                                name, cpp_type(c.local->type())));
-                prologue.push_back(std::format("[[maybe_unused]] const {}& {} = *k_{};",
-                                               cpp_type(c.local->type()), name, name));
+                prologue.push_back(std::format("[[maybe_unused]] {}& {} = *k_{};",
+                                               const_type(c.local->type()), name, name));
             } else {
                 captures.push_back(std::format("{}{}", c.by_ref ? "&" : "", name));
             }
@@ -2524,6 +2551,9 @@ private:
             case kir::Builtin::ListForEach:
                 return free_call("list_for_each");
             case kir::Builtin::OptionalNone:
+                if (e.type().is_pointer()) {
+                    return std::format("static_cast<{}>(nullptr)", cpp_type(e.type()));
+                }
                 return std::format("{}{{}}", cpp_type(e.type()));
             case kir::Builtin::OptionalWrap:
                 return std::format("{}{{{}}}", cpp_type(e.type()), expr(*args.front()));
