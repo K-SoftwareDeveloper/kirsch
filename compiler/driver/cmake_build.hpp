@@ -43,6 +43,7 @@
 
 #include "codegen/cpp.hpp"
 #include "diag/diagnostic.hpp"
+#include "driver/manifest.hpp"
 #include "driver/toolchain.hpp"
 #include "driver/vcpkg.hpp"
 
@@ -77,6 +78,8 @@ struct CMakeProject {
     std::vector<std::filesystem::path> include_dirs = {};
     // vcpkg でビルドしてリンクするライブラリ（[cpp.dependencies] の名前。vcpkg.hpp）。
     std::vector<std::string> vcpkg_ports = {};
+    // pkg-config で探してリンクする OS のライブラリ（`glfw3>=3.3` の形）。
+    std::vector<std::string> system_packages = {};
     // NOLINTEND(readability-redundant-member-init)
 };
 
@@ -95,6 +98,13 @@ struct ProjectBuild {
     std::filesystem::path target_dir;
     // C/C++ ライブラリ（[cpp.dependencies]）を用意する vcpkg（prepare_vcpkg）。なければ nullopt。
     std::optional<VcpkgSetup> vcpkg;
+    // 一緒にコンパイルする C++ のソース（.cpp）を探し、インクルードパスにも足すディレクトリ。
+    // 空なら root/src。（`= {}` は、指示付き初期化で書かないときの GCC の警告を避けるため）
+    // NOLINTBEGIN(readability-redundant-member-init)
+    std::vector<std::filesystem::path> cpp_dirs = {};
+    // pkg-config で探してリンクする OS のライブラリ（[system.dependencies]）。
+    std::vector<SystemDependency> system_dependencies = {};
+    // NOLINTEND(readability-redundant-member-init)
 
     [[nodiscard]] std::filesystem::path target() const {
         return target_dir.empty() ? root / "target" : target_dir;

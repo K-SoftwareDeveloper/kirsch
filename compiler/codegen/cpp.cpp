@@ -172,8 +172,9 @@ std::string cpp_type(Type type) {
             return std::format("std::tuple<{}>", elements);
         }
         case TypeKind::Pointer:
-            return std::format("{}{}*", type.is_const_pointer() ? "const " : "",
-                               cpp_type(type.element()));
+            // `const` は後ろに書く（`*const *T` は `T* const*`）
+            return std::format("{}{}*", cpp_type(type.element()),
+                               type.is_const_pointer() ? " const" : "");
         case TypeKind::Mutex:
             return std::format("::kirsch::rt::Mutex<{}>", cpp_type(type.element()));
         case TypeKind::Atomic:
@@ -2114,7 +2115,7 @@ private:
                 return builtin_call(*kir::cast<kir::BuiltinCallExpr>(&e));
             case ExprKind::Field: {
                 const auto* f = kir::cast<kir::FieldExpr>(&e);
-                const std::string place =
+                std::string place =
                     std::format("{}{}", member_prefix(*f->object()), field_name(f->field()));
                 if (f->field().owner().is_extern()) {
                     // C の構造体のフィールドは、kirsch の型として読み書きする（kirsch/cpp.hpp）

@@ -14,6 +14,9 @@
 //   [cpp.dependencies]          # C/C++ ライブラリ（vcpkg。vcpkg.hpp）
 //   fmt = "12.2.1"
 //
+//   [system.dependencies]       # OS のライブラリ（pkg-config で探す。docs/spec.md §11.2）
+//   glfw3 = "3.3"               # その版以上。"*" なら版を問わない
+//
 //   [build]
 //   cpp-compiler = "auto"       # "auto" なら clang++ / g++ を探す。ほかはそのコマンド
 //
@@ -52,11 +55,18 @@ struct CppDependency {
     std::vector<std::string> features;
 };
 
+// OS のライブラリへの依存 1 つ（pkg-config のモジュールの名前と、最低の版。"*" なら問わない）。
+struct SystemDependency {
+    std::string name;
+    std::string version;
+};
+
 struct Manifest {
     std::string name;
     std::string version;
     std::vector<Dependency> dependencies;
     std::vector<CppDependency> cpp_dependencies;
+    std::vector<SystemDependency> system_dependencies;
     // [build] cpp-compiler。"auto" なら自動で探す。
     std::string cpp_compiler = "auto";
 };

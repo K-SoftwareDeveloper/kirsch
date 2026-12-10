@@ -202,12 +202,11 @@ TEST_CASE("予約語", "[lexer]") {
 
 TEST_CASE("すべての予約語が綴りから引ける", "[lexer]") {
     const std::vector<std::string_view> spellings{
-        "auto",   "break",    "case",   "class",    "const",     "continue", "default",
-        "defer",  "else",     "enum",   "escaping", "extern",    "false",    "fn",
-        "for",    "if",       "import", "in",       "interface", "match",    "module",
-        "null",   "override", "panic",  "private",  "protected", "public",   "ref",
-        "return", "self",     "shared", "static",   "struct",    "super",    "this",
-        "true",   "unique",   "unsafe", "virtual",  "weak",      "while",
+        "auto",      "break",  "case",      "class",  "const",  "continue", "default", "defer",
+        "else",      "enum",   "escaping",  "extern", "false",  "fn",       "for",     "if",
+        "import",    "in",     "interface", "match",  "null",   "override", "panic",   "private",
+        "protected", "public", "ref",       "return", "self",   "shared",   "static",  "struct",
+        "super",     "this",   "true",      "unique", "unsafe", "virtual",  "weak",    "while",
     };
     for (const auto s : spellings) {
         INFO(s);

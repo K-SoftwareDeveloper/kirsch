@@ -215,7 +215,6 @@ std::optional<ast::OverloadableOp> overloadable_op(TokenKind kind) {
 // これが出てきたら「書き方が違う」ではなく「まだ使えない」と報告する。
 bool is_unsupported_keyword(TokenKind kind) {
     switch (kind) {
-        case TokenKind::KwModule:
         case TokenKind::KwPanic:
         case TokenKind::KwRef:
         case TokenKind::KwSelf:
@@ -498,8 +497,8 @@ private:
         }
         ast::FunctionModifiers modifiers;
         modifiers.is_constant = true;
-        return arena_.make<ast::FunctionDecl>(span_from(begin), type, name,
-                                              std::span<ast::Param>{}, nullptr, modifiers);
+        return arena_.make<ast::FunctionDecl>(span_from(begin), type, name, std::span<ast::Param>{},
+                                              nullptr, modifiers);
     }
 
     // `import a.b;` / `import a.b { X, Y };`。今のトークンは `import`。

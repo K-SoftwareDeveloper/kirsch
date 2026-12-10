@@ -234,7 +234,7 @@
           }
         },
         {
-          "match": "\\b(module|import)\\s+([A-Za-z_][A-Za-z0-9_.]*)",
+          "match": "\\b(import)\\s+([A-Za-z_][A-Za-z0-9_.]*)",
           "captures": {
             "1": {
               "name": "keyword.other.import.kirsch"
@@ -266,7 +266,7 @@
         },
         {
           "name": "keyword.other.import.kirsch",
-          "match": "\\b(module|import)\\b"
+          "match": "\\b(import)\\b"
         },
         {
           "name": "storage.modifier.kirsch",

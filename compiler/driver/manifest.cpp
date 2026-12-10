@@ -37,10 +37,11 @@ public:
             return std::nullopt;
         }
         Manifest manifest;
-        known_keys(root, {"package", "dependencies", "cpp", "build"}, "kirsch.toml");
+        known_keys(root, {"package", "dependencies", "cpp", "system", "build"}, "kirsch.toml");
         read_package(root, manifest);
         read_dependencies(root, manifest);
         read_cpp_dependencies(root, manifest);
+        read_system_dependencies(root, manifest);
         read_build(root, manifest);
         if (failed_) {
             return std::nullopt;
@@ -256,6 +257,29 @@ private:
                 continue;
             }
             manifest.cpp_dependencies.push_back(std::move(dep));
+        }
+    }
+
+    void read_system_dependencies(const toml::table& root, Manifest& manifest) {
+        const toml::table* system = table_value(root, "system", "system");
+        if (system == nullptr) {
+            return;
+        }
+        known_keys(*system, {"dependencies"}, "[system]");
+        const toml::table* deps = table_value(*system, "dependencies", "system.dependencies");
+        if (deps == nullptr) {
+            return;
+        }
+        for (const auto& [key, node] : *deps) {
+            const auto* version = node.as_string();
+            if (version == nullptr) {
+                error(&node, std::format("OS のライブラリ `{}` は版の文字列で書く（\"*\" なら版を"
+                                         "問わない）",
+                                         key.str()));
+                continue;
+            }
+            manifest.system_dependencies.push_back(
+                {.name = std::string{key.str()}, .version = version->get()});
         }
     }
 

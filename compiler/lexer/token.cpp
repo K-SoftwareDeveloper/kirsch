@@ -38,7 +38,6 @@ constexpr std::array kFixedSpellings{
     FixedSpelling{.kind = TokenKind::KwIn, .spelling = "in"},
     FixedSpelling{.kind = TokenKind::KwInterface, .spelling = "interface"},
     FixedSpelling{.kind = TokenKind::KwMatch, .spelling = "match"},
-    FixedSpelling{.kind = TokenKind::KwModule, .spelling = "module"},
     FixedSpelling{.kind = TokenKind::KwNull, .spelling = "null"},
     FixedSpelling{.kind = TokenKind::KwOverride, .spelling = "override"},
     FixedSpelling{.kind = TokenKind::KwPanic, .spelling = "panic"},

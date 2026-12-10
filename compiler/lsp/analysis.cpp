@@ -2,6 +2,7 @@
 
 #include "diag/code.hpp"
 #include "diag/diagnostic.hpp"
+#include "driver/bundled.hpp"
 #include "driver/compile.hpp"
 #include "driver/deps.hpp"
 #include "driver/manifest.hpp"
@@ -162,6 +163,12 @@ const Analyzer::Packages& Analyzer::project_packages(const std::filesystem::path
     std::optional<std::vector<driver::Package>> packages;
     if (const auto manifest = driver::load_manifest(manifest_path, sources, diagnostics)) {
         packages = driver::resolve_packages(root, *manifest, sources, diagnostics);
+        std::vector<driver::CppDependency> cpp_dependencies;
+        std::vector<driver::SystemDependency> system_dependencies;
+        if (packages && !driver::add_bundled_packages(*packages, cpp_dependencies,
+                                                      system_dependencies, sources, diagnostics)) {
+            packages.reset();
+        }
     }
     // kirsch.toml が読めない、依存を用意できないときは、依存なしで src/ だけを解析する
     result.packages = packages.value_or(std::vector<driver::Package>{

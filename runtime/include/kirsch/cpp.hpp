@@ -3,9 +3,9 @@
 //
 //   to_cpp(x)            kirsch の値を C++ の関数に渡す形にする。string は std::string /
 //                        std::string_view / const char* のどれとしても渡せるもの（CppString）
-//                        にする。`*u8` / `*i8` は char* / unsigned char* / signed char* /
-//                        std::byte* / void* のどれとしても渡せるもの（BytePointer）にする
-//                        （C の関数の char* に渡せるように）。ほかの値はそのまま渡す。
+//                        にする。整数は C の enum にも渡せるもの（CInt）、生ポインタは指す先の
+//                        大きさが同じ型のポインタ（`*u8` → char*、C の enum を指すポインタ
+//                        など）にも渡せるもの（CPointer）にする。ほかの値はそのまま渡す。
 //   from_cpp<R>(x)       C++ の関数の戻り値を kirsch の型 R にする。string は std::string /
 //                        std::string_view / const char*（nullptr なら空）から作る。バイトを
 //                        指すポインタどうし（char* → `*u8` など）は変換する。
@@ -43,45 +43,49 @@ public:
     operator std::string_view() const noexcept { return text_; }
 
     operator const char*() const noexcept { return text_.c_str(); }
+
     // NOLINTEND(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
 
 private:
     std::string text_;
 };
 
-// 1 バイトの型（char / unsigned char / signed char / std::byte）なら true。
+// 生ポインタを C++ の関数に渡すときの値。指す先の型が違っても、大きさが同じなら（`*u8` と
+// `char*`、C の enum を指すポインタと整数を指すポインタなど）その型のポインタとして渡せる。
+// const の付け方は元のポインタと同じにして、C++ の const のオーバーロード（`strchr(char*)` と
+// `strchr(const char*)`）が曖昧にならないようにする。void* にも渡せる。
 template <typename T>
-inline constexpr bool is_byte_v =
-    std::same_as<std::remove_cv_t<T>, char> || std::same_as<std::remove_cv_t<T>, unsigned char> ||
-    std::same_as<std::remove_cv_t<T>, signed char> || std::same_as<std::remove_cv_t<T>, std::byte>;
-
-// `*u8` / `*i8`（Const なら `*const u8` / `*const i8`）を C++ の関数に渡すときの値。どの 1 バイトの
-// 型のポインタとしても渡せる（const の付け方は元のポインタと同じにして、C++ の const の
-// オーバーロード（`strchr(char*)` と `strchr(const char*)`）が曖昧にならないようにする）。
-template <bool Const>
-class BytePointer {
+class CPointer {
 public:
-    using Void = std::conditional_t<Const, const void, void>;
-
-    explicit BytePointer(Void* p) noexcept : p_(p) {}
+    explicit CPointer(T* p) noexcept : p_(p) {}
 
     // NOLINTBEGIN(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
-    template <typename T>
-        requires(is_byte_v<T> && std::is_const_v<T> == Const)
-    operator T*() const noexcept {
-        return static_cast<T*>(p_);
+    operator T*() const noexcept { return p_; }
+
+    template <typename U>
+        requires(!std::is_same_v<U, T> && !std::is_void_v<U> && !std::is_function_v<U> &&
+                 std::is_const_v<U> == std::is_const_v<T> && sizeof(U) == sizeof(T) &&
+                 alignof(U) <= alignof(T))
+    operator U*() const noexcept {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        return reinterpret_cast<U*>(p_);
     }
 
-    operator Void*() const noexcept { return p_; }
+    operator std::conditional_t<std::is_const_v<T>, const void*, void*>() const noexcept
+        requires(!std::is_void_v<T>)
+    {
+        return p_;
+    }
+
     // NOLINTEND(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
 
 private:
-    Void* p_;
+    T* p_;
 };
 
 template <typename T>
-inline constexpr bool is_byte_pointer_v =
-    std::is_pointer_v<T> && is_byte_v<std::remove_pointer_t<T>>;
+inline constexpr bool is_object_pointer_v =
+    std::is_pointer_v<T> && !std::is_function_v<std::remove_pointer_t<T>>;
 
 // kirsch の整数を C++ の関数に渡すときの値。整数としても、C の enum（`VkFormat` など。
 // bindgen は C の enum を整数にする）としても渡せる。
@@ -98,6 +102,7 @@ public:
     constexpr operator E() const noexcept {
         return static_cast<E>(value_);
     }
+
     // NOLINTEND(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
 
 private:
@@ -129,6 +134,7 @@ public:
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
         return reinterpret_cast<G*>(reinterpret_cast<void (*)()>(f_));
     }
+
     // NOLINTEND(cppcoreguidelines-explicit-constructor,google-explicit-constructor,hicpp-explicit-conversions)
 
 private:
@@ -146,35 +152,22 @@ template <typename T>
 }
 
 template <typename T>
+    requires is_object_pointer_v<std::remove_cvref_t<T>>
+[[nodiscard]] CPointer<std::remove_pointer_t<std::remove_cvref_t<T>>> to_cpp(T&& p) noexcept {
+    return CPointer<std::remove_pointer_t<std::remove_cvref_t<T>>>{p};
+}
+
+template <typename T>
     requires(!is_c_int_v<std::remove_cvref_t<T>> &&
              !is_function_pointer_v<std::remove_cvref_t<T>> &&
-             !std::same_as<std::remove_cvref_t<T>, String> &&
-             !std::same_as<std::remove_cvref_t<T>, std::uint8_t*> &&
-             !std::same_as<std::remove_cvref_t<T>, const std::uint8_t*> &&
-             !std::same_as<std::remove_cvref_t<T>, std::int8_t*> &&
-             !std::same_as<std::remove_cvref_t<T>, const std::int8_t*>)
+             !is_object_pointer_v<std::remove_cvref_t<T>> &&
+             !std::same_as<std::remove_cvref_t<T>, String>)
 [[nodiscard]] constexpr T&& to_cpp(T&& value) noexcept {
     return std::forward<T>(value);
 }
 
 [[nodiscard]] inline CppString to_cpp(const String& value) {
     return CppString{value.view()};
-}
-
-[[nodiscard]] inline BytePointer<false> to_cpp(std::uint8_t* p) noexcept {
-    return BytePointer<false>{p};
-}
-
-[[nodiscard]] inline BytePointer<true> to_cpp(const std::uint8_t* p) noexcept {
-    return BytePointer<true>{p};
-}
-
-[[nodiscard]] inline BytePointer<false> to_cpp(std::int8_t* p) noexcept {
-    return BytePointer<false>{p};
-}
-
-[[nodiscard]] inline BytePointer<true> to_cpp(const std::int8_t* p) noexcept {
-    return BytePointer<true>{p};
 }
 
 template <typename R, typename T>
@@ -186,11 +179,17 @@ template <typename R, typename T>
         } else {
             return String{std::string_view{value}};
         }
-    } else if constexpr (is_byte_pointer_v<R> && is_byte_pointer_v<From>) {
-        // char* → `*u8` など（const を外すことはない: R が const でなければ From も const でない
-        // ことは C++ コンパイラが static_cast で確かめる）
-        using Void = std::conditional_t<std::is_const_v<std::remove_pointer_t<R>>, const void, void>;
-        return static_cast<R>(static_cast<Void*>(value));
+    } else if constexpr (is_object_pointer_v<R> && is_object_pointer_v<From> &&
+                         !std::is_convertible_v<From, R>) {
+        // 指す先の型が違うが大きさの同じポインタ（`const char**` → `**const u8` など）
+        static_assert(sizeof(std::remove_pointer_t<R>) == sizeof(std::remove_pointer_t<From>));
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        return reinterpret_cast<R>(value);
+    } else if constexpr (is_function_pointer_v<R> && is_function_pointer_v<From> &&
+                         !std::is_convertible_v<From, R>) {
+        // 引数の型が C の enum などで違うが、呼び出し方の同じ関数ポインタ
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+        return reinterpret_cast<R>(reinterpret_cast<void (*)()>(value));
     } else if constexpr (std::is_arithmetic_v<R> || std::is_pointer_v<R>) {
         return static_cast<R>(value);
     } else {

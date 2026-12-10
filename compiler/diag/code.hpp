@@ -41,6 +41,7 @@ enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
     FormatFailed,                 // E0018
     NotFormatted,                 // E0019
     CppDependencyFailed,          // E0020
+    BindgenFailed,                // E0021
 
     // 字句解析
     UnexpectedCharacter,      // E0100

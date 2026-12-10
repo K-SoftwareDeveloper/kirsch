@@ -68,7 +68,6 @@ enum class TokenKind : std::uint8_t {
     KwIn,        // in
     KwInterface, // interface
     KwMatch,     // match
-    KwModule,    // module
     KwNull,      // null
     KwOverride,  // override
     KwPanic,     // panic

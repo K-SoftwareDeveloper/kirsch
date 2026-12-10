@@ -109,6 +109,11 @@ constexpr std::array kCodes{
         .summary = "C/C++ ライブラリ（vcpkg）を用意できない",
     },
     CodeInfo{
+        .code = Code::BindgenFailed,
+        .id = "E0021",
+        .summary = "`kirsch bindgen` が C のヘッダを読めない",
+    },
+    CodeInfo{
         .code = Code::UnexpectedCharacter,
         .id = "E0100",
         .summary = "ソースコードに使えない文字がある",

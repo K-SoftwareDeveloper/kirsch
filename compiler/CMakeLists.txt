@@ -192,6 +192,7 @@ find_package(tomlplusplus CONFIG REQUIRED)
 find_package(xxHash CONFIG REQUIRED)
 add_library(kirsch_driver STATIC
     driver/add.cpp
+    driver/bundled.cpp
     driver/compile.cpp
     driver/deps.cpp
     driver/manifest.cpp
@@ -225,6 +226,7 @@ target_link_libraries(kirsch_driver
 # 開発中（インストールしていないとき）にランタイムのヘッダを見つけるため
 target_compile_definitions(kirsch_driver PRIVATE
     KIRSCH_SOURCE_RUNTIME_INCLUDE="${PROJECT_SOURCE_DIR}/runtime/include"
+    KIRSCH_SOURCE_LIB_DIR="${PROJECT_SOURCE_DIR}/lib"
 )
 
 # LSP サーバー（`kirsch lsp`。docs/tech-stack.md §5.1）。
@@ -260,6 +262,34 @@ target_link_libraries(kirsch_lsp
 # 使う側（単体テスト）とそろえるため PUBLIC にする
 target_compile_definitions(kirsch_lsp PUBLIC JSON_NOEXCEPTION)
 
+# C のヘッダから extern cpp の宣言を生成する（`kirsch bindgen`）。libclang は実行時に dlopen する
+# ので、ビルドに要るのはヘッダ（clang-c/Index.h）だけ。なければ bindgen なしでビルドする
+find_path(KIRSCH_CLANG_C_INCLUDE clang-c/Index.h
+    PATHS /usr/lib/llvm-21/include /usr/lib/llvm-20/include /usr/lib/llvm-19/include
+          /usr/lib/llvm-18/include
+)
+add_library(kirsch_bindgen STATIC
+    bindgen/bindgen.cpp
+)
+add_library(kirsch::bindgen ALIAS kirsch_bindgen)
+target_include_directories(kirsch_bindgen PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_bindgen
+    PUBLIC
+        kirsch::diag
+    PRIVATE
+        kirsch::warnings
+        ${CMAKE_DL_LIBS}
+)
+if(KIRSCH_CLANG_C_INCLUDE)
+    target_include_directories(kirsch_bindgen SYSTEM PRIVATE ${KIRSCH_CLANG_C_INCLUDE})
+    target_compile_definitions(kirsch_bindgen PRIVATE KIRSCH_HAVE_LIBCLANG=1)
+else()
+    message(STATUS "clang-c/Index.h が見つからないので、kirsch bindgen なしでビルドする")
+    target_compile_definitions(kirsch_bindgen PRIVATE KIRSCH_HAVE_LIBCLANG=0)
+endif()
+
 add_executable(kirsch
     driver/main.cpp
 )
@@ -270,6 +300,7 @@ target_include_directories(kirsch PRIVATE
 
 target_link_libraries(kirsch PRIVATE
     CLI11::CLI11
+    kirsch::bindgen
     kirsch::diag
     kirsch::driver
     kirsch::format
@@ -282,3 +313,7 @@ target_link_libraries(kirsch PRIVATE
 
 # インストール（`cmake --install`）: bin/kirsch。ランタイムは runtime/CMakeLists.txt で入れる。
 install(TARGETS kirsch RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+# 同梱のライブラリ（driver/bundled.hpp）: share/kirsch/lib
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/lib/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/kirsch/lib
+)

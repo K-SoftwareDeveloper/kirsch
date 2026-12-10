@@ -58,6 +58,34 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
     )
 endif()
 
+# kirsch bindgen（libclang のヘッダがあって、bindgen 付きでビルドしたときだけ）
+if(KIRSCH_CLANG_C_INCLUDE)
+    add_test(NAME cli/bindgen
+        COMMAND ${CMAKE_COMMAND}
+            -DKIRSCH=$<TARGET_FILE:kirsch>
+            -DWORK=${CMAKE_CURRENT_BINARY_DIR}/bindgen-work
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/bindgen.cmake
+    )
+    set_tests_properties(cli/bindgen PROPERTIES
+        LABELS cli
+        TIMEOUT 300
+        ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+    )
+endif()
+
+# 同梱のライブラリと、システムのライブラリ（pkg-config）
+add_test(NAME cli/bundled
+    COMMAND ${CMAKE_COMMAND}
+        -DKIRSCH=$<TARGET_FILE:kirsch>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/bundled-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/bundled.cmake
+)
+set_tests_properties(cli/bundled PROPERTIES
+    LABELS cli
+    TIMEOUT 300
+    ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+)
+
 # kirsch fmt
 add_test(NAME cli/fmt
     COMMAND ${CMAKE_COMMAND}

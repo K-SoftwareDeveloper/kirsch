@@ -18,9 +18,11 @@
 //   fmt    成功なら 0。エラーのあるファイルがあるか、--check で整形されていないファイルが
 //          あれば 1
 
+#include "bindgen/bindgen.hpp"
 #include "diag/diagnostic.hpp"
 #include "diag/render.hpp"
 #include "driver/add.hpp"
+#include "driver/bundled.hpp"
 #include "driver/cmake_build.hpp"
 #include "driver/compile.hpp"
 #include "driver/deps.hpp"
@@ -37,6 +39,7 @@
 #include <reproc++/reproc.hpp>
 
 #include <algorithm>
+#include <cctype>
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
@@ -310,6 +313,13 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
             packages =
                 kirsch::driver::resolve_packages(project.root, *manifest, sources, diagnostics);
         }
+        // import した同梱のライブラリ（gfx など）を加え、その C/C++ ライブラリも使う
+        if (manifest && packages &&
+            !kirsch::driver::add_bundled_packages(*packages, manifest->cpp_dependencies,
+                                                  manifest->system_dependencies, sources,
+                                                  diagnostics)) {
+            packages.reset();
+        }
         print_diagnostics(diagnostics, sources);
         if (!manifest || !packages) {
             return std::nullopt;
@@ -350,7 +360,17 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
     for (const kirsch::driver::Package& package : *packages) {
         build.source_dirs.push_back(package.src_dir);
     }
+    // C++ のソースとヘッダは、入口のパッケージと同梱のライブラリの src/ から
+    build.cpp_dirs.push_back(project.root / "src");
+    for (const kirsch::driver::Package& package : *packages) {
+        const std::optional<std::filesystem::path> bundled =
+            kirsch::driver::bundled_package(package.name);
+        if (bundled && package.src_dir == *bundled / "src") {
+            build.cpp_dirs.push_back(package.src_dir);
+        }
+    }
     build.vcpkg = std::move(*vcpkg);
+    build.system_dependencies = manifest->system_dependencies;
     const auto built = kirsch::driver::build_project(build, *toolchain, generate);
     if (!built) {
         print_diagnostic(built.error(), none);
@@ -630,6 +650,50 @@ int run_fmt(std::vector<std::string> files, bool check) {
     return failed ? kFailure : 0;
 }
 
+// `kirsch bindgen`。C のヘッダから extern cpp の宣言の .ks を生成する。
+int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
+                const std::string& output) {
+    const SourceManager none;
+    if (!allow_file.empty()) {
+        std::ifstream in{allow_file};
+        if (!in) {
+            print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotReadFile,
+                                               std::format("{} を読めない", allow_file)),
+                             none);
+            return kFailure;
+        }
+        for (std::string line; std::getline(in, line);) {
+            if (const std::size_t hash = line.find('#'); hash != std::string::npos) {
+                line.erase(hash);
+            }
+            while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back())) != 0) {
+                line.pop_back();
+            }
+            while (!line.empty() && std::isspace(static_cast<unsigned char>(line.front())) != 0) {
+                line.erase(line.begin());
+            }
+            if (!line.empty()) {
+                options.allow.push_back(line);
+            }
+        }
+    }
+    const auto generated = kirsch::bindgen::generate(options);
+    if (!generated) {
+        print_diagnostic(generated.error(), none);
+        return kFailure;
+    }
+    if (output.empty() || output == "-") {
+        std::fwrite(generated->data(), 1, generated->size(), stdout);
+        return 0;
+    }
+    if (auto written = write_file(output, *generated); !written) {
+        print_diagnostic(written.error(), none);
+        return kFailure;
+    }
+    std::println(stderr, "{} を書いた", output);
+    return 0;
+}
+
 // `kirsch add`。今いるディレクトリのプロジェクトの kirsch.toml に依存を加える。
 int run_add(const kirsch::driver::AddRequest& request) {
     const std::optional<Project> project = find_project();
@@ -736,6 +800,28 @@ int main(int argc, char** argv) {
     add_cmd->add_option("--features", add_request.features, "vcpkg features (with --cpp)")
         ->delimiter(',');
 
+    kirsch::bindgen::Options bindgen_options;
+    std::string bindgen_allow;
+    std::string bindgen_output;
+    CLI::App* bindgen_cmd = app.add_subcommand(
+        "bindgen", "Generate extern cpp declarations (.ks) from a C header (needs libclang)");
+    bindgen_cmd
+        ->add_option("header", bindgen_options.header,
+                     "The header to read (\"<GLFW/glfw3.h>\" or a file path)")
+        ->required();
+    bindgen_cmd->add_option("--prefix", bindgen_options.prefixes,
+                            "Only names starting with this (case-insensitive. repeatable)");
+    bindgen_cmd->add_option("--allow", bindgen_allow,
+                            "A file listing the functions to generate (one per line)");
+    bindgen_cmd
+        ->add_option("--clang-arg", bindgen_options.clang_args,
+                     "An option for libclang, such as -I<dir> (repeatable)")
+        ->allow_extra_args(false);
+    bindgen_cmd->add_option("--import", bindgen_options.import_header,
+                            "The header for `import cpp` in the output (default: the header)");
+    bindgen_cmd->add_option("-o,--output", bindgen_output,
+                            "The .ks file to write (default: stdout)");
+
     CLI::App* lsp_cmd =
         app.add_subcommand("lsp", "Run the language server (LSP) over stdin and stdout");
 
@@ -748,6 +834,9 @@ int main(int argc, char** argv) {
     }
     if (add_cmd->parsed()) {
         return run_add(add_request);
+    }
+    if (bindgen_cmd->parsed()) {
+        return run_bindgen(std::move(bindgen_options), bindgen_allow, bindgen_output);
     }
     if (build_cmd->parsed()) {
         build_request.output = output;

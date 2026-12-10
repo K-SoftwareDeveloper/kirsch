@@ -290,6 +290,18 @@ std::string generate_cmake_lists(const CMakeProject& project) {
                              "-fexceptions\n)\n",
                              exceptions);
     }
+    if (!project.system_packages.empty()) {
+        std::string modules;
+        for (const std::string& module : project.system_packages) {
+            modules += " " + cmake_quote(module);
+        }
+        extra += std::format(
+            "\n# OS のライブラリ（kirsch.toml の [system.dependencies]。pkg-config で探す）\n"
+            "find_package(PkgConfig REQUIRED)\n"
+            "pkg_check_modules(kirsch_system REQUIRED IMPORTED_TARGET{})\n"
+            "target_link_libraries(kirsch_program PRIVATE PkgConfig::kirsch_system)\n",
+            modules);
+    }
     if (!project.vcpkg_ports.empty()) {
         std::string ports;
         for (const std::string& port : project.vcpkg_ports) {
@@ -336,6 +348,17 @@ std::uint64_t hash_text(std::string_view text) {
 std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
     // 入力を順に 1 つの文字列に並べてからハッシュする（パスと長さも入れて、境界を区別する）
     std::string all{kirsch::version};
+    // kirsch 自身（作り直したら C++ に変換し直す。開発中に版を変えずに作り直したときのため）
+    {
+        std::error_code ec;
+        const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
+        if (!ec) {
+            const auto size = std::filesystem::file_size(self, ec);
+            const auto time = std::filesystem::last_write_time(self, ec);
+            all += std::format("\n{}:{}:{}\n", self.string(), ec ? 0 : size,
+                               ec ? 0 : time.time_since_epoch().count());
+        }
+    }
     const auto add = [&](const std::filesystem::path& path) -> bool {
         const std::optional<std::string> text = read_file(path);
         if (!text) {
@@ -476,6 +499,11 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
             }
         }
     }
+    for (const SystemDependency& dep : build.system_dependencies) {
+        project.system_packages.push_back(dep.version.empty() || dep.version == "*"
+                                              ? dep.name
+                                              : std::format("{}>={}", dep.name, dep.version));
+    }
     if (build.vcpkg) {
         project.vcpkg_ports = build.vcpkg->ports;
         if (auto written = write_if_changed(target / "vcpkg.json", build.vcpkg->manifest_json);
@@ -483,17 +511,24 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
             return std::unexpected{written.error()};
         }
     }
-    // プロジェクトの C++ のソース（src/ の .cpp）と、そのヘッダを探す src/
-    const std::filesystem::path src = build.root / "src";
-    if (std::filesystem::is_directory(src, ec)) {
+    // プロジェクト（と同梱のライブラリ）の C++ のソース（src/ の .cpp）と、そのヘッダを探す src/
+    const std::vector<std::filesystem::path> cpp_dirs =
+        build.cpp_dirs.empty() ? std::vector<std::filesystem::path>{build.root / "src"}
+                               : build.cpp_dirs;
+    for (const std::filesystem::path& src : cpp_dirs) {
+        if (!std::filesystem::is_directory(src, ec)) {
+            continue;
+        }
         project.include_dirs.push_back(src);
+        std::vector<std::filesystem::path> sources;
         for (auto it = std::filesystem::recursive_directory_iterator{src, ec};
              !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
             if (it->path().extension() == ".cpp" && it->is_regular_file(ec)) {
-                project.cpp_sources.push_back(it->path());
+                sources.push_back(it->path());
             }
         }
-        std::ranges::sort(project.cpp_sources);
+        std::ranges::sort(sources);
+        project.cpp_sources.insert(project.cpp_sources.end(), sources.begin(), sources.end());
     }
     if (auto written = write_if_changed(target / "CMakeLists.txt", generate_cmake_lists(project));
         !written) {
@@ -536,8 +571,8 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         // ビルドしたものは debug / release で共有する。vcpkg.json が変われば構成し直す
         configure.push_back("-DCMAKE_TOOLCHAIN_FILE=" + build.vcpkg->toolchain_file().string());
         configure.push_back("-DVCPKG_INSTALLED_DIR=" + (target / "vcpkg_installed").string());
-        configure.push_back(std::format("-DKIRSCH_VCPKG_MANIFEST={:016x}",
-                                        hash_text(build.vcpkg->manifest_json)));
+        configure.push_back(
+            std::format("-DKIRSCH_VCPKG_MANIFEST={:016x}", hash_text(build.vcpkg->manifest_json)));
     }
     const std::filesystem::path stamp = cmake_dir / "kirsch-configure.txt";
     const std::string key = join(configure, "\n");
@@ -547,16 +582,20 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         }
         std::filesystem::remove_all(cmake_dir, ec);
         if (auto configured = run_step(configure, "CMake の構成に失敗した"); !configured) {
-            if (build.vcpkg) {
-                // vcpkg がライブラリを用意できなかったことがほとんど（ライブラリの名前の誤りなど）
-                diag::Diagnostic d = diag::Diagnostic::error(
-                    diag::Code::CppDependencyFailed,
-                    "C/C++ ライブラリを用意できない（vcpkg か CMake の構成が失敗した）");
+            if (build.vcpkg || !build.system_dependencies.empty()) {
+                // ライブラリを用意できなかったことがほとんど（名前の誤り、OS のライブラリがない）
+                diag::Diagnostic d =
+                    diag::Diagnostic::error(diag::Code::CppDependencyFailed,
+                                            "C/C++ ライブラリを用意できない（vcpkg・pkg-config か "
+                                            "CMake の構成が失敗した）");
                 for (diag::SubMessage& child : configured.error().children) {
                     d.children.push_back(std::move(child));
                 }
                 return std::unexpected{std::move(d).help(
-                    "kirsch.toml の [cpp.dependencies] のライブラリの名前と版を確かめる")};
+                    "kirsch.toml の [cpp.dependencies] / [system.dependencies] のライブラリの名前と"
+                    "版を確かめる。OS のライブラリは OS のパッケージで入れる（例: glfw3 は Arch "
+                    "なら "
+                    "glfw、Ubuntu なら libglfw3-dev）")};
             }
             return std::unexpected{configured.error()};
         }
