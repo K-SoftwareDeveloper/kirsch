@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <deque>
 #include <format>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -1203,7 +1204,9 @@ private:
         enum class Mark : std::uint8_t { Unvisited, Active, Done };
         std::vector<Mark> marks(modules_.size(), Mark::Unvisited);
         std::vector<std::uint32_t> stack;
-        const auto visit = [&](this const auto& self, std::uint32_t m) -> void {
+        // 再帰するので std::function にする（GCC 14 は明示的なオブジェクト引数のラムダの中で
+        // メンバを使えない）
+        std::function<void(std::uint32_t)> visit = [&](std::uint32_t m) {
             marks.at(m) = Mark::Active;
             stack.push_back(m);
             for (const auto& [target, at] : modules_.at(m).edges) {
@@ -1223,7 +1226,7 @@ private:
                                .help("共通に使う宣言を別のモジュールに移して、両方からそれを "
                                      "import する"));
                 } else if (marks.at(target) == Mark::Unvisited) {
-                    self(target);
+                    visit(target);
                 }
             }
             stack.pop_back();

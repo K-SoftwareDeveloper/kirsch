@@ -5,6 +5,7 @@
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
 
+#include <cstdlib>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -24,6 +25,16 @@ struct ProbeResult {
     std::string err;
 };
 
+// 今の ASAN_OPTIONS に、リークの検出を止める設定を足したもの。
+std::string asan_options() {
+    const char* current = std::getenv("ASAN_OPTIONS"); // NOLINT(concurrency-mt-unsafe)
+    std::string options = current != nullptr ? current : "";
+    if (!options.empty()) {
+        options += ':';
+    }
+    return options + "detect_leaks=0";
+}
+
 ProbeResult run_probe(const std::string& scenario) {
     reproc::process process;
     reproc::options options;
@@ -35,6 +46,9 @@ ProbeResult run_probe(const std::string& scenario) {
     options.env.extra = reproc::env{std::vector<std::pair<std::string, std::string>>{
         {"KIRSCH_PANIC", ""},
         {"KIRSCH_LEAK_CHECK", ""},
+        // leak のシナリオはわざと循環参照を残す。ASan のビルドで LeakSanitizer
+        // に止められないようにする
+        {"ASAN_OPTIONS", asan_options()},
     }};
 
     const std::vector<std::string> args{KIRSCH_RT_PROBE_PATH, scenario};
