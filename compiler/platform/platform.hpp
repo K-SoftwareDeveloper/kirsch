@@ -40,6 +40,9 @@ void init_console();
 // 環境変数の値。設定されていないか空なら nullopt。
 [[nodiscard]] std::optional<std::string> env(const char* name);
 
+// 環境変数を設定する。value が nullptr なら消す（テストで使う）。
+void set_env(const char* name, const char* value);
+
 // ホームディレクトリ（HOME、Windows では USERPROFILE も見る）。
 [[nodiscard]] std::optional<std::filesystem::path> home_dir();
 

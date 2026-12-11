@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 
 namespace kirsch::ast {
 
@@ -17,7 +18,7 @@ std::size_t padding_for(const std::byte* p, std::size_t align) {
 } // namespace
 
 void* Arena::allocate(std::size_t size, std::size_t align) {
-    if (align == 0 || (align & (align - 1)) != 0 || align > alignof(std::max_align_t)) {
+    if (align == 0 || (align & (align - 1)) != 0 || align > kMaxAlign) {
         std::abort(); // 前提条件の違反
     }
 
@@ -31,7 +32,7 @@ void* Arena::allocate(std::size_t size, std::size_t align) {
             return blocks_.back().get();
         }
         add_block(size > kBlockSize ? size : kBlockSize);
-        padding = 0; // operator new の結果は max_align_t の境界に揃っている
+        padding = 0; // ブロックは kMaxAlign の境界に揃っている
     }
 
     std::byte* p = cur_ + padding;
@@ -50,7 +51,7 @@ std::string_view Arena::copy(std::string_view text) {
 }
 
 Arena::Block Arena::new_block(std::size_t size) {
-    return Block{static_cast<std::byte*>(::operator new(size))};
+    return Block{static_cast<std::byte*>(::operator new(size, std::align_val_t{kMaxAlign}))};
 }
 
 void Arena::add_block(std::size_t size) {

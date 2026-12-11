@@ -1,5 +1,6 @@
 // メッセージの言語（i18n/i18n.hpp）のテスト。
 #include "i18n/i18n.hpp"
+#include "platform/platform.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -45,13 +46,7 @@ public:
     ~EnvGuard() { set(saved_ ? saved_->c_str() : nullptr); }
 
 private:
-    static void set(const char* value) {
-        if (value != nullptr) {
-            ::setenv("KIRSCH_LANG", value, 1); // NOLINT(concurrency-mt-unsafe)
-        } else {
-            ::unsetenv("KIRSCH_LANG"); // NOLINT(concurrency-mt-unsafe)
-        }
-    }
+    static void set(const char* value) { kirsch::platform::set_env("KIRSCH_LANG", value); }
 
     std::optional<std::string> saved_;
 };

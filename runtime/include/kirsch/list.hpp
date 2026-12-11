@@ -28,6 +28,39 @@
 
 namespace kirsch::rt {
 
+namespace detail {
+
+// List の要素のバッファ。要素を前から順に破棄する（std::vector の要素を破棄する順番は標準
+// ライブラリで違う。libstdc++ は前から、libc++ は後ろから）。kirsch では、リストの要素は前から
+// 破棄する（デストラクタの出力の順番がどの OS でも同じになるように）。
+template <typename T>
+struct ListItems : std::vector<T> {
+    using std::vector<T>::vector;
+
+    ListItems() = default;
+
+    explicit ListItems(const std::vector<T>& items) : std::vector<T>(items) {}
+
+    explicit ListItems(std::vector<T>&& items) noexcept : std::vector<T>(std::move(items)) {}
+
+    ListItems(const ListItems&) = default;
+    ListItems(ListItems&&) noexcept = default;
+    ListItems& operator=(const ListItems&) = default;
+    ListItems& operator=(ListItems&&) noexcept = default;
+
+    ~ListItems() {
+        if constexpr (!std::is_trivially_destructible_v<T> && std::is_move_constructible_v<T>) {
+            // 前から順に一時変数へ移して破棄する。移した後の値（残った殻）のデストラクタは
+            // 何もしない（kirsch の値は、所有権を移した後では後始末をしない）
+            for (T& item : *this) {
+                [[maybe_unused]] const T dead{std::move(item)};
+            }
+        }
+    }
+};
+
+} // namespace detail
+
 // List の要素を順に移して作るコンストラクタの印。
 struct FromValues {};
 
@@ -39,21 +72,22 @@ public:
     List() = default;
 
     List(std::initializer_list<T> items)
-        : data_(items.size() == 0 ? nullptr : std::make_shared<std::vector<T>>(items)) {}
+        : data_(items.size() == 0 ? nullptr : std::make_shared<detail::ListItems<T>>(items)) {}
 
     // 要素を順に移して作る（`List<T>{from_values, a, b}`。コピーできない要素のリストのリテラル）。
     // 波かっこの初期化なので、要素は書いた順に評価される。
     template <typename... Items>
     explicit List(FromValues /*tag*/, Items&&... items) {
         if constexpr (sizeof...(Items) > 0) {
-            data_ = std::make_shared<std::vector<T>>();
+            data_ = std::make_shared<detail::ListItems<T>>();
             data_->reserve(sizeof...(Items));
             (data_->push_back(std::forward<Items>(items)), ...);
         }
     }
 
     explicit List(std::vector<T> items)
-        : data_(items.empty() ? nullptr : std::make_shared<std::vector<T>>(std::move(items))) {}
+        : data_(items.empty() ? nullptr
+                              : std::make_shared<detail::ListItems<T>>(std::move(items))) {}
 
     [[nodiscard]] std::size_t size() const noexcept { return data_ ? data_->size() : 0; }
 
@@ -131,11 +165,11 @@ private:
     // 書き換えるためのバッファ。ほかと共有していれば複製する。
     std::vector<T>& mutable_data() {
         if (!data_) {
-            data_ = std::make_shared<std::vector<T>>();
+            data_ = std::make_shared<detail::ListItems<T>>();
         } else if (data_.use_count() > 1) {
             // コピーできない要素のリストは、意味解析でコピーしないことを確かめてあるので共有しない
             if constexpr (std::is_copy_constructible_v<T>) {
-                data_ = std::make_shared<std::vector<T>>(*data_);
+                data_ = std::make_shared<detail::ListItems<T>>(*data_);
             }
         }
         return *data_;

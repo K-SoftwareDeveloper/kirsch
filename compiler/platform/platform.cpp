@@ -152,6 +152,18 @@ std::optional<std::string> env(const char* name) {
     return std::string{value};
 }
 
+void set_env(const char* name, const char* value) {
+#if defined(_WIN32)
+    _putenv_s(name, value != nullptr ? value : "");
+#else
+    if (value != nullptr) {
+        ::setenv(name, value, 1); // NOLINT(concurrency-mt-unsafe)
+    } else {
+        ::unsetenv(name); // NOLINT(concurrency-mt-unsafe)
+    }
+#endif
+}
+
 std::optional<std::filesystem::path> home_dir() {
     if (const std::optional<std::string> home = env("HOME")) {
         return std::filesystem::path{*home};
