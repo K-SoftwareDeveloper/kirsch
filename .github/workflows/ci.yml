@@ -225,6 +225,8 @@ jobs:
           test -f "$icd"
           echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
           echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
+          # Vulkan のローダーのエラー（テストが落ちたときに標準エラー出力に出る）
+          echo "VK_LOADER_DEBUG=error,warn" >> "$GITHUB_ENV"
           gcc --version
           cmake --version
 

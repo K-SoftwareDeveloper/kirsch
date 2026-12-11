@@ -14,7 +14,12 @@ string pixel(List<u8> pixels, int width, int x, int y) {
 }
 
 void main() {
-    vulkan.Gpu gpu = vulkan.Gpu.create_headless("offscreen").expect("Vulkan を使えない");
+    Result<vulkan.Gpu, string> created = vulkan.Gpu.create_headless("offscreen");
+    string why = "";
+    if (created.is_err()) {
+        why = created.unwrap_err();
+    }
+    vulkan.Gpu gpu = created.expect("Vulkan を使えない: {why}");
     vulkan.Shader vertex = load_shader(gpu, "shaders/triangle.vert.spv");
     vulkan.Shader fragment = load_shader(gpu, "shaders/triangle.frag.spv");
     vulkan.RenderTarget target = gpu.create_render_target(64, 48).unwrap();
