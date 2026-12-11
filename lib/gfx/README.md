@@ -59,3 +59,10 @@ lib/gfx/bindgen/generate.sh <kirsch> <Vulkan のヘッダのあるディレク�
 Vulkan のヘッダは、gfx を使うプロジェクトの `target/vcpkg_installed/x64-linux/include`（vcpkg の
 vulkan-headers）を使う。一覧は GLFW 3.3 と Vulkan 1.0（と surface・swapchain の拡張）の範囲にして
 いる（古い環境のヘッダでも生成し直せるように）。
+
+## ライセンス
+
+gfx は kirsch と同じ MIT / Apache-2.0。生の層（src/raw/）は GLFW（zlib）と Vulkan-Headers
+（Apache-2.0 または MIT）のヘッダから生成している。使っている他のソフトウェアとそのライセンスの
+文面は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にまとめた。gfx を使った実行ファイルを配るときは、
+これも一緒に付けてほしい。

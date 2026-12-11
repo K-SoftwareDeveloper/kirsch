@@ -1,5 +1,11 @@
 # 変更履歴
 
+## 未リリース
+
+### 同梱のライブラリ
+
+- gfx: 使っている他のソフトウェア（GLFW・Vulkan-Headers・volk）とそのライセンスの文面を lib/gfx/THIRD_PARTY_NOTICES.md にまとめ、README にライセンスの節を加えた
+
 ## v0.3.0（2026-12-10）
 
 ### 互換性のない変更
