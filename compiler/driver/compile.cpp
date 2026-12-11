@@ -203,7 +203,9 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
             // src/lib.kirsch）。そうでなければ、同じパッケージのモジュール
             std::size_t target_package = package;
             std::vector<std::string> rest = written;
-            const auto& deps = packages.subspan(package, 1).front().dependencies;
+            // span の一時オブジェクトから参照を取らない（Clang の -Wdangling-gsl）
+            const std::span<const Package> current = packages.subspan(package, 1);
+            const auto& deps = current.front().dependencies;
             if (const auto dep = deps.find(written.front()); dep != deps.end()) {
                 target_package = dep->second;
                 rest.erase(rest.begin());
