@@ -25,6 +25,7 @@ target_compile_options(kirsch_rt_probe PRIVATE -fno-exceptions)
 add_executable(kirsch_unit_tests
     arena_test.cpp
     ast_test.cpp
+    bindgen_test.cpp
     codegen_test.cpp
     diag_test.cpp
     driver_test.cpp
@@ -57,6 +58,7 @@ add_executable(kirsch_unit_tests
 target_link_libraries(kirsch_unit_tests PRIVATE
     Catch2::Catch2WithMain
     kirsch::ast
+    kirsch::bindgen
     kirsch::codegen
     kirsch::diag
     kirsch::driver

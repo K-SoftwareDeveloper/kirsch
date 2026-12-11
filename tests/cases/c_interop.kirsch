@@ -1,5 +1,5 @@
 // C のライブラリとの連携（M12）: 定数、C の enum、C の構造体のリテラル、固定長の配列の
-// フィールド、C の関数ポインタ（コールバック）
+// フィールド、C の関数ポインタ（コールバック）、C の構造体のフィールドのデフォルト値
 import cpp "c_interop.h";
 
 extern cpp {
@@ -20,11 +20,18 @@ extern cpp {
         i32 b;
     }
 
+    // デフォルト値は、リテラルで書かなかったときに入る（Vulkan の sType のように）
+    struct Tagged {
+        u32 kind = MODE_B;
+        i32 value;
+    }
+
     void set_callback(extern fn(u32, i32) -> i32 cb);
     i32 fire(i32 value);
     f32 event_sum(*const Event e);
     void call_on(*const Event e);
     i32 pair_sum(Pair p);
+    i32 tagged_kind(*const Tagged t);
 }
 
 // コールバックにするトップレベルの関数（キャプチャがない）
@@ -56,6 +63,14 @@ void main() {
     println(pair_sum(Pair{b: 2, a: 40}));   // expect: 42
     Pair zero = Pair{};
     println(zero.a + zero.b);               // expect: 0
+
+    Tagged tagged = Tagged{value: 9};
+    println(tagged.kind);                   // expect: 2
+    Tagged written = Tagged{kind: MODE_A};  // 書いた値が優先される
+    println(written.kind);                  // expect: 1
+    unsafe {
+        println(tagged_kind(&tagged));      // expect: 2
+    }
 
     extern fn(i32) none = null;
     println(none == null);                  // expect: true

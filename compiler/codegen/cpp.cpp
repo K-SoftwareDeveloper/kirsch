@@ -2599,8 +2599,18 @@ private:
     std::string struct_literal(const kir::StructLiteralExpr& e) {
         const auto values = e.values();
         if (const kir::Struct* st = declared_struct(e.type()); st != nullptr && st->is_extern()) {
-            // C の構造体: 0 で初期化してから、書かれた順にフィールドに値を入れる
+            // C の構造体: 0 で初期化し、書かなかったフィールドにデフォルト値（Vulkan の sType
+            // など）を入れてから、書かれた順にフィールドに値を入れる
             std::string s = std::format("[&] {{ {} k{{}}; ", cpp_type(e.type()));
+            for (const kir::Field* field : st->fields()) {
+                if (field->default_value() == nullptr ||
+                    std::ranges::any_of(
+                        values, [&](const kir::FieldValue& v) { return v.field == field; })) {
+                    continue;
+                }
+                s += std::format("{}c_field<{}>(k.{}) = {}; ", kRuntime, cpp_type(field->type()),
+                                 field_name(*field), expr(*field->default_value()));
+            }
             for (const kir::FieldValue& v : values) {
                 s += std::format("{}c_field<{}>(k.{}) = {}; ", kRuntime, cpp_type(v.field->type()),
                                  field_name(*v.field), expr(*v.value));

@@ -848,6 +848,9 @@ int main(int argc, char** argv) {
         ->allow_extra_args(false);
     bindgen_cmd->add_option("--import", bindgen_options.import_header,
                             "The header for `import cpp` in the output (default: the header)");
+    bindgen_cmd->add_option("--vk-xml", bindgen_options.vk_xml,
+                            "The Vulkan registry (vk.xml): add sType defaults, optional "
+                            "arguments and List wrappers from it");
     bindgen_cmd->add_option("-o,--output", bindgen_output,
                             "The .kirsch file to write (default: stdout)");
 

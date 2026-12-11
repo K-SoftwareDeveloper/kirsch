@@ -3963,11 +3963,22 @@ private:
             check_boundary_type(field->type(), field->decl().type->span(), false);
         }
         for (const ast::FieldDecl& field : decl.fields()) {
-            if (field.default_value != nullptr) {
-                report(Diagnostic::error(Code::InvalidExternCpp,
-                                         i18n::tr("C++ の型のフィールドにはデフォルト値を書けない"))
-                           .primary(field.default_value->span())
-                           .note(i18n::tr("フィールドの値は C++ 側で決める")));
+            // C の構造体（コンストラクタのない型）は、リテラルで書かなかったフィールドに
+            // デフォルト値を入れる（Vulkan の sType など）。コンストラクタのある C++ の型は書けない
+            if (field.default_value != nullptr && !st.constructors().empty()) {
+                report(
+                    Diagnostic::error(Code::InvalidExternCpp,
+                                      i18n::tr("コンストラクタを宣言した C++ の型のフィールドには"
+                                               "デフォルト値を書けない"))
+                        .primary(field.default_value->span())
+                        .note(i18n::tr("フィールドの値は C++ 側のコンストラクタで決める")));
+            }
+            if (field.default_value != nullptr && field.is_static) {
+                report(
+                    Diagnostic::error(Code::InvalidExternCpp,
+                                      i18n::tr("C++ の型の static フィールドには初期値を書けない"))
+                        .primary(field.default_value->span())
+                        .note(i18n::tr("static フィールドの値は C++ 側で決める")));
             }
             if (field.is_weak) {
                 report(Diagnostic::error(Code::InvalidExternCpp,
