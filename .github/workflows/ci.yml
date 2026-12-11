@@ -191,6 +191,9 @@ jobs:
 
     env:
       VCPKG_BINARY_SOURCES: clear;default,readwrite
+      # kirsch と、テストで kirsch が使うコンパイラは GCC（Clang も入れるが、kirsch は clang++ を
+      # 先に探すので CXX で選ぶ）
+      CXX: g++
 
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -207,6 +210,7 @@ jobs:
             git
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-lld
+            mingw-w64-ucrt-x86_64-clang
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
@@ -258,6 +262,13 @@ jobs:
 
       - name: Test
         run: ctest --preset debug
+
+      # ASCII でない文字を含むパスを、kirsch が Clang（Unicode のパスを扱える）を使うときにも確かめる
+      # （GCC では、ANSI のコードページで表せない文字の一時ディレクトリ・ライブラリは扱えない）
+      - name: Test non-ASCII paths with Clang
+        env:
+          CXX: clang++
+        run: ctest --preset debug -R cli/unicode-path --output-on-failure
 
       - name: Upload vcpkg logs on failure
         if: failure()

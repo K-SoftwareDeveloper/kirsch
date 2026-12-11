@@ -167,13 +167,21 @@ std::vector<std::pair<std::string, std::string>> compiler_env() {
     if constexpr (platform::kOs != platform::Os::Windows) {
         return {};
     }
+    const auto ascii = [](std::string_view text) {
+        return std::ranges::all_of(text,
+                                   [](char c) { return static_cast<unsigned char>(c) < 0x80; });
+    };
     std::error_code ec;
-    const std::string temp = std::filesystem::temp_directory_path(ec).string();
-    if (ec ||
-        std::ranges::all_of(temp, [](char c) { return static_cast<unsigned char>(c) < 0x80; })) {
+    const std::filesystem::path temp = std::filesystem::temp_directory_path(ec);
+    if (ec || ascii(temp.string())) {
         return {};
     }
-    return {{"TMPDIR", "."}, {"TMP", "."}, {"TEMP", "."}};
+    const std::optional<std::filesystem::path> short_temp = platform::short_path(temp);
+    if (!short_temp || !ascii(short_temp->string())) {
+        return {};
+    }
+    const std::string value = short_temp->string();
+    return {{"TMPDIR", value}, {"TMP", value}, {"TEMP", value}};
 }
 
 std::expected<Toolchain, diag::Diagnostic> find_toolchain() {
@@ -191,12 +199,12 @@ std::expected<Toolchain, diag::Diagnostic> find_toolchain() {
 namespace {
 
 // Windows（MinGW）でのコンパイルとリンク。ASCII でない文字を含むパス（kirsch の作業ディレクトリ・
-// output・インクルードパス）でも動くようにする（docs/tech-stack.md §6.1）:
-// - MSYS2 の binutils（as・GNU ld）はファイル名を ANSI のコードページで開く。そこで、作業
-//   ディレクトリで起動して、as が書くオブジェクトは相対パス（ASCII）で渡し、-pipe でアセンブリを
-//   一時ファイル（%TEMP%）に書かせない
-// - リンクは、lld（ld.lld）があればそれを使う（Unicode のパスを開ける）。なければ GNU ld で作業
-//   ディレクトリに書いてから output に移す
+// output）でも動くようにする（docs/tech-stack.md §6.1）。MinGW の GCC のドライバ・collect2・
+// binutils（as・GNU ld）は、引数とファイル名を ANSI のコードページで扱うので:
+// - 作業ディレクトリで起動して、オブジェクトと実行ファイルは相対パス（ASCII）で書かせ、実行
+//   ファイルは kirsch が output に移す。-pipe でアセンブリを一時ファイルに書かせない
+// - リンクは、lld（ld.lld）があればそれを使う（Clang から使えば、Unicode のパスのライブラリも
+//   開ける）
 template <typename Common, typename Run>
 std::expected<void, diag::Diagnostic>
 compile_windows(const std::filesystem::path& source, const std::filesystem::path& output,
@@ -229,14 +237,13 @@ compile_windows(const std::filesystem::path& source, const std::filesystem::path
     }
     // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
     link.emplace_back("-static");
-    const bool lld = find_in_path("ld.lld").has_value();
-    if (lld) {
+    if (find_in_path("ld.lld")) {
         link.emplace_back("-fuse-ld=lld");
     }
     const std::string linked = std::format("kirsch-program{}", platform::kExecutableSuffix);
     link.emplace_back("-o");
-    link.push_back(lld ? output.string() : linked);
-    if (auto compiled = run(link); !compiled || lld) {
+    link.push_back(linked);
+    if (auto compiled = run(link); !compiled) {
         return compiled;
     }
     const std::filesystem::path from = source.parent_path() / linked;

@@ -212,8 +212,8 @@ std::string compiler_launcher(const CompilerCommand& compiler) {
 
 // 使うリンカの -fuse-ld= の名前。空ならシステムのリンカ。
 // - Linux: 速いリンカ。mold → lld の順に探す
-// - Windows: lld（Unicode のパスを開ける。MSYS2 の GNU ld は ANSI のコードページで開くので、
-//   ASCII でない文字を含むパスのライブラリ・出力を扱えない。docs/tech-stack.md §6.1）
+// - Windows: lld（Unicode のパスを開ける。GNU ld は ANSI のコードページで開くので、ASCII でない
+//   文字を含むパスのライブラリを扱えない。Clang から使うとき。docs/tech-stack.md §6.1）
 // - macOS: システムのリンカ
 std::string_view fast_linker() {
     if constexpr (platform::kOs == platform::Os::MacOs) {
@@ -556,13 +556,12 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     // ビルドのときに CMake が自分で構成し直す）
     const std::filesystem::path out_dir = project_output(build).parent_path();
     const std::filesystem::path cmake_dir = out_dir / "cmake";
-    // Windows で lld がなければ（GNU ld）、実行ファイルを CMake のビルドディレクトリの中に
-    // 作ってから out_dir にコピーする。GNU ld はファイル名を ANSI のコードページで開くので、
-    // ASCII でない文字を含むパスに書けない。ビルドディレクトリの中なら、Ninja が相対パス
-    // （ASCII）で渡す（docs/tech-stack.md §6.1）
+    // Windows では、実行ファイルを CMake のビルドディレクトリの中に作ってから out_dir にコピー
+    // する。MinGW の GCC のドライバ・GNU ld は引数とファイル名を ANSI のコードページで扱うので、
+    // ASCII でない文字を含むパスに書けない。ビルドディレクトリの中なら、Ninja が相対パス（ASCII）
+    // で渡す（docs/tech-stack.md §6.1）
     const std::filesystem::path link_dir =
-        platform::kOs == platform::Os::Windows && fast_linker().empty() ? cmake_dir / "out"
-                                                                        : out_dir;
+        platform::kOs == platform::Os::Windows ? cmake_dir / "out" : out_dir;
     const CompilerCommand compiler = split_compiler(toolchain.cxx);
     std::vector<std::string> flags = compiler.flags;
     // ランタイムのメッセージ（panic など）の言語（runtime/include/kirsch/lang.hpp）

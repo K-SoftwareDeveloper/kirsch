@@ -50,6 +50,9 @@ void set_env(const char* name, const char* value);
 [[nodiscard]] std::vector<std::pair<std::string, std::string>>
 environment_with(const std::vector<std::pair<std::string, std::string>>& overrides);
 
+// Windows の 8.3 形式の短いパス（ASCII だけのことが多い）。ないか、ほかの OS なら nullopt。
+[[nodiscard]] std::optional<std::filesystem::path> short_path(const std::filesystem::path& path);
+
 // ホームディレクトリ（HOME、Windows では USERPROFILE も見る）。
 [[nodiscard]] std::optional<std::filesystem::path> home_dir();
 

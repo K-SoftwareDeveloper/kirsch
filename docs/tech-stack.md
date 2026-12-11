@@ -215,20 +215,24 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
   - 生成したプログラムには埋め込まない（ビルドに windres が要らないように）。ランタイムの `std.io` が、
     パスを UTF-16 に変えて `_wfopen` で開く。プログラムに書いた C++ のコードが ANSI の API を使うなら、
     そこでは ASCII でない文字を含むパスを扱えない。
-  - 子プロセスは reproc が UTF-16 で起動する（`CreateProcessW`）。MSYS2 の GCC・CMake・Ninja・lld は
-    Unicode のパスを扱える。
-  - MSYS2 の binutils（as・GNU ld）はファイル名を ANSI のコードページで開く。そこで:
-    - リンクは lld（`ld.lld`。install.sh が入れる）があれば `-fuse-ld=lld` で使う。lld がなければ GNU ld
-      で、実行ファイルは ASCII のパスに書かせてから kirsch が移す（1 つのファイルのビルドは作業
-      ディレクトリ、プロジェクトは `target/<debug|release>/cmake/out/` から）。GNU ld のときは、ASCII で
-      ない文字を含むパスのライブラリ（そういうパスのプロジェクトの `target/vcpkg_installed` など）は
-      リンクできない。
-    - コンパイルには `-pipe` を付け、アセンブリを一時ファイル（`%TEMP%`）に書かせない。as が書く
-      オブジェクトは相対パス（ASCII）で渡す（1 つのファイルのビルドは作業ディレクトリでコンパイル
-      し、プロジェクトは Ninja がビルドディレクトリからの相対パスで渡す）。
-    - `%TEMP%` に ASCII でない文字があれば（Windows のユーザー名が日本語など）、コンパイラ・CMake を
-      起動するときに `TMPDIR`・`TMP`・`TEMP` を `.` にして、一時ファイル（リンクのときの collect2 の
-      ものなど）を起動したディレクトリ（作業ディレクトリ・ビルドディレクトリ）に作らせる。
+  - 子プロセスは reproc が UTF-16 で起動する（`CreateProcessW`）。CMake・Ninja・Clang・lld は Unicode の
+    パスを扱える。
+  - MinGW の GCC のドライバ・collect2・binutils（as・GNU ld）は、引数・ファイル名・一時ディレクトリを
+    ANSI のコードページで扱う。日本語版の Windows（CP932）の日本語のように、そのコードページで表せる
+    文字なら問題ない。表せない文字のために、kirsch は次のようにする:
+    - 実行ファイルは ASCII のパスに書かせてから kirsch が移す（1 つのファイルのビルドは作業
+      ディレクトリ、プロジェクトは `target/<debug|release>/cmake/out/` から）。オブジェクトも相対パス
+      （ASCII）で書かせる（1 つのファイルのビルドは作業ディレクトリでコンパイルし、プロジェクトは
+      Ninja がビルドディレクトリからの相対パスで渡す）。
+    - コンパイルには `-pipe` を付け、アセンブリを一時ファイルに書かせない。
+    - `%TEMP%` が ASCII でなければ、その 8.3 形式の短いパス（ASCII なら）を `TMPDIR`・`TMP`・`TEMP`
+      にしてコンパイラ・CMake を起動する（リンクのときの collect2 の一時ファイルのため）。
+    - リンクは lld（`ld.lld`。install.sh が入れる）があれば `-fuse-ld=lld` で使う。
+  - それでも GCC では、表せない文字を含むパスの、リンクするライブラリ（そういうパスのプロジェクトの
+    `target/vcpkg_installed` など）・インクルードするヘッダ・短いパスのない `%TEMP%` は扱えない。
+    どんな文字のパスでも使うなら Clang（MSYS2 の CLANG64 か、UCRT64 の clang）を使う（kirsch は
+    clang++ を先に探す）。CI では、ASCII でないパスのテスト（cli/unicode-path）を GCC と Clang の
+    両方で回す。
 - Windows にシグナルはないので、`kirsch run` はプログラムの終了コードをそのまま返す（Linux・macOS
   ではシグナルで止まったときに 128 + シグナル番号）。
 - リンカ: Linux は速いリンカ（mold・lld）があれば使う。Windows は lld があれば使う（上の ASCII でない文字を含むパスのため）。macOS はシステムのリンカ。

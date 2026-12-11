@@ -17,17 +17,27 @@ endif()
 file(REMOVE_RECURSE "${WORK}")
 set(dir "${WORK}/日本語のディレクトリ")
 file(MAKE_DIRECTORY "${dir}")
+# Windows で kirsch が GCC を使うとき（CXX が clang でない）は、ANSI のコードページで表せない
+# 文字の一時ディレクトリ・リンクするライブラリは扱えない（docs/tech-stack.md §6.1）。そのときは
+# 一時ディレクトリを変えず、vcpkg のライブラリは確かめない
+set(full ON)
+if(CMAKE_HOST_WIN32 AND NOT "$ENV{CXX}" MATCHES "clang")
+    set(full OFF)
+endif()
 set(temp "${WORK}/一時ファイル")
 file(MAKE_DIRECTORY "${temp}")
 if(CMAKE_HOST_WIN32)
     # Windows のプログラムには \ 区切りのパスを渡す
     file(TO_NATIVE_PATH "${temp}" temp)
 endif()
+set(temp_env "")
+if(full)
+    set(temp_env "TMPDIR=${temp}" "TMP=${temp}" "TEMP=${temp}")
+endif()
 
 function(kirsch_run out_code out_stdout out_stderr dir)
     execute_process(
-        COMMAND "${CMAKE_COMMAND}" -E env "TMPDIR=${temp}" "TMP=${temp}" "TEMP=${temp}"
-            "${KIRSCH}" ${ARGN}
+        COMMAND "${CMAKE_COMMAND}" -E env ${temp_env} "${KIRSCH}" ${ARGN}
         WORKING_DIRECTORY "${dir}"
         RESULT_VARIABLE code
         OUTPUT_VARIABLE stdout
@@ -116,7 +126,7 @@ if(NOT EXISTS "${dir}/app/target/debug/app${exe}")
 endif()
 
 # --- vcpkg のライブラリ（リンクするライブラリも ASCII でない文字を含むパスにある）-----------
-if(DEFINED ENV{VCPKG_ROOT})
+if(full AND DEFINED ENV{VCPKG_ROOT})
     kirsch_run(code out err "${dir}" new 書式)
     if(NOT code EQUAL 0)
         # パッケージの名前に使えない（ASCII でない）なら、ディレクトリだけ日本語にする

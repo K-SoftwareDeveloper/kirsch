@@ -213,6 +213,26 @@ environment_with(const std::vector<std::pair<std::string, std::string>>& overrid
     return all;
 }
 
+std::optional<std::filesystem::path> short_path(const std::filesystem::path& path) {
+#if defined(_WIN32)
+    const std::wstring wide = path.wstring();
+    const DWORD size = GetShortPathNameW(wide.c_str(), nullptr, 0);
+    if (size == 0) {
+        return std::nullopt;
+    }
+    std::wstring buffer(size, L'\0');
+    const DWORD written = GetShortPathNameW(wide.c_str(), buffer.data(), size);
+    if (written == 0 || written >= size) {
+        return std::nullopt;
+    }
+    buffer.resize(written);
+    return std::filesystem::path{buffer};
+#else
+    static_cast<void>(path);
+    return std::nullopt;
+#endif
+}
+
 void set_env(const char* name, const char* value) {
 #if defined(_WIN32)
     _putenv_s(name, value != nullptr ? value : "");
