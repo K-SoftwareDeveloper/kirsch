@@ -30,8 +30,8 @@
 //   末尾の省略できる引数            デフォルト引数（ポインタは null、整数は 0）
 //   配列の長さ（len）              List を受け取る・返すラッパー関数（`...List`）
 //
-// libclang は実行時に読み込む（dlopen）。環境変数 KIRSCH_LIBCLANG で場所を指定できる。なければ
-// libclang.so などの名前で探す。
+// libclang は実行時に読み込む（dlopen / LoadLibrary）。環境変数 KIRSCH_LIBCLANG で場所を指定
+// できる。なければ libclang.so（macOS は libclang.dylib、Windows は libclang.dll）などの名前で探す。
 
 #include "diag/diagnostic.hpp"
 

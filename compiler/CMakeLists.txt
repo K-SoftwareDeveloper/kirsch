@@ -29,6 +29,19 @@ target_link_libraries(kirsch_i18n PRIVATE
     kirsch::warnings
 )
 
+# OS ごとに違う処理（platform/platform.hpp。docs/tech-stack.md §6）。
+add_library(kirsch_platform STATIC
+    platform/platform.cpp
+)
+add_library(kirsch::platform ALIAS kirsch_platform)
+target_include_directories(kirsch_platform PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(kirsch_platform PRIVATE
+    kirsch::warnings
+    ${CMAKE_DL_LIBS}
+)
+
 # ソース管理: ファイルの読み込みと位置情報（行・列）。
 # kirsch 本体と単体テスト (tests/unit/) の両方から使う。
 add_library(kirsch_source STATIC
@@ -60,6 +73,7 @@ target_link_libraries(kirsch_diag
     PUBLIC
         kirsch::source
     PRIVATE
+        kirsch::platform
         kirsch::warnings
 )
 
@@ -79,6 +93,8 @@ target_link_libraries(kirsch_lexer
         kirsch::diag
         kirsch::source
     PRIVATE
+        # 浮動小数リテラルの読み取り（kirsch/parse_float.hpp）
+        kirsch::rt
         kirsch::warnings
 )
 
@@ -230,6 +246,8 @@ target_link_libraries(kirsch_driver
         kirsch::kir
         kirsch::sema
         kirsch::source
+    PUBLIC
+        kirsch::platform
     PRIVATE
         kirsch::lexer
         kirsch::parser
@@ -282,11 +300,14 @@ target_link_libraries(kirsch_lsp
 # 使う側（単体テスト）とそろえるため PUBLIC にする
 target_compile_definitions(kirsch_lsp PUBLIC JSON_NOEXCEPTION)
 
-# C のヘッダから extern cpp の宣言を生成する（`kirsch bindgen`）。libclang は実行時に dlopen する
+# C のヘッダから extern cpp の宣言を生成する（`kirsch bindgen`）。libclang は実行時に読み込む
 # ので、ビルドに要るのはヘッダ（clang-c/Index.h）だけ。なければ bindgen なしでビルドする
+# （macOS は Homebrew の llvm、Windows は MSYS2 の clang か LLVM の公式のインストーラ）
 find_path(KIRSCH_CLANG_C_INCLUDE clang-c/Index.h
     PATHS /usr/lib/llvm-21/include /usr/lib/llvm-20/include /usr/lib/llvm-19/include
           /usr/lib/llvm-18/include
+          /opt/homebrew/opt/llvm/include /usr/local/opt/llvm/include
+          "C:/Program Files/LLVM/include"
 )
 add_library(kirsch_bindgen STATIC
     bindgen/bindgen.cpp
@@ -301,8 +322,8 @@ target_link_libraries(kirsch_bindgen
     PUBLIC
         kirsch::diag
     PRIVATE
+        kirsch::platform
         kirsch::warnings
-        ${CMAKE_DL_LIBS}
 )
 if(KIRSCH_CLANG_C_INCLUDE)
     target_include_directories(kirsch_bindgen SYSTEM PRIVATE ${KIRSCH_CLANG_C_INCLUDE})
@@ -327,6 +348,7 @@ target_link_libraries(kirsch PRIVATE
     kirsch::driver
     kirsch::format
     kirsch::lsp
+    kirsch::platform
     kirsch::source
     kirsch::version
     kirsch::warnings

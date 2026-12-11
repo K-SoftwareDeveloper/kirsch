@@ -25,8 +25,9 @@
 #include <vector>
 
 #if KIRSCH_HAVE_LIBCLANG
+#include "platform/platform.hpp"
+
 #include <clang-c/Index.h>
-#include <dlfcn.h>
 #endif
 
 namespace kirsch::bindgen {
@@ -94,8 +95,57 @@ Diagnostic failed(std::string message) {
     X(clang_Location_isInSystemHeader)                                                             \
     X(clang_getClangVersion)
 
+// libclang を探す名前（KIRSCH_LIBCLANG のあと、この順に試す）。
+#if defined(_WIN32)
+// MSYS2 の mingw-w64-*-clang と、LLVM の公式のインストーラ
+constexpr std::array kLibclangNames{
+    "libclang.dll",
+    "C:/Program Files/LLVM/bin/libclang.dll",
+};
+#elif defined(__APPLE__)
+// Homebrew の llvm（Apple Silicon・Intel）と、Xcode のコマンドラインツール
+constexpr std::array kLibclangNames{
+    "libclang.dylib",
+    "/opt/homebrew/opt/llvm/lib/libclang.dylib",
+    "/usr/local/opt/llvm/lib/libclang.dylib",
+    "/Library/Developer/CommandLineTools/usr/lib/libclang.dylib",
+    "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/"
+    "libclang.dylib",
+};
+#else
+constexpr std::array kLibclangNames{
+    "libclang.so",      "libclang.so.1",    "libclang-21.so.1",
+    "libclang-20.so.1", "libclang-19.so.1", "libclang-18.so.1",
+};
+#endif
+
+// コンパイラ組み込みのヘッダの場所を clang に聞くコマンド（エラーの出力は捨てる）
+#if defined(_WIN32)
+constexpr const char* kResourceDirCommand = "clang -print-resource-dir 2>NUL";
+
+// NOLINTNEXTLINE(bugprone-command-processor)
+FILE* open_pipe(const char* command) {
+    return _popen(command, "r");
+}
+
+void close_pipe(FILE* pipe) {
+    _pclose(pipe);
+}
+#else
+constexpr const char* kResourceDirCommand = "clang -print-resource-dir 2>/dev/null";
+
+// NOLINTNEXTLINE(bugprone-command-processor)
+FILE* open_pipe(const char* command) {
+    return popen(command, "r");
+}
+
+void close_pipe(FILE* pipe) {
+    pclose(pipe);
+}
+#endif
+
 struct Clang {
-    void* handle = nullptr;
+    std::optional<platform::SharedLibrary> library;
 #define KIRSCH_CLANG_MEMBER(name) decltype(&::name) name = nullptr;
     KIRSCH_CLANG_FUNCTIONS(KIRSCH_CLANG_MEMBER)
 #undef KIRSCH_CLANG_MEMBER
@@ -107,11 +157,7 @@ struct Clang {
     Clang(Clang&&) = delete;
     Clang& operator=(Clang&&) = delete;
 
-    ~Clang() {
-        if (handle != nullptr) {
-            dlclose(handle);
-        }
-    }
+    ~Clang() = default;
 
     // libclang を読み込む。失敗したら理由を返す。
     std::optional<std::string> load() {
@@ -119,29 +165,22 @@ struct Clang {
         if (const char* path = std::getenv("KIRSCH_LIBCLANG"); path != nullptr && *path != '\0') {
             names.emplace_back(path);
         }
-        for (const char* name : {
-                 "libclang.so",
-                 "libclang.so.1",
-                 "libclang-21.so.1",
-                 "libclang-20.so.1",
-                 "libclang-19.so.1",
-                 "libclang-18.so.1",
-             }) {
+        for (const char* name : kLibclangNames) {
             names.emplace_back(name);
         }
         for (const std::string& name : names) {
-            handle = dlopen(name.c_str(), RTLD_NOW | RTLD_LOCAL);
-            if (handle != nullptr) {
+            library = platform::SharedLibrary::open(name);
+            if (library) {
                 break;
             }
         }
-        if (handle == nullptr) {
+        if (!library) {
             return i18n::tr(
                 "libclang が見つからない（環境変数 KIRSCH_LIBCLANG で場所を指定できる）");
         }
 // NOLINTBEGIN(bugprone-macro-parentheses)
 #define KIRSCH_CLANG_LOAD(name)                                                                    \
-    name = reinterpret_cast<decltype(&::name)>(dlsym(handle, #name));                              \
+    name = reinterpret_cast<decltype(&::name)>(library->symbol(#name));                            \
     if (name == nullptr) {                                                                         \
         return i18n::format("libclang に関数 {} がない（古い libclang かもしれない）", #name);     \
     }
@@ -161,13 +200,13 @@ struct Clang {
         };
         // 決まったコマンドだけを走らせる（利用者の入力は渡さない）
         // NOLINTNEXTLINE(bugprone-command-processor)
-        if (FILE* pipe = popen("clang -print-resource-dir 2>/dev/null", "r"); pipe != nullptr) {
+        if (FILE* pipe = open_pipe(kResourceDirCommand); pipe != nullptr) {
             std::array<char, 512> buffer{};
             std::string dir;
             while (std::fgets(buffer.data(), static_cast<int>(buffer.size()), pipe) != nullptr) {
                 dir += buffer.data();
             }
-            pclose(pipe);
+            close_pipe(pipe);
             while (!dir.empty() && (dir.back() == '\n' || dir.back() == '\r')) {
                 dir.pop_back();
             }
@@ -175,9 +214,8 @@ struct Clang {
                 return dir;
             }
         }
-        Dl_info info{};
-        if (dladdr(reinterpret_cast<void*>(clang_createIndex), &info) != 0 &&
-            info.dli_fname != nullptr) {
+        if (const std::optional<std::filesystem::path> library_path =
+                library->path("clang_createIndex")) {
             // "clang version 23.1.5 ..." の 23
             const std::string version = str(clang_getClangVersion());
             const std::size_t at = version.find("version ");
@@ -187,12 +225,16 @@ struct Clang {
                 // Ubuntu の /usr/lib/x86_64-linux-gnu/libclang-19.so.1 のようなシンボリック
                 // リンクは、実体（/usr/lib/llvm-19/lib）から探す
                 std::error_code ec;
-                const std::filesystem::path file{info.dli_fname};
+                const std::filesystem::path& file = *library_path;
                 const std::filesystem::path real = std::filesystem::canonical(file, ec);
                 for (const std::filesystem::path& lib : {file, ec ? file : real}) {
-                    const std::string dir = (lib.parent_path() / "clang" / major).string();
-                    if (valid(dir)) {
-                        return dir;
+                    // Windows の libclang.dll は <prefix>/bin にあり、ヘッダは <prefix>/lib/clang
+                    for (const std::filesystem::path& base :
+                         {lib.parent_path(), lib.parent_path().parent_path() / "lib"}) {
+                        const std::string dir = (base / "clang" / major).string();
+                        if (valid(dir)) {
+                            return dir;
+                        }
                     }
                 }
             }

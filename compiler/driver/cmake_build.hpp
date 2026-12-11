@@ -134,7 +134,7 @@ struct BuildState {
 // C++ への変換。エラーがあれば（診断を表示して）nullopt を返す。
 using GenerateFiles = std::function<std::optional<std::vector<codegen::CppFile>>()>;
 
-// 実行ファイルのパス（target/debug/<name> か target/release/<name>）。
+// 実行ファイルのパス（target/debug/<name> か target/release/<name>。Windows では <name>.exe）。
 [[nodiscard]] std::filesystem::path project_output(const ProjectBuild& build);
 
 // 必要なら generate で C++ に変換して target/gen/ に書き、CMake + Ninja でビルドする。

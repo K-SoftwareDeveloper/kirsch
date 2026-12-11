@@ -8,7 +8,7 @@
 // ## C++ コンパイラの探し方
 //
 //   1. 環境変数 CXX（`ccache clang++` のように前に別のコマンドを付けてもよい）
-//   2. PATH にある clang++ → g++ → c++ の順
+//   2. PATH にある clang++ → g++ → c++ の順（Windows では clang++.exe なども探す）
 //
 // ## ランタイムのヘッダの探し方
 //
@@ -23,6 +23,7 @@
 //   共通       -std=c++23 -fno-exceptions -I<ランタイム>
 //   デバッグ   -g -O0（オーバーフローを検出する）
 //   リリース   -O2 -DNDEBUG（オーバーフローはラップアラウンド）
+//   Windows    -static（MinGW の DLL がなくても動くように）。実行ファイルには .exe を付ける
 //
 // 環境変数 KIRSCH_CXXFLAGS に書いたオプション（空白区切り）を最後に足す。テストで生成コードを
 // `-Wall -Werror` でコンパイルするのに使う（docs/tech-stack.md §2.5）。

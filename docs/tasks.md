@@ -239,5 +239,15 @@ C のライブラリを扱う言語の機能と、それを使って kirsch に�
 - kirsch から C++ 向けヘッダを出力し、C++ 側から kirsch を呼べるようにする (#99)
 - LSP の残りの機能（定義へ移動・参照・補完・シンボル・リネーム）、tree-sitter 文法、VS Code 以外のエディタ、Marketplace への公開 (#100)
 - macOS → Windows 対応 (#101)
+  - [x] OS ごとに違う処理を `compiler/platform/` にまとめる（実行ファイルのパス、PATH と PATHEXT、端末、一時ディレクトリ、シグナル、共有ライブラリ）
+  - [x] Windows: 実行ファイルの `.exe`、`-static`、vcpkg の MinGW の triplet、生成したプログラムの標準出力（バイナリモード・UTF-8）
+  - [x] macOS: Apple Clang 17 以上、浮動小数の `from_chars` がない libc++
+  - [x] `kirsch bindgen` の libclang（.dylib / .dll）、LSP の Windows の URI
+  - [x] install.sh: Homebrew と MSYS2
+  - [x] CI: macOS（Apple Clang）と Windows（MSYS2 の GCC）のジョブ
+  - [ ] CI の macOS / Windows のジョブを通す（GitHub Actions で確かめる）
+  - [ ] 同梱の gfx を macOS（MoltenVK）と Windows で動かす
+  - [ ] Windows で ASCII でない文字を含むパス
+  - [ ] サイト（site/）の「対応している OS」と macOS・Windows の入れ方を書き直す（CI で確かめてから、リリースのとき）
 - async / await (#102)
 - LLVM バックエンド（KIR から直接） (#103)

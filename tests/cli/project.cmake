@@ -48,8 +48,13 @@ endforeach()
 kirsch_run(code out err "${app}" run)
 expect_eq("Hello, world! の終了コード（${err}）" "${code}" "0")
 expect_eq("Hello, world! の出力" "${out}" "Hello, world!\n")
-if(NOT EXISTS "${app}/target/debug/app")
-    message(FATAL_ERROR "target/debug/app がない")
+# 実行ファイルの拡張子（Windows では .exe）
+set(exe "")
+if(CMAKE_HOST_WIN32)
+    set(exe ".exe")
+endif()
+if(NOT EXISTS "${app}/target/debug/app${exe}")
+    message(FATAL_ERROR "target/debug/app${exe} がない")
 endif()
 
 # 空でないディレクトリには作らない
@@ -82,7 +87,7 @@ expect_eq("kirsch run --release の出力" "${out}" "-2147483648\n")
 
 kirsch_run(code out err "${app}" build --release)
 expect_eq("kirsch build --release の終了コード（${err}）" "${code}" "0")
-execute_process(COMMAND "${app}/target/release/app" RESULT_VARIABLE code OUTPUT_VARIABLE out)
+execute_process(COMMAND "${app}/target/release/app${exe}" RESULT_VARIABLE code OUTPUT_VARIABLE out)
 expect_eq("target/release/app の終了コード" "${code}" "3")
 
 # --- 変更がなければ C++ に変換し直さない ----------------------------------------

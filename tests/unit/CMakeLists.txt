@@ -37,6 +37,7 @@ add_executable(kirsch_unit_tests
     deps_test.cpp
     manifest_test.cpp
     parser_test.cpp
+    platform_test.cpp
     runtime_int_test.cpp
     runtime_int_wrapping_test.cpp
     runtime_box_test.cpp
@@ -67,6 +68,7 @@ target_link_libraries(kirsch_unit_tests PRIVATE
     kirsch::lexer
     kirsch::lsp
     kirsch::parser
+    kirsch::platform
     kirsch::rt
     kirsch::sema
     kirsch::snapshot

@@ -79,7 +79,7 @@ kirsch のリポジトリで作るものは次の3つ。
 
 - `clang-format`（スタイルは設定ファイルで固定）
 - `clang-tidy`
-- CI: GitHub Actions（Linux / Clang と GCC の両方でビルド・テスト）
+- CI: GitHub Actions（Linux / Clang と GCC の両方でビルド・テスト。macOS と Windows でも。§6.3）
 
 ---
 
@@ -186,8 +186,58 @@ v0.1 で LSP サーバーと VS Code 拡張を出す（2026-12-09 に決定。�
 
 ## 6. 対象プラットフォーム
 
-**最初は Linux (x86_64) だけに対応し、macOS → Windows の順に広げる。**
-Windows はパス、プロセスの起動、MSVC の C++23 対応状況など、考えることが多いので後回しにする。
+Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に対応する（#101。v0.1 の
+あいだは Linux だけだった）。
+
+| OS | kirsch のビルドと、生成した C++ のコンパイルに使うもの | 道具を入れるもの |
+|---|---|---|
+| Linux | Clang 19 以上か GCC 14 以上 | install.sh（pacman・apt・dnf・zypper） |
+| macOS | Xcode 16.3 以上の Apple Clang（17。LLVM 19 にあたる）か、Homebrew の LLVM | install.sh（Homebrew） |
+| Windows | MSYS2 の UCRT64（GCC 14 以上）か CLANG64（Clang 19 以上） | install.sh を MSYS2 のシェルで（MSYS2 の pacman） |
+
+### 6.1 方針（仮決め。サンプルで確かめてから見直す）
+
+- **Windows は MSYS2 の MinGW-w64 を使い、MSVC には（まだ）対応しない。** 生成した C++ のコンパイルの
+  オプション（`-std=c++23 -fno-exceptions -g` など）が GCC / Clang の形で、MSVC（cl.exe / clang-cl）
+  では別の書き方になるため。MSVC で kirsch をビルドしようとすると CMake がエラーにする。
+- Windows の vcpkg は MinGW の triplet（`x64-mingw-static`）を使う（vcpkg の既定は MSVC 用）。kirsch の
+  ビルドでは CMakeLists.txt が、プロジェクトの `[cpp.dependencies]` では kirsch が指定する。
+  `VCPKG_DEFAULT_TRIPLET` で変えられる。
+- Windows では、kirsch.exe も生成したプログラムも `-static` でリンクする（MSYS2 の外でも、MinGW の
+  DLL なしで動くように）。実行ファイルには `.exe` を付ける（`kirsch build a.kirsch` は `a.exe`、
+  プロジェクトは `target/debug/<name>.exe`）。
+- Windows では、生成したプログラムの標準出力・標準エラー出力をバイナリモードにする（`\n` を `\r\n`
+  に変えない。Linux・macOS と同じバイト列を書く）。コンソールの文字コードは UTF-8 にする。
+- Windows にシグナルはないので、`kirsch run` はプログラムの終了コードをそのまま返す（Linux・macOS
+  ではシグナルで止まったときに 128 + シグナル番号）。
+- 速いリンカ（mold・lld）は Linux だけで使う（macOS と Windows はシステムのリンカ）。
+- `kirsch bindgen` の libclang は、macOS では `libclang.dylib`（Homebrew の llvm、Xcode）、Windows では
+  `libclang.dll`（MSYS2、LLVM の公式のインストーラ）を探す。
+- LSP の URI: Windows のパス `C:\me\a.kirsch` は `file:///C:/me/a.kirsch` にする。VS Code が送る
+  `file:///c%3A/me/a.kirsch` も読む。
+- 浮動小数の `std::from_chars` がない標準ライブラリ（Xcode の libc++）では `strtod` で読む
+  （`runtime/include/kirsch/parse_float.hpp`）。
+
+### 6.2 OS ごとに違う処理の置き場所
+
+OS の API（`/proc/self/exe`、`_NSGetExecutablePath`、`GetModuleFileNameW`、`dlopen` / `LoadLibraryW`、
+`isatty`、`mkdtemp`、PATH の区切りと PATHEXT など）を直接使うのは `compiler/platform/` だけにする。
+ほかのコードは `kirsch::platform` の関数を使う。生成したプログラムのランタイムで OS ごとに違うのは、
+Windows の標準出力の設定（`runtime/include/kirsch/io.hpp`）だけ。
+
+### 6.3 CI
+
+Linux のジョブ（§2.6。`.github/workflows/ci.yml`）に加えて、macOS（`macos-15`、Apple Clang、Debug）と Windows（`windows-2025`、
+MSYS2 の UCRT64 の GCC、Debug）でビルドしてテストを回す。サニタイザは Linux だけ。
+
+### 6.4 まだ対応していないもの
+
+- 同梱の gfx（GLFW・Vulkan）の macOS（MoltenVK）と Windows での動作の確認。テストは Linux だけで回す
+  （GLFW の pkg-config があるときだけ登録する）。
+- Windows で、ASCII でない文字を含むパス（kirsch の内部は UTF-8 で、Windows の ANSI のコードページに
+  変換されるため）。
+- Windows の `kirsch update` は MSYS2 の `sh` が要る（MSYS2 のシェルから使う）。
+- MSVC。
 
 ---
 
@@ -239,7 +289,7 @@ kirsch/
 
 | # | 項目 | 決定 |
 |---|---|---|
-| 1 | 最初に対応するプラットフォーム | Linux (x86_64) のみ |
+| 1 | 対応するプラットフォーム | 最初は Linux (x86_64) のみ。#101 で macOS と Windows（MSYS2 の MinGW-w64。MSVC は対象外）に広げた（§6） |
 | 2 | C++ のビルド方法 | 内部で CMake を使う（§4.1） |
 | 3 | 対応する C++ コンパイラの最低バージョン | Clang 19 / GCC 14（当初は Clang 18 としたが、Clang 18 は libstdc++ の `std::expected` を使えないため引き上げた） |
 | 4 | バージョン管理・CI | git + GitHub Actions |

@@ -1,5 +1,13 @@
 cmake_minimum_required(VERSION 3.25)
 
+# Windows では MSYS2 の MinGW-w64（GCC / Clang）でビルドする（docs/tech-stack.md §6）。vcpkg の
+# ライブラリもそれに合わせて MinGW の triplet でビルドする（vcpkg の既定は MSVC 用）。
+# project() の前に決める（vcpkg のツールチェーンが project() で triplet を読むため）
+if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
+    set(VCPKG_TARGET_TRIPLET x64-mingw-static CACHE STRING "vcpkg triplet")
+    set(VCPKG_HOST_TRIPLET x64-mingw-static CACHE STRING "vcpkg host triplet")
+endif()
+
 project(kirsch
     VERSION 0.3.1
     DESCRIPTION "A programming language that compiles to C++23"
@@ -26,13 +34,19 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
 
-# Minimum supported compilers (docs/tech-stack.md §2.1).
+# Minimum supported compilers (docs/tech-stack.md §2.1, §6).
+# Apple Clang 17 (Xcode 16.3) is based on LLVM 19.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 19)
     message(FATAL_ERROR "kirsch requires Clang 19 or newer (found ${CMAKE_CXX_COMPILER_VERSION})")
+elseif(CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 17)
+    message(FATAL_ERROR "kirsch requires Apple Clang 17 (Xcode 16.3) or newer (found ${CMAKE_CXX_COMPILER_VERSION})")
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 14)
     message(FATAL_ERROR "kirsch requires GCC 14 or newer (found ${CMAKE_CXX_COMPILER_VERSION})")
-elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|GNU)$")
+elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "^(Clang|AppleClang|GNU)$")
     message(WARNING "Unsupported compiler: ${CMAKE_CXX_COMPILER_ID}. Clang 19+ or GCC 14+ is expected.")
+endif()
+if(MSVC)
+    message(FATAL_ERROR "MSVC is not supported yet. On Windows, build with GCC or Clang from MSYS2 (UCRT64 / CLANG64).")
 endif()
 
 # ---------------------------------------------------------------------------
@@ -56,6 +70,16 @@ target_compile_options(kirsch_warnings INTERFACE
     -Wimplicit-fallthrough
     $<$<BOOL:${KIRSCH_WARNINGS_AS_ERRORS}>:-Werror>
 )
+
+# MinGW の COFF は 1 つのオブジェクトファイルのセクションの数に上限がある（大きなファイルで
+# "too many sections" になる）ので、上限の大きい形式にする
+if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(-Wa,-mbig-obj)
+endif()
+# Windows の kirsch.exe は、MinGW の libstdc++ などの DLL がなくても動くように静的にリンクする
+if(MINGW)
+    add_link_options(-static)
+endif()
 
 # Sanitizers apply to everything built in this tree (compiler, runtime, tests).
 if(KIRSCH_ENABLE_SANITIZERS)

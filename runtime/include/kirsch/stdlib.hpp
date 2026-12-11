@@ -12,6 +12,7 @@
 #include "kirsch/lang.hpp"
 #include "kirsch/list.hpp"
 #include "kirsch/panic.hpp"
+#include "kirsch/parse_float.hpp"
 #include "kirsch/string.hpp"
 
 #include <array>
@@ -333,7 +334,7 @@ str_slice(const String& s, std::int32_t start, std::int32_t end,
     const char* end = text.data() + text.size();
     // from_chars は終わりの位置を受け取るので、NUL で終わっていなくてよい
     // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    const auto [ptr, ec] = detail::from_chars_double(text.data(), end, value);
     if (text.empty() || ec != std::errc{} || ptr != end) {
         return std::nullopt;
     }

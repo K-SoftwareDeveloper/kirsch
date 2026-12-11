@@ -1,5 +1,17 @@
 # 変更履歴
 
+## 未リリース
+
+### プラットフォーム
+
+- macOS（Apple Silicon。Xcode 16.3 以上の Apple Clang か Homebrew の LLVM）と Windows（MSYS2 の UCRT64 / CLANG64 の GCC・Clang）に対応した（#101）。MSVC にはまだ対応しない
+- Windows では、実行ファイルに `.exe` を付け（`kirsch build a.kirsch` は `a.exe`、プロジェクトは `target/debug/<name>.exe`）、MinGW の DLL なしで動くよう静的にリンクする。標準出力は `\n` を `\r\n` に変えずに書き、コンソールは UTF-8 にする
+- install.sh: macOS では Homebrew、Windows では MSYS2 の pacman で、要る道具を入れる
+- `kirsch bindgen`: macOS の `libclang.dylib` と Windows の `libclang.dll` を探す
+- `kirsch lsp`: Windows のパス（`file:///c%3A/...`）を扱う
+- CI に macOS と Windows のジョブを加えた
+- 同梱の gfx（GLFW・Vulkan）は、まだ Linux でだけ確かめている
+
 ## v0.3.1（2026-12-11）
 
 ### 言語

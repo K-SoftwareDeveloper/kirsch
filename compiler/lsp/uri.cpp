@@ -26,9 +26,29 @@ bool is_unreserved(char c) {
            c == '.' || c == '_' || c == '~' || c == '/';
 }
 
+bool is_windows(PathStyle style) {
+    if (style == PathStyle::Native) {
+#if defined(_WIN32)
+        return true;
+#else
+        return false;
+#endif
+    }
+    return style == PathStyle::Windows;
+}
+
+bool is_drive_letter(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+// "C:" で始まれば true。
+bool starts_with_drive(std::string_view path) {
+    return path.size() >= 2 && is_drive_letter(path[0]) && path[1] == ':';
+}
+
 } // namespace
 
-std::optional<std::string> uri_to_path(std::string_view uri) {
+std::optional<std::string> uri_to_path(std::string_view uri, PathStyle style) {
     constexpr std::string_view kScheme = "file://";
     if (!uri.starts_with(kScheme)) {
         return std::nullopt;
@@ -62,14 +82,34 @@ std::optional<std::string> uri_to_path(std::string_view uri) {
         path.push_back(static_cast<char>((*high * 16) + *low));
         uri.remove_prefix(percent + 3);
     }
+    if (is_windows(style)) {
+        // "/C:/me/a.kirsch" → "C:\\me\\a.kirsch"
+        if (starts_with_drive(std::string_view{path}.substr(1))) {
+            path.erase(0, 1);
+        }
+        for (char& c : path) {
+            if (c == '/') {
+                c = '\\';
+            }
+        }
+    }
     return path;
 }
 
-std::string path_to_uri(std::string_view path) {
+std::string path_to_uri(std::string_view path, PathStyle style) {
     constexpr std::string_view kHex = "0123456789ABCDEF";
     std::string uri = "file://";
+    const bool windows = is_windows(style);
+    if (windows && starts_with_drive(path)) {
+        // "C:\\me" → "file:///C:/me"
+        uri.push_back('/');
+        uri.append(path.substr(0, 2));
+        path.remove_prefix(2);
+    }
     for (const char c : path) {
-        if (is_unreserved(c)) {
+        if (windows && c == '\\') {
+            uri.push_back('/');
+        } else if (is_unreserved(c)) {
             uri.push_back(c);
         } else {
             const auto byte = static_cast<unsigned char>(c);

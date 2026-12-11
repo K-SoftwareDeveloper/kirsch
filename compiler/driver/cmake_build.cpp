@@ -1,6 +1,7 @@
 #include "driver/cmake_build.hpp"
 
 #include "i18n/i18n.hpp"
+#include "platform/platform.hpp"
 #include "source/source_manager.hpp"
 
 #include <kirsch/version.hpp>
@@ -185,7 +186,7 @@ CompilerCommand split_compiler(const std::vector<std::string>& cxx) {
     result.compiler = cxx.at(i);
     // CMake にはフルパスで渡す（PATH の探し方の違いでコンパイラが変わらないように）
     if (const std::optional<std::filesystem::path> path = find_in_path(result.compiler)) {
-        result.compiler = std::filesystem::absolute(*path).string();
+        result.compiler = std::filesystem::absolute(*path).generic_string();
     }
     for (++i; i < cxx.size(); ++i) {
         result.flags.push_back(cxx.at(i));
@@ -203,7 +204,7 @@ std::string compiler_launcher(const CompilerCommand& compiler) {
         return {};
     }
     if (const std::optional<std::filesystem::path> ccache = find_in_path("ccache")) {
-        return std::filesystem::absolute(*ccache).string();
+        return std::filesystem::absolute(*ccache).generic_string();
     }
     return {};
 }
@@ -211,6 +212,10 @@ std::string compiler_launcher(const CompilerCommand& compiler) {
 // 速いリンカ。mold → lld の順に探し、見つかったものの -fuse-ld= の名前を返す。どちらも
 // なければ空（システムのリンカ）。
 std::string_view fast_linker() {
+    // macOS（Mach-O）と Windows（PE）は、システムのリンカを使う
+    if constexpr (platform::kOs != platform::Os::Linux) {
+        return {};
+    }
     if (find_in_path("mold")) {
         return "mold";
     }
@@ -337,12 +342,13 @@ set_target_properties(kirsch_program PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${{KIRSCH_OUTPUT_DIR}}"
 )
 {5})",
-        project.name, sources, cmake_quote(project.runtime_include.string()),
+        project.name, sources, cmake_quote(project.runtime_include.generic_string()),
         cmake_quote(project.name), include_dirs, extra);
 }
 
 std::filesystem::path project_output(const ProjectBuild& build) {
-    return build.target() / (build.release ? "release" : "debug") / build.name;
+    return build.target() / (build.release ? "release" : "debug") /
+           (build.name + std::string{platform::kExecutableSuffix});
 }
 
 std::uint64_t hash_text(std::string_view text) {
@@ -354,12 +360,11 @@ std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
     std::string all{kirsch::version};
     // kirsch 自身（作り直したら C++ に変換し直す。開発中に版を変えずに作り直したときのため）
     {
-        std::error_code ec;
-        const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
-        if (!ec) {
-            const auto size = std::filesystem::file_size(self, ec);
-            const auto time = std::filesystem::last_write_time(self, ec);
-            all += std::format("\n{}:{}:{}\n", self.string(), ec ? 0 : size,
+        if (const std::optional<std::filesystem::path> self = platform::executable_path()) {
+            std::error_code ec;
+            const auto size = std::filesystem::file_size(*self, ec);
+            const auto time = std::filesystem::last_write_time(*self, ec);
+            all += std::format("\n{}:{}:{}\n", self->string(), ec ? 0 : size,
                                ec ? 0 : time.time_since_epoch().count());
         }
     }
@@ -562,10 +567,11 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         cmake_dir.string(),
         "-G",
         "Ninja",
-        "-DCMAKE_MAKE_PROGRAM=" + ninja->string(),
+        "-DCMAKE_MAKE_PROGRAM=" + ninja->generic_string(),
         std::string{"-DCMAKE_BUILD_TYPE="} + (build.release ? "Release" : "Debug"),
         "-DCMAKE_CXX_COMPILER=" + compiler.compiler,
-        "-DKIRSCH_OUTPUT_DIR=" + out_dir.string(),
+        // CMake に渡すパスは / で区切る（Windows の \ はエスケープと読まれるため）
+        "-DKIRSCH_OUTPUT_DIR=" + out_dir.generic_string(),
         "-DKIRSCH_CXXFLAGS=" + join(flags, ";"),
     };
     if (const std::string launcher = compiler_launcher(compiler); !launcher.empty()) {
@@ -573,14 +579,28 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     }
     if (const std::string_view linker = fast_linker(); !linker.empty()) {
         configure.push_back(std::format("-DKIRSCH_LINK_OPTIONS=-fuse-ld={}", linker));
+    } else if constexpr (platform::kOs == platform::Os::Windows) {
+        // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
+        configure.emplace_back("-DKIRSCH_LINK_OPTIONS=-static");
     }
     if (build.vcpkg) {
         // vcpkg のツールチェーンが、構成のときに target/vcpkg.json のライブラリをビルドする。
         // ビルドしたものは debug / release で共有する。vcpkg.json が変われば構成し直す
-        configure.push_back("-DCMAKE_TOOLCHAIN_FILE=" + build.vcpkg->toolchain_file().string());
-        configure.push_back("-DVCPKG_INSTALLED_DIR=" + (target / "vcpkg_installed").string());
+        configure.push_back("-DCMAKE_TOOLCHAIN_FILE=" +
+                            build.vcpkg->toolchain_file().generic_string());
+        configure.push_back("-DVCPKG_INSTALLED_DIR=" +
+                            (target / "vcpkg_installed").generic_string());
         configure.push_back(
             std::format("-DKIRSCH_VCPKG_MANIFEST={:016x}", hash_text(build.vcpkg->manifest_json)));
+        if constexpr (platform::kOs == platform::Os::Windows) {
+            // MSYS2 の MinGW-w64 の GCC / Clang でビルドするので、vcpkg も MinGW の triplet
+            // にする（vcpkg の既定は MSVC 用）。VCPKG_DEFAULT_TRIPLET で変えられる
+            const std::string triplet =
+                env_value("VCPKG_DEFAULT_TRIPLET").value_or("x64-mingw-static");
+            configure.push_back("-DVCPKG_TARGET_TRIPLET=" + triplet);
+            configure.push_back("-DVCPKG_HOST_TRIPLET=" +
+                                env_value("VCPKG_DEFAULT_HOST_TRIPLET").value_or(triplet));
+        }
     }
     const std::filesystem::path stamp = cmake_dir / "kirsch-configure.txt";
     const std::string key = join(configure, "\n");

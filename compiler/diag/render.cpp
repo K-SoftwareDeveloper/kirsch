@@ -1,6 +1,6 @@
 #include "diag/render.hpp"
 
-#include <unistd.h>
+#include "platform/platform.hpp"
 
 #include <algorithm>
 #include <array>
@@ -592,7 +592,7 @@ bool should_use_color(std::FILE* stream) {
         term != nullptr && std::string_view{term} == "dumb") {
         return false;
     }
-    return ::isatty(::fileno(stream)) == 1;
+    return platform::is_terminal(stream);
 }
 
 std::uint32_t display_width(std::string_view text) {

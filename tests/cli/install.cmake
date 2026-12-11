@@ -21,7 +21,11 @@ execute_process(
 if(NOT code EQUAL 0)
     message(FATAL_ERROR "cmake --install に失敗した: ${err}")
 endif()
-foreach(file bin/kirsch share/kirsch/runtime/include/kirsch/runtime.hpp
+set(exe "")
+if(CMAKE_HOST_WIN32)
+    set(exe ".exe")
+endif()
+foreach(file bin/kirsch${exe} share/kirsch/runtime/include/kirsch/runtime.hpp
              share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.kirsch
              share/kirsch/lib/gfx/src/vulkan.kirsch share/kirsch/lib/gfx/src/raw/vk.kirsch
              share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/install.sh)

@@ -14,9 +14,29 @@
 #include <cstdio>
 #include <string_view>
 
+#if defined(_WIN32)
+#include <fcntl.h>
+#include <io.h>
+
+// <windows.h> を含めずに使う（宣言は <windows.h> のものと同じ型）
+extern "C" __declspec(dllimport) int __stdcall SetConsoleOutputCP(unsigned int code_page);
+#endif
+
 namespace kirsch::rt {
 
 namespace detail {
+
+#if defined(_WIN32)
+// Windows では、標準出力・標準エラー出力の改行を \r\n に変えないようにし（Linux・macOS と同じ
+// バイト列を書く）、コンソールの文字コードを UTF-8 にする。プログラムの始めに一度だけ走る
+inline const bool kWindowsStdioReady = [] {
+    constexpr unsigned int kUtf8 = 65001;
+    _setmode(_fileno(stdout), _O_BINARY);
+    _setmode(_fileno(stderr), _O_BINARY);
+    SetConsoleOutputCP(kUtf8);
+    return true;
+}();
+#endif
 
 inline void write(std::string_view text) noexcept {
     std::fwrite(text.data(), 1, text.size(), stdout);

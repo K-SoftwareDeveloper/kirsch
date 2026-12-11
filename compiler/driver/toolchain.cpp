@@ -1,13 +1,12 @@
 #include "driver/toolchain.hpp"
 
 #include "i18n/i18n.hpp"
+#include "platform/platform.hpp"
 
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
-#include <unistd.h>
 
 #include <array>
-#include <cstdlib>
 #include <expected>
 #include <filesystem>
 #include <format>
@@ -26,47 +25,12 @@ namespace kirsch::driver {
 
 namespace {
 
-// 環境変数の値。設定されていないか空なら nullopt。
 std::optional<std::string> env(const char* name) {
-    const char* value = std::getenv(name); // NOLINT(concurrency-mt-unsafe)
-    if (value == nullptr || *value == '\0') {
-        return std::nullopt;
-    }
-    return std::string{value};
+    return platform::env(name);
 }
 
-bool is_executable(const std::filesystem::path& path) {
-    std::error_code ec;
-    return std::filesystem::is_regular_file(path, ec) && ::access(path.c_str(), X_OK) == 0;
-}
-
-// name のプログラムを PATH から探す。name に / が含まれていれば、そのパスを調べる。
 std::optional<std::filesystem::path> find_program(const std::string& name) {
-    if (name.contains('/')) {
-        if (is_executable(name)) {
-            return std::filesystem::path{name};
-        }
-        return std::nullopt;
-    }
-    const std::optional<std::string> path_env = env("PATH");
-    if (!path_env) {
-        return std::nullopt;
-    }
-    std::string_view rest = *path_env;
-    while (true) {
-        const std::size_t colon = rest.find(':');
-        const std::string_view dir = rest.substr(0, colon);
-        // 空の要素はカレントディレクトリを表す
-        std::filesystem::path candidate =
-            std::filesystem::path{dir.empty() ? "." : std::string{dir}} / name;
-        if (is_executable(candidate)) {
-            return candidate;
-        }
-        if (colon == std::string_view::npos) {
-            return std::nullopt;
-        }
-        rest.remove_prefix(colon + 1);
-    }
+    return platform::find_program(name);
 }
 
 std::expected<std::vector<std::string>, diag::Diagnostic> find_cxx() {
@@ -102,12 +66,11 @@ bool has_runtime(const std::filesystem::path& dir) {
 }
 
 std::optional<std::filesystem::path> executable_dir() {
-    std::error_code ec;
-    const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
-    if (ec) {
+    const std::optional<std::filesystem::path> self = platform::executable_path();
+    if (!self) {
         return std::nullopt;
     }
-    return self.parent_path();
+    return self->parent_path();
 }
 
 std::expected<std::filesystem::path, diag::Diagnostic> find_runtime_include() {
@@ -294,6 +257,10 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
             return compiled;
         }
         args.push_back(object.string());
+    }
+    if constexpr (platform::kOs == platform::Os::Windows) {
+        // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
+        args.emplace_back("-static");
     }
     args.emplace_back("-o");
     args.push_back(output.string());

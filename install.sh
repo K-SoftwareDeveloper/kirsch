@@ -30,6 +30,8 @@ KIRSCH_HOME=${KIRSCH_HOME:-$HOME/.kirsch}
 CMAKE_MIN=3.25
 GCC_MIN=14
 CLANG_MIN=19
+# Xcode の Apple Clang（17 は Xcode 16.3。LLVM 19 にあたる）
+APPLE_CLANG_MIN=17
 # パッケージマネージャーの CMake が古いときに入れる版と、その SHA-256（Kitware の
 # cmake-<版>-SHA-256.txt の値。ダウンロードしたものを確かめる）
 CMAKE_DOWNLOAD=3.31.6
@@ -124,9 +126,16 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "${HOME:-}" ] || die "the HOME environment variable is not set"
+# Windows では MSYS2 の UCRT64 / CLANG64 のシェルで動かす（docs/tech-stack.md §6）
 case $(uname -s) in
-Linux) ;;
-*) die "only Linux is supported for now ($(uname -s))" ;;
+Linux) os=linux ;;
+Darwin) os=macos ;;
+MINGW* | MSYS* | CYGWIN*)
+    os=windows
+    [ -n "${MINGW_PACKAGE_PREFIX:-}" ] ||
+        die "on Windows, run this in the MSYS2 UCRT64 (or CLANG64) shell, not the MSYS shell"
+    ;;
+*) die "unsupported OS: $(uname -s) (Linux, macOS, and Windows with MSYS2 are supported)" ;;
 esac
 
 # ---- 小さな道具 ----
@@ -156,8 +165,12 @@ confirm() {
     esac
 }
 
-# root でなければ sudo を付けて実行する
+# root でなければ sudo を付けて実行する（Homebrew と MSYS2 は自分の権限で入れる）
 as_root() {
+    if [ "$os" != linux ]; then
+        "$@"
+        return
+    fi
     if [ "$(id -u)" -eq 0 ]; then
         "$@"
     elif have sudo; then
@@ -170,7 +183,11 @@ as_root() {
 # ---- パッケージマネージャー ----
 
 pm=""
-if have pacman; then
+if [ "$os" = macos ]; then
+    have brew && pm=brew
+elif [ "$os" = windows ]; then
+    pm=msys2
+elif have pacman; then
     pm=pacman
 elif have apt-get; then
     pm=apt
@@ -182,7 +199,19 @@ fi
 
 # 役目（compiler など）ごとのパッケージの名前
 packages_for() {
+    # MSYS2 の MinGW-w64 のパッケージの名前の先頭（mingw-w64-ucrt-x86_64 など）
+    mp=${MINGW_PACKAGE_PREFIX:-}
     case $pm:$1 in
+    brew:base) echo "git pkg-config ninja cmake" ;;
+    brew:gcc) echo "llvm" ;;
+    brew:clang) echo "llvm" ;;
+    brew:cmake) echo "cmake" ;;
+    brew:extras) echo "glfw vulkan-loader molten-vk llvm" ;;
+    msys2:base) echo "git curl zip unzip tar $mp-pkgconf $mp-ninja $mp-cmake" ;;
+    msys2:gcc) echo "$mp-gcc" ;;
+    msys2:clang) echo "$mp-clang" ;;
+    msys2:cmake) echo "$mp-cmake" ;;
+    msys2:extras) echo "$mp-glfw $mp-vulkan-loader $mp-clang" ;;
     pacman:base) echo "git curl zip unzip tar pkgconf ninja cmake" ;;
     pacman:gcc) echo "gcc" ;;
     pacman:clang) echo "clang" ;;
@@ -213,6 +242,8 @@ apt_updated=0
 pm_install() {
     [ $# -gt 0 ] || return 0
     case $pm in
+    brew) brew install "$@" ;;
+    msys2) pacman -S --needed --noconfirm "$@" ;;
     pacman) as_root pacman -S --needed --noconfirm "$@" ;;
     apt)
         if [ "$apt_updated" -eq 0 ]; then
@@ -242,27 +273,29 @@ compiler_major() {
 }
 
 compiler_kind() {
-    if "$1" --version 2>/dev/null | head -n 1 | grep -qi clang; then
-        echo clang
-    else
-        echo gcc
-    fi
+    first_line=$("$1" --version 2>/dev/null | head -n 1)
+    case $first_line in
+    *"Apple clang"*) echo apple-clang ;;
+    *clang*) echo clang ;;
+    *) echo gcc ;;
+    esac
 }
 
 compiler_ok() {
     have "$1" || return 1
     major=$(compiler_major "$1")
     [ -n "$major" ] || return 1
-    if [ "$(compiler_kind "$1")" = clang ]; then
-        [ "$major" -ge "$CLANG_MIN" ]
-    else
-        [ "$major" -ge "$GCC_MIN" ]
-    fi
+    case $(compiler_kind "$1") in
+    apple-clang) [ "$major" -ge "$APPLE_CLANG_MIN" ] ;;
+    clang) [ "$major" -ge "$CLANG_MIN" ] ;;
+    *) [ "$major" -ge "$GCC_MIN" ] ;;
+    esac
 }
 
-# 使える C++ コンパイラを探す（CXX → clang++ → g++ → 版付きの名前）
+# 使える C++ コンパイラを探す（CXX → clang++ → g++ → 版付きの名前 → Homebrew の llvm）
 find_cxx() {
-    for candidate in ${CXX:-} clang++ g++ clang++-21 clang++-20 clang++-19 g++-16 g++-15 g++-14; do
+    for candidate in ${CXX:-} clang++ g++ clang++-21 clang++-20 clang++-19 g++-16 g++-15 g++-14 \
+        /opt/homebrew/opt/llvm/bin/clang++ /usr/local/opt/llvm/bin/clang++; do
         if compiler_ok "$candidate"; then
             echo "$candidate"
             return 0
@@ -334,7 +367,7 @@ report_tools() {
         say "also missing: $missing"
         ok=1
     fi
-    if [ ! -f "$(vcpkg_root)/vcpkg" ]; then
+    if ! vcpkg_ready "$(vcpkg_root)"; then
         say "vcpkg: not installed yet (will be installed in $(vcpkg_root))"
     fi
     return "$ok"
@@ -343,6 +376,8 @@ report_tools() {
 # ---- 道具を入れる ----
 
 download_cmake() {
+    # macOS（Homebrew）と MSYS2 の CMake は新しいので、Kitware のものを入れるのは Linux だけ
+    [ "$os" = linux ] || die "could not install CMake $CMAKE_MIN+ (install it with $pm)"
     arch=$(uname -m)
     case $arch in
     x86_64) expected=$CMAKE_SHA256_X86_64 ;;
@@ -394,6 +429,7 @@ ensure_tools() {
 
     if [ -n "$to_install" ]; then
         if [ -z "$pm" ]; then
+            [ "$os" != macos ] || die "Homebrew (https://brew.sh) not found. Install it, or install these yourself: Clang $CLANG_MIN+ (or Xcode 16.3+), CMake $CMAKE_MIN+, Ninja, git, pkg-config"
             die "no package manager (pacman, apt, dnf, zypper) found. Install these yourself: a C++ compiler (Clang $CLANG_MIN+ or GCC $GCC_MIN+), CMake $CMAKE_MIN+, Ninja, git, curl, zip, unzip, tar, pkg-config"
         fi
         say "installing these packages ($pm): $to_install"
@@ -420,6 +456,11 @@ ensure_tools() {
 
 # ---- vcpkg ----
 
+# vcpkg の実行ファイルができていれば true（Windows では vcpkg.exe）
+vcpkg_ready() {
+    [ -x "$1/vcpkg" ] || [ -x "$1/vcpkg.exe" ]
+}
+
 vcpkg_root() {
     if [ -n "${VCPKG_ROOT:-}" ]; then
         echo "$VCPKG_ROOT"
@@ -442,15 +483,21 @@ ensure_vcpkg() {
         before=$(git -C "$root" rev-parse HEAD)
         if git -C "$root" pull --ff-only --quiet; then
             if [ "$before" != "$(git -C "$root" rev-parse HEAD)" ]; then
-                rm -f "$root/vcpkg"
+                rm -f "$root/vcpkg" "$root/vcpkg.exe"
             fi
         else
             warn "could not update vcpkg ($root may have local changes); using it as is"
         fi
     fi
-    if [ ! -x "$root/vcpkg" ]; then
-        say "preparing vcpkg (bootstrap-vcpkg.sh)"
-        "$root/bootstrap-vcpkg.sh" -disableMetrics >/dev/null
+    if ! vcpkg_ready "$root"; then
+        if [ "$os" = windows ]; then
+            say "preparing vcpkg (bootstrap-vcpkg.bat)"
+            # MSYS2 のシェルが /c を C:\ と読み替えないように // と書く
+            (cd "$root" && cmd //c bootstrap-vcpkg.bat -disableMetrics >/dev/null)
+        else
+            say "preparing vcpkg (bootstrap-vcpkg.sh)"
+            "$root/bootstrap-vcpkg.sh" -disableMetrics >/dev/null
+        fi
     fi
 }
 

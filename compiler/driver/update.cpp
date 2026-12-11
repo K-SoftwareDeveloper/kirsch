@@ -1,6 +1,7 @@
 #include "driver/update.hpp"
 
 #include "i18n/i18n.hpp"
+#include "platform/platform.hpp"
 
 #include <kirsch/version.hpp>
 
@@ -20,21 +21,10 @@ namespace kirsch::driver {
 
 namespace {
 
-// reproc は、シグナルで止まったプロセスの終了状態を 255 + シグナル番号で返す
-constexpr int kReprocSignalOffset = 255;
 constexpr int kSignalExitBase = 128;
 
 diag::Diagnostic update_failed(std::string message) {
     return diag::Diagnostic::error(diag::Code::UpdateFailed, std::move(message));
-}
-
-std::optional<std::filesystem::path> executable_path() {
-    std::error_code ec;
-    std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
-    if (ec) {
-        return std::nullopt;
-    }
-    return self;
 }
 
 struct Script {
@@ -45,7 +35,7 @@ struct Script {
 
 std::optional<Script> find_script() {
     std::error_code ec;
-    if (const std::optional<std::filesystem::path> self = executable_path()) {
+    if (const std::optional<std::filesystem::path> self = platform::executable_path()) {
         const std::filesystem::path prefix = self->parent_path().parent_path();
         const std::filesystem::path installed = prefix / "share" / "kirsch" / "install.sh";
         if (std::filesystem::is_regular_file(installed, ec)) {
@@ -79,11 +69,12 @@ std::expected<int, diag::Diagnostic> run_update(const UpdateRequest& request) {
                     "調べられる）"))};
     }
 
+    // パスは / で区切る（Windows では MSYS2 の sh に渡すため）
     std::vector<std::string> command{
-        "sh", script->path.string(), "--update", "--current", std::string{version},
+        "sh", script->path.generic_string(), "--update", "--current", std::string{version},
     };
     if (!script->prefix.empty()) {
-        command.insert(command.end(), {"--prefix", script->prefix.string()});
+        command.insert(command.end(), {"--prefix", script->prefix.generic_string()});
     }
     if (request.check) {
         command.emplace_back("--check");
@@ -113,8 +104,8 @@ std::expected<int, diag::Diagnostic> run_update(const UpdateRequest& request) {
         return std::unexpected{
             update_failed(i18n::tr("更新のスクリプトの終了を待てない")).note(ec.message())};
     }
-    if (status > kReprocSignalOffset) {
-        return kSignalExitBase + (status - kReprocSignalOffset);
+    if (const std::optional<int> signal = platform::terminating_signal(status)) {
+        return kSignalExitBase + *signal;
     }
     return status;
 }

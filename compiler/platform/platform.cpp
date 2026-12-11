@@ -1,0 +1,361 @@
+#include "platform/platform.hpp"
+
+#include <cerrno>
+#include <cstdlib>
+#include <filesystem>
+#include <format>
+#include <optional>
+#include <random>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <utility>
+#include <vector>
+
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <io.h>
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#include <unistd.h>
+#endif
+
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+
+#include <cstdint>
+#endif
+
+namespace kirsch::platform {
+
+namespace {
+
+bool has_directory_separator(std::string_view name) {
+    if (name.contains('/')) {
+        return true;
+    }
+    return kOs == Os::Windows && name.contains('\\');
+}
+
+#if defined(_WIN32)
+
+// Windows の拡張子は大文字と小文字を区別しない
+bool equals_ignore_case(std::string_view a, std::string_view b) {
+    if (a.size() != b.size()) {
+        return false;
+    }
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        const auto lower = [](char c) {
+            return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+        };
+        if (lower(a[i]) != lower(b[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// PATHEXT（".COM;.EXE;.BAT;..."）の拡張子。設定されていなければ .exe などの決まったもの。
+std::vector<std::string> executable_extensions() {
+    std::vector<std::string> extensions;
+    std::string_view rest = ".COM;.EXE;.BAT;.CMD";
+    const std::optional<std::string> pathext = env("PATHEXT");
+    if (pathext) {
+        rest = *pathext;
+    }
+    while (!rest.empty()) {
+        const std::size_t semicolon = rest.find(';');
+        if (const std::string_view ext = rest.substr(0, semicolon); !ext.empty()) {
+            extensions.emplace_back(ext);
+        }
+        rest.remove_prefix(semicolon == std::string_view::npos ? rest.size() : semicolon + 1);
+    }
+    return extensions;
+}
+
+// 拡張子のない name なら、PATHEXT の拡張子を足したパスも候補にする。
+std::optional<std::filesystem::path> find_with_extensions(const std::filesystem::path& candidate) {
+    if (is_executable(candidate)) {
+        return candidate;
+    }
+    const std::string ext = candidate.extension().string();
+    for (const std::string& pathext : executable_extensions()) {
+        if (!ext.empty() && equals_ignore_case(ext, pathext)) {
+            return std::nullopt;
+        }
+    }
+    for (const std::string& pathext : executable_extensions()) {
+        std::filesystem::path with_ext = candidate;
+        with_ext += pathext;
+        if (is_executable(with_ext)) {
+            return with_ext;
+        }
+    }
+    return std::nullopt;
+}
+
+// HMODULE のファイルのパス。
+std::optional<std::filesystem::path> module_path(HMODULE module) {
+    std::wstring buffer(MAX_PATH, L'\0');
+    while (true) {
+        const DWORD size =
+            GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (size == 0) {
+            return std::nullopt;
+        }
+        if (size < buffer.size()) {
+            buffer.resize(size);
+            return std::filesystem::path{buffer};
+        }
+        buffer.resize(buffer.size() * 2);
+    }
+}
+
+#else
+
+std::optional<std::filesystem::path> find_with_extensions(const std::filesystem::path& candidate) {
+    if (is_executable(candidate)) {
+        return candidate;
+    }
+    return std::nullopt;
+}
+
+#endif
+
+} // namespace
+
+void init_console() {
+#if defined(_WIN32)
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
+    for (const DWORD id : {STD_OUTPUT_HANDLE, STD_ERROR_HANDLE}) {
+        const HANDLE handle = GetStdHandle(id);
+        DWORD mode = 0;
+        if (handle != INVALID_HANDLE_VALUE && GetConsoleMode(handle, &mode) != 0) {
+            SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        }
+    }
+#endif
+}
+
+std::optional<std::string> env(const char* name) {
+    const char* value = std::getenv(name); // NOLINT(concurrency-mt-unsafe)
+    if (value == nullptr || *value == '\0') {
+        return std::nullopt;
+    }
+    return std::string{value};
+}
+
+std::optional<std::filesystem::path> home_dir() {
+    if (const std::optional<std::string> home = env("HOME")) {
+        return std::filesystem::path{*home};
+    }
+    if constexpr (kOs == Os::Windows) {
+        if (const std::optional<std::string> profile = env("USERPROFILE")) {
+            return std::filesystem::path{*profile};
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<std::filesystem::path> executable_path() {
+    std::error_code ec;
+#if defined(_WIN32)
+    const std::optional<std::filesystem::path> self = module_path(nullptr);
+    if (!self) {
+        return std::nullopt;
+    }
+    const std::filesystem::path real = std::filesystem::canonical(*self, ec);
+    return ec ? *self : real;
+#elif defined(__APPLE__)
+    std::uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string buffer(size, '\0');
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0) {
+        return std::nullopt;
+    }
+    buffer.resize(std::char_traits<char>::length(buffer.c_str()));
+    const std::filesystem::path real = std::filesystem::canonical(buffer, ec);
+    if (ec) {
+        return std::nullopt;
+    }
+    return real;
+#else
+    const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
+    if (ec) {
+        return std::nullopt;
+    }
+    return self;
+#endif
+}
+
+bool is_executable(const std::filesystem::path& path) {
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec)) {
+        return false;
+    }
+#if defined(_WIN32)
+    return true;
+#else
+    return ::access(path.c_str(), X_OK) == 0;
+#endif
+}
+
+std::optional<std::filesystem::path> find_program(std::string_view name) {
+    if (name.empty()) {
+        return std::nullopt;
+    }
+    if (has_directory_separator(name)) {
+        return find_with_extensions(std::filesystem::path{name});
+    }
+    const std::optional<std::string> path_env = env("PATH");
+    if (!path_env) {
+        return std::nullopt;
+    }
+    std::string_view rest = *path_env;
+    while (true) {
+        const std::size_t separator = rest.find(kPathListSeparator);
+        const std::string_view dir = rest.substr(0, separator);
+        // 空の要素はカレントディレクトリを表す
+        const std::filesystem::path candidate =
+            std::filesystem::path{dir.empty() ? "." : std::string{dir}} / std::string{name};
+        if (std::optional<std::filesystem::path> found = find_with_extensions(candidate)) {
+            return found;
+        }
+        if (separator == std::string_view::npos) {
+            return std::nullopt;
+        }
+        rest.remove_prefix(separator + 1);
+    }
+}
+
+bool is_terminal(std::FILE* stream) {
+#if defined(_WIN32)
+    return ::_isatty(::_fileno(stream)) != 0;
+#else
+    return ::isatty(::fileno(stream)) == 1;
+#endif
+}
+
+std::expected<std::filesystem::path, std::string> make_temp_dir(std::string_view prefix) {
+    std::error_code ec;
+    const std::filesystem::path base = std::filesystem::temp_directory_path(ec);
+    if (ec) {
+        return std::unexpected{ec.message()};
+    }
+#if defined(_WIN32)
+    // 他の人が先に作れない名前を、乱数で選んで作る（作れたら自分のもの）
+    std::random_device random;
+    constexpr int kAttempts = 100;
+    for (int i = 0; i < kAttempts; ++i) {
+        const std::filesystem::path dir =
+            base / std::format("{}{:08x}{:08x}", prefix, random(), random());
+        if (std::filesystem::create_directory(dir, ec)) {
+            return dir;
+        }
+        if (ec) {
+            return std::unexpected{ec.message()};
+        }
+    }
+    return std::unexpected{std::string{"too many attempts"}};
+#else
+    std::string pattern = (base / std::format("{}XXXXXX", prefix)).string();
+    if (::mkdtemp(pattern.data()) == nullptr) {
+        return std::unexpected{std::error_code{errno, std::generic_category()}.message()};
+    }
+    return std::filesystem::path{pattern};
+#endif
+}
+
+std::optional<int> terminating_signal(int status) {
+#if defined(_WIN32)
+    static_cast<void>(status);
+    return std::nullopt;
+#else
+    // reproc は、シグナルで止まったプロセスの終了状態を 255 + シグナル番号で返す
+    constexpr int kReprocSignalOffset = 255;
+    if (status > kReprocSignalOffset) {
+        return status - kReprocSignalOffset;
+    }
+    return std::nullopt;
+#endif
+}
+
+SharedLibrary::SharedLibrary(SharedLibrary&& other) noexcept
+    : handle_(std::exchange(other.handle_, nullptr)) {}
+
+SharedLibrary& SharedLibrary::operator=(SharedLibrary&& other) noexcept {
+    if (this != &other) {
+        SharedLibrary old{std::move(*this)};
+        handle_ = std::exchange(other.handle_, nullptr);
+    }
+    return *this;
+}
+
+SharedLibrary::~SharedLibrary() {
+    if (handle_ == nullptr) {
+        return;
+    }
+#if defined(_WIN32)
+    FreeLibrary(static_cast<HMODULE>(handle_));
+#else
+    dlclose(handle_);
+#endif
+}
+
+std::optional<SharedLibrary> SharedLibrary::open(const std::string& name) {
+#if defined(_WIN32)
+    const std::wstring wide = std::filesystem::path{name}.wstring();
+    HMODULE handle = LoadLibraryW(wide.c_str());
+    if (handle == nullptr) {
+        return std::nullopt;
+    }
+    return SharedLibrary{static_cast<void*>(handle)};
+#else
+    void* handle = dlopen(name.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (handle == nullptr) {
+        return std::nullopt;
+    }
+    return SharedLibrary{handle};
+#endif
+}
+
+void* SharedLibrary::symbol(const char* name) const {
+    if (handle_ == nullptr) {
+        return nullptr;
+    }
+#if defined(_WIN32)
+    // FARPROC（関数ポインタ）をデータのポインタとして返す。呼ぶ側で関数の型に戻す
+    return reinterpret_cast<void*>(GetProcAddress(static_cast<HMODULE>(handle_), name));
+#else
+    return dlsym(handle_, name);
+#endif
+}
+
+std::optional<std::filesystem::path> SharedLibrary::path(const char* any_symbol) const {
+    if (handle_ == nullptr) {
+        return std::nullopt;
+    }
+#if defined(_WIN32)
+    static_cast<void>(any_symbol);
+    return module_path(static_cast<HMODULE>(handle_));
+#else
+    void* address = dlsym(handle_, any_symbol);
+    if (address == nullptr) {
+        return std::nullopt;
+    }
+    Dl_info info{};
+    if (dladdr(address, &info) == 0 || info.dli_fname == nullptr) {
+        return std::nullopt;
+    }
+    return std::filesystem::path{info.dli_fname};
+#endif
+}
+
+} // namespace kirsch::platform
