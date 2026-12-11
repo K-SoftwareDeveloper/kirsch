@@ -86,7 +86,7 @@
 <li><span class="tag">v0.1.0</span><div><h3>最初の公開版 <span class="pill ok">リリース済み</span></h3><p>言語の中心になる機能、標準ライブラリ、テスト、整形、デバッガ対応、VS Code 拡張がそろいました。Linux で動作を確かめています。</p></div></li>
 <li><span class="tag">v0.2.0</span><div><h3>C++ との連携・並列処理・ゲーム開発向けのライブラリ <span class="pill ok">リリース済み</span></h3><p>C++ と C のライブラリの呼び出し、安全な並行・並列処理、窓を開いて Vulkan で描く同梱ライブラリが入りました。</p></div></li>
 <li><span class="tag">v0.3.0</span><div><h3>かんたんなセットアップと更新 <span class="pill ok">リリース済み</span></h3><p>ソースファイルの拡張子を <code>.kirsch</code> に変更（今までは <code>.ks</code>）。1 行で kirsch と要るものをそろえる install.sh と、新しい版にする <code>kirsch update</code>。窓の OpenGL の文脈と X11 / Wayland の選択。メッセージの英語と日本語の切り替え。セキュリティの強化。</p></div></li>
-<li><span class="tag">これから</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、エディタでの補完や定義への移動などです。</p></div></li>
+<li><span class="tag">これから</span><div><h3>対応する環境と道具を広げる <span class="pill">予定</span></h3><p>macOS と Windows への対応、ゲーム向けライブラリでの新しい Vulkan の機能、デバッガで kirsch の名前のまま見られることなどです。</p></div></li>
 </ul>
 <p class="muted">予定の順番や中身は、開発の進み方によって変わることがあります。</p>
 </section>
@@ -178,14 +178,15 @@
 <h3>環境と道具</h3>
 <ul>
 <li>macOS と Windows への対応</li>
-<li>ゲーム開発向けのライブラリを広げること: Vulkan の定義ファイル（vk.xml）から宣言を作り、新しい版の機能も使えるようにします。Windows に対応したあとは DirectX 12 も入れる予定です。</li>
-<li>エディタの機能を増やすこと: 補完、定義への移動、使っている場所の一覧、名前の変更など。VS Code 以外のエディタ向けの色付けも用意します。</li>
+<li>ゲーム開発向けのライブラリを広げること: Vulkan の定義ファイル（vk.xml）から作った宣言を使って、新しい版の機能も使えるようにします。Windows に対応したあとは DirectX 12 も入れる予定です。</li>
 <li>デバッガで、kirsch の名前のまま変数を見られるようにすること</li>
 </ul>
 </section>
 
 <section id="changelog">
 <h2><span class="n">05</span>変更履歴</h2>
+<h3>v0.3.1（2026-12-11） <span class="pill ok">リリース済み</span></h3>
+<p>言語サーバーが、定義へ移動・参照の一覧・ハイライト・名前の変更・補完・ドキュメントシンボルに対応しました（モジュールをまたいで働きます）。tree-sitter 文法と、Neovim・Helix・Emacs の設定を加えました。<code>kirsch bindgen --vk-xml</code> で Vulkan の仕様の情報も使って使いやすい宣言を生成でき、C の構造体のフィールドにデフォルト値を書けるようになりました。同梱のライブラリ gfx に、使っている他のソフトウェアのライセンスをまとめました。</p>
 <h3>v0.3.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>
 <p>ソースファイルの拡張子を <code>.ks</code> から <code>.kirsch</code> に変えました（互換性のない変更です。ファイルの名前を変えてください）。ほかに、1 行でセットアップする install.sh、<code>kirsch update</code>、英語と日本語のメッセージ、窓の OpenGL の文脈と X11 / Wayland の選択、セキュリティの修正が入りました。</p>
 <h3>v0.2.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>

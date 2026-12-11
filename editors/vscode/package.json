@@ -2,7 +2,7 @@
   "name": "kirsch",
   "displayName": "kirsch",
   "description": "%description%",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "publisher": "kirsch-lang",
   "license": "(MIT OR Apache-2.0)",
   "icon": "images/icon.png",

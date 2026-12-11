@@ -86,7 +86,7 @@
 <li><span class="tag">v0.1.0</span><div><h3>First public release <span class="pill ok">Released</span></h3><p>The core language, the standard library, testing, formatting, debugger support and the VS Code extension. Tested on Linux.</p></div></li>
 <li><span class="tag">v0.2.0</span><div><h3>C++ interop, parallelism and game development libraries <span class="pill ok">Released</span></h3><p>Calling C++ and C libraries, safe concurrency and parallelism, and bundled libraries for opening windows and drawing with Vulkan.</p></div></li>
 <li><span class="tag">v0.3.0</span><div><h3>Easy setup and updates <span class="pill ok">Released</span></h3><p>Source files now use the <code>.kirsch</code> extension (was <code>.ks</code>). install.sh, which sets up kirsch and everything it needs in one line, and <code>kirsch update</code> to move to a new version. OpenGL contexts and X11 / Wayland selection for windows. Messages in English and Japanese. Security hardening.</p></div></li>
-<li><span class="tag">Later</span><div><h3>More platforms and tools <span class="pill">Planned</span></h3><p>macOS and Windows support, plus completion and go-to-definition in editors.</p></div></li>
+<li><span class="tag">Later</span><div><h3>More platforms and tools <span class="pill">Planned</span></h3><p>macOS and Windows support, newer Vulkan features in the game libraries, and kirsch names in debuggers.</p></div></li>
 </ul>
 <p class="muted">The order and contents of planned work may change as development goes on.</p>
 </section>
@@ -178,14 +178,15 @@
 <h3>Platforms and tools</h3>
 <ul>
 <li>macOS and Windows support</li>
-<li>Expanding the game development libraries: generating declarations from the Vulkan registry (vk.xml) so that newer features can be used. DirectX 12 is planned after Windows support.</li>
-<li>More editor features: completion, go-to-definition, find references, rename and more. Highlighting for editors other than VS Code too.</li>
+<li>Expanding the game development libraries: using the declarations generated from the Vulkan registry (vk.xml) to cover newer features. DirectX 12 is planned after Windows support.</li>
 <li>Showing variables under their kirsch names in debuggers</li>
 </ul>
 </section>
 
 <section id="changelog">
 <h2><span class="n">05</span>Changelog</h2>
+<h3>v0.3.1 (2026-12-11) <span class="pill ok">Released</span></h3>
+<p>The language server adds go to definition, find references, highlights, rename, completion and document symbols, working across modules. Adds a tree-sitter grammar and setups for Neovim, Helix and Emacs. <code>kirsch bindgen --vk-xml</code> uses the Vulkan specification to generate easier declarations, and C structs can have default field values. The gfx library now lists the licenses of the software it uses.</p>
 <h3>v0.3.0 (2026-12-10) <span class="pill ok">Released</span></h3>
 <p>Source files now use the <code>.kirsch</code> extension instead of <code>.ks</code> (a breaking change: rename your files). Adds install.sh for one-line setup, <code>kirsch update</code>, messages in English and Japanese, OpenGL contexts and X11 / Wayland selection for windows, and security fixes.</p>
 <h3>v0.2.0 (2026-12-10) <span class="pill ok">Released</span></h3>
