@@ -75,6 +75,8 @@ target_compile_options(kirsch_warnings INTERFACE
 # "too many sections" になる）ので、上限の大きい形式にする
 if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wa,-mbig-obj)
+    # MinGW の libstdc++ では、std::print の端末への書き出しが別のライブラリ（stdc++exp）にある
+    link_libraries(stdc++exp)
 endif()
 # Windows の kirsch.exe は、MinGW の libstdc++ などの DLL がなくても動くように静的にリンクする
 if(MINGW)
