@@ -142,7 +142,8 @@ void progress(std::string_view message) {
 // コマンドを実行する。失敗したら E0016（message と、コマンドとその出力）。
 std::expected<void, diag::Diagnostic> run_step(const std::vector<std::string>& args,
                                                std::string message) {
-    auto result = run_command(args);
+    // vcpkg の取得なども含め、Windows の一時ディレクトリが ASCII でなければ "." に作らせる
+    auto result = run_command(args, compiler_env());
     if (!result) {
         return std::unexpected{build_failed(std::move(message), std::move(result.error()))};
     }

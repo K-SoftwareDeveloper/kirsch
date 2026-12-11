@@ -76,6 +76,12 @@ struct CommandResult {
 run_command(const std::vector<std::string>& args,
             const std::vector<std::pair<std::string, std::string>>& extra_env = {});
 
+// コンパイラ・CMake を起動するときに足す環境変数。Windows で一時ディレクトリのパスに ASCII で
+// ない文字があれば、TMPDIR・TMP・TEMP を "."（起動したディレクトリ）にする。MSYS2 の binutils・
+// collect2 はファイル名を ANSI のコードページで開くので、そこに一時ファイルを作れないため
+// （docs/tech-stack.md §6.1）。ほかは空。
+[[nodiscard]] std::vector<std::pair<std::string, std::string>> compiler_env();
+
 // text を空白で区切る（引用符やエスケープは扱わない）。
 [[nodiscard]] std::vector<std::string> split_words(std::string_view text);
 

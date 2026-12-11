@@ -6,6 +6,7 @@
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
 
+#include <algorithm>
 #include <array>
 #include <expected>
 #include <filesystem>
@@ -156,6 +157,19 @@ std::vector<std::string> split_words(std::string_view text) {
     }
 }
 
+std::vector<std::pair<std::string, std::string>> compiler_env() {
+    if constexpr (platform::kOs != platform::Os::Windows) {
+        return {};
+    }
+    std::error_code ec;
+    const std::string temp = std::filesystem::temp_directory_path(ec).string();
+    if (ec ||
+        std::ranges::all_of(temp, [](char c) { return static_cast<unsigned char>(c) < 0x80; })) {
+        return {};
+    }
+    return {{"TMPDIR", "."}, {"TMP", "."}, {"TEMP", "."}};
+}
+
 std::expected<Toolchain, diag::Diagnostic> find_toolchain() {
     auto cxx = find_cxx();
     if (!cxx) {
@@ -282,8 +296,9 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                     i18n::tr("kirsch のバグなので、元の .kirsch ファイルを添えて報告してほしい"))};
     };
 
-    // コンパイラを起動するディレクトリ（空なら kirsch と同じ）
+    // コンパイラを起動するディレクトリ（空なら kirsch と同じ）と、足す環境変数
     std::string work_dir;
+    const std::vector<std::pair<std::string, std::string>> extra_env = compiler_env();
     const auto run =
         [&](const std::vector<std::string>& args) -> std::expected<void, diag::Diagnostic> {
         reproc::process process;
@@ -291,6 +306,8 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         if (!work_dir.empty()) {
             process_options.working_directory = work_dir.c_str();
         }
+        process_options.env.behavior = reproc::env::extend;
+        process_options.env.extra = reproc::env{extra_env};
         process_options.redirect.in.type = reproc::redirect::discard;
         process_options.redirect.out.type = reproc::redirect::pipe;
         process_options.redirect.err.type = reproc::redirect::pipe;
