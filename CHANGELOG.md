@@ -10,7 +10,8 @@
 - `kirsch bindgen`: macOS の `libclang.dylib` と Windows の `libclang.dll` を探す
 - `kirsch lsp`: Windows のパス（`file:///c%3A/...`）を扱う
 - CI に macOS と Windows のジョブを加えた
-- 同梱の gfx（GLFW・Vulkan）は、まだ Linux でだけ確かめている
+- 同梱の gfx（GLFW・Vulkan）を macOS（MoltenVK）と Windows でも使えるようにした。macOS では Homebrew の libvulkan / MoltenVK を探して読み込み、portability の拡張（`VK_KHR_portability_enumeration`・`VK_KHR_portability_subset`）があれば有効にする
+- Windows では、`[system.dependencies]` のライブラリを静的にリンクするのに要るもの（pkg-config の `--static` の分）もリンクする
 
 ## v0.3.1（2026-12-11）
 

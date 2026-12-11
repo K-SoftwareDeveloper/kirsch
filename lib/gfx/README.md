@@ -59,6 +59,19 @@ OpenGL の文脈を作って `swap_buffers` するか、X11（XWayland）を選�
 - GLFW 3.3 以上: システムのもの（`[system.dependencies]` の `glfw3`。pkg-config で探す）
 - Vulkan のローダー: vcpkg の volk（`[cpp.dependencies]`）。実行時に libvulkan を読み込むので、
   Vulkan SDK は要らない。Vulkan のドライバは要る
+
+OS ごとに入れるもの:
+
+| OS | 入れるもの |
+| --- | --- |
+| Linux（Debian / Ubuntu） | `libglfw3-dev`・`libvulkan1`・GPU の Vulkan のドライバ（`mesa-vulkan-drivers` など） |
+| macOS（Homebrew） | `glfw`・`vulkan-loader`・`molten-vk`（Vulkan を Metal の上で動かす） |
+| Windows（MSYS2 の UCRT64） | `mingw-w64-ucrt-x86_64-glfw`・`mingw-w64-ucrt-x86_64-vulkan-loader`。ドライバは GPU のもの |
+
+macOS の MoltenVK は Vulkan の一部だけを持つ（portability）。`gfx.vulkan` は、そのための拡張
+（`VK_KHR_portability_enumeration`・`VK_KHR_portability_subset`）があれば自分で有効にする。
+- src/gfx_vulkan_loader.h: libvulkan の読み込み（macOS では Homebrew の libvulkan / MoltenVK も探し、
+  GLFW 3.4 以上なら GLFW にも渡す）と、拡張があるかどうかを調べる関数
 - src/gfx_vulkan_glfw.h: volk と GLFW を正しい順に include し、`glfwCreateWindowSurface` を宣言する
 - src/gfx_glfw.h: GLFW のバージョンの違い（窓のシステムの選択は 3.4 から）と、`clear` の OpenGL の関数の読み込み
 

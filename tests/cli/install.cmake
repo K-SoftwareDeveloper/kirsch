@@ -28,7 +28,8 @@ endif()
 foreach(file bin/kirsch${exe} share/kirsch/runtime/include/kirsch/runtime.hpp
              share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.kirsch
              share/kirsch/lib/gfx/src/vulkan.kirsch share/kirsch/lib/gfx/src/raw/vk.kirsch
-             share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/install.sh)
+             share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/lib/gfx/src/gfx_vulkan_loader.h
+             share/kirsch/install.sh)
     if(NOT EXISTS "${prefix}/${file}")
         message(FATAL_ERROR "${file} が入っていない")
     endif()

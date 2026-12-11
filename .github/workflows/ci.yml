@@ -137,7 +137,9 @@ jobs:
 
       - name: Install tools
         run: |
-          brew install ninja pkg-config
+          # glfw・vulkan-loader・molten-vk: 同梱の gfx ライブラリのテスト（Vulkan は MoltenVK で
+          #   Metal の上に描く）
+          brew install ninja pkg-config glfw vulkan-loader molten-vk
           cmake --version
           ninja --version
           "$CXX" --version
@@ -208,6 +210,9 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-jq
+            mingw-w64-ucrt-x86_64-glfw
+            mingw-w64-ucrt-x86_64-vulkan-loader
+            mingw-w64-ucrt-x86_64-mesa
 
       # vcpkg と CMake には / 区切りの Windows のパス（D:/a/_temp/vcpkg）を渡す
       - name: Set paths
@@ -215,6 +220,11 @@ jobs:
           temp=$(cygpath -m "$RUNNER_TEMP")
           echo "VCPKG_ROOT=$temp/vcpkg" >> "$GITHUB_ENV"
           echo "VCPKG_DEFAULT_BINARY_CACHE=$temp/vcpkg-cache" >> "$GITHUB_ENV"
+          # gfx のテストの Vulkan は、mesa のソフトウェアの lavapipe で描く
+          icd=$(cygpath -m /ucrt64/share/vulkan/icd.d/lvp_icd.x86_64.json)
+          test -f "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
+          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
           gcc --version
           cmake --version
 

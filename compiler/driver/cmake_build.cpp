@@ -308,7 +308,12 @@ std::string generate_cmake_lists(const CMakeProject& project) {
             "\n# OS libraries ([system.dependencies] in kirsch.toml, found with pkg-config)\n"
             "find_package(PkgConfig REQUIRED)\n"
             "pkg_check_modules(kirsch_system REQUIRED IMPORTED_TARGET{})\n"
-            "target_link_libraries(kirsch_program PRIVATE PkgConfig::kirsch_system)\n",
+            "target_link_libraries(kirsch_program PRIVATE PkgConfig::kirsch_system)\n"
+            "# Windows (MinGW) links statically (-static): also link what the static libraries "
+            "need\n"
+            "if(MINGW)\n"
+            "    target_link_libraries(kirsch_program PRIVATE ${{kirsch_system_STATIC_LDFLAGS}})\n"
+            "endif()\n",
             modules);
     }
     if (!project.vcpkg_ports.empty()) {

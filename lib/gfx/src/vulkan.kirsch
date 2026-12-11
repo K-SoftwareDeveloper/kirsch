@@ -31,7 +31,9 @@ import gfx.raw.glfw;
 import gfx.glfw { Glfw, Window };
 
 extern cpp {
-    i32 volkInitialize();
+    i32 kirsch_gfx_vulkan_load();
+    i32 kirsch_gfx_vulkan_has_instance_extension(string name);
+    i32 kirsch_gfx_vulkan_has_device_extension(*vk.VkPhysicalDevice_T device, string name);
     void volkLoadInstance(*vk.VkInstance_T instance);
     void volkLoadDevice(*vk.VkDevice_T device);
     i32 glfwCreateWindowSurface(*vk.VkInstance_T instance, *glfw.GLFWwindow window,
@@ -153,9 +155,26 @@ public class Gpu {
         }
     }
 
-    Result<void, string> create_instance(string app_name, List<string> extensions) {
+    Result<void, string> create_instance(string app_name, List<string> required) {
+        i32 loaded = 0;
         unsafe {
-            check(volkInitialize(), "loading the Vulkan loader (libvulkan)")?;
+            loaded = kirsch_gfx_vulkan_load();
+        }
+        if (loaded == 0) {
+            return Err("cannot load the Vulkan loader (libvulkan; on macOS, install vulkan-loader "
+                       + "and molten-vk with Homebrew)");
+        }
+        List<string> extensions = required;
+        u32 flags = 0;
+        // macOS の MoltenVK のように、Vulkan の一部だけを持つ GPU（portability）も使う
+        if (has_instance_extension(vk.VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME)) {
+            extensions.push(vk.VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
+            flags = flags | vk.VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+            // GPU の VK_KHR_portability_subset を有効にするのに要る（Vulkan 1.0 では拡張）
+            string properties2 = vk.VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME;
+            if (has_instance_extension(properties2) && !extensions.contains(properties2)) {
+                extensions.push(properties2);
+            }
         }
         List<u8> name_bytes = app_name.c_bytes();
         List<u8> engine_bytes = "kirsch".c_bytes();
@@ -167,6 +186,7 @@ public class Gpu {
                 apiVersion: api_version(1, 0),
             };
             vk.VkInstanceCreateInfo info = vk.VkInstanceCreateInfo{
+                flags: flags,
                 pApplicationInfo: &app,
                 enabledExtensionCount: names.count(),
                 ppEnabledExtensionNames: names.data(),
@@ -175,6 +195,14 @@ public class Gpu {
             volkLoadInstance(instance);
         }
         return Ok();
+    }
+
+    static bool has_instance_extension(string name) {
+        i32 found = 0;
+        unsafe {
+            found = kirsch_gfx_vulkan_has_instance_extension(name);
+        }
+        return found != 0;
     }
 
     // 描画のできるキューを持つ GPU を選ぶ（窓に描くなら、その surface に出せるもの）。
@@ -219,6 +247,15 @@ public class Gpu {
         List<string> extensions = [];
         if (swapchain) {
             extensions.push(vk.VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        }
+        // Vulkan の一部だけを持つ GPU（macOS の MoltenVK）は、この拡張を有効にしなければならない
+        string portability_subset = "VK_KHR_portability_subset";
+        i32 has_subset = 0;
+        unsafe {
+            has_subset = kirsch_gfx_vulkan_has_device_extension(physical, portability_subset);
+        }
+        if (has_subset != 0) {
+            extensions.push(portability_subset);
         }
         CStrings names = CStrings(extensions);
         unsafe {
