@@ -208,6 +208,21 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
   プロジェクトは `target/debug/<name>.exe`）。
 - Windows では、生成したプログラムの標準出力・標準エラー出力をバイナリモードにする（`\n` を `\r\n`
   に変えない。Linux・macOS と同じバイト列を書く）。コンソールの文字コードは UTF-8 にする。
+- **Windows でも、パスは UTF-8 の文字列で扱う**（ASCII でない文字を含むパスのため）。
+  - kirsch.exe（と単体テスト）には、アクティブなコードページを UTF-8 にするマニフェスト
+    （`compiler/platform/windows/utf8.manifest`）を埋め込む。ANSI の API（argv・`getenv`・`fopen`・
+    `std::ifstream`・`_popen` など）の文字列も UTF-8 になる。Windows 10 1903 以上が要る。
+  - 生成したプログラムには埋め込まない（ビルドに windres が要らないように）。ランタイムの `std.io` が、
+    パスを UTF-16 に変えて `_wfopen` で開く。プログラムに書いた C++ のコードが ANSI の API を使うなら、
+    そこでは ASCII でない文字を含むパスを扱えない。
+  - 子プロセスは reproc が UTF-16 で起動する（`CreateProcessW`）。コンパイラ・CMake・Ninja がそのパスを
+    読めるかは、それぞれ次第（MSYS2 の GCC・CMake・Ninja で確かめている）。
+  - MSYS2 の GNU ld（binutils）はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む
+    パスに実行ファイルを書けない。そこで、1 つのファイルのビルドでは kirsch の作業ディレクトリ（一時
+    ディレクトリ）にリンクしてから移す。プロジェクトでは Windows だけ、CMake のビルドディレクトリの中
+    （`target/<debug|release>/cmake/out/`。Ninja が相対パスで渡す）にリンクしてから `target/<debug|release>/`
+    にコピーする。ASCII でない文字を含むパスにある、リンクするライブラリ（そういうパスのプロジェクトの
+    `target/vcpkg_installed` など）は、まだ GNU ld が開けない。
 - Windows にシグナルはないので、`kirsch run` はプログラムの終了コードをそのまま返す（Linux・macOS
   ではシグナルで止まったときに 128 + シグナル番号）。
 - 速いリンカ（mold・lld）は Linux だけで使う（macOS と Windows はシステムのリンカ）。
@@ -223,7 +238,8 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
 OS の API（`/proc/self/exe`、`_NSGetExecutablePath`、`GetModuleFileNameW`、`dlopen` / `LoadLibraryW`、
 `isatty`、`mkdtemp`、PATH の区切りと PATHEXT など）を直接使うのは `compiler/platform/` だけにする。
 ほかのコードは `kirsch::platform` の関数を使う。生成したプログラムのランタイムで OS ごとに違うのは、
-Windows の標準出力の設定（`runtime/include/kirsch/io.hpp`）だけ。
+Windows の標準出力の設定（`runtime/include/kirsch/io.hpp`）と、ファイルを開く関数（`open_file`。
+`runtime/include/kirsch/stdlib.hpp`）だけ。
 
 ### 6.3 CI
 
@@ -240,8 +256,6 @@ MoltenVK は Vulkan の一部だけを持つ（portability）ので、インス�
 
 ### 6.4 まだ対応していないもの
 
-- Windows で、ASCII でない文字を含むパス（kirsch の内部は UTF-8 で、Windows の ANSI のコードページに
-  変換されるため）。
 - Windows の `kirsch update` は MSYS2 の `sh` が要る（MSYS2 のシェルから使う）。
 - MSVC。
 

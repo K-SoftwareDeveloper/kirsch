@@ -247,7 +247,7 @@ C のライブラリを扱う言語の機能と、それを使って kirsch に�
   - [x] CI: macOS（Apple Clang）と Windows（MSYS2 の GCC）のジョブ
   - [x] CI の macOS / Windows のジョブを通す（GitHub Actions で確かめる）
   - [x] 同梱の gfx を macOS（MoltenVK）と Windows で動かす
-  - [ ] Windows で ASCII でない文字を含むパス
+  - [x] Windows で ASCII でない文字を含むパス
   - [ ] サイト（site/）の「対応している OS」と macOS・Windows の入れ方を書き直す（CI で確かめてから、リリースのとき）
 - async / await (#102)
 - LLVM バックエンド（KIR から直接） (#103)

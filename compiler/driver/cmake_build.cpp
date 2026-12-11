@@ -553,6 +553,12 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     // ビルドのときに CMake が自分で構成し直す）
     const std::filesystem::path out_dir = project_output(build).parent_path();
     const std::filesystem::path cmake_dir = out_dir / "cmake";
+    // Windows では、実行ファイルを CMake のビルドディレクトリの中に作ってから out_dir
+    // にコピーする。 MSYS2 の GNU ld はファイル名を ANSI のコードページで開くので、ASCII
+    // でない文字を含むパスに 書けない。ビルドディレクトリの中なら、Ninja
+    // が相対パス（ASCII）で渡す（docs/tech-stack.md §6.1）
+    const std::filesystem::path link_dir =
+        platform::kOs == platform::Os::Windows ? cmake_dir / "out" : out_dir;
     const CompilerCommand compiler = split_compiler(toolchain.cxx);
     std::vector<std::string> flags = compiler.flags;
     // ランタイムのメッセージ（panic など）の言語（runtime/include/kirsch/lang.hpp）
@@ -576,7 +582,7 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         std::string{"-DCMAKE_BUILD_TYPE="} + (build.release ? "Release" : "Debug"),
         "-DCMAKE_CXX_COMPILER=" + compiler.compiler,
         // CMake に渡すパスは / で区切る（Windows の \ はエスケープと読まれるため）
-        "-DKIRSCH_OUTPUT_DIR=" + out_dir.generic_string(),
+        "-DKIRSCH_OUTPUT_DIR=" + link_dir.generic_string(),
         "-DKIRSCH_CXXFLAGS=" + join(flags, ";"),
     };
     if (const std::string launcher = compiler_launcher(compiler); !launcher.empty()) {
@@ -642,6 +648,14 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
                               i18n::tr("生成した C++ のビルドに失敗した"));
         !built) {
         return std::unexpected{built.error()};
+    }
+    if (link_dir != out_dir) {
+        const std::filesystem::path linked = link_dir / project_output(build).filename();
+        std::filesystem::copy_file(linked, project_output(build),
+                                   std::filesystem::copy_options::update_existing, ec);
+        if (ec) {
+            return std::unexpected{cannot_write(project_output(build), ec.message())};
+        }
     }
     return true;
 }

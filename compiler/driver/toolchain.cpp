@@ -262,9 +262,30 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
         args.emplace_back("-static");
     }
+    // リンクは source の隣（kirsch の作業ディレクトリ）に出力してから output に移す。MSYS2 の
+    // GNU ld はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む output を直接
+    // 書けないため（docs/tech-stack.md §6.1）
+    std::filesystem::path linked = source;
+    linked.replace_filename(std::format("kirsch-program{}", platform::kExecutableSuffix));
     args.emplace_back("-o");
-    args.push_back(output.string());
-    return run(args);
+    args.push_back(linked.string());
+    if (auto compiled = run(args); !compiled) {
+        return compiled;
+    }
+    std::error_code ec;
+    std::filesystem::rename(linked, output, ec);
+    if (ec) {
+        // 別のドライブ・ファイルシステムなら、コピーしてから消す
+        ec.clear();
+        std::filesystem::copy_file(linked, output,
+                                   std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) {
+            return failed(i18n::format("{} を {} にコピーできない: {}", linked.string(),
+                                       output.string(), ec.message()));
+        }
+        std::filesystem::remove(linked, ec);
+    }
+    return {};
 }
 
 } // namespace kirsch::driver

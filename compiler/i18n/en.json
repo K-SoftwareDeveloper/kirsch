@@ -481,6 +481,7 @@
  "{} は型引数 `{}` の制約 `{}` を満たさない": "{} does not satisfy the constraint `{}` of type parameter `{}`",
  "{} は辞書のキーにできない": "{} cannot be a map key",
  "{} を Vulkan の仕様の XML として読めない": "cannot read {} as the Vulkan registry (vk.xml)",
+ "{} を {} にコピーできない: {}": "cannot copy {} to {}: {}",
  "{} をビルドした": "built {}",
  "{} を探すの": "looking up {}",
  "{} を整形した": "formatted {}",
