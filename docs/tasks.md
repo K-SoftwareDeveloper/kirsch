@@ -245,7 +245,7 @@ C のライブラリを扱う言語の機能と、それを使って kirsch に�
   - [x] `kirsch bindgen` の libclang（.dylib / .dll）、LSP の Windows の URI
   - [x] install.sh: Homebrew と MSYS2
   - [x] CI: macOS（Apple Clang）と Windows（MSYS2 の GCC）のジョブ
-  - [ ] CI の macOS / Windows のジョブを通す（GitHub Actions で確かめる）
+  - [x] CI の macOS / Windows のジョブを通す（GitHub Actions で確かめる）
   - [ ] 同梱の gfx を macOS（MoltenVK）と Windows で動かす
   - [ ] Windows で ASCII でない文字を含むパス
   - [ ] サイト（site/）の「対応している OS」と macOS・Windows の入れ方を書き直す（CI で確かめてから、リリースのとき）
