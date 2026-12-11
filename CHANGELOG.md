@@ -1,6 +1,6 @@
 # 変更履歴
 
-## 未リリース
+## v0.3.2（2026-12-12）
 
 ### プラットフォーム
 
@@ -13,6 +13,11 @@
 - CI に macOS と Windows のジョブを加えた
 - 同梱の gfx（GLFW・Vulkan）を macOS（MoltenVK）と Windows でも使えるようにした。macOS では Homebrew の libvulkan / MoltenVK を探して読み込み、portability の拡張（`VK_KHR_portability_enumeration`・`VK_KHR_portability_subset`）があれば有効にする
 - Windows では、`[system.dependencies]` のライブラリを静的にリンクするのに要るもの（pkg-config の `--static` の分）もリンクする
+
+### ドキュメント
+
+- サイトに「ライブラリ」のページを加え、標準ライブラリと同梱のライブラリのすべての関数・メソッドの形・引数・戻り値・panic する条件・実行例を載せた
+- 言語リファレンス・入門ガイド・ツールのページを詳しく書き直した（すべてのサブコマンドとオプション、kirsch.toml、環境変数、エラーと警告の番号の一覧）。例はすべて実際のコンパイラで動かして出力を確かめている
 
 ## v0.3.1（2026-12-11）
 

@@ -88,7 +88,7 @@
 <li><span class="tag">v0.2.0</span><div><h3>C++ との連携・並列処理・ゲーム開発向けのライブラリ <span class="pill ok">リリース済み</span></h3><p>C++ と C のライブラリの呼び出し、安全な並行・並列処理、窓を開いて Vulkan で描く同梱ライブラリが入りました。</p></div></li>
 <li><span class="tag">v0.3.0</span><div><h3>かんたんなセットアップと更新 <span class="pill ok">リリース済み</span></h3><p>ソースファイルの拡張子を <code>.kirsch</code> に変更（今までは <code>.ks</code>）。1 行で kirsch と要るものをそろえる install.sh と、新しい版にする <code>kirsch update</code>。窓の OpenGL の文脈と X11 / Wayland の選択。メッセージの英語と日本語の切り替え。セキュリティの強化。</p></div></li>
 <li><span class="tag">v0.3.1</span><div><h3>かしこくなった言語サーバー <span class="pill ok">リリース済み</span></h3><p>定義へ移動・参照の一覧・名前の変更・補完・アウトラインが、モジュールをまたいで使えるようになりました。Neovim・Helix・Emacs の設定も加えました。</p></div></li>
-<li><span class="tag">v0.3.2</span><div><h3>macOS と Windows <span class="pill">次の版</span></h3><p>macOS（Apple Silicon）と Windows（MSYS2）への対応。同梱の窓と Vulkan のライブラリも動きます。このサイトに、すべての機能とライブラリの関数のくわしい説明を載せます。</p></div></li>
+<li><span class="tag">v0.3.2</span><div><h3>macOS と Windows <span class="pill ok">リリース済み</span></h3><p>macOS（Apple Silicon）と Windows（MSYS2）への対応。同梱の窓と Vulkan のライブラリも動きます。このサイトに、すべての機能とライブラリの関数のくわしい説明を載せます。</p></div></li>
 <li><span class="tag">これから</span><div><h3>道具を広げる <span class="pill">予定</span></h3><p>ゲーム向けライブラリでの新しい Vulkan の機能、デバッガで kirsch の名前のまま見られることなどです。</p></div></li>
 </ul>
 <p class="muted">予定の順番や中身は、開発の進み方によって変わることがあります。</p>
@@ -187,6 +187,8 @@
 
 <section id="changelog">
 <h2><span class="n">05</span>変更履歴</h2>
+<h3>v0.3.2（2026-12-12） <span class="pill ok">リリース済み</span></h3>
+<p>macOS（Apple Silicon）と Windows（MSYS2 の UCRT64 / CLANG64）に対応しました。install.sh は Homebrew と MSYS2 の pacman でも要る道具を入れます。Windows では、日本語などを含むパスも扱えます。同梱の gfx（GLFW・Vulkan）も macOS（MoltenVK）と Windows で動きます。このサイトに「ライブラリ」のページを加え、リファレンス・入門ガイド・ツールを詳しく書き直しました。</p>
 <h3>v0.3.1（2026-12-11） <span class="pill ok">リリース済み</span></h3>
 <p>言語サーバーが、定義へ移動・参照の一覧・ハイライト・名前の変更・補完・ドキュメントシンボルに対応しました（モジュールをまたいで働きます）。tree-sitter 文法と、Neovim・Helix・Emacs の設定を加えました。<code>kirsch bindgen --vk-xml</code> で Vulkan の仕様の情報も使って使いやすい宣言を生成でき、C の構造体のフィールドにデフォルト値を書けるようになりました。同梱のライブラリ gfx に、使っている他のソフトウェアのライセンスをまとめました。</p>
 <h3>v0.3.0（2026-12-10） <span class="pill ok">リリース済み</span></h3>

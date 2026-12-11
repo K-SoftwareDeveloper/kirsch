@@ -22,7 +22,7 @@ if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
 endif()
 
 project(kirsch
-    VERSION 0.3.1
+    VERSION 0.3.2
     DESCRIPTION "A programming language that compiles to C++23"
     LANGUAGES CXX
 )

@@ -5,7 +5,7 @@
 ## 入れ方
 
 1. [languages.toml](languages.toml) の中身を `~/.config/helix/languages.toml` に足します。
-   `[[grammar]]` の `rev` は、使っている kirsch の版のタグ（`v0.3.1` など）にしておくと、
+   `[[grammar]]` の `rev` は、使っている kirsch の版のタグ（`v0.3.2` など）にしておくと、
    kirsch とパーサーの版がそろいます。
 2. tree-sitter のパーサーを取ってきて作ります（C コンパイラが要ります）。
 
