@@ -82,6 +82,19 @@ endif()
 if(MINGW)
     add_link_options(-static)
 endif()
+# Windows の kirsch の実行ファイルには、ANSI の API の文字列を UTF-8 にするマニフェストを埋め込む
+# （ASCII でない文字を含むパスのため。compiler/platform/windows/utf8.manifest）
+if(WIN32)
+    enable_language(RC)
+    set(KIRSCH_UTF8_MANIFEST "${PROJECT_SOURCE_DIR}/compiler/platform/windows/utf8.manifest")
+    configure_file(compiler/platform/windows/utf8.rc.in
+        "${PROJECT_BINARY_DIR}/kirsch_utf8.rc" @ONLY)
+endif()
+function(kirsch_add_utf8_manifest target)
+    if(WIN32)
+        target_sources(${target} PRIVATE "${PROJECT_BINARY_DIR}/kirsch_utf8.rc")
+    endif()
+endfunction()
 
 # Sanitizers apply to everything built in this tree (compiler, runtime, tests).
 if(KIRSCH_ENABLE_SANITIZERS)

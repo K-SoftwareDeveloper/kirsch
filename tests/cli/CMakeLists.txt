@@ -202,3 +202,16 @@ get_property(kirsch_tests DIRECTORY PROPERTY TESTS)
 if(kirsch_tests)
     set_property(TEST ${kirsch_tests} APPEND PROPERTY ENVIRONMENT_MODIFICATION "KIRSCH_LANG=set:ja")
 endif()
+
+# ASCII でない文字を含むパス（Windows の ANSI のコードページで壊れないこと）
+add_test(NAME cli/unicode-path
+    COMMAND ${CMAKE_COMMAND}
+        -DKIRSCH=$<TARGET_FILE:kirsch>
+        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/unicode-path-work
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/unicode_path.cmake
+)
+set_tests_properties(cli/unicode-path PROPERTIES
+    LABELS cli
+    TIMEOUT 300
+    ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+)

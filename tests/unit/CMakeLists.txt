@@ -56,6 +56,7 @@ add_executable(kirsch_unit_tests
     source_manager_test.cpp
     version_test.cpp
 )
+kirsch_add_utf8_manifest(kirsch_unit_tests)
 
 target_link_libraries(kirsch_unit_tests PRIVATE
     Catch2::Catch2

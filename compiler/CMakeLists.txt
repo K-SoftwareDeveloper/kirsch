@@ -336,6 +336,7 @@ endif()
 add_executable(kirsch
     driver/main.cpp
 )
+kirsch_add_utf8_manifest(kirsch)
 
 target_include_directories(kirsch PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
