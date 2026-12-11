@@ -624,6 +624,9 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     if (!link_options.empty()) {
         configure.push_back("-DKIRSCH_LINK_OPTIONS=" + join(link_options, ";"));
     }
+    // kirsch の vcpkg の triplet の置き場所（Windows だけで使う）
+    const std::optional<std::filesystem::path> triplets =
+        platform::kOs == platform::Os::Windows ? triplets_dir() : std::nullopt;
     if (build.vcpkg) {
         // vcpkg のツールチェーンが、構成のときに target/vcpkg.json のライブラリをビルドする。
         // ビルドしたものは debug / release で共有する。vcpkg.json が変われば構成し直す
@@ -640,7 +643,7 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
             // x64-mingw-static。VCPKG_DEFAULT_TRIPLET で変えられる
             std::string default_triplet = "x64-mingw-static";
             if (compiler.compiler.find("clang") != std::string::npos) {
-                if (const std::optional<std::filesystem::path> triplets = triplets_dir()) {
+                if (triplets) {
                     default_triplet = "x64-mingw-clang-static";
                     configure.push_back("-DVCPKG_OVERLAY_TRIPLETS=" + triplets->generic_string());
                 }
