@@ -287,6 +287,8 @@ find_path(KIRSCH_CLANG_C_INCLUDE clang-c/Index.h
 )
 add_library(kirsch_bindgen STATIC
     bindgen/bindgen.cpp
+    bindgen/vk_registry.cpp
+    bindgen/xml.cpp
 )
 add_library(kirsch::bindgen ALIAS kirsch_bindgen)
 target_include_directories(kirsch_bindgen PUBLIC

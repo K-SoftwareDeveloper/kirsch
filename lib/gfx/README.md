@@ -9,6 +9,20 @@
 | `gfx.vulkan` | 安全な層: GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画（src/vulkan.kirsch） |
 | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層: `kirsch bindgen` で生成した `extern cpp` の宣言（src/raw/。編集しない） |
 
+`gfx.raw.vk` は、Vulkan の仕様の XML（vk.xml）の情報も使って生成している（docs/spec.md §9.5）:
+
+```cpp
+unsafe {
+    // sType は書かなくてよい（決まった値がデフォルト値になっている）
+    vk.VkInstanceCreateInfo info = vk.VkInstanceCreateInfo{pApplicationInfo: &app};
+    vk.vkCreateInstance(&info, null, &instance);
+    // 2 回呼んで List を返す関数（Err は VkResult）
+    List<*vk.VkPhysicalDevice_T> devices = vk.vkEnumeratePhysicalDevicesList(instance).unwrap();
+    // 末尾の pAllocator は省ける
+    vk.vkDestroyInstance(instance);
+}
+```
+
 安全な層は、生の層を unsafe の中で呼んで包む。使う人は unsafe を書かなくてよい。
 
 ## 窓と描画の文脈
@@ -57,7 +71,7 @@ lib/gfx/bindgen/generate.sh <kirsch> <Vulkan のヘッダのあるディレク�
 ```
 
 Vulkan のヘッダは、gfx を使うプロジェクトの `target/vcpkg_installed/x64-linux/include`（vcpkg の
-vulkan-headers）を使う。一覧は GLFW 3.3 と Vulkan 1.0（と surface・swapchain の拡張）の範囲にして
+vulkan-headers）を使う。vk.xml は同じ vulkan-headers の `share/vulkan/registry/vk.xml` を使う。一覧は GLFW 3.3 と Vulkan 1.0（と surface・swapchain の拡張）の範囲にして
 いる（古い環境のヘッダでも生成し直せるように）。
 
 ## ライセンス

@@ -22,6 +22,14 @@
 // 書き出せないもの（可変長引数の関数、ビットフィールド、kirsch の予約語の名前のフィールドなど）は
 // 書き出さず、コメントを残す。
 //
+// ## Vulkan の仕様（--vk-xml）
+//
+// vk.xml を渡すと、ヘッダにない情報も使って、使いやすい宣言を足す（docs/spec.md §9.5）。
+//
+//   struct のメンバの決まった値     `u32 sType = VK_STRUCTURE_TYPE_...;`（リテラルで省ける）
+//   末尾の省略できる引数            デフォルト引数（ポインタは null、整数は 0）
+//   配列の長さ（len）              List を受け取る・返すラッパー関数（`...List`）
+//
 // libclang は実行時に読み込む（dlopen）。環境変数 KIRSCH_LIBCLANG で場所を指定できる。なければ
 // libclang.so などの名前で探す。
 
@@ -45,6 +53,8 @@ struct Options {
     std::vector<std::string> clang_args;
     // 生成した .kirsch の `import cpp` に書くヘッダ。空なら header。
     std::string import_header;
+    // Vulkan の仕様の XML（vk.xml）。空でなければ、その情報も使う。
+    std::filesystem::path vk_xml;
 };
 
 // ヘッダを読んで、.kirsch の中身を返す。読めなければ（libclang がない、ヘッダの誤りなど）E0021。

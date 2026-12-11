@@ -2,7 +2,17 @@
 
 ## 未リリース
 
+### 言語
+
+- C の構造体（コンストラクタのない `extern cpp` の struct）のフィールドにデフォルト値を書けるようにした。リテラルで書かなかったときはその値を入れる（仕様 §9.4）
+
+### ツール
+
+- `kirsch bindgen --vk-xml <vk.xml>`: Vulkan の仕様の XML の情報も使って、使いやすい宣言を生成する。struct の sType の決まった値はフィールドのデフォルト値に、末尾の省略できる引数（`pAllocator` など）はデフォルト引数にする。配列の長さから、List を返す関数（`vkEnumeratePhysicalDevicesList(instance)`。2 回呼ぶ）と List を受け取る関数（`vkQueueSubmitList(queue, [submit], fence)`）も生成する（仕様 §9.5）
+
 ### 同梱のライブラリ
+
+- gfx: 生の層 `gfx.raw.vk` を vk.xml の情報も使って生成し直した（sType を書かずに struct を作れる、`vk.vkDestroyInstance(instance)` のように pAllocator を省ける、`vk.vkEnumeratePhysicalDevicesList(instance)` などの List を返す関数）。安全な層 `gfx.vulkan` もそれを使って書き直した
 
 - gfx: 使っている他のソフトウェア（GLFW・Vulkan-Headers・volk）とそのライセンスの文面を lib/gfx/THIRD_PARTY_NOTICES.md にまとめ、README にライセンスの節を加えた
 

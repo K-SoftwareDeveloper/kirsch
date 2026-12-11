@@ -317,7 +317,7 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 | `kirsch fmt [files...] [--check]` | 整形する |
 | `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える |
 | `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える |
-| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [-o out.kirsch]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る） |
+| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [--vk-xml vk.xml] [-o out.kirsch]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る。`--vk-xml` は Vulkan の仕様の XML の情報も使う） |
 | `kirsch update [--check] [-y] [--force] [--version <版>]` | kirsch を最新のリリースに、要る道具（コンパイラ・CMake・vcpkg など）も必要なら新しくする（仕様 §11.5） |
 
 `kirsch.toml`:
@@ -384,7 +384,7 @@ unsafe {
 
 生ポインタを受け渡すのと null との比較は unsafe の外でもよい。生ポインタを受け渡す C++ の関数と、`unsafe` を付けた関数は unsafe の中でだけ呼べる。（仕様 §5.8、§9、§11.2）
 
-C のライブラリ向けに、`extern cpp` には定数（`const i32 GLFW_KEY_ESCAPE;`）、C の関数ポインタの型（`extern fn(i32) -> i32`。値はトップレベルの関数）、配列のフィールド（`f32[2] pos;`）を書ける。C の enum は整数として扱う。コンストラクタのない C の構造体は `Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0）。`xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`（unsafe）でバイト列とポインタをやりとりする。`kirsch bindgen` は C のヘッダからこの宣言を生成する。（仕様 §9.4、§9.5）
+C のライブラリ向けに、`extern cpp` には定数（`const i32 GLFW_KEY_ESCAPE;`）、C の関数ポインタの型（`extern fn(i32) -> i32`。値はトップレベルの関数）、配列のフィールド（`f32[2] pos;`）を書ける。C の enum は整数として扱う。コンストラクタのない C の構造体は `Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0。デフォルト値を書いたフィールドはその値）。`xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`（unsafe）でバイト列とポインタをやりとりする。`kirsch bindgen` は C のヘッダからこの宣言を生成する。`--vk-xml` で Vulkan の仕様の XML を渡すと、sType のデフォルト値、末尾の省略できる引数のデフォルト引数、List を受け取る・返すラッパー（`vkEnumeratePhysicalDevicesList` など）も生成する。（仕様 §9.4、§9.5）
 
 ## 19.1 同梱のライブラリ
 

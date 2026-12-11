@@ -4,6 +4,7 @@
 #
 # libclang（実行時に読み込む）が要る。C のヘッダとその実装（src/ の .c 相当の .cpp）を持つ
 # プロジェクトで、生成した宣言を使うプログラムを動かす。--prefix・--allow・--import も確かめる。
+# --vk-xml（Vulkan の仕様の XML）は、Vulkan に似せた小さなヘッダと vk.xml で確かめる。
 
 cmake_minimum_required(VERSION 3.25)
 
@@ -168,3 +169,184 @@ kirsch_run(code out err "${app}" run)
 expect_eq("生成した宣言を使うプログラムの終了コード（${err}）" "${code}" "0")
 expect_eq("生成した宣言を使うプログラムの出力" "${out}"
           "16\nshapes\n4294967295\n5\n6.0\n3.0\nvisit 0: 2.0\nvisit 1: 2.0\n2.0\n")
+
+# --- --vk-xml: Vulkan の仕様の XML の情報も使う -----------------------------------
+file(WRITE "${app}/src/vkfake.h" [=[
+#pragma once
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef enum VkResult { VK_SUCCESS = 0, VK_INCOMPLETE = 5, VK_ERROR_FAKE = -1 } VkResult;
+typedef enum VkStructureType {
+    VK_STRUCTURE_TYPE_THING_INFO = 7,
+    VK_STRUCTURE_TYPE_OTHER_INFO = 8
+} VkStructureType;
+typedef struct VkDevice_T* VkDevice;
+typedef struct VkBlob_T* VkBlob;
+typedef struct VkThingInfo { VkStructureType sType; const void* pNext; uint32_t size; } VkThingInfo;
+typedef struct VkThing { VkStructureType sType; uint32_t id; } VkThing;
+VkResult vkCreateThing(VkDevice device, const VkThingInfo* pInfo, const void* pAllocator, VkThing* pThing);
+VkResult vkEnumerateThings(VkDevice device, uint32_t* pThingCount, VkThing* pThings);
+void vkGetValues(uint32_t* pValueCount, uint32_t* pValues);
+uint32_t vkSumThings(VkDevice device, uint32_t thingCount, const VkThing* pThings, const uint32_t* pWeights);
+void vkDestroyBlob(VkDevice device, VkBlob blob, const void* pAllocator);
+#ifdef __cplusplus
+}
+#endif
+]=])
+file(WRITE "${app}/src/vkfake.cpp" [=[
+#include "vkfake.h"
+extern "C" {
+VkResult vkCreateThing(VkDevice, const VkThingInfo* pInfo, const void* pAllocator, VkThing* pThing) {
+    if (pAllocator != nullptr) {
+        return VK_ERROR_FAKE;
+    }
+    pThing->id = static_cast<uint32_t>(pInfo->sType) * 10 + pInfo->size;
+    return VK_SUCCESS;
+}
+// 1 回目は 2 個と答え、書き込むときには 3 個に増えている（VK_INCOMPLETE で呼び直させる）
+static uint32_t g_things = 2;
+VkResult vkEnumerateThings(VkDevice, uint32_t* pThingCount, VkThing* pThings) {
+    if (pThings == nullptr) {
+        *pThingCount = g_things;
+        return VK_SUCCESS;
+    }
+    VkResult result = VK_SUCCESS;
+    if (g_things == 2) {
+        g_things = 3;
+        result = VK_INCOMPLETE;
+    }
+    for (uint32_t i = 0; i < *pThingCount; ++i) {
+        // 出力の struct の sType は呼ぶ側が入れておく
+        pThings[i].id = pThings[i].sType == VK_STRUCTURE_TYPE_OTHER_INFO ? 100 + i : 0;
+    }
+    return result;
+}
+void vkGetValues(uint32_t* pValueCount, uint32_t* pValues) {
+    if (pValues == nullptr) {
+        *pValueCount = 4;
+        return;
+    }
+    *pValueCount = 2; // 2 回目に減ることもある
+    pValues[0] = 5;
+    pValues[1] = 6;
+}
+uint32_t vkSumThings(VkDevice, uint32_t thingCount, const VkThing* pThings, const uint32_t* pWeights) {
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < thingCount; ++i) {
+        sum += pThings[i].id * pWeights[i];
+    }
+    return sum;
+}
+void vkDestroyBlob(VkDevice, VkBlob, const void*) {}
+}
+]=])
+file(WRITE "${app}/vk.xml" [=[
+<?xml version="1.0" encoding="UTF-8"?>
+<registry>
+    <types>
+        <type category="struct" name="VkThingInfo">
+            <member values="VK_STRUCTURE_TYPE_THING_INFO"><type>VkStructureType</type> <name>sType</name></member>
+            <member optional="true">const <type>void</type>* <name>pNext</name></member>
+            <member><type>uint32_t</type> <name>size</name></member>
+        </type>
+        <type category="struct" name="VkThing" returnedonly="true">
+            <member values="VK_STRUCTURE_TYPE_OTHER_INFO"><type>VkStructureType</type> <name>sType</name></member>
+            <member><type>uint32_t</type> <name>id</name></member>
+        </type>
+    </types>
+    <commands>
+        <command>
+            <proto><type>VkResult</type> <name>vkCreateThing</name></proto>
+            <param><type>VkDevice</type> <name>device</name></param>
+            <param>const <type>VkThingInfo</type>* <name>pInfo</name></param>
+            <param optional="true">const <type>void</type>* <name>pAllocator</name></param>
+            <param><type>VkThing</type>* <name>pThing</name></param>
+        </command>
+        <command>
+            <proto><type>VkResult</type> <name>vkEnumerateThings</name></proto>
+            <param><type>VkDevice</type> <name>device</name></param>
+            <param optional="false,true"><type>uint32_t</type>* <name>pThingCount</name></param>
+            <param optional="true" len="pThingCount"><type>VkThing</type>* <name>pThings</name></param>
+        </command>
+        <command>
+            <proto><type>void</type> <name>vkGetValues</name></proto>
+            <param optional="false,true"><type>uint32_t</type>* <name>pValueCount</name></param>
+            <param optional="true" len="pValueCount"><type>uint32_t</type>* <name>pValues</name></param>
+        </command>
+        <command>
+            <proto><type>uint32_t</type> <name>vkSumThings</name></proto>
+            <param><type>VkDevice</type> <name>device</name></param>
+            <param><type>uint32_t</type> <name>thingCount</name></param>
+            <param len="thingCount">const <type>VkThing</type>* <name>pThings</name></param>
+            <param len="thingCount">const <type>uint32_t</type>* <name>pWeights</name></param>
+        </command>
+        <command>
+            <proto><type>void</type> <name>vkDestroyBlob</name></proto>
+            <param><type>VkDevice</type> <name>device</name></param>
+            <param optional="true"><type>VkBlob</type> <name>blob</name></param>
+            <param optional="true">const <type>void</type>* <name>pAllocator</name></param>
+        </command>
+    </commands>
+</registry>
+]=])
+kirsch_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml vk.xml
+           --import "vkfake.h" -o src/vkfake.kirsch)
+expect_eq("--vk-xml の kirsch bindgen の終了コード（${err}）" "${code}" "0")
+file(READ "${app}/src/vkfake.kirsch" generated)
+expect_contains("--vk-xml" "${generated}" "from src/vkfake.h and vk.xml.")
+# sType の決まった値はデフォルト値にする
+expect_contains("--vk-xml" "${generated}" "u32 sType = VK_STRUCTURE_TYPE_THING_INFO;")
+# 末尾の省略できる引数はデフォルト引数にする（ハンドルの blob は省略させない）
+expect_contains("--vk-xml" "${generated}"
+                "public void vkDestroyBlob(*VkDevice_T device, *VkBlob_T blob, *const void pAllocator = null);")
+expect_contains("--vk-xml" "${generated}"
+                "*u32 pThingCount, *VkThing pThings = null);")
+# 末尾でない省略できる引数は、デフォルト引数にできない
+expect_contains("--vk-xml" "${generated}"
+                "*const VkThingInfo pInfo, *const void pAllocator, *VkThing pThing);")
+# 配列の長さから、List を返す・受け取るラッパーを作る
+expect_contains("--vk-xml" "${generated}"
+                "public unsafe Result<List<VkThing>, i32> vkEnumerateThingsList(*VkDevice_T device) {")
+expect_contains("--vk-xml" "${generated}" "public unsafe List<u32> vkGetValuesList() {")
+expect_contains("--vk-xml" "${generated}"
+                "public unsafe u32 vkSumThingsList(*VkDevice_T device, List<VkThing> pThings, List<u32> pWeights) {")
+expect_not_contains("--vk-xml" "${generated}" "vkCreateThingList")
+
+file(WRITE "${app}/src/main.kirsch" [=[
+import vkfake;
+
+void main() {
+    vkfake.VkThingInfo info = vkfake.VkThingInfo{size: 4};
+    println(info.sType);
+    unsafe {
+        vkfake.VkThing thing = vkfake.VkThing{};
+        println(vkfake.vkCreateThing(null, &info, null, &thing));
+        println(thing.id);
+        List<vkfake.VkThing> things = vkfake.vkEnumerateThingsList(null).unwrap();
+        println(things.len);
+        println(things[2].id);
+        List<u32> values = vkfake.vkGetValuesList();
+        println(values.len);
+        println(values[1]);
+        println(vkfake.vkSumThingsList(null, things, [1u32, 2u32, 3u32]));
+        vkfake.vkDestroyBlob(null, null);
+        // 長さの違う List は panic
+        vkfake.vkSumThingsList(null, things, [1u32]);
+    }
+}
+]=])
+kirsch_run(code out err "${app}" run)
+expect_eq("--vk-xml の宣言を使うプログラムの終了コード（${err}）" "${code}" "101")
+expect_eq("--vk-xml の宣言を使うプログラムの出力" "${out}" "7\n0\n74\n3\n102\n2\n6\n608\n")
+expect_contains("長さの違う List" "${err}"
+                "vkSumThingsList: `pThings` and `pWeights` have different lengths")
+
+# 読めない vk.xml
+file(WRITE "${app}/broken.xml" "<registry>")
+kirsch_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml broken.xml)
+expect_eq("壊れた vk.xml の kirsch bindgen の終了コード" "${code}" "1")
+expect_contains("壊れた vk.xml" "${err}" "broken.xml")
+kirsch_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml no_such.xml)
+expect_eq("ない vk.xml の kirsch bindgen の終了コード" "${code}" "1")

@@ -62,6 +62,14 @@ Result<void, string> check(i32 result, string what) {
     return Ok();
 }
 
+// 生の層の List を返すラッパー（Err は VkResult）の結果を、check と同じ Result にする。
+Result<T, string> check_list<T>(Result<T, i32> result, string what) {
+    if (result.is_err()) {
+        return Err("{what} failed (VkResult {result.unwrap_err()})");
+    }
+    return Ok(result.unwrap());
+}
+
 u64 kNoTimeout() => 0xFFFFFFFFFFFFFFFFu64;
 
 // C の文字列の並び（`const char* const*`）。持っている間、ポインタが使える。
@@ -133,14 +141,14 @@ public class Gpu {
         unsafe {
             if (device != null) {
                 vk.vkDeviceWaitIdle(device);
-                vk.vkDestroyCommandPool(device, command_pool, null);
-                vk.vkDestroyDevice(device, null);
+                vk.vkDestroyCommandPool(device, command_pool);
+                vk.vkDestroyDevice(device);
             }
             if (surface != null) {
-                vk.vkDestroySurfaceKHR(instance, surface, null);
+                vk.vkDestroySurfaceKHR(instance, surface);
             }
             if (instance != null) {
-                vk.vkDestroyInstance(instance, null);
+                vk.vkDestroyInstance(instance);
             }
         }
     }
@@ -154,13 +162,11 @@ public class Gpu {
         CStrings names = CStrings(extensions);
         unsafe {
             vk.VkApplicationInfo app = vk.VkApplicationInfo{
-                sType: vk.VK_STRUCTURE_TYPE_APPLICATION_INFO,
                 pApplicationName: name_bytes.as_ptr(),
                 pEngineName: engine_bytes.as_ptr(),
                 apiVersion: api_version(1, 0),
             };
             vk.VkInstanceCreateInfo info = vk.VkInstanceCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
                 pApplicationInfo: &app,
                 enabledExtensionCount: names.count(),
                 ppEnabledExtensionNames: names.data(),
@@ -173,27 +179,17 @@ public class Gpu {
 
     // 描画のできるキューを持つ GPU を選ぶ（窓に描くなら、その surface に出せるもの）。
     Result<void, string> pick_device(bool present) {
-        u32 count = 0;
         List<*vk.VkPhysicalDevice_T> devices = [];
         unsafe {
-            vk.vkEnumeratePhysicalDevices(instance, &count, null);
-            for (u32 i = 0; i < count; i++) {
-                devices.push(null);
-            }
-            vk.vkEnumeratePhysicalDevices(instance, &count, devices.as_mut_ptr());
+            devices = check_list(vk.vkEnumeratePhysicalDevicesList(instance),
+                                 "listing the GPUs")?;
         }
         for (auto candidate in devices) {
-            u32 family_count = 0;
             List<vk.VkQueueFamilyProperties> families = [];
             unsafe {
-                vk.vkGetPhysicalDeviceQueueFamilyProperties(candidate, &family_count, null);
-                for (u32 i = 0; i < family_count; i++) {
-                    families.push(vk.VkQueueFamilyProperties{});
-                }
-                vk.vkGetPhysicalDeviceQueueFamilyProperties(candidate, &family_count,
-                                                            families.as_mut_ptr());
+                families = vk.vkGetPhysicalDeviceQueueFamilyPropertiesList(candidate);
             }
-            for (u32 i = 0; i < family_count; i++) {
+            for (u32 i = 0; i < u32(families.len); i++) {
                 if ((families[int(i)].queueFlags & vk.VK_QUEUE_GRAPHICS_BIT) == 0u32) {
                     continue;
                 }
@@ -227,13 +223,11 @@ public class Gpu {
         CStrings names = CStrings(extensions);
         unsafe {
             vk.VkDeviceQueueCreateInfo queue_info = vk.VkDeviceQueueCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
                 queueFamilyIndex: queue_family,
                 queueCount: 1,
                 pQueuePriorities: &priority,
             };
             vk.VkDeviceCreateInfo info = vk.VkDeviceCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
                 queueCreateInfoCount: 1,
                 pQueueCreateInfos: &queue_info,
                 enabledExtensionCount: names.count(),
@@ -243,7 +237,6 @@ public class Gpu {
             volkLoadDevice(device);
             vk.vkGetDeviceQueue(device, queue_family, 0, &queue);
             vk.VkCommandPoolCreateInfo pool_info = vk.VkCommandPoolCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
                 flags: vk.VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
                 queueFamilyIndex: queue_family,
             };
@@ -271,7 +264,6 @@ public class Gpu {
         *vk.VkShaderModule_T module = null;
         unsafe {
             vk.VkShaderModuleCreateInfo info = vk.VkShaderModuleCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
                 codeSize: usize(spirv.len),
                 pCode: cast<*const u32>(spirv.as_ptr()),
             };
@@ -341,7 +333,7 @@ public class Shader {
     ~Shader() {
         gpu.wait_idle();
         unsafe {
-            vk.vkDestroyShaderModule(gpu.raw_device(), module, null);
+            vk.vkDestroyShaderModule(gpu.raw_device(), module);
         }
     }
 
@@ -363,8 +355,8 @@ public class Pipeline {
         // 描いている途中の 1 枚が使っているかもしれない
         gpu.wait_idle();
         unsafe {
-            vk.vkDestroyPipeline(gpu.raw_device(), pipeline, null);
-            vk.vkDestroyPipelineLayout(gpu.raw_device(), layout, null);
+            vk.vkDestroyPipeline(gpu.raw_device(), pipeline);
+            vk.vkDestroyPipelineLayout(gpu.raw_device(), layout);
         }
     }
 
@@ -376,42 +368,33 @@ public class Pipeline {
         List<u8> entry = "main".c_bytes();
         u32[2] dynamic = [vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR];
         unsafe {
-            vk.VkPipelineLayoutCreateInfo layout_info = vk.VkPipelineLayoutCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-            };
+            vk.VkPipelineLayoutCreateInfo layout_info = vk.VkPipelineLayoutCreateInfo{};
             check(vk.vkCreatePipelineLayout(gpu.raw_device(), &layout_info, null, &layout),
                   "creating the pipeline layout")?;
             vk.VkPipelineShaderStageCreateInfo[2] stages = [
                 vk.VkPipelineShaderStageCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
                     stage: vk.VK_SHADER_STAGE_VERTEX_BIT,
                     module: vertex.raw_module(),
                     pName: entry.as_ptr(),
                 },
                 vk.VkPipelineShaderStageCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
                     stage: vk.VK_SHADER_STAGE_FRAGMENT_BIT,
                     module: fragment.raw_module(),
                     pName: entry.as_ptr(),
                 },
             ];
             vk.VkPipelineVertexInputStateCreateInfo vertex_input =
-                vk.VkPipelineVertexInputStateCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
-                };
+                vk.VkPipelineVertexInputStateCreateInfo{};
             vk.VkPipelineInputAssemblyStateCreateInfo assembly =
                 vk.VkPipelineInputAssemblyStateCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
                     topology: vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
                 };
             vk.VkPipelineViewportStateCreateInfo viewport = vk.VkPipelineViewportStateCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
                 viewportCount: 1,
                 scissorCount: 1,
             };
             vk.VkPipelineRasterizationStateCreateInfo raster =
                 vk.VkPipelineRasterizationStateCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
                     polygonMode: vk.VK_POLYGON_MODE_FILL,
                     cullMode: vk.VK_CULL_MODE_NONE,
                     frontFace: vk.VK_FRONT_FACE_CLOCKWISE,
@@ -419,7 +402,6 @@ public class Pipeline {
                 };
             vk.VkPipelineMultisampleStateCreateInfo multisample =
                 vk.VkPipelineMultisampleStateCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
                     rasterizationSamples: vk.VK_SAMPLE_COUNT_1_BIT,
                 };
             vk.VkPipelineColorBlendAttachmentState blend_attachment =
@@ -428,18 +410,15 @@ public class Pipeline {
                                     vk.VK_COLOR_COMPONENT_B_BIT | vk.VK_COLOR_COMPONENT_A_BIT,
                 };
             vk.VkPipelineColorBlendStateCreateInfo blend = vk.VkPipelineColorBlendStateCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
                 attachmentCount: 1,
                 pAttachments: &blend_attachment,
             };
             vk.VkPipelineDynamicStateCreateInfo dynamic_state =
                 vk.VkPipelineDynamicStateCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
                     dynamicStateCount: 2,
                     pDynamicStates: dynamic.as_ptr(),
                 };
             vk.VkGraphicsPipelineCreateInfo info = vk.VkGraphicsPipelineCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
                 stageCount: 2,
                 pStages: stages.as_ptr(),
                 pVertexInputState: &vertex_input,
@@ -517,7 +496,6 @@ Result<*vk.VkRenderPass_T, string> create_render_pass(Gpu gpu, u32 format, u32 f
             dstAccessMask: vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
         };
         vk.VkRenderPassCreateInfo info = vk.VkRenderPassCreateInfo{
-            sType: vk.VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO,
             attachmentCount: 1,
             pAttachments: &attachment,
             subpassCount: 1,
@@ -534,7 +512,6 @@ Result<*vk.VkImageView_T, string> create_view(Gpu gpu, *vk.VkImage_T image, u32 
     *vk.VkImageView_T view = null;
     unsafe {
         vk.VkImageViewCreateInfo info = vk.VkImageViewCreateInfo{
-            sType: vk.VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
             image: image,
             viewType: vk.VK_IMAGE_VIEW_TYPE_2D,
             format: format,
@@ -555,7 +532,6 @@ Result<*vk.VkFramebuffer_T, string> create_framebuffer(Gpu gpu, *vk.VkRenderPass
     *vk.VkFramebuffer_T framebuffer = null;
     unsafe {
         vk.VkFramebufferCreateInfo info = vk.VkFramebufferCreateInfo{
-            sType: vk.VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO,
             renderPass: pass,
             attachmentCount: 1,
             pAttachments: &view,
@@ -573,7 +549,6 @@ Result<*vk.VkCommandBuffer_T, string> allocate_command_buffer(Gpu gpu) {
     *vk.VkCommandBuffer_T buffer = null;
     unsafe {
         vk.VkCommandBufferAllocateInfo info = vk.VkCommandBufferAllocateInfo{
-            sType: vk.VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
             commandPool: gpu.raw_command_pool(),
             level: vk.VK_COMMAND_BUFFER_LEVEL_PRIMARY,
             commandBufferCount: 1,
@@ -593,7 +568,6 @@ void record_render_pass(*vk.VkCommandBuffer_T command_buffer, *vk.VkRenderPass_T
             color: vk.VkClearColorValue{float32: [clear.r, clear.g, clear.b, clear.a]},
         };
         vk.VkRenderPassBeginInfo begin = vk.VkRenderPassBeginInfo{
-            sType: vk.VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO,
             renderPass: pass,
             framebuffer: framebuffer,
             renderArea: vk.VkRect2D{extent: vk.VkExtent2D{width: width, height: height}},
@@ -632,10 +606,10 @@ public class Swapchain {
         destroy_images();
         unsafe {
             *vk.VkDevice_T device = gpu.raw_device();
-            vk.vkDestroySwapchainKHR(device, swapchain, null);
-            vk.vkDestroyRenderPass(device, render_pass, null);
-            vk.vkDestroySemaphore(device, image_available, null);
-            vk.vkDestroyFence(device, in_flight, null);
+            vk.vkDestroySwapchainKHR(device, swapchain);
+            vk.vkDestroyRenderPass(device, render_pass);
+            vk.vkDestroySemaphore(device, image_available);
+            vk.vkDestroyFence(device, in_flight);
         }
     }
 
@@ -666,9 +640,7 @@ public class Swapchain {
             }
             vk.vkResetFences(device, 1, &in_flight);
             vk.vkResetCommandBuffer(command_buffer, 0);
-            vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo{
-                sType: vk.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
-            };
+            vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo{};
             check(vk.vkBeginCommandBuffer(command_buffer, &begin), "beginning command recording")?;
         }
         record_render_pass(command_buffer, render_pass, framebuffers[int(index)], width, height,
@@ -678,7 +650,6 @@ public class Swapchain {
             *vk.VkSemaphore_T finished = render_finished[int(index)];
             u32 wait_stage = vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
             vk.VkSubmitInfo submit = vk.VkSubmitInfo{
-                sType: vk.VK_STRUCTURE_TYPE_SUBMIT_INFO,
                 waitSemaphoreCount: 1,
                 pWaitSemaphores: &image_available,
                 pWaitDstStageMask: &wait_stage,
@@ -689,7 +660,6 @@ public class Swapchain {
             };
             check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, in_flight), "submitting the draw")?;
             vk.VkPresentInfoKHR present = vk.VkPresentInfoKHR{
-                sType: vk.VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
                 waitSemaphoreCount: 1,
                 pWaitSemaphores: &finished,
                 swapchainCount: 1,
@@ -709,13 +679,10 @@ public class Swapchain {
         command_buffer = allocate_command_buffer(gpu)?;
         unsafe {
             *vk.VkDevice_T device = gpu.raw_device();
-            vk.VkSemaphoreCreateInfo semaphore = vk.VkSemaphoreCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
-            };
+            vk.VkSemaphoreCreateInfo semaphore = vk.VkSemaphoreCreateInfo{};
             check(vk.vkCreateSemaphore(device, &semaphore, null, &image_available),
                   "creating the semaphore")?;
             vk.VkFenceCreateInfo fence = vk.VkFenceCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
                 flags: vk.VK_FENCE_CREATE_SIGNALED_BIT,
             };
             check(vk.vkCreateFence(device, &fence, null, &in_flight), "creating the fence")?;
@@ -727,13 +694,13 @@ public class Swapchain {
         unsafe {
             *vk.VkDevice_T device = gpu.raw_device();
             for (auto framebuffer in framebuffers) {
-                vk.vkDestroyFramebuffer(device, framebuffer, null);
+                vk.vkDestroyFramebuffer(device, framebuffer);
             }
             for (auto view in views) {
-                vk.vkDestroyImageView(device, view, null);
+                vk.vkDestroyImageView(device, view);
             }
             for (auto semaphore in render_finished) {
-                vk.vkDestroySemaphore(device, semaphore, null);
+                vk.vkDestroySemaphore(device, semaphore);
             }
         }
         framebuffers.clear();
@@ -757,16 +724,11 @@ public class Swapchain {
         *vk.VkSurfaceKHR_T surface = gpu.raw_surface();
         *vk.VkDevice_T device = gpu.raw_device();
         vk.VkSurfaceCapabilitiesKHR caps = vk.VkSurfaceCapabilitiesKHR{};
-        u32 format_count = 0;
         List<vk.VkSurfaceFormatKHR> formats = [];
         unsafe {
             vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps);
-            vk.vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &format_count, null);
-            for (u32 i = 0; i < format_count; i++) {
-                formats.push(vk.VkSurfaceFormatKHR{});
-            }
-            vk.vkGetPhysicalDeviceSurfaceFormatsKHR(physical, surface, &format_count,
-                                                    formats.as_mut_ptr());
+            formats = check_list(vk.vkGetPhysicalDeviceSurfaceFormatsKHRList(physical, surface),
+                                 "listing the image formats of the window")?;
         }
         if (formats.len == 0) {
             return Err("no image format can be shown in the window");
@@ -795,7 +757,6 @@ public class Swapchain {
         *vk.VkSwapchainKHR_T old = swapchain;
         unsafe {
             vk.VkSwapchainCreateInfoKHR info = vk.VkSwapchainCreateInfoKHR{
-                sType: vk.VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
                 surface: surface,
                 minImageCount: image_count,
                 imageFormat: format,
@@ -813,17 +774,13 @@ public class Swapchain {
             check(vk.vkCreateSwapchainKHR(device, &info, null, &swapchain),
                   "creating the swapchain")?;
             if (old != null) {
-                vk.vkDestroySwapchainKHR(device, old, null);
+                vk.vkDestroySwapchainKHR(device, old);
             }
         }
-        u32 count = 0;
         List<*vk.VkImage_T> images = [];
         unsafe {
-            vk.vkGetSwapchainImagesKHR(device, swapchain, &count, null);
-            for (u32 i = 0; i < count; i++) {
-                images.push(null);
-            }
-            vk.vkGetSwapchainImagesKHR(device, swapchain, &count, images.as_mut_ptr());
+            images = check_list(vk.vkGetSwapchainImagesKHRList(device, swapchain),
+                                "getting the swapchain images")?;
         }
         for (auto image in images) {
             *vk.VkImageView_T view = create_view(gpu, image, format)?;
@@ -831,9 +788,7 @@ public class Swapchain {
             framebuffers.push(create_framebuffer(gpu, render_pass, view, width, height)?);
             *vk.VkSemaphore_T semaphore = null;
             unsafe {
-                vk.VkSemaphoreCreateInfo info = vk.VkSemaphoreCreateInfo{
-                    sType: vk.VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO,
-                };
+                vk.VkSemaphoreCreateInfo info = vk.VkSemaphoreCreateInfo{};
                 check(vk.vkCreateSemaphore(device, &info, null, &semaphore), "creating the semaphore")?;
             }
             render_finished.push(semaphore);
@@ -867,14 +822,14 @@ public class RenderTarget {
         gpu.wait_idle();
         unsafe {
             *vk.VkDevice_T device = gpu.raw_device();
-            vk.vkDestroyFence(device, fence, null);
-            vk.vkDestroyBuffer(device, readback, null);
-            vk.vkFreeMemory(device, readback_memory, null);
-            vk.vkDestroyFramebuffer(device, framebuffer, null);
-            vk.vkDestroyRenderPass(device, render_pass, null);
-            vk.vkDestroyImageView(device, view, null);
-            vk.vkDestroyImage(device, image, null);
-            vk.vkFreeMemory(device, image_memory, null);
+            vk.vkDestroyFence(device, fence);
+            vk.vkDestroyBuffer(device, readback);
+            vk.vkFreeMemory(device, readback_memory);
+            vk.vkDestroyFramebuffer(device, framebuffer);
+            vk.vkDestroyRenderPass(device, render_pass);
+            vk.vkDestroyImageView(device, view);
+            vk.vkDestroyImage(device, image);
+            vk.vkFreeMemory(device, image_memory);
         }
     }
 
@@ -894,7 +849,6 @@ public class RenderTarget {
         vk.VkMemoryRequirements image_req = vk.VkMemoryRequirements{};
         unsafe {
             vk.VkImageCreateInfo info = vk.VkImageCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
                 imageType: vk.VK_IMAGE_TYPE_2D,
                 format: format,
                 extent: vk.VkExtent3D{width: width, height: height, depth: 1},
@@ -913,7 +867,6 @@ public class RenderTarget {
                                          vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)?;
         unsafe {
             vk.VkMemoryAllocateInfo alloc = vk.VkMemoryAllocateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
                 allocationSize: image_req.size,
                 memoryTypeIndex: image_type,
             };
@@ -929,7 +882,6 @@ public class RenderTarget {
         vk.VkMemoryRequirements buffer_req = vk.VkMemoryRequirements{};
         unsafe {
             vk.VkBufferCreateInfo info = vk.VkBufferCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
                 size: bytes,
                 usage: vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                 sharingMode: vk.VK_SHARING_MODE_EXCLUSIVE,
@@ -942,7 +894,6 @@ public class RenderTarget {
                                               vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)?;
         unsafe {
             vk.VkMemoryAllocateInfo alloc = vk.VkMemoryAllocateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
                 allocationSize: buffer_req.size,
                 memoryTypeIndex: buffer_type,
             };
@@ -952,9 +903,7 @@ public class RenderTarget {
         }
         command_buffer = allocate_command_buffer(gpu)?;
         unsafe {
-            vk.VkFenceCreateInfo fence_info = vk.VkFenceCreateInfo{
-                sType: vk.VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
-            };
+            vk.VkFenceCreateInfo fence_info = vk.VkFenceCreateInfo{};
             check(vk.vkCreateFence(device, &fence_info, null, &fence), "creating the fence")?;
         }
         return Ok();
@@ -966,7 +915,6 @@ public class RenderTarget {
         unsafe {
             vk.vkResetCommandBuffer(command_buffer, 0);
             vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo{
-                sType: vk.VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
                 flags: vk.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
             };
             check(vk.vkBeginCommandBuffer(command_buffer, &begin), "beginning command recording")?;
@@ -986,7 +934,6 @@ public class RenderTarget {
                                       &region);
             check(vk.vkEndCommandBuffer(command_buffer), "recording commands")?;
             vk.VkSubmitInfo submit = vk.VkSubmitInfo{
-                sType: vk.VK_STRUCTURE_TYPE_SUBMIT_INFO,
                 commandBufferCount: 1,
                 pCommandBuffers: &command_buffer,
             };

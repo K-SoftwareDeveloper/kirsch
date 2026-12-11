@@ -13,3 +13,5 @@ static inline void call_on(const Event* e) { if (e->on) e->on(7); }
 #define VERSION_NAME "v1"
 typedef struct Pair { int a; int b; } Pair;
 static inline int pair_sum(Pair p) { return p.a + p.b; }
+typedef struct Tagged { Mode kind; int value; } Tagged;
+static inline int tagged_kind(const Tagged* t) { return (int)t->kind; }

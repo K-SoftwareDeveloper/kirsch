@@ -7,6 +7,10 @@ extern cpp {
         i32 a;
         i32 b;
     }
+    struct Tagged {
+        u32 kind = "b";                     // expect-error: E0303
+        static i32 count = 1;               // expect-error: E0361
+    }
     void set_callback(extern fn(u32, i32) -> i32 cb);
 }
 

@@ -705,7 +705,7 @@ extern cpp "mylib" {
 - C++ との間で受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct（戻り値は `void` も）。ほかの型（List、`T?`、kirsch の struct・class など）は E0361。`ref` の引数は C++ の参照（`T&`）に渡す。
   - `string` は `std::string` / `std::string_view` / `const char*` のどれの引数にも渡せる。戻り値もこれらから kirsch の `string` にする（`const char*` の nullptr は空文字列）。
   - `*u8` / `*i8` は `char*` / `unsigned char*` / `signed char*` / `std::byte*` / `void*` のどれの引数にも渡せる（C の関数の `char*` に渡せるように）。
-- C++ の型は kirsch の値型として扱う。コピー・ムーブ・デストラクタは C++ のもの。コピーできない C++ の型は `unique struct` と宣言する（§5.6）。struct のリテラル（`Engine{...}`）では作れず、宣言したコンストラクタで作る（宣言していなければ E0361）。デストラクタは書かない。フィールドのデフォルト値は書けない。class のフィールドや初期値のない変数に使うには、C++ 側に引数なしのコンストラクタが要る。
+- C++ の型は kirsch の値型として扱う。コピー・ムーブ・デストラクタは C++ のもの。コピーできない C++ の型は `unique struct` と宣言する（§5.6）。struct のリテラル（`Engine{...}`）では作れず、宣言したコンストラクタで作る（宣言していなければ E0361）。デストラクタは書かない。コンストラクタを宣言した C++ の型のフィールドには、デフォルト値を書けない（C の構造体は書ける。§9.4）。class のフィールドや初期値のない変数に使うには、C++ 側に引数なしのコンストラクタが要る。
 - 生ポインタを受け取る・返す C++ の関数（メソッド・コンストラクタも）と `unsafe` を付けた C++ の関数は、unsafe の中でだけ呼べる（E0359）。
 - C++ の関数・メソッドは、生成した C++ のラッパーを通して呼ぶ。ラッパーは C++ の例外を捕まえて panic する（``panic: C++ の関数 `mylib::load` が例外を投げた: <what()>``。std::exception でない例外なら、そのことを表示する）。panic の位置は、C++ の関数を呼んだ .kirsch の行。
 - ラッパーは別のファイル（`<モジュール>.bridge.cpp`）に生成して、例外を有効にしてコンパイルする。C++ のヘッダは例外を使うことがある（インライン関数の `throw` など）ので、`import cpp` したモジュール（それを import したモジュールも）の C++ も例外を有効にしてコンパイルする。kirsch のコード自体は例外を使わない。C++ の型のコピーコンストラクタなど、ラッパーを通らずに呼ぶ C++ のコードが投げた例外は捕まえられない（プログラムが異常終了する）。
@@ -736,7 +736,7 @@ void main() {
 
 - **定数**: `extern cpp` の中に `const 型 名前;` と書く。C のマクロ（`#define`）・enum の値・C++ の定数のどれでもよい（生成する C++ で、その名前を書いた値を kirsch の型に変換する）。
 - **C の enum** は、kirsch では整数（`u32` など）として扱う。enum の型の引数・フィールドにも整数を渡す（境界で変換する）。
-- **C の構造体**: コンストラクタを宣言していない `extern cpp` の struct は、`Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0 で初期化する）。フィールドの型は C と違ってもよく、大きさが同じなら同じ場所を kirsch の型として読み書きする（enum を `u32` で、`VkInstance` を `*VkInstance_T` で）。
+- **C の構造体**: コンストラクタを宣言していない `extern cpp` の struct は、`Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0 で初期化する）。フィールドにデフォルト値（`u32 sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;`）を書くと、リテラルで書かなかったときはその値を入れる（書けば書いた値。初期値のない変数や C から受け取った値には入らない）。static フィールドには書けない。フィールドの型は C と違ってもよく、大きさが同じなら同じ場所を kirsch の型として読み書きする（enum を `u32` で、`VkInstance` を `*VkInstance_T` で）。
 - **固定長の配列**（§4.1.2）を C の配列のフィールドの型に使える。
 - **C の関数ポインタ**の型は `extern fn(引数の型...) -> 戻り値の型`。値はトップレベルの関数（ジェネリックでないもの）だけで、ラムダは渡せない（キャプチャを C の関数ポインタで表せないため）。`null` を入れられる。kirsch から呼ぶことはできない（C に渡すだけ）。
 - **生ポインタの受け渡し**: 指す型の大きさと const が同じなら、違う型のポインタ（C の enum の配列と `*u32` など）も C の関数に渡せる。C から返ったポインタも同じ規則で kirsch の型にする。
@@ -746,7 +746,7 @@ void main() {
 ### 9.5 kirsch bindgen（C のヘッダから宣言を生成する）
 
 ```
-kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [-o 出力]
+kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [--vk-xml vk.xml] [-o 出力]
 ```
 
 - C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .kirsch（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRSCH_LIBCLANG` で場所を指定できる）。kirsch をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
@@ -754,6 +754,12 @@ kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一�
 - `--import` は生成する `import cpp` に書くヘッダ（書かなければ、渡したヘッダ）。`--clang-arg` は libclang に渡す引数（`-I` など）。
 - 生成する宣言はすべて `public`。型の対応は、整数・浮動小数は大きさの同じ kirsch の型、enum は `u32`（負の値があれば `i32`）、構造体は `extern cpp` の struct、ポインタは生ポインタ（関数の引数の `const char*` は `string`）、関数ポインタは `extern fn`、配列のフィールドは `T[N]`。不完全型（`GLFWwindow` など）は空の struct にして、ポインタで使う。共用体も struct にする（フィールドは共用体のメンバ。リテラルでは 1 つだけ書く）。kirsch の予約語と同じ名前のフィールド・ビットフィールド・可変長引数の関数は生成しない（理由のコメントを残す）。
 - 生ポインタを受け渡す関数は、§9.3 のとおり unsafe の中でだけ呼べる。生の層の上に、unsafe を使わない層を kirsch で書いて使う（§11.4 の同梱のライブラリがそうしている）。
+- `--vk-xml` に Vulkan の仕様の XML（vk.xml。Vulkan-Headers の `share/vulkan/registry/vk.xml`）を渡すと、ヘッダにない情報も使って、使いやすい宣言を足す（仮決め）。型と関数の形は今までどおりヘッダから読む。
+  - **struct のメンバの決まった値**（`values`）: フィールドのデフォルト値にする（`u32 sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;`。§9.4）。`vk.VkApplicationInfo{apiVersion: v}` のように sType を書かずに作れる。
+  - **省略できる引数**（`optional`）: 末尾から続く省略できる引数を、デフォルト引数にする（ポインタは `null`、整数は `0`）。`vkDestroyInstance(instance)` のように `pAllocator` を省ける。デフォルト引数は末尾にしか書けないので、途中の省略できる引数（`vkCreateInstance` の `pAllocator`）はそのまま。ハンドル（`VkFence` など）は、片付けるものを書き忘れないように省略させない。
+  - **配列の長さ**（`len`）: List を受け取る・返すラッパー関数（名前は元の関数の名前に `List` を付けたもの。`unsafe`）を生成する。
+    - 要素の数を書き込むポインタと、要素を書き込む配列で終わる関数（`vkEnumeratePhysicalDevices(instance, &count, devices)`）は、2 回呼んで List を返す。VkResult を返す関数は `Result<List<T>, i32>`（Err は VkResult。VK_INCOMPLETE なら呼び直す）、void の関数は `List<T>`。`vk.vkEnumeratePhysicalDevicesList(instance)`。要素の struct は、デフォルト値（sType）を入れてから渡す。
+    - 要素の数と、その数の要素を読む配列を受け取る関数（`vkQueueSubmit(queue, count, submits, fence)`）は、配列の代わりに List を受け取り、要素の数は List の長さにする（`vk.vkQueueSubmitList(queue, [submit], fence)`）。同じ要素の数を使う List が 2 つ以上あり、長さが違えば panic。
 
 ---
 
