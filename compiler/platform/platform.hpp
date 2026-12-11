@@ -12,6 +12,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace kirsch::platform {
 
@@ -42,6 +44,11 @@ void init_console();
 
 // 環境変数を設定する。value が nullptr なら消す（テストで使う）。
 void set_env(const char* name, const char* value);
+
+// 今の環境変数のすべてに overrides を上書きしたもの（名前と値。UTF-8）。子プロセスに渡す。
+// Windows では名前の大文字と小文字を区別しない（`TMP` で `Tmp` も上書きする）。
+[[nodiscard]] std::vector<std::pair<std::string, std::string>>
+environment_with(const std::vector<std::pair<std::string, std::string>>& overrides);
 
 // ホームディレクトリ（HOME、Windows では USERPROFILE も見る）。
 [[nodiscard]] std::optional<std::filesystem::path> home_dir();

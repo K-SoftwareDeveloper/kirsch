@@ -121,8 +121,14 @@ run_command(const std::vector<std::string>& args,
     options.redirect.in.type = reproc::redirect::discard;
     options.redirect.out.type = reproc::redirect::pipe;
     options.redirect.err.type = reproc::redirect::pipe;
-    options.env.behavior = reproc::env::extend;
-    options.env.extra = reproc::env{extra_env};
+    // 足す環境変数は、親の同じ名前のものを上書きする（reproc の extend は後ろに足すだけで、
+    // Windows では先にある親のものが使われるため）
+    std::vector<std::pair<std::string, std::string>> environment;
+    if (!extra_env.empty()) {
+        environment = platform::environment_with(extra_env);
+        options.env.behavior = reproc::env::empty;
+        options.env.extra = reproc::env{environment};
+    }
     if (const std::error_code ec = process.start(args, options)) {
         return std::unexpected{i18n::format("{} を起動できない: {}", args.front(), ec.message())};
     }
@@ -306,8 +312,10 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         if (!work_dir.empty()) {
             process_options.working_directory = work_dir.c_str();
         }
-        process_options.env.behavior = reproc::env::extend;
-        process_options.env.extra = reproc::env{extra_env};
+        if (!extra_env.empty()) {
+            process_options.env.behavior = reproc::env::empty;
+            process_options.env.extra = reproc::env{platform::environment_with(extra_env)};
+        }
         process_options.redirect.in.type = reproc::redirect::discard;
         process_options.redirect.out.type = reproc::redirect::pipe;
         process_options.redirect.err.type = reproc::redirect::pipe;

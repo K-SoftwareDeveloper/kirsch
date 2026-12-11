@@ -2,6 +2,8 @@
 
 #include <cerrno>
 #include <cstdlib>
+#include <cstring>
+#include <cwchar>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -24,6 +26,8 @@
 #else
 #include <dlfcn.h>
 #include <unistd.h>
+
+extern char** environ; // NOLINT(readability-redundant-declaration)
 #endif
 
 #if defined(__APPLE__)
@@ -150,6 +154,63 @@ std::optional<std::string> env(const char* name) {
         return std::nullopt;
     }
     return std::string{value};
+}
+
+std::vector<std::pair<std::string, std::string>>
+environment_with(const std::vector<std::pair<std::string, std::string>>& overrides) {
+    const auto same_name = [](std::string_view a, std::string_view b) {
+        if constexpr (kOs == Os::Windows) {
+            if (a.size() != b.size()) {
+                return false;
+            }
+            for (std::size_t i = 0; i < a.size(); ++i) {
+                const auto lower = [](char c) {
+                    return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+                };
+                if (lower(a[i]) != lower(b[i])) {
+                    return false;
+                }
+            }
+            return true;
+        } else {
+            return a == b;
+        }
+    };
+    std::vector<std::pair<std::string, std::string>> all;
+    const auto add = [&](std::string_view entry) {
+        // Windows には `=C:=C:\dir` のように = で始まるものがある（名前は 2 文字目以降の = まで）
+        const std::size_t eq = entry.find('=', 1);
+        if (eq == std::string_view::npos) {
+            return;
+        }
+        const std::string_view name = entry.substr(0, eq);
+        for (const auto& [override_name, value] : overrides) {
+            if (same_name(name, override_name)) {
+                return;
+            }
+        }
+        all.emplace_back(std::string{name}, std::string{entry.substr(eq + 1)});
+    };
+#if defined(_WIN32)
+    wchar_t* block = GetEnvironmentStringsW();
+    if (block != nullptr) {
+        for (const wchar_t* entry = block; *entry != L'\0'; entry += std::wcslen(entry) + 1) {
+            const int wide_size = static_cast<int>(std::wcslen(entry));
+            const int size =
+                WideCharToMultiByte(CP_UTF8, 0, entry, wide_size, nullptr, 0, nullptr, nullptr);
+            std::string utf8(static_cast<std::size_t>(size), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, entry, wide_size, utf8.data(), size, nullptr, nullptr);
+            add(utf8);
+        }
+        FreeEnvironmentStringsW(block);
+    }
+#else
+    for (char** entry = environ; entry != nullptr && *entry != nullptr; ++entry) {
+        add(*entry);
+    }
+#endif
+    all.insert(all.end(), overrides.begin(), overrides.end());
+    return all;
 }
 
 void set_env(const char* name, const char* value) {

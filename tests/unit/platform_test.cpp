@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -46,6 +47,25 @@ TEST_CASE("platform: 一時ディレクトリ", "[platform]") {
     CHECK(first->filename().string().starts_with("kirsch-test-"));
     std::filesystem::remove_all(*first, ec);
     std::filesystem::remove_all(*second, ec);
+}
+
+TEST_CASE("platform: 環境変数を上書きして子プロセスに渡すもの", "[platform]") {
+    platform::set_env("KIRSCH_TEST_ENV_A", "親");
+    platform::set_env("KIRSCH_TEST_ENV_B", "b");
+    const auto all = platform::environment_with({{"KIRSCH_TEST_ENV_A", "上書き"}});
+    const auto count = [&](std::string_view name) {
+        return std::ranges::count_if(all, [&](const auto& entry) { return entry.first == name; });
+    };
+    const auto value = [&](std::string_view name) {
+        const auto it =
+            std::ranges::find_if(all, [&](const auto& entry) { return entry.first == name; });
+        return it == all.end() ? std::string{} : it->second;
+    };
+    CHECK(count("KIRSCH_TEST_ENV_A") == 1);
+    CHECK(value("KIRSCH_TEST_ENV_A") == "上書き");
+    CHECK(value("KIRSCH_TEST_ENV_B") == "b");
+    platform::set_env("KIRSCH_TEST_ENV_A", nullptr);
+    platform::set_env("KIRSCH_TEST_ENV_B", nullptr);
 }
 
 TEST_CASE("platform: 終了状態とシグナル", "[platform]") {
