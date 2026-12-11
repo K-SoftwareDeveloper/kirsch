@@ -204,6 +204,9 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
   install.sh が入れ、kirsch も clang++ を先に探す。GCC のドライバと binutils は引数・ファイル名を
   ANSI のコードページで扱うので、そのコードページで表せない文字のパスを扱えないため（下の「パスは
   UTF-8」）。GCC も使える（`CXX=g++`）。vcpkg は MinGW のライブラリを GCC でビルドするので、GCC も入れる。
+  GCC でビルドしたライブラリと Clang でビルドしたコードを一緒にリンクすると、GNU ld は形の違う COMDAT
+  のセクション（inline 変数など）を多重定義にするので、Windows では kirsch 自身も、kirsch が作る
+  プログラムも、lld があれば lld でリンクする。
 - Windows の vcpkg は MinGW の triplet（`x64-mingw-static`）を使う（vcpkg の既定は MSVC 用）。kirsch の
   ビルドでは CMakeLists.txt が、プロジェクトの `[cpp.dependencies]` では kirsch が指定する。
   `VCPKG_DEFAULT_TRIPLET` で変えられる。

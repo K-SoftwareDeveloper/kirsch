@@ -89,6 +89,13 @@ endif()
 # Windows の kirsch.exe は、MinGW の libstdc++ などの DLL がなくても動くように静的にリンクする
 if(MINGW)
     add_link_options(-static)
+    # lld があればそれでリンクする。vcpkg は MinGW のライブラリを GCC でビルドするので、Clang で
+    # ビルドした kirsch と混ざる。GNU ld は、GCC と Clang とで形の違う COMDAT のセクション（inline
+    # 変数など）を同じものと見なさず、多重定義にする（lld はシンボルで見るので扱える）
+    find_program(KIRSCH_LD_LLD ld.lld)
+    if(KIRSCH_LD_LLD)
+        add_link_options(-fuse-ld=lld)
+    endif()
 endif()
 # Windows の kirsch の実行ファイルには、ANSI の API の文字列を UTF-8 にするマニフェストを埋め込む
 # （ASCII でない文字を含むパスのため。compiler/platform/windows/utf8.manifest）
