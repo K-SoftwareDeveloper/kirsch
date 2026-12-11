@@ -42,6 +42,7 @@
 <nav class="site-nav" aria-label="Main">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
@@ -205,8 +206,8 @@ println(nickname ?? "anonymous");</code></pre></div>
 <a href="roadmap.html">See the roadmap →</a>
 </div>
 <div class="status">
-<div class="card"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span>What v0.3 can do</b><p>Value and reference types, null safety, enum and match, error handling with <code>Result</code>, generics, lambdas, modules and packages, a standard library (strings, math, files, testing, clocks), testing, formatting, debugger support, a VS Code extension, calling C++ and C libraries, concurrency and parallelism, bundled window and Vulkan libraries, messages in English and Japanese, and one-line setup and updates.</p></div>
-<div class="card warn"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg></span>Not yet</b><p>macOS and Windows support, and using C++ templates directly. It is currently tested on Linux.</p></div>
+<div class="card"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span>What v0.3 can do</b><p>Value and reference types, null safety, enum and match, error handling with <code>Result</code>, generics, lambdas, modules and packages, a <a href="stdlib.html">standard library</a> (strings, math, files, testing, clocks), testing, formatting, debugger support, a language server (completion, go-to-definition, rename and more) with a VS Code extension and setups for Neovim, Helix and Emacs, calling C++ and C libraries, concurrency and parallelism, bundled window and Vulkan libraries, messages in English and Japanese, and one-line setup and updates on Linux, macOS and Windows.</p></div>
+<div class="card warn"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg></span>Not yet</b><p>Using C++ templates directly, fetching packages by name (a package registry), and publishing on the VS Code Marketplace.</p></div>
 </div>
 </div>
 </section>
@@ -216,7 +217,7 @@ println(nickname ?? "anonymous");</code></pre></div>
 <div class="cta">
 <svg class="emb" width="72" height="72" aria-hidden="true"><use href="#kirsch" width="72" height="72"></use></svg>
 <h2>Start small.</h2>
-<p class="lead">On Linux, this one line installs kirsch and everything it needs (a C++ compiler, CMake, vcpkg and more).</p>
+<p class="lead">On Linux, macOS (Homebrew) and Windows (MSYS2 UCRT64), this one line installs kirsch and everything it needs (a C++ compiler, CMake, vcpkg and more).</p>
 <pre class="install"><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
 <p class="muted">It shows what it will install and asks before installing. You can also read <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh">the script</a>. The guide walks you from your first program to testing.</p>
 <a class="btn btn-main" href="guide.html">Get started <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -235,6 +236,7 @@ println(nickname ?? "anonymous");</code></pre></div>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>

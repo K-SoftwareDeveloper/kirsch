@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch guide</title>
-<meta name="description" content="A guide to the kirsch programming language. It walks through installation, your first program, types, functions, struct and class, null safety, enum and match, error handling, projects, testing, and opening a window to draw.">
+<title>kirsch getting started</title>
+<meta name="description" content="Getting started with kirsch: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -18,8 +18,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="kirsch">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="kirsch guide">
-<meta property="og:description" content="A guide to the kirsch programming language. It walks through installation, your first program, types, functions, struct and class, null safety, enum and match, error handling, projects, testing, and opening a window to draw.">
+<meta property="og:title" content="kirsch getting started">
+<meta property="og:description" content="Getting started with kirsch: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
 <meta property="og:image:width" content="1200">
@@ -42,6 +42,7 @@
 <nav class="site-nav" aria-label="Main">
 <a href="guide.html" aria-current="page">Guide</a>
 <a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
@@ -57,9 +58,9 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">Documentation</span>
-<h1>Guide</h1>
-<p class="lead">A slow, step-by-step walk through installing kirsch, writing programs, splitting them into files and testing them. Read it from the top and you will be able to write ordinary programs in kirsch.</p>
+<span class="eyebrow">Documentation · v0.3</span>
+<h1>Getting started</h1>
+<p class="lead">Install kirsch, run your first program, split it into a project, test it, and draw in a window, step by step. Written so that even first-time programmers can follow along.</p>
 </div>
 </section>
 
@@ -69,523 +70,472 @@
 <summary>Open contents</summary>
 <b>Contents</b>
 <ol>
-<li><a href="#about">About this guide</a></li>
-<li><a href="#need">What you need</a></li>
-<li><a href="#install">Installation</a></li>
-<li><a href="#hello">Your first program</a></li>
-<li><a href="#values">Values and types</a></li>
-<li><a href="#functions">Functions</a></li>
-<li><a href="#struct-class">struct and class</a></li>
-<li><a href="#null">Null safety</a></li>
-<li><a href="#enum">enum and match</a></li>
-<li><a href="#errors">Error handling</a></li>
-<li><a href="#collections">Lists and lambdas</a></li>
-<li><a href="#std">Standard library</a></li>
-<li><a href="#project">Splitting into a project</a></li>
-<li><a href="#packages">Using other packages</a></li>
-<li><a href="#test">Writing tests</a></li>
-<li><a href="#fmt-debug">Formatting and debugging</a></li>
-<li><a href="#cpp">Using C++ libraries</a></li>
-<li><a href="#parallel">Parallelism</a></li>
-<li><a href="#window">Opening a window and drawing</a></li>
-<li><a href="#next">What to read next</a></li>
+<li><a href="#about">What is kirsch?</a></li><li><a href="#need">What you need</a></li><li><a href="#install">Installing</a></li><li><a href="#editor">Setting up an editor</a></li><li><a href="#hello">Your first program</a></li><li><a href="#values">Values and variables</a></li><li><a href="#control">Conditions and loops</a></li><li><a href="#functions">Functions</a></li><li><a href="#collections">Lists and maps</a></li><li><a href="#struct-class">Your own types: struct and class</a></li><li><a href="#null">Maybe-missing values (T?)</a></li><li><a href="#enum">Cases: enum and match</a></li><li><a href="#errors">Handling failure</a></li><li><a href="#std">Input, files and math</a></li><li><a href="#project">Splitting into a project</a></li><li><a href="#packages">Using other packages</a></li><li><a href="#test">Writing tests</a></li><li><a href="#fmt-debug">Formatting and debugging</a></li><li><a href="#cpp">Using C++ libraries</a></li><li><a href="#parallel">Running in parallel</a></li><li><a href="#window">Opening a window and drawing</a></li><li><a href="#next">Where to go next</a></li>
 </ol>
 </details>
 </nav>
 
 <article class="prose">
-
 <section id="about">
-<h2><span class="n">01</span>About this guide</h2>
-<p>kirsch aims to keep the speed and expressiveness of C++ while removing its hassles. By hassles we mean things like these.</p>
-<ul>
-<li>Writing header files so functions can be used from other files</li>
-<li>Freeing memory yourself when you are done with it</li>
-<li>Deciding whether to copy or move every time you pass a value</li>
-<li>Reading very long errors when templates are involved</li>
-<li>Writing CMake configuration to build</li>
-</ul>
-<p>A program written in kirsch is first translated to C++23 code, then turned into an executable by a C++ compiler. The result is the same kind of fast native program you would get from C++.</p>
-<div class="note">
-<b>How to read this guide</b>
-<ul>
-<li>It is written for people who have programmed before. Terms are explained as much as possible, so you can follow it without knowing C++.</li>
-<li>In code, everything from <code>//</code> to the end of the line is a comment (an explanatory note) and does not affect how the program runs.</li>
-<li>Press “Copy” at the top right of a code box to copy the code as is.</li>
-</ul>
-</div>
-<div class="note warn">
-<b>About v0.3</b>
-<p>The current release is v0.3. On top of the features of the first release (v0.1), you can call C++ libraries, run things in parallel, and use libraries for opening windows and drawing with the GPU (GLFW, Vulkan). Since v0.3, source files use the <code>.kirsch</code> extension (it was <code>.ks</code> before). Upcoming features are listed in the <a href="roadmap.html">roadmap</a>.</p>
-</div>
+<h2><span class="n">01</span>What is kirsch?</h2>
+<p>kirsch is a programming language that <b>keeps the speed of C++ and removes its hassles</b>. Your program is translated to C++23 and compiled into a native executable by a C++ compiler, so it runs as fast as C++.</p>
+<div class="table"><table><thead><tr><th>C++ hassle</th><th>In kirsch</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirsch</code> command and <code>kirsch.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
+<p>This guide takes you step by step from installing kirsch to writing programs, splitting them into projects, testing, and drawing in a window. It is written so that even first-time programmers can follow it. Every example was actually run to check its output.</p>
 </section>
 
 <section id="need">
 <h2><span class="n">02</span>What you need</h2>
-<p>kirsch uses the C++ compiler installed on your computer to compile the C++ it generates. You need the following. The setup script in the next section installs all of it for you.</p>
-<div class="table">
-<table>
-<thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead>
-<tbody>
-<tr><td>C++ compiler</td><td>Clang 19+ or GCC 14+</td><td>Compiling the C++ generated by kirsch</td></tr>
-<tr><td>CMake</td><td>3.25+</td><td>Building projects</td></tr>
-<tr><td>Ninja</td><td>—</td><td>Building projects (together with CMake)</td></tr>
-<tr><td>git</td><td>—</td><td>Fetching the source; using git packages</td></tr>
-<tr><td>vcpkg</td><td>—</td><td>Preparing C/C++ libraries; also used to build kirsch itself</td></tr>
-</tbody>
-</table>
-</div>
-<p>kirsch is currently tested on Linux. macOS and Windows support is planned after v0.1.</p>
+<p>kirsch uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
+<div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that kirsch generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>OS</th><th>Support</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64 with apt, pacman, dnf or zypper</td></tr><tr><td>macOS</td><td>Apple Silicon, using Homebrew</td></tr><tr><td>Windows</td><td>Inside the MSYS2 UCRT64 shell (Visual Studio / MSVC is not supported yet)</td></tr></tbody></table></div>
 </section>
 
 <section id="install">
-<h2><span class="n">03</span>Installation</h2>
-<p>On Linux, run this one line in a terminal to install kirsch and everything in the table above.</p>
+<h2><span class="n">03</span>Installing</h2>
+<p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
-<p>The script installs whatever is missing (compiler, CMake, Ninja and so on) with your package manager (pacman, apt, dnf or zypper), installs vcpkg in <code>~/.kirsch/vcpkg</code>, and builds the latest kirsch release into <code>~/.local/bin/kirsch</code>. Before installing packages, it shows what it will install and asks. When it is done, open a new terminal and check with <code>kirsch --version</code>.</p>
-<p>When a new version comes out, update with <code>kirsch update</code>. It also installs any tools the new version needs. <code>kirsch update --check</code> only checks whether an update is available.</p>
-<p>To build it yourself, run these commands in a terminal, in order.</p>
+<ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirsch from this shell too.</li></ul>
+<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirsch/vcpkg</code>, then builds the latest kirsch into <code>~/.local/bin/kirsch</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
+<pre><code class="sh">kirsch --version</code></pre>
+<h3>Updating</h3>
+<pre><code class="sh">kirsch update            # reinstall if a new version exists
+kirsch update --check    # only check</code></pre>
+<h3>Building it yourself</h3>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
 cd kirsch
-cmake --preset release            # configure the build
-cmake --build --preset release    # build kirsch
-cmake --install build/release --prefix ~/.local   # install into ~/.local</code></pre>
-<p>This installs the command in <code>~/.local/bin/kirsch</code> and the kirsch runtime (the parts programs use while running) in <code>~/.local/share/kirsch/runtime/include</code>.</p>
-<p>If <code>~/.local/bin</code> is not on your command search path (<code>PATH</code>), add this line to <code>~/.bashrc</code> or similar.</p>
-<pre><code class="sh">export PATH="$HOME/.local/bin:$PATH"</code></pre>
-<p>Check the installation by showing the version.</p>
-<pre><code class="sh">kirsch --version</code></pre>
-<div class="note">
-<b>Choosing a C++ compiler</b>
-<p>kirsch uses the compiler in the <code>CXX</code> environment variable. Without <code>CXX</code>, it looks for <code>clang++</code>, <code>g++</code> and <code>c++</code>, in that order. To use GCC, for example, write <code>CXX=g++ kirsch run hello.kirsch</code>.</p>
-</div>
+cmake --preset release                             # configure
+cmake --build --preset release                     # build
+cmake --install build/release --prefix ~/.local    # install into ~/.local</code></pre>
+<p>If <code>~/.local/bin</code> is not on your PATH, add <code>export PATH="$HOME/.local/bin:$PATH"</code> to <code>~/.bashrc</code> or similar.</p>
+<h3>Choosing the C++ compiler</h3>
+<p>kirsch uses the compiler in the <code>CXX</code> environment variable, or else looks for <code>clang++</code>, <code>g++</code>, then <code>c++</code>. Example: <code>CXX=g++ kirsch run hello.kirsch</code>.</p>
+<h3>Messages in Japanese</h3>
+<p>Messages are in English by default. For Japanese, set <code>KIRSCH_LANG=ja</code> (put <code>export KIRSCH_LANG=ja</code> in your shell config), or write <code>lang = "ja"</code> in a project’s <code>kirsch.toml</code>.</p>
+</section>
+
+<section id="editor">
+<h2><span class="n">04</span>Setting up an editor</h2>
+<p>With VS Code, the kirsch extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
 </section>
 
 <section id="hello">
-<h2><span class="n">04</span>Your first program</h2>
-<p>Create a file named <code>hello.kirsch</code> anywhere you like and write the following. kirsch files use the <code>.kirsch</code> extension.</p>
-<pre><code class="ks">void main() {
+<h2><span class="n">05</span>Your first program</h2>
+<p>Create a file named <code>hello.kirsch</code> anywhere and write:</p>
+<div class="code-title">hello.kirsch</div><pre><code class="ks">void main() {
     println("Hello, kirsch!");
-}</code></pre>
-<p>Save it, then run this command in the same place.</p>
+}</code></pre><div class="run-out"><b>Output</b><samp>Hello, kirsch!</samp></div>
+<p>Save it and run it from a terminal in the same folder:</p>
 <pre><code class="sh">kirsch run hello.kirsch      # build and run right away
-kirsch build hello.kirsch    # just build the executable ./hello</code></pre>
-<p>If <code>Hello, kirsch!</code> appears on screen, it worked.</p>
-<h3>What happens in these three lines</h3>
-<ul>
-<li><code>main</code> is where the program starts (the entry point). Write <code>void main()</code>, or <code>int main()</code> to return an exit code.</li>
-<li><code>println</code> is a function that writes text to the screen and ends the line. Use <code>print</code> to stay on the same line.</li>
-<li>Statements end with <code>;</code> (a semicolon), just like in C++.</li>
-</ul>
+kirsch build hello.kirsch    # just make the executable ./hello (hello.exe on Windows)</code></pre>
+<h3>What these three lines do</h3>
+<ul><li><code>void main() { … }</code> is where the program starts. <code>void</code> means it returns nothing. To return an exit code, write <code>int main()</code> and <code>return 1;</code> or similar.</li><li><code>println(…)</code> writes a value and a newline. <code>print</code> does not add the newline.</li><li>Statements end with <code>;</code>.</li></ul>
+<h3>Reading an error</h3>
+<p>Let’s make a mistake on purpose. Remove the <code>;</code> and run it; kirsch tells you where and what is wrong.</p>
+<pre><code>error[E0200]: expected `;`, found `}`
+ --&gt; hello.kirsch:2:30
+  |
+2 |     println("Hello, kirsch!")
+  |                              ^ `;` is needed here
+3 | }
+  | -</code></pre>
+<p><code>E0200</code> is the error code. All codes are listed on the <a href="tools.html#errors">tools page</a>.</p>
 </section>
 
 <section id="values">
-<h2><span class="n">05</span>Values and types</h2>
-<p>Programs store “values” such as numbers and text in variables. Each variable has a type that says what kind of value it holds.</p>
-<pre><code class="ks">void main() {
-    int count = 3;              // integer (int is the same as i32)
-    i64 big = 10000000000;      // a large integer
-    f64 ratio = 0.75;           // a float
-    bool ok = true;             // true or false
-    char c = 'k';               // one character
-    string name = "kirsch";     // a string
-    auto list = [1, 2, 3];      // auto lets the compiler pick the type (List&lt;int&gt;)
+<h2><span class="n">06</span>Values and variables</h2>
+<p>A variable is a box that holds a value. Make one with “type name = value;”. The type is the kind of value.</p>
+<pre><code class="ks">int age = 12;
+f64 height = 145.5;
+string name = "Kiki";
+bool likes_cats = true;
+char initial = 'K';
+println(name);
+println(age + 1);</code></pre><div class="run-out"><b>Output</b><samp>Kiki
+13</samp></div>
+<div class="table"><table><thead><tr><th>Type</th><th>Holds</th><th>Example</th></tr></thead><tbody><tr><td><code>int</code></td><td>Whole numbers</td><td><code>42</code>, <code>-7</code></td></tr><tr><td><code>f64</code></td><td>Decimals</td><td><code>3.14</code></td></tr><tr><td><code>string</code></td><td>Text</td><td><code>"hello"</code></td></tr><tr><td><code>bool</code></td><td>Yes / no</td><td><code>true</code>, <code>false</code></td></tr><tr><td><code>char</code></td><td>One character</td><td><code>'a'</code></td></tr></tbody></table></div>
+<p>With <code>auto</code> the type comes from the value. Add <code>const</code> to values that must not change.</p>
+<pre><code class="ks">auto count = 3;
+const f64 rate = 0.1;
+count = count + 1;
+count += 2;
+println(count);</code></pre><div class="run-out"><b>Output</b><samp>6</samp></div>
+<h3>Arithmetic</h3>
+<pre><code class="ks">println(7 + 2);
+println(7 - 2);
+println(7 * 2);
+println(7 / 2);
+println(7 % 2);
+println(7.0 / 2.0);</code></pre><div class="run-out"><b>Output</b><samp>9
+5
+14
+3
+1
+3.5</samp></div>
+<p>Integer <code>/</code> drops the fraction; <code>%</code> gives the remainder.</p>
+<div class="note"><b>Convert types yourself</b><p>kirsch never changes types on its own. Mixing <code>int</code> and <code>f64</code> is an error, so convert with <code>f64(n)</code>. It feels strict at first, but it removes bugs where values got rounded without you noticing.</p></div>
+<pre><code class="ks">int total = 7;
+int people = 2;
+f64 each = f64(total) / f64(people);
+println(each);</code></pre><div class="run-out"><b>Output</b><samp>3.5</samp></div>
+<h3>Strings and interpolation</h3>
+<p>Put <code>{expression}</code> inside a string to insert its value (interpolation). A format after <code>:</code> controls digits.</p>
+<pre><code class="ks">string name = "Kiki";
+f64 score = 92.456;
+println("Hello, {name}!");
+println("score: {score:.1}");
+println("name has {name.len} bytes");</code></pre><div class="run-out"><b>Output</b><samp>Hello, Kiki!
+score: 92.5
+name has 4 bytes</samp></div>
+<p><code>name.len</code> is the length of the string. <code>len</code> is a <b>property</b>: you read it without <code>()</code>, and it gives information the value already has (things you call with <code>()</code>, like <code>name.trim()</code>, are <b>methods</b>). <code>len</code> counts <b>bytes</b>: a letter or digit is 1 byte, but a Japanese character is 3. Count characters with <code>name.chars().len</code>. See <a href="stdlib.html#properties">methods and properties</a>.</p>
+<pre><code class="ks">string jp = "さくら";
+println(jp.len);
+println(jp.chars().len);</code></pre><div class="run-out"><b>Output</b><samp>9
+3</samp></div>
+<p>String methods (<code>trim</code>, <code>split</code>, <code>replace</code> and more) are listed in the <a href="stdlib.html#string">standard library</a>.</p>
+</section>
 
-    println("{name} is {count} years old");   // embed values in strings with {variable}
-    println("{ratio:.1}");                    // one digit after the point → 0.8
-}</code></pre>
-<h3>Things to remember</h3>
-<ul>
-<li><strong>Numeric types never change on their own.</strong> To put an <code>int</code> value into an <code>i64</code> variable, write a conversion like <code>i64(count)</code>. This prevents unexpected overflow.</li>
-<li><strong>Overflowing calculations stop the program.</strong> When an integer calculation goes beyond its type's range, ordinary builds stop there (panic) and tell you the line. Fast builds with <code>--release</code> do not stop; the value wraps around.</li>
-<li><strong>Variables marked <code>const</code> cannot be changed.</strong> Marking values that never change with <code>const</code> gives peace of mind.</li>
-</ul>
-<p>If you get a type wrong, kirsch shows an error like this. It tells you which line is wrong, where, and how to fix it.</p>
-<pre><code>error[E0303]: mismatched types
- --&gt; err.kirsch:3:15
-  |
-3 |     i64 big = count;
-  |     ---       ^^^^^ expected `i64`, but this expression is `i32`
-  |     |
-  |     decided as `i64` here
-  |
-  = note: there are no implicit conversions, even between numeric types
-  = help: to convert, write `i64(...)`</code></pre>
+<section id="control">
+<h2><span class="n">07</span>Conditions and loops</h2>
+<h3>if: choosing</h3>
+<pre><code class="ks">int score = 75;
+if (score &gt;= 80) {
+    println("great");
+} else if (score &gt;= 60) {
+    println("good");
+} else {
+    println("keep going");
+}</code></pre><div class="run-out"><b>Output</b><samp>good</samp></div>
+<p>Comparisons are <code>==</code> (equal), <code>!=</code> (not equal), <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>. Combine conditions with <code>&amp;&amp;</code> (and), <code>||</code> (or), <code>!</code> (not).</p>
+<h3>for: repeating</h3>
+<pre><code class="ks">for (auto i in 0..5) {
+    print(i);
+}
+println("");
+for (auto fruit in ["apple", "cherry"]) {
+    println(fruit);
+}</code></pre><div class="run-out"><b>Output</b><samp>01234
+apple
+cherry</samp></div>
+<p><code>0..5</code> means 0 through 4 (5 is not included). The C-style <code>for (int i = 0; i &lt; 5; i++)</code> works too.</p>
+<h3>while: repeating while true</h3>
+<pre><code class="ks">int n = 27;
+int steps = 0;
+while (n != 1) {
+    if (n % 2 == 0) {
+        n = n / 2;
+    } else {
+        n = 3 * n + 1;
+    }
+    steps++;
+}
+println("steps: {steps}");</code></pre><div class="run-out"><b>Output</b><samp>steps: 111</samp></div>
+<p><code>break</code> leaves a loop; <code>continue</code> skips to the next round.</p>
 </section>
 
 <section id="functions">
-<h2><span class="n">06</span>Functions</h2>
-<p>A function is a named piece of work. Write the return type, the name, then the parameters.</p>
-<pre><code class="ks">int add(int a, int b) {
-    return a + b;
-}
-
-int square(int x) =&gt; x * x;      // a body that is a single expression can use =&gt;
-
-void connect(string host, int port = 80, bool tls = false) {
-    println("{host}:{port} tls={tls}");
-}
-
-void main() {
-    println(add(1, square(3)));         // 10
-    connect("example.com", tls: true);  // arguments can be passed by name
-}</code></pre>
-<ul>
-<li>Writing <code>int port = 80</code> sets the value used when the caller leaves it out (a default value).</li>
-<li>Arguments can be passed by name, like <code>tls: true</code>. Handy for skipping the ones in between.</li>
-</ul>
-<h3>When you want to modify an argument</h3>
-<p>Parameters can only be read. When a function should modify the caller's variable, mark the parameter with <code>ref</code>. The caller writes <code>ref</code> too, so it is clear at a glance that the variable may change.</p>
-<pre><code class="ks">void push_twice(ref List&lt;int&gt; xs, int v) {
-    xs.push(v);
-    xs.push(v);
-}
-
-void main() {
-    List&lt;int&gt; nums = [];
-    push_twice(ref nums, 3);
-    println(nums.len);   // 2
-}</code></pre>
-<div class="note">
-<b>No need to think about copies</b>
-<p>In C++ you had to think about how to avoid copies when passing large values. In kirsch, write it the plain way and the compiler picks a fast way to pass it.</p>
-</div>
-</section>
-
-<section id="struct-class">
-<h2><span class="n">07</span>struct and class</h2>
-<p>You can make your own types that group several values. There are two ways, and they differ in <strong>what happens on assignment</strong>.</p>
-<div class="table">
-<table>
-<thead><tr><th></th><th>struct (value type)</th><th>class (reference type)</th></tr></thead>
-<tbody>
-<tr><td>On assignment</td><td>The contents are copied; they become separate things</td><td>Both point to the same thing; changing one changes the other</td></tr>
-<tr><td>Like</td><td>Handing over a copy of a document</td><td>Telling someone where a shared folder is</td></tr>
-<tr><td>Good for</td><td>Small “values” such as coordinates, colors and dates</td><td>Unique “things” such as accounts, screens and connections</td></tr>
-</tbody>
-</table>
-</div>
-<h3>struct: types that copy</h3>
-<pre><code class="ks">struct Vec2 {
-    f64 x = 0.0;
-    f64 y = 0.0;
-
-    f64 length() const =&gt; math.sqrt(x * x + y * y);
-    Vec2 operator+(Vec2 o) const =&gt; Vec2{x + o.x, y + o.y};
-};
-
-Vec2 a = Vec2{3.0, 4.0};
-Vec2 b = a;        // b is a copy of a
-b.x = 10.0;        // a.x is still 3.0</code></pre>
-<p>Even a large struct shares its contents until it is modified, so copies are cheap.</p>
-<h3>class: types that share</h3>
-<pre><code class="ks">class Account {
-    string owner;
-    i64 balance = 0;
-
-    public Account(string owner) { this.owner = owner; }
-    public void deposit(i64 amount) { balance += amount; }
-    public i64 get_balance() const =&gt; balance;
-};
-
-void main() {
-    Account a = Account("kado");
-    Account b = a;             // a and b are the same account
-    b.deposit(100);
-    println(a.get_balance());  // 100
-}</code></pre>
-<p>A class object is cleaned up automatically the moment no variable points to it anymore (this is called <strong>reference counting</strong>). You never write <code>new</code> or <code>delete</code>.</p>
-<ul>
-<li>Class members are hidden from outside unless marked (<code>private</code>). Mark what others may use with <code>public</code>.</li>
-<li>Mark methods that do not modify the object with <code>const</code>.</li>
-<li>To inherit from another class, write <code>class LoudGreeter : Greeter</code>. Mark methods that can be overridden with <code>virtual</code>, and the overriding ones with <code>override</code>.</li>
-</ul>
-<div class="note warn">
-<b>Watch out for classes that point to each other</b>
-<p>When two objects point to each other (a reference cycle), both are considered “still in use” and are never cleaned up. Point from parent to child normally, and from child to parent with <code>weak T?</code>. <code>weak</code> is a reference that does not keep its target alive; it becomes null automatically when the target is cleaned up.</p>
-<p>In ordinary builds, if objects are left uncleaned, a warning is shown when the program ends. See the <a href="tools.html#leak">tools page</a> for details.</p>
-</div>
-</section>
-
-<section id="null">
-<h2><span class="n">08</span>Null safety</h2>
-<p>The special value that means “no value” is called null. In many languages, programs often crash by accidentally using a null variable.</p>
-<p>In kirsch, ordinary variables are never null. Only variables that may hold null get a <code>?</code> after their type.</p>
-<pre><code class="ks">string? nickname = null;
-println(nickname ?? "anonymous");    // if null, use the right side → anonymous
-
-nickname = "Sakura";
-if (string n = nickname) {           // if not null, take the contents out into n
-    println("Hello, {n}!");          // → Hello, Sakura!
-}</code></pre>
-<ul>
-<li><code>a ?? b</code> means “b if a is null”.</li>
-<li><code>a?.b</code> means “null if a is null, otherwise a.b”.</li>
-<li><code>if (string n = nickname)</code> takes the contents out and uses them only when not null.</li>
-</ul>
-<p>If you try to use it without checking, the compiler stops you before the program runs.</p>
-<pre><code>error[E0322]: `string?` has no member `len`
- --&gt; nul.kirsch:3:22
-  |
-3 |     println(nickname.len);
-  |             -------- ^^^
-  |             |
-  |             the type of this expression is `string?`</code></pre>
-</section>
-
-<section id="enum">
-<h2><span class="n">09</span>enum and match</h2>
-<p>An <code>enum</code> is a type that is “one of several kinds”. Each kind can carry its own values.</p>
-<pre><code class="ks">enum Shape {
-    Circle(f64 radius),     // a circle has a radius
-    Rect(f64 w, f64 h),     // a rectangle has a width and height
-};</code></pre>
-<p>Use <code>match</code> to handle each kind. Write the shape of the kind to the left of <code>=&gt;</code> and what to do to the right. The names in the shape (<code>r</code>, <code>w</code>) receive the values inside.</p>
-<pre><code class="ks">f64 area(Shape s) =&gt; match (s) {
-    Circle(r) =&gt; math.pi() * r * r,
-    Rect(w, h) =&gt; w * h,
-};</code></pre>
-<p>If you do not cover every kind, it is a compile error. When you add a kind later, the compiler points out every place to fix.</p>
-<pre><code>error[E0348]: match does not cover the case `Shape.Rect(_, _)`
- --&gt; nomatch.kirsch:6:29
-  |
-6 | f64 area(Shape s) =&gt; match (s) {
-  |                             ^ no arm matches when the value is `Shape.Rect(_, _)`
-  |
-  = help: write an arm for that case, or add a `_ =&gt; ...` arm</code></pre>
-<p>You can also match on numbers and strings. <code>_</code> means “everything else”.</p>
-<pre><code class="ks">match (code) {
-    0 =&gt; println("ok"),
-    1 =&gt; println("warn"),
-    _ =&gt; println("error"),
-}</code></pre>
-</section>
-
-<section id="errors">
-<h2><span class="n">10</span>Error handling</h2>
-<p>“Failures that can happen”, such as a missing file or input that is not a number, are reported through return values in kirsch. There are no exceptions (<code>throw</code> / <code>try</code> / <code>catch</code>).</p>
-<p>A function that may fail returns <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure.</p>
-<pre><code class="ks">Result&lt;int, string&gt; parse_age(string text) {
-    if (int v = text.parse_int()) {
-        return Ok(v);
-    }
-    return Err("not a number: {text}");
-}
-
-Result&lt;int, string&gt; next_age(string text) {
-    int age = parse_age(text)?;     // on failure, return the Err to the caller right here
-    return Ok(age + 1);
-}
-
-void main() {
-    match (next_age("41")) {
-        Ok(n) =&gt; println("next: {n}"),
-        Err(e) =&gt; println("error: {e}"),
-    }
-}</code></pre>
-<p>A <code>?</code> after an expression means “take the contents out on success, or return the failure as is”. Passing failures along takes a single character.</p>
-<div class="note">
-<b>Unrecoverable mistakes panic</b>
-<p>Program mistakes, such as reading outside a list or calling <code>unwrap()</code> on nothing, cause a <strong>panic</strong> and the program stops right there. The location is shown as a <code>.kirsch</code> line.</p>
-<pre><code>panic: list index out of range
-  --&gt; oob.kirsch:3</code></pre>
-</div>
+<h2><span class="n">08</span>Functions</h2>
+<p>A function names a piece of work so you can reuse it. Write “return-type name(parameters) { … }”.</p>
+<pre><code class="ks">println(area(3, 4));
+println(is_even(7));
+greet("Kiki");
+greet("Momo", times: 2);</code></pre><div class="run-out"><b>Output</b><samp>12
+false
+hi, Kiki
+hi, Momo
+hi, Momo</samp></div>
+<ul><li><code>=&gt;</code> writes a one-expression function briefly.</li><li>A parameter like <code>int times = 1</code> can be left out, and you can pass it by name: <code>times: 2</code>.</li><li>Parameters are read-only inside the function. To change the caller’s variable, use <code>ref</code> (see the <a href="reference.html#functions">reference</a>).</li></ul>
 </section>
 
 <section id="collections">
-<h2><span class="n">11</span>Lists and lambdas</h2>
-<p>To handle many values together, use lists (<code>List</code>), maps (<code>Map</code>) and sets (<code>Set</code>).</p>
-<pre><code class="ks">List&lt;int&gt; nums = [3, 1, 4, 1, 5];
-auto doubled = nums.map((x) =&gt; x * 2);        // double everything
-auto big = doubled.filter((x) =&gt; x &gt; 4);      // keep only those greater than 4
-auto sorted = nums.sort();                    // sort in ascending order
-
+<h2><span class="n">09</span>Lists and maps</h2>
+<h3>List: values in order</h3>
+<pre><code class="ks">List&lt;int&gt; scores = [70, 85, 90];
+scores.push(60);
+println(scores.len);
+println(scores[0]);
 int total = 0;
-nums.for_each([ref total](int x) { total += x; });   // to modify an outer variable, write [ref name]
-
-Map&lt;string, int&gt; counts = [];
-for (auto w in "a b a".split(" ")) {
-    counts[w] = (counts.get(w) ?? 0) + 1;     // count each word
+for (auto s in scores) {
+    total += s;
 }
+println(total / scores.len);</code></pre><div class="run-out"><b>Output</b><samp>4
+70
+76</samp></div>
+<p><code>scores.len</code> is a property holding the number of elements (no <code>()</code>). It grows when you <code>push</code>.</p>
+<p>Positions in <code>[i]</code> start at 0. Reading outside the list stops the program (a panic) and shows the line.</p>
+<h3>Methods that take functions</h3>
+<p>Lists have methods that take a function (a lambda) and build a new list. <code>(x) =&gt; x * 2</code> is a tiny function that takes x and returns x * 2.</p>
+<pre><code class="ks">List&lt;int&gt; nums = [5, 2, 8, 1];
+List&lt;int&gt; doubled = nums.map((x) =&gt; x * 2);
+List&lt;int&gt; big = nums.filter((x) =&gt; x &gt; 3);
+List&lt;int&gt; sorted = nums.sort();
+int sum = nums.reduce(0, (acc, x) =&gt; acc + x);
+println(doubled.map((x) =&gt; "{x}").join(","));
+println(big.len);
+println(sorted[0]);
+println(sum);</code></pre><div class="run-out"><b>Output</b><samp>10,4,16,2
+2
+1
+16</samp></div>
+<div class="note"><b>The original list stays the same</b><p><code>map</code>, <code>filter</code> and <code>sort</code> return new lists. To sort in place, write <code>nums = nums.sort();</code>.</p></div>
+<h3>Map: look up by key</h3>
+<pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "cherry": 12];
+stock["melon"] = 1;
+println(stock["cherry"]);
+println(stock.get("grape") ?? 0);
+for (auto (fruit, n) in stock) {
+    println("{fruit}: {n}");
+}</code></pre><div class="run-out"><b>Output</b><samp>12
+0
+apple: 3
+cherry: 12
+melon: 1</samp></div>
+<p>There is also <code>Set</code> (unique values). All methods are listed in the <a href="stdlib.html#list">standard library</a>.</p>
+</section>
 
-for (auto i in 0..3) { print(i); }   // 0..3 is 0, 1, 2 → 012</code></pre>
-<p>A small unnamed function like <code>(x) =&gt; x * 2</code> is called a <strong>lambda</strong>. <code>map</code> and <code>filter</code> do not change the original list; they return a new one.</p>
-<p>Lambdas can read outer variables as they are. Only when modifying them, write <code>[ref total]</code>.</p>
+<section id="struct-class">
+<h2><span class="n">10</span>Your own types: struct and class</h2>
+<p>You can group values into your own types. kirsch has two kinds.</p>
+<div class="table"><table><thead><tr><th></th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>What</td><td>Data (points, colors, settings)</td><td>Things with identity (characters, windows, files)</td></tr><tr><td>On assignment</td><td>Copied</td><td>Shared</td></tr><tr><td>Creating</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
+<pre><code class="ks">Point a = Point{1, 2};
+Point b = a;
+b.x = 10;
+println("a.x = {a.x}, b.x = {b.x}");
+println(a.dist2());</code></pre><div class="run-out"><b>Output</b><samp>a.x = 1, b.x = 10
+5</samp></div>
+<p>A method marked <code>const</code> promises not to change the struct.</p>
+<pre><code class="ks">Player p = Player("Kiki");
+Player same = p;
+same.damage(30);
+println(p.hp);
+println(p.alive());</code></pre><div class="run-out"><b>Output</b><samp>70
+true</samp></div>
+<ul><li>Class members are <code>private</code> by default; mark what others may use as <code>public</code>.</li><li><code>Player(…)</code> runs the constructor. There is no <code>new</code> or <code>delete</code>; the object is cleaned up the moment it is no longer used.</li><li>Inheritance, virtual, destructors and interfaces are in the <a href="reference.html#class">reference</a>.</li></ul>
+</section>
+
+<section id="null">
+<h2><span class="n">11</span>Maybe-missing values (T?)</h2>
+<p>A value that might not exist has <code>?</code> after its type. <code>int?</code> means “an int, or nothing (null)”. Ordinary types can never be null, so you cannot forget to check.</p>
+<pre><code class="ks">int? n = "42".parse_int();
+int? bad = "abc".parse_int();
+println(n ?? 0);
+println(bad ?? 0);
+if (int value = n) {
+    println("got {value}");
+}</code></pre><div class="run-out"><b>Output</b><samp>42
+0
+got 42</samp></div>
+<ul><li><code>a ?? b</code>: use b when a is null</li><li><code>if (int v = a) { … }</code>: unwrap it when it is not null</li><li><code>a?.len</code>: null stays null, otherwise <code>a.len</code></li></ul>
+</section>
+
+<section id="enum">
+<h2><span class="n">12</span>Cases: enum and match</h2>
+<p>An <code>enum</code> is one of a fixed set of cases, which can carry values. <code>match</code> handles each case.</p>
+<pre><code class="ks">List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
+for (auto s in shapes) {
+    println(area(s));
+}</code></pre><div class="run-out"><b>Output</b><samp>3.14
+6.0</samp></div>
+<p>The compiler checks that a match <b>covers every case</b>. Add <code>Triangle</code> later and every match to update shows up as an error. You can match numbers and strings too (<code>_</code> means “everything else”).</p>
+<pre><code class="ks">int day = 6;
+string kind = match (day) {
+    6 =&gt; "weekend",
+    7 =&gt; "weekend",
+    _ =&gt; "weekday",
+};
+println(kind);</code></pre><div class="run-out"><b>Output</b><samp>weekend</samp></div>
+</section>
+
+<section id="errors">
+<h2><span class="n">13</span>Handling failure</h2>
+<p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. kirsch has no exceptions (try / catch).</p>
+<pre><code class="ks">match (parse_age("12")) {
+    Ok(a) =&gt; println("age {a}"),
+    Err(e) =&gt; println("error: {e}"),
+}
+match (parse_age("-3")) {
+    Ok(a) =&gt; println("age {a}"),
+    Err(e) =&gt; println("error: {e}"),
+}</code></pre><div class="run-out"><b>Output</b><samp>age 12
+error: too small: -3</samp></div>
+<h3>Pass failures up with ?</h3>
+<pre><code class="ks">println(total_age("12", "30").unwrap());
+println(total_age("12", "x").unwrap_err());</code></pre><div class="run-out"><b>Output</b><samp>42
+not a number: x</samp></div>
+<p><code>expr?</code> means “if it failed, return that failure right here; otherwise use the value”. Error checking in one character.</p>
+<h3>panic</h3>
+<p>For <b>bugs</b>, such as reading outside a list or dividing by zero, the program stops immediately and shows the reason and line (a panic). When failure “should never happen”, stop with <code>expect("reason")</code>.</p>
 </section>
 
 <section id="std">
-<h2><span class="n">12</span>Standard library</h2>
-<p>String methods are always available. Math functions and file I/O are used after an <code>import</code> at the top of the file.</p>
-<pre><code class="ks">import std.math;
-import std.io;
+<h2><span class="n">14</span>Input, files and math</h2>
+<p>Bring in the standard library with <code>import</code>. Every function is on the <a href="stdlib.html">standard library page</a>. Here is a small program that reads numbers from the keyboard and adds them up.</p>
+<pre><code class="ks">import std.io;
+import std.math;
 
 void main() {
-    println("  hi  ".trim().to_upper());          // trim spaces and uppercase → HI
-    println(math.sqrt(2.0));                      // square root of 2
-
-    match (io.read_file("notes.txt")) {
-        Ok(text) =&gt; println(text.lines().len),    // number of lines
-        Err(e) =&gt; io.eprintln(e),                 // why it could not be read, to stderr
+    println("numbers (empty line to finish):");
+    List&lt;f64&gt; nums = [];
+    while (true) {
+        string line = (io.read_line() ?? "").trim();
+        if (line.is_empty()) {
+            break;
+        }
+        if (f64 v = line.parse_float()) {
+            nums.push(v);
+        } else {
+            io.eprintln("not a number: {line}");
+        }
     }
-}</code></pre>
-<div class="table">
-<table>
-<thead><tr><th>Module</th><th>Contents</th><th>import</th></tr></thead>
-<tbody>
-<tr><td>Strings and chars</td><td><code>trim</code>, <code>split</code>, <code>replace</code>, <code>parse_int</code> and more</td><td>Not needed</td></tr>
-<tr><td><code>std.math</code></td><td><code>sqrt</code>, <code>pow</code>, <code>sin</code>, <code>round</code>, <code>pi</code> and more</td><td><code>import std.math;</code></td></tr>
-<tr><td><code>std.io</code></td><td>Reading and writing files, reading a line of input, writing to stderr</td><td><code>import std.io;</code></td></tr>
-<tr><td><code>std.test</code></td><td><code>assert</code> and more, for tests</td><td><code>import std.test;</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>The full list of functions is in <a href="reference.html#builtins">“Built-in functions and the standard library” in the reference</a>.</p>
+    f64 sum = nums.reduce(0.0, (acc, x) =&gt; acc + x);
+    println("sum: {sum}");
+    println("sqrt: {math.sqrt(sum):.3}");
+}</code></pre><div class="run-out"><b>Output</b><samp>numbers (empty line to finish):
+sum: 10.0
+sqrt: 3.162</samp></div>
+<p>Read and write files with <code>io.read_file</code> / <code>io.write_file</code>. They can fail, so they return a <code>Result</code>.</p>
+<pre><code class="ks">import std.io;
+
+void main() {
+    io.write_file("memo.txt", "milk\neggs\n").expect("cannot write");
+    string text = io.read_file("memo.txt").expect("cannot read");
+    for (auto (i, line) in text.lines().enumerate()) {
+        println("{i + 1}. {line}");
+    }
+}</code></pre><div class="run-out"><b>Output</b><samp>1. milk
+2. eggs</samp></div>
 </section>
 
 <section id="project">
-<h2><span class="n">13</span>Splitting into a project</h2>
-<p>As the number of files grows, put them in a project. <code>kirsch new</code> creates a template.</p>
+<h2><span class="n">15</span>Splitting into a project</h2>
+<p>As your program grows, make it a project. <code>kirsch new</code> creates the skeleton.</p>
 <pre><code class="sh">kirsch new myapp
 cd myapp
 kirsch run</code></pre>
 <pre><code>myapp/
-  kirsch.toml      package name and the packages it uses (dependencies)
+  kirsch.toml      name, version, dependencies
+  .gitignore       keeps target/ out of git
   src/
-    main.kirsch        entry point of the program</code></pre>
-<p>In kirsch, <strong>each file is a module</strong>. The file <code>src/geometry/vec.kirsch</code> becomes the module <code>geometry.vec</code>, which other files can <code>import</code>. You never write header files.</p>
-<pre><code class="ks">// src/geometry/vec.kirsch
-public struct Vec2 {
+    main.kirsch    the entry point
+  target/          build output (created automatically)</code></pre>
+<p>Each file is a module. <code>src/geometry/vec.kirsch</code> becomes the module <code>geometry.vec</code>, importable from other files. Only <code>public</code> declarations are visible to other modules.</p>
+<div class="code-title">src/geometry/vec.kirsch</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
-};
+}
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;</code></pre>
-<pre><code class="ks">// src/main.kirsch
-import geometry.vec;
+<div class="code-title">src/main.kirsch</div><pre><code class="ks">import geometry.vec;
 
 void main() {
     vec.Vec2 v = vec.Vec2{1.0, 2.0};
     println(vec.dot(v, v));
-}</code></pre>
-<ul>
-<li>Only what is marked <code>public</code> can be used from other modules.</li>
-<li>With <code>import geometry.vec;</code>, use it through the last name (<code>vec</code>), as in <code>vec.dot(...)</code>.</li>
-<li>With <code>import geometry.vec { Vec2, dot };</code>, use <code>Vec2</code> and <code>dot</code> by their own names.</li>
-</ul>
-<p><code>kirsch build</code> recompiles only the modules that changed, so builds after the first one finish quickly. The executable is <code>target/debug/myapp</code>, or <code>target/release/myapp</code> with <code>--release</code>.</p>
+}</code></pre><div class="run-out"><b>Output</b><samp>5.0</samp></div>
+<p><code>kirsch build</code> recompiles only changed modules, so later builds are fast. The executable is <code>target/debug/myapp</code> (<code>target/release/myapp</code> with <code>--release</code>).</p>
 </section>
 
 <section id="packages">
-<h2><span class="n">14</span>Using other packages</h2>
-<p>To use kirsch packages made by others, list them under <code>[dependencies]</code> in <code>kirsch.toml</code>. They can come from a local folder or a git repository.</p>
+<h2><span class="n">16</span>Using other packages</h2>
+<p>Add other kirsch packages and C/C++ libraries with <code>kirsch add</code>, which appends a line to <code>kirsch.toml</code>.</p>
+<pre><code class="sh">kirsch add utils --git https://github.com/example/utils.git --tag v1.0.0
+kirsch add mathlib --path ../mathlib
+kirsch add --cpp fmt                     # a C++ library from vcpkg</code></pre>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
 
 [dependencies]
+utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 mathlib = { path = "../mathlib" }
-utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }</code></pre>
-<p>The versions used are recorded in <code>kirsch.lock</code>, so others build with the same ones on their computers.</p>
+
+[cpp.dependencies]
+fmt = "12.2.1"</code></pre>
+<p>The exact commits and versions are recorded in <code>kirsch.lock</code>, so others build with the same ones. See the <a href="tools.html#toml">tools page</a> for <code>kirsch.toml</code>.</p>
 </section>
 
 <section id="test">
-<h2><span class="n">15</span>Writing tests</h2>
-<p>Functions whose names start with <code>test_</code> and that take no parameters and return nothing (<code>void test_name()</code>) are tests. <code>import std.test;</code> gives you <code>assert</code> and friends for checking results.</p>
-<pre><code class="ks">// src/calc.kirsch
-import std.test;
+<h2><span class="n">17</span>Writing tests</h2>
+<p>Functions whose names start with <code>test_</code> are tests. <code>kirsch test</code> runs them all.</p>
+<pre><code class="ks">import std.test;
 
-public int add(int a, int b) =&gt; a + b;
+int add(int a, int b) =&gt; a + b;
 
 void test_add() {
-    test.assert_eq(add(1, 2), 3);      // check that two values are equal
-    test.assert(add(-1, 1) == 0);      // check that a condition is true
+    test.assert_eq(add(2, 3), 5);
+}
+
+void test_negative() {
+    test.assert_eq(add(-2, -3), -5);
 }</code></pre>
-<pre><code class="sh">kirsch test             # all tests in src/
-kirsch test add         # only tests whose names contain add
-kirsch test calc.kirsch     # tests in one file</code></pre>
-<p>A failed test shows which values differed and on which line it failed.</p>
-<pre><code>running 2 tests
-test test_add ... ok
-test test_wrong ... FAILED
-
----- test_wrong ----
-panic: assert_eq failed (not equal)
-  left: 4
-  right: 5
-  --&gt; calc.kirsch:11
-
-result: 1 passed, 1 failed</code></pre>
-<p>Each test runs separately, so even if one stops, the others run to the end.</p>
+<pre><code class="sh">kirsch test            # every test
+kirsch test add        # only tests with "add" in the name</code></pre>
+<p>Each test runs separately, so one failure does not stop the rest. Failures show both compared values and the line.</p>
 </section>
 
 <section id="fmt-debug">
-<h2><span class="n">16</span>Formatting and debugging</h2>
-<p><code>kirsch fmt</code> normalizes indentation and spacing to tidy up your code. Code stays consistent even when a team writes it.</p>
-<pre><code class="sh">kirsch fmt              # format the .kirsch files in src/
-kirsch fmt --check      # fail if any file is not formatted (for CI)</code></pre>
-<p>Executables from ordinary builds can be stepped through line by line in your <code>.kirsch</code> files with debuggers such as gdb and lldb. See the <a href="tools.html#debug">tools page</a> for how.</p>
+<h2><span class="n">18</span>Formatting and debugging</h2>
+<pre><code class="sh">kirsch fmt            # tidy the files in src/
+kirsch fmt --check    # fail if anything is untidy (for CI)</code></pre>
+<p>Executables from normal builds can be stepped through line by line in gdb or lldb, showing <code>.kirsch</code> lines. See the <a href="tools.html#debug">tools page</a>.</p>
 </section>
 
 <section id="cpp">
-<h2><span class="n">17</span>Using C++ libraries</h2>
-<p>C++ has a wealth of libraries built over many years. From kirsch, include a C++ header, declare the functions and types you use, and call them. Libraries from vcpkg (the C++ package manager) can be added with <code>kirsch add --cpp</code>.</p>
-<pre><code class="sh">kirsch add --cpp fmt    # add fmt to [cpp.dependencies] in kirsch.toml</code></pre>
-<pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";
+<h2><span class="n">19</span>Using C++ libraries</h2>
+<p>Since kirsch becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
+<pre><code class="ks">import cpp "&lt;cmath&gt;";
 
-extern cpp "fmt" {
-    struct format_int {
-        format_int(i64 value);
-        string str() const;
-    }
+extern cpp "std" {
+    f64 hypot(f64 x, f64 y);
 }
 
 void main() {
-    println(format_int(1234567890).str());
-}</code></pre>
-<p>The first build takes a while because kirsch prepares the libraries with vcpkg. When a C++ function throws an exception, the program stops safely and shows the <code>.kirsch</code> line that called it. See the <a href="reference.html#cpp">reference</a> for details.</p>
+    println(hypot(5.0, 12.0));
+}</code></pre><div class="run-out"><b>Output</b><samp>13.0</samp></div>
+<p>See the <a href="reference.html#cpp">reference</a> for details.</p>
 </section>
 
 <section id="parallel">
-<h2><span class="n">18</span>Parallelism</h2>
-<p>Heavy computations can be spread across CPU cores with <code>par_map</code>. It is used just like <code>map</code>, and the order of results does not change.</p>
-<pre><code class="ks">List&lt;int&gt; image = indices.par_map((int i) =&gt; mandelbrot(size, i));</code></pre>
-<p>To run threads yourself, <code>import std.thread;</code> and use <code>thread.scope</code>. Ordinary class objects cannot be passed to other threads (it is a compile error). Make what you want to share a <code>shared class</code>, and put values that change in <code>Mutex&lt;T&gt;</code> or <code>Atomic&lt;T&gt;</code>. See the <a href="reference.html#threads">reference</a> for details.</p>
+<h2><span class="n">20</span>Running in parallel</h2>
+<p>Heavy work runs on every CPU core just by using <code>par_map</code>.</p>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4, 5, 6];
+List&lt;int&gt; squares = xs.par_map((int x) =&gt; x * x);
+println(squares.map((x) =&gt; "{x}").join(" "));</code></pre><div class="run-out"><b>Output</b><samp>1 4 9 16 25 36</samp></div>
+<p>To run threads yourself, use <code>thread.scope</code>. Passing a value that must not be shared to another thread is a compile error, so data races cannot happen.</p>
+<pre><code class="ks">int total = thread.scope((s) {
+    auto a = s.spawn(() =&gt; 20);
+    auto b = s.spawn(() =&gt; 22);
+    return a.join() + b.join();
+});
+println(total);</code></pre><div class="run-out"><b>Output</b><samp>42</samp></div>
 </section>
 
 <section id="window">
-<h2><span class="n">19</span>Opening a window and drawing</h2>
-<p>kirsch comes with <code>gfx</code>, a library for making games. Just import it; nothing goes in <code>kirsch.toml</code>. Windows use GLFW and drawing uses Vulkan, and neither requires writing <code>unsafe</code>.</p>
-<p>Install GLFW with your OS packages first. You also need a Vulkan driver (it comes with your GPU driver).</p>
+<h2><span class="n">21</span>Opening a window and drawing</h2>
+<p>kirsch ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirsch.toml entry needed. Install GLFW first (install.sh already did).</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
-sudo pacman -S glfw pkgconf                # Arch Linux</code></pre>
-<pre><code class="ks">import gfx.glfw;
+sudo pacman -S glfw pkgconf                # Arch Linux
+brew install glfw pkgconf                  # macOS</code></pre>
+<div class="code-title">src/main.kirsch</div><pre><code class="ks">import gfx.glfw;
 
 void main() {
-    glfw.Glfw g = glfw.Glfw.init().expect("cannot initialize GLFW");
-    glfw.Window w = g.open_window(640, 480, "kirsch window").expect("cannot open the window");
+    glfw.Glfw g = glfw.Glfw.init().expect("cannot start GLFW");
+    glfw.Window w = g.open_window(640, 480, "kirsch window").expect("cannot open window");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
             w.set_should_close(true);
         }
-        w.clear(0.1, 0.1, 0.12);   // fill the background
-        w.swap_buffers();          // show what was drawn in the window
+        w.clear(0.1, 0.1, 0.12);   // paint the background
+        w.swap_buffers();          // show what was drawn
     }
 }</code></pre>
-<p>The window has an OpenGL context, and what you draw appears when <code>swap_buffers</code> is called at the end of the loop. To choose X11 or Wayland, use <code>glfw.Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})</code> (GLFW 3.4+). To draw with Vulkan, pass <code>glfw.WindowOptions{api: glfw.ClientApi.None}</code> to <code>open_window</code> to open it without a context.</p>
-<p>A sample that draws a triangle with Vulkan is in <code>examples/gfx/triangle/</code> in the repository. Run <code>kirsch run</code> in that folder and a window with a colored triangle opens. See the <a href="reference.html#gfx">reference</a> for details.</p>
+<p>A Vulkan triangle sample is in the repository at <code>examples/gfx/triangle/</code>; run <code>kirsch run</code> there to open it. The functions are listed under <a href="stdlib.html#gfx-glfw">gfx in the standard library</a>.</p>
 </section>
 
 <section id="next">
-<h2><span class="n">20</span>What to read next</h2>
-<p>Well done. You can now write ordinary programs in kirsch.</p>
-<div class="next">
-<a href="reference.html">Language reference<span>Look up each feature in detail</span></a>
-<a href="tools.html">Tools<span>Commands, tests, the debugger, reading warnings</span></a>
-<a href="roadmap.html">Roadmap<span>What works now and what comes next</span></a>
-</div>
+<h2><span class="n">22</span>Where to go next</h2>
+<p>Well done! You can now write everyday kirsch programs.</p>
+<div class="next"><a href="reference.html">Language reference<span>Every part of the language in detail</span></a><a href="stdlib.html">Standard library<span>Every function and method</span></a><a href="tools.html">Tools<span>Commands, settings, error codes</span></a><a href="roadmap.html">Roadmap<span>What exists and what is next</span></a></div>
 </section>
-
 </article>
 </div>
 </main>
@@ -599,6 +549,7 @@ void main() {
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>

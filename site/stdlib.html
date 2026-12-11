@@ -1,0 +1,1601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>kirsch standard library</title>
+<meta name="description" content="Every function and method in the kirsch standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/stdlib.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="kirsch">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="kirsch standard library">
+<meta property="og:description" content="Every function and method in the kirsch standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="kirsch home">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
+<span>Kirsch</span>
+</a>
+<nav class="site-nav" aria-label="Main">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="stdlib.html" aria-current="page">Library</a>
+<a href="tools.html">Tools</a>
+<a href="roadmap.html">Roadmap</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a class="lang-switch" href="ja/stdlib.html" hreflang="ja" lang="ja">日本語</a>
+<button type="button" class="theme-btn" aria-label="Toggle theme">
+<svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+<svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
+</button>
+</nav>
+</div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+<div class="wrap">
+<span class="eyebrow">Documentation · v0.3</span>
+<h1>Standard library</h1>
+<p class="lead">Every function and method that comes with kirsch, each with its signature, parameters, return value, failure cases and a runnable example. For the language itself, see the <a href="reference.html">reference</a>.</p>
+</div>
+</section>
+
+<div class="wrap doc">
+<nav class="toc" aria-label="Contents">
+<details open>
+<summary>Open contents</summary>
+<b>Contents</b>
+<ol>
+<li><a href="#overview">How to read this page</a></li><li><a href="#builtins">Built-in functions (print, println, conversions)</a></li><li><a href="#string">string</a></li><li><a href="#char">char</a></li><li><a href="#list">List&lt;T&gt;</a></li><li><a href="#array">Fixed-size arrays T[N]</a></li><li><a href="#map">Map&lt;K, V&gt;</a></li><li><a href="#set">Set&lt;T&gt;</a></li><li><a href="#optional">Maybe-missing values: T?</a></li><li><a href="#result">Success or failure: Result&lt;T, E&gt;</a></li><li><a href="#math">Math: std.math</a></li><li><a href="#io">Files and I/O: std.io</a></li><li><a href="#time">Time: std.time</a></li><li><a href="#test">Testing: std.test</a></li><li><a href="#thread">Threads: std.thread</a></li><li><a href="#parallel">Parallel list methods</a></li><li><a href="#pointers">Pointers and bytes (talking to C)</a></li><li><a href="#gfx-glfw">Windows and input: gfx.glfw (bundled)</a></li><li><a href="#gfx-vulkan">Drawing on the GPU: gfx.vulkan (bundled)</a></li>
+</ol>
+</details>
+</nav>
+
+<article class="prose">
+<section id="overview">
+<h2><span class="n">01</span>How to read this page</h2>
+<p>This page lists <b>every</b> function and method that comes with kirsch. Each one has its shape (signature), parameters, return value, when it stops the program, and a runnable example with its output. Every example on this page was compiled and run with kirsch to check that it prints what is shown.</p>
+<h3>Reading a signature</h3>
+<p>Signatures are written the same way you would declare the function in kirsch.</p>
+<pre><code class="ks">List&lt;string&gt; split(string sep)</code></pre>
+<dl class="term"><dt><code>List&lt;string&gt;</code> (first)</dt><dd>The return type: the type of value the function gives back. <code>void</code> means it returns nothing.</dd><dt><code>split</code></dt><dd>The name</dd><dt><code>(string sep)</code></dt><dd>The parameters: type (<code>string</code>) and name (<code>sep</code>) pairs, in the order you pass them.</dd><dt><code>= value</code></dt><dd>A parameter followed by <code>= value</code> can be left out; it then takes that value.</dd></dl>
+<ul><li>Things you call as <code>value.name(...)</code>, like <code>s.split(",")</code>, are <b>methods</b>. Things you call with a module name, like <code>math.sqrt(2.0)</code>, are <b>functions</b>.</li><li>Things you read without <code>()</code>, like <code>len</code>, are <b>properties</b> (<code>s.len</code>). See <a href="#properties">below</a>.</li><li><code>T</code> and <code>U</code> are type parameters meaning “any type”. For a <code>List&lt;int&gt;</code>, <code>T</code> is <code>int</code>.</li><li>The <code>?</code> in <code>int?</code> means “there may be no value (<code>null</code>)” (see <a href="#optional">T?</a>).</li><li><code>fn(T) -&gt; bool</code> is the type “a function that takes a T and returns a bool”. You pass a lambda such as <code>(x) =&gt; x &gt; 0</code> there.</li></ul>
+<h3 id="properties">Methods and properties</h3>
+<p>There are two kinds of things you use after a value and a <code>.</code> (members).</p>
+<div class="table"><table><thead><tr><th></th><th>Method</th><th>Property</th></tr></thead><tbody><tr><td>How to write it</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>Required (arguments go inside)</td><td>Not written</td></tr><tr><td>What it does</td><td>Does some work and returns a result</td><td>Reads a piece of information the value already has</td></tr><tr><td>Assigning</td><td>—</td><td>Not allowed (read-only)</td></tr></tbody></table></div>
+<p>A property is a member you read like a variable. Reading it costs nothing, so you can read it as often as you like. The only property in kirsch’s standard library is <code>len</code>, the number of elements.</p>
+<div class="table"><table><thead><tr><th>Type</th><th>Property</th><th>Meaning</th></tr></thead><tbody><tr><td><a href="#string-len"><code>string</code></a></td><td><code>int len</code></td><td>Number of bytes (not characters)</td></tr><tr><td><a href="#list-len"><code>List&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr><tr><td><a href="#array"><code>T[N]</code></a></td><td><code>int len</code></td><td>Number of elements (always N)</td></tr><tr><td><a href="#map-len"><code>Map&lt;K, V&gt;</code></a></td><td><code>int len</code></td><td>Number of pairs</td></tr><tr><td><a href="#set-len"><code>Set&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr></tbody></table></div>
+<pre><code class="ks">string word = "kirsch";
+List&lt;int&gt; xs = [10, 20, 30];
+println(word.len);
+println(xs.len);
+println(xs.len * 2);
+if (xs.len &gt; 2) {
+    println("more than two");
+}</code></pre><div class="run-out"><b>Output</b><samp>6
+3
+6
+more than two</samp></div>
+<p>Mixing them up is caught when you compile.</p>
+<pre><code>error[E0306]: `len` cannot be called
+ --&gt; main.kirsch:3:15
+  |
+3 |     println(s.len());
+  |               ^^^ not a method
+  |
+  = help: to read the value, write `.len` without `()`</code></pre>
+<pre><code>error[E0315]: method `is_empty` cannot be used as a value
+ --&gt; main.kirsch:3:15
+  |
+3 |     println(s.is_empty);
+  |               ^^^^^^^^ a method is used as a value
+  |
+  = help: to call it, write `is_empty(...)`</code></pre>
+<pre><code>error[E0309]: `len` cannot be modified
+ --&gt; main.kirsch:3:8
+  |
+3 |     xs.len = 5;
+  |        ^^^ read-only member</code></pre>
+<p>To change the number of elements, use methods such as <code>push</code>, <code>pop</code> and <code>clear</code>. Your own structs and classes cannot define properties; use a <code>public</code> field (read as <code>p.x</code>) or a method that returns the value (<code>p.length()</code>). Unlike properties, fields can also be assigned (see the <a href="reference.html#struct">reference</a>).</p>
+<h3>What “panic” means</h3>
+<p>To “panic” means the program stops right there because something went wrong that it cannot continue from. It prints the reason and the line of the <code>.kirsch</code> file, then exits with code 101. Reading outside a list, for example, panics.</p>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3];
+println(xs[5]);</code></pre><div class="run-out"><b>Output</b><samp>panic: list index out of range
+  --&gt; main.kirsch:2</samp></div>
+<p>A panic means “there is a bug”. Failures that <b>can normally happen</b>, such as a missing file or input that is not a number, are returned as a <a href="#result">Result</a> or a <a href="#optional">T?</a> instead, so your program can handle them.</p>
+<h3>What needs an import</h3>
+<div class="table"><table><thead><tr><th>Name</th><th>import</th><th>How to call</th></tr></thead><tbody><tr><td><code>print</code> / <code>println</code>, type conversions</td><td>Not needed</td><td><code>println(x)</code>, <code>i64(x)</code></td></tr><tr><td>Methods of strings, chars, lists, maps, sets, <code>T?</code> and <code>Result</code></td><td>Not needed</td><td><code>s.trim()</code>, <code>xs.map(f)</code></td></tr><tr><td><code>std.math</code></td><td><code>import std.math;</code></td><td><code>math.sqrt(2.0)</code></td></tr><tr><td><code>std.io</code></td><td><code>import std.io;</code></td><td><code>io.read_file("a.txt")</code></td></tr><tr><td><code>std.time</code></td><td><code>import std.time;</code></td><td><code>time.millis()</code></td></tr><tr><td><code>std.test</code></td><td><code>import std.test;</code></td><td><code>test.assert_eq(a, b)</code></td></tr><tr><td><code>std.thread</code></td><td><code>import std.thread;</code></td><td><code>thread.scope(...)</code></td></tr><tr><td><code>gfx.glfw</code> / <code>gfx.vulkan</code> (bundled)</td><td><code>import gfx.glfw;</code></td><td><code>glfw.Glfw.init()</code></td></tr></tbody></table></div>
+<p>If you pick names with <code>{ }</code>, as in <code>import std.math { sqrt, pi };</code>, you can call them without <code>math.</code>: <code>sqrt(2.0)</code>.</p>
+</section>
+
+<section id="builtins">
+<h2><span class="n">02</span>Built-in functions (print, println, conversions)</h2>
+<p>These work everywhere without any import.</p>
+<div class="api" id="fn-println">
+<div class="sigs"><code class="sig">void println(T value)</code></div>
+<p>Writes one value to standard output, followed by a newline.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>int / f64 / bool / char / string …</code></td><td>The value to write: any number type, <code>bool</code>, <code>char</code> or <code>string</code>.</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing (<code>void</code>)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>It takes exactly one argument. To print several values, use string interpolation: <code>"{a} {b}"</code>.</li><li>Floating-point numbers are written in the shortest form that reads back to the same value. <code>1.0</code> is written as <code>1.0</code> so it looks different from an integer.</li><li>Lists, maps, structs and so on cannot be passed directly. Print their contents instead.</li></ul></div>
+<pre><code class="ks">println("Hello");
+println(42);
+println(1.0);
+println(0.1 + 0.2);
+println(true);
+println('k');
+int age = 20;
+println("age: {age}");</code></pre><div class="run-out"><b>Output</b><samp>Hello
+42
+1.0
+0.30000000000000004
+true
+k
+age: 20</samp></div>
+</div>
+<div class="api" id="fn-print">
+<div class="sigs"><code class="sig">void print(T value)</code></div>
+<p>Same as <code>println</code>, but does not add a newline. Values written one after another stay on the same line.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>int / f64 / bool / char / string …</code></td><td>The value to write (same types as <code>println</code>).</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">for (auto i in 0..3) {
+    print(i);
+    print(" ");
+}
+println("end");</code></pre><div class="run-out"><b>Output</b><samp>0 1 2 end</samp></div>
+</div>
+<div class="api" id="fn-convert">
+<div class="sigs"><code class="sig">i8(x)  i16(x)  i32(x)  i64(x)  int(x)</code><code class="sig">u8(x)  u16(x)  u32(x)  u64(x)  uint(x)  isize(x)  usize(x)</code><code class="sig">f32(x)  f64(x)  float(x)  double(x)</code><code class="sig">char(x)</code></div>
+<p>Using a type name like a function converts a value to that type. kirsch <b>never converts types on its own</b>, so even putting an <code>int</code> into an <code>i64</code> variable needs one of these conversions.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>a number or char</code></td><td>The value to convert.</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The converted value</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When the value does not fit the target type (e.g. <code>u8(300)</code>, <code>int(1e20)</code>). In a <code>--release</code> build there is no panic: integers keep only their low bits, and float-to-integer conversions clamp to the nearest end of the range. <code>char(x)</code> always panics if x is not a Unicode code point.</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Floats become integers by cutting toward zero (<code>int(3.9)</code> is 3, <code>int(-3.9)</code> is -3).</li><li>Integers become the nearest floating-point value.</li><li><code>char</code> and integers convert through the Unicode number (<code>u32('A')</code> is 65). There is no conversion between <code>char</code> and floats, or between <code>bool</code> and anything else.</li><li>To turn a number into a string, use interpolation <code>"{n}"</code>, not a conversion. To turn a string into a number, use <a href="#string-parse_int"><code>parse_int</code></a>.</li></ul></div>
+<pre><code class="ks">int a = 10;
+i64 b = i64(a);
+f64 c = f64(a) / 4.0;
+println(b);
+println(c);
+println(int(3.9));
+println(int(-3.9));
+println(u32('A'));
+println(char(97u32));</code></pre><div class="run-out"><b>Output</b><samp>10
+2.5
+3
+-3
+65
+a</samp></div>
+</div>
+</section>
+
+<section id="string">
+<h2><span class="n">03</span>string</h2>
+<p>A <code>string</code> is a sequence of characters stored as UTF-8. <b>Strings never change once made</b>: methods like <code>trim()</code> leave the original alone and return a new string. No import is needed.</p>
+<nav class="api-index" aria-label="API"><a href="#string-len">len</a><a href="#string-is_empty">is_empty</a><a href="#string-chars">chars</a><a href="#string-contains">contains</a><a href="#string-starts_with">starts_with</a><a href="#string-ends_with">ends_with</a><a href="#string-find">find</a><a href="#string-replace">replace</a><a href="#string-split">split</a><a href="#string-lines">lines</a><a href="#string-trim">trim</a><a href="#string-to_upper">to_upper</a><a href="#string-repeat">repeat</a><a href="#string-slice">slice</a><a href="#string-parse_int">parse_int</a><a href="#string-parse_float">parse_float</a><a href="#string-bytes">bytes</a><a href="#string-join">join</a><a href="#string-utf8">utf8</a></nav>
+<div class="note"><b>Positions and lengths count bytes</b><p>The positions used by <code>len</code>, <code>find</code> and <code>slice</code> are counted in UTF-8 <b>bytes</b>, not characters. ASCII letters are 1 byte each, but a Japanese character is 3 bytes. To work character by character, turn the string into a list with <a href="#string-chars"><code>chars()</code></a>.</p></div>
+<h3>Operators</h3>
+<div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a + b</code></td><td>A new string joining a and b</td></tr><tr><td><code>s += t</code></td><td>Same as <code>s = s + t</code></td></tr><tr><td><code>a == b</code>, <code>a != b</code></td><td>Whether the contents are equal</td></tr><tr><td><code>a &lt; b</code> …</td><td>Compare in dictionary (byte) order</td></tr><tr><td><code>"x = {x}"</code></td><td>Interpolation (see the <a href="reference.html#strings">reference</a>)</td></tr></tbody></table></div>
+<pre><code class="ks">string a = "kir";
+string b = a + "sch";
+b += "!";
+println(b);
+println(a == "kir");
+println("apple" &lt; "banana");</code></pre><div class="run-out"><b>Output</b><samp>kirsch!
+true
+true</samp></div>
+<div class="api" id="string-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>The number of bytes in the string. It is a property, so no <code>()</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Number of bytes (<code>int</code>)</p></div>
+<pre><code class="ks">println("hello".len);
+println("さくら".len);
+println("".len);</code></pre><div class="run-out"><b>Output</b><samp>5
+9
+0</samp></div>
+</div>
+<div class="api" id="string-is_empty">
+<div class="sigs"><code class="sig">bool is_empty()</code></div>
+<p>Returns <code>true</code> if the string is empty (<code>""</code>).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if empty</p></div>
+<pre><code class="ks">println("".is_empty());
+println(" ".is_empty());</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="string-chars">
+<div class="sigs"><code class="sig">List&lt;char&gt; chars()</code></div>
+<p>Returns a list of the characters in the string. Japanese characters and emoji each count as one character.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of characters</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>For the number of characters, write <code>s.chars().len</code>.</li></ul></div>
+<pre><code class="ks">List&lt;char&gt; cs = "さくら".chars();
+println(cs.len);
+println(cs[0]);
+for (auto c in "abc".chars()) {
+    print(c.to_upper());
+}
+println("");</code></pre><div class="run-out"><b>Output</b><samp>3
+さ
+ABC</samp></div>
+</div>
+<div class="api" id="string-contains">
+<div class="sigs"><code class="sig">bool contains(string part)</code></div>
+<p>Returns <code>true</code> if <code>part</code> appears anywhere in the string.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>The text to look for</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if found</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>The empty string is contained in every string (<code>true</code>).</li></ul></div>
+<pre><code class="ks">println("kirsch".contains("rs"));
+println("kirsch".contains("x"));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="string-starts_with">
+<div class="sigs"><code class="sig">bool starts_with(string prefix)</code></div>
+<p>Returns <code>true</code> if the string begins with <code>prefix</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>prefix</code></td><td><code>string</code></td><td>The text to check for at the start</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if it starts with prefix</p></div>
+<pre><code class="ks">println("main.kirsch".starts_with("main"));
+println("main.kirsch".starts_with("kirsch"));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="string-ends_with">
+<div class="sigs"><code class="sig">bool ends_with(string suffix)</code></div>
+<p>Returns <code>true</code> if the string ends with <code>suffix</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>suffix</code></td><td><code>string</code></td><td>The text to check for at the end</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if it ends with suffix</p></div>
+<pre><code class="ks">println("main.kirsch".ends_with(".kirsch"));</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
+</div>
+<div class="api" id="string-find">
+<div class="sigs"><code class="sig">int? find(string part)</code></div>
+<p>Returns the position (in bytes, counting from 0) where <code>part</code> first appears, or <code>null</code> if it is not found.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>The text to look for</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The position (<code>int?</code>), or null</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>The result is an <code>int?</code>, so either give a fallback with <code>??</code> or unwrap it with <code>if (int i = ...)</code>.</li></ul></div>
+<pre><code class="ks">string s = "key=value";
+if (int i = s.find("=")) {
+    println(s.slice(0, i));
+    println(s.slice(i + 1, s.len));
+}
+println("abc".find("z") ?? -1);</code></pre><div class="run-out"><b>Output</b><samp>key
+value
+-1</samp></div>
+</div>
+<div class="api" id="string-replace">
+<div class="sigs"><code class="sig">string replace(string from, string to)</code></div>
+<p>Returns a new string with <b>every</b> <code>from</code> replaced by <code>to</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>from</code></td><td><code>string</code></td><td>The text to replace</td></tr><tr><td><code>to</code></td><td><code>string</code></td><td>The replacement (may be empty)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The new string</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When <code>from</code> is empty</p></div>
+<pre><code class="ks">println("a-b-c".replace("-", "+"));
+println("a-b-c".replace("-", ""));</code></pre><div class="run-out"><b>Output</b><samp>a+b+c
+abc</samp></div>
+</div>
+<div class="api" id="string-split">
+<div class="sigs"><code class="sig">List&lt;string&gt; split(string sep)</code></div>
+<p>Splits the string at each <code>sep</code> and returns the pieces as a list.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>sep</code></td><td><code>string</code></td><td>The separator</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of the pieces</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When <code>sep</code> is empty</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Where separators are next to each other, or at the very start or end, you get empty strings (<code>"a,,b".split(",")</code> is <code>["a", "", "b"]</code>).</li><li>If there is no separator at all, you get a list with just the original string.</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; parts = "red,green,,blue".split(",");
+println(parts.len);
+for (auto p in parts) {
+    println("[{p}]");
+}</code></pre><div class="run-out"><b>Output</b><samp>4
+[red]
+[green]
+[]
+[blue]</samp></div>
+</div>
+<div class="api" id="string-lines">
+<div class="sigs"><code class="sig">List&lt;string&gt; lines()</code></div>
+<p>Returns the lines of the string, split at line breaks (<code>\n</code> and <code>\r\n</code>). The line-break characters are not included.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of lines</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Nothing after the final line break counts as a line (<code>"a\nb\n"</code> has 2 lines). The empty string has 0 lines.</li></ul></div>
+<pre><code class="ks">string text = "one\ntwo\r\nthree\n";
+List&lt;string&gt; ls = text.lines();
+println(ls.len);
+println(ls[1]);</code></pre><div class="run-out"><b>Output</b><samp>3
+two</samp></div>
+</div>
+<div class="api" id="string-trim">
+<div class="sigs"><code class="sig">string trim()</code><code class="sig">string trim_start()</code><code class="sig">string trim_end()</code></div>
+<p>Returns the string with whitespace (spaces, tabs, line breaks and so on) removed from both ends. <code>trim_start</code> removes it only from the start, <code>trim_end</code> only from the end.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The trimmed string</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Only ASCII whitespace (space, <code>\t</code>, <code>\n</code>, <code>\r</code>, <code>\v</code>, <code>\f</code>) is removed. Full-width spaces stay.</li></ul></div>
+<pre><code class="ks">string s = "  hi  ";
+println("[{s.trim()}]");
+println("[{s.trim_start()}]");
+println("[{s.trim_end()}]");</code></pre><div class="run-out"><b>Output</b><samp>[hi]
+[hi  ]
+[  hi]</samp></div>
+</div>
+<div class="api" id="string-to_upper">
+<div class="sigs"><code class="sig">string to_upper()</code><code class="sig">string to_lower()</code></div>
+<p>Returns the string with letters made upper case (<code>to_upper</code>) or lower case (<code>to_lower</code>).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The converted string</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Only ASCII letters (a–z, A–Z) change. Every other character stays as it is.</li></ul></div>
+<pre><code class="ks">println("Kirsch 1.0".to_upper());
+println("Kirsch 1.0".to_lower());</code></pre><div class="run-out"><b>Output</b><samp>KIRSCH 1.0
+kirsch 1.0</samp></div>
+</div>
+<div class="api" id="string-repeat">
+<div class="sigs"><code class="sig">string repeat(int count)</code></div>
+<p>Returns the string repeated <code>count</code> times.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>count</code></td><td><code>int</code></td><td>How many times (0 gives an empty string)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The repeated string</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When <code>count</code> is negative</p></div>
+<pre><code class="ks">println("ab".repeat(3));
+println("-".repeat(10));</code></pre><div class="run-out"><b>Output</b><samp>ababab
+----------</samp></div>
+</div>
+<div class="api" id="string-slice">
+<div class="sigs"><code class="sig">string slice(int start, int end)</code></div>
+<p>Returns the part from byte <code>start</code> up to, <b>but not including</b>, byte <code>end</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>start</code></td><td><code>int</code></td><td>Start position (included)</td></tr><tr><td><code>end</code></td><td><code>int</code></td><td>End position (not included)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The substring</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When <code>start</code> is negative, <code>end</code> is less than <code>start</code>, or <code>end</code> is greater than <code>len</code>; also when a position falls in the middle of a multi-byte character.</p></div>
+<pre><code class="ks">string s = "hello world";
+println(s.slice(0, 5));
+println(s.slice(6, s.len));
+println("さくら".slice(3, 6));</code></pre><div class="run-out"><b>Output</b><samp>hello
+world
+く</samp></div>
+</div>
+<div class="api" id="string-parse_int">
+<div class="sigs"><code class="sig">int? parse_int()</code></div>
+<p>Reads the whole string as a decimal integer. Returns <code>null</code> if it cannot.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The integer (<code>int?</code>), or null</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>A single leading <code>+</code> or <code>-</code> is allowed.</li><li>Surrounding spaces, other characters, and numbers too big for <code>int</code> are rejected (<code>null</code>). When reading user input, <code>trim()</code> it first.</li></ul></div>
+<pre><code class="ks">println("42".parse_int() ?? 0);
+println("-7".parse_int() ?? 0);
+println("4x".parse_int() ?? 0);
+println(" 5".parse_int() ?? 0);
+println(" 5".trim().parse_int() ?? 0);</code></pre><div class="run-out"><b>Output</b><samp>42
+-7
+0
+0
+5</samp></div>
+</div>
+<div class="api" id="string-parse_float">
+<div class="sigs"><code class="sig">f64? parse_float()</code></div>
+<p>Reads the whole string as a decimal floating-point number, such as <code>1.5</code>, <code>-2</code> or <code>1e3</code>. Returns <code>null</code> if it cannot.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The number (<code>f64?</code>), or null</p></div>
+<pre><code class="ks">println("3.25".parse_float() ?? 0.0);
+println("1e3".parse_float() ?? 0.0);
+println("abc".parse_float() ?? -1.0);</code></pre><div class="run-out"><b>Output</b><samp>3.25
+1000.0
+-1.0</samp></div>
+</div>
+<div class="api" id="string-bytes">
+<div class="sigs"><code class="sig">List&lt;u8&gt; bytes()</code><code class="sig">List&lt;u8&gt; c_bytes()</code></div>
+<p>Returns the UTF-8 bytes of the string as a <code>List&lt;u8&gt;</code>. <code>c_bytes</code> adds one 0 byte at the end (for passing strings to C functions; see <a href="#pointers">pointers and bytes</a>).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of bytes</p></div>
+<pre><code class="ks">List&lt;u8&gt; b = "hé".bytes();
+println(b.len);
+println(b[0]);
+println("hi".c_bytes().len);</code></pre><div class="run-out"><b>Output</b><samp>3
+104
+3</samp></div>
+</div>
+<div class="api" id="string-join">
+<div class="sigs"><code class="sig">string join(string sep)   // List&lt;string&gt; のメソッド / a method of List&lt;string&gt;</code></div>
+<p>Joins the strings in a list, putting <code>sep</code> between them.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>sep</code></td><td><code>string</code></td><td>The text to put between items</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The joined string</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>An empty list gives an empty string.</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; words = ["red", "green", "blue"];
+println(words.join(", "));
+println("a b c".split(" ").join("/"));</code></pre><div class="run-out"><b>Output</b><samp>red, green, blue
+a/b/c</samp></div>
+</div>
+<div class="api" id="string-utf8">
+<div class="sigs"><code class="sig">string? utf8()   // List&lt;u8&gt; のメソッド / a method of List&lt;u8&gt;</code></div>
+<p>Reads a list of bytes as a UTF-8 string. Returns <code>null</code> if the bytes are not valid UTF-8. This is the reverse of <code>bytes()</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The string (<code>string?</code>)</p></div>
+<pre><code class="ks">List&lt;u8&gt; ok = [104u8, 105u8];
+println(ok.utf8() ?? "bad");
+List&lt;u8&gt; broken = [255u8];
+println(broken.utf8() ?? "bad");</code></pre><div class="run-out"><b>Output</b><samp>hi
+bad</samp></div>
+</div>
+</section>
+
+<section id="char">
+<h2><span class="n">04</span>char</h2>
+<p>A <code>char</code> is a single character (one Unicode character: <code>'a'</code>, <code>'あ'</code>). You get them from strings with <code>s.chars()</code>. You can compare them (<code>==</code>, <code>&lt;</code>) but not do arithmetic; convert with <code>u32(c)</code> first if you need to.</p>
+<nav class="api-index" aria-label="API"><a href="#char-is_digit">is_digit</a><a href="#char-is_alpha">is_alpha</a><a href="#char-is_whitespace">is_whitespace</a><a href="#char-to_upper">to_upper</a><a href="#char-to_string">to_string</a></nav>
+<div class="api" id="char-is_digit">
+<div class="sigs"><code class="sig">bool is_digit()</code></div>
+<p>true for <code>0</code>–<code>9</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if a digit</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>ASCII digits only (full-width digits give false).</li></ul></div>
+<pre><code class="ks">println('7'.is_digit());
+println('x'.is_digit());</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="char-is_alpha">
+<div class="sigs"><code class="sig">bool is_alpha()</code></div>
+<p>true for letters <code>a</code>–<code>z</code> and <code>A</code>–<code>Z</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if an ASCII letter</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>ASCII letters only (<code>'あ'</code> gives false).</li></ul></div>
+<pre><code class="ks">println('k'.is_alpha());
+println('あ'.is_alpha());</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="char-is_whitespace">
+<div class="sigs"><code class="sig">bool is_whitespace()</code></div>
+<p>true for whitespace characters (space, tab, newline, the full-width space and so on).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if whitespace</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Covers every character Unicode treats as white space.</li></ul></div>
+<pre><code class="ks">println(' '.is_whitespace());
+println('\t'.is_whitespace());
+println('a'.is_whitespace());</code></pre><div class="run-out"><b>Output</b><samp>true
+true
+false</samp></div>
+</div>
+<div class="api" id="char-to_upper">
+<div class="sigs"><code class="sig">char to_upper()</code><code class="sig">char to_lower()</code></div>
+<p>Converts a letter to upper or lower case. Other characters come back unchanged.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The converted character</p></div>
+<pre><code class="ks">println('a'.to_upper());
+println('Q'.to_lower());
+println('1'.to_upper());</code></pre><div class="run-out"><b>Output</b><samp>A
+q
+1</samp></div>
+</div>
+<div class="api" id="char-to_string">
+<div class="sigs"><code class="sig">string to_string()</code></div>
+<p>Returns a string containing just this character.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A one-character string</p></div>
+<pre><code class="ks">string s = 'k'.to_string() + "irsch";
+println(s);</code></pre><div class="run-out"><b>Output</b><samp>kirsch</samp></div>
+</div>
+</section>
+
+<section id="list">
+<h2><span class="n">05</span>List&lt;T&gt;</h2>
+<p>A <code>List&lt;T&gt;</code> holds values of one type in order, and can grow or shrink. Write <code>[1, 2, 3]</code> to make one; <code>[]</code> is an empty list.</p>
+<nav class="api-index" aria-label="API"><a href="#list-len">len</a><a href="#list-push">push</a><a href="#list-pop">pop</a><a href="#list-clear">clear</a><a href="#list-contains">contains</a><a href="#list-find">find</a><a href="#list-any">any</a><a href="#list-all">all</a><a href="#list-map">map</a><a href="#list-filter">filter</a><a href="#list-reduce">reduce</a><a href="#list-sort">sort</a><a href="#list-zip">zip</a><a href="#list-enumerate">enumerate</a><a href="#list-for_each">for_each</a></nav>
+<p>Lists behave as <b>values</b>: after assigning one to another variable, each variable seems to have its own list. (Internally the copy is delayed until one of them is changed, so this is cheap.)</p>
+<pre><code class="ks">List&lt;int&gt; a = [1, 2, 3];
+List&lt;int&gt; b = a;
+b.push(4);
+println(a.len);
+println(b.len);</code></pre><div class="run-out"><b>Output</b><samp>3
+4</samp></div>
+<h3>Indexing ([i])</h3>
+<p><code>xs[i]</code> reads the element at position i (counting from 0), and <code>xs[i] = v</code> changes it. Outside the list it panics.</p>
+<pre><code class="ks">List&lt;string&gt; names = ["ann", "bob"];
+println(names[0]);
+names[1] = "ben";
+println(names[1]);</code></pre><div class="run-out"><b>Output</b><samp>ann
+ben</samp></div>
+<h3>Reading in order with for</h3>
+<pre><code class="ks">List&lt;int&gt; xs = [10, 20, 30];
+for (auto x in xs) {
+    print("{x} ");
+}
+println("");
+for (auto (i, x) in xs.enumerate()) {
+    println("{i}: {x}");
+}</code></pre><div class="run-out"><b>Output</b><samp>10 20 30 
+0: 10
+1: 20
+2: 30</samp></div>
+<h3>Methods that change the list</h3>
+<div class="api" id="list-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>The number of elements (a property).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Number of elements</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [4, 5, 6];
+println(xs.len);
+List&lt;int&gt; empty = [];
+println(empty.len);</code></pre><div class="run-out"><b>Output</b><samp>3
+0</samp></div>
+</div>
+<div class="api" id="list-push">
+<div class="sigs"><code class="sig">void push(T value)</code></div>
+<p>Adds one element at the end.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The value to add</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>It changes the list, so you cannot use it on a <code>const</code> variable or a parameter without <code>ref</code>.</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; todo = [];
+todo.push("wash");
+todo.push("cook");
+println(todo.len);
+println(todo[1]);</code></pre><div class="run-out"><b>Output</b><samp>2
+cook</samp></div>
+</div>
+<div class="api" id="list-pop">
+<div class="sigs"><code class="sig">T pop()</code></div>
+<p>Removes the last element and returns it.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The removed element</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When the list is empty</p></div>
+<pre><code class="ks">List&lt;int&gt; stack = [1, 2, 3];
+println(stack.pop());
+println(stack.len);</code></pre><div class="run-out"><b>Output</b><samp>3
+2</samp></div>
+</div>
+<div class="api" id="list-clear">
+<div class="sigs"><code class="sig">void clear()</code></div>
+<p>Removes every element (the length becomes 0).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2];
+xs.clear();
+println(xs.len);</code></pre><div class="run-out"><b>Output</b><samp>0</samp></div>
+</div>
+<h3>Methods that inspect the list</h3>
+<div class="api" id="list-contains">
+<div class="sigs"><code class="sig">bool contains(T value)</code></div>
+<p>true if some element equals <code>value</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The value to look for</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if found</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Elements must be comparable with <code>==</code> (numbers, <code>bool</code>, <code>char</code>, <code>string</code>, enums without payloads, structs with <code>operator==</code>). Classes cannot be compared.</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; fruits = ["apple", "cherry"];
+println(fruits.contains("cherry"));
+println(fruits.contains("melon"));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="list-find">
+<div class="sigs"><code class="sig">T? find(fn(T) -&gt; bool pred)</code></div>
+<p>Returns the <b>first</b> element for which <code>pred</code> returns true, or <code>null</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>pred</code></td><td><code>fn(T) -&gt; bool</code></td><td>A function that returns true for the element you want</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The element found (<code>T?</code>)</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [3, 8, 5, 12];
+println(xs.find((x) =&gt; x &gt; 6) ?? -1);
+println(xs.find((x) =&gt; x &gt; 100) ?? -1);</code></pre><div class="run-out"><b>Output</b><samp>8
+-1</samp></div>
+</div>
+<div class="api" id="list-any">
+<div class="sigs"><code class="sig">bool any(fn(T) -&gt; bool pred)</code></div>
+<p>true if <code>pred</code> is true for <b>at least one</b> element. false for an empty list.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>pred</code></td><td><code>fn(T) -&gt; bool</code></td><td>The test</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 3, 4];
+println(xs.any((x) =&gt; x % 2 == 0));</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
+</div>
+<div class="api" id="list-all">
+<div class="sigs"><code class="sig">bool all(fn(T) -&gt; bool pred)</code></div>
+<p>true if <code>pred</code> is true for <b>every</b> element. true for an empty list.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>pred</code></td><td><code>fn(T) -&gt; bool</code></td><td>The test</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 3, 4];
+println(xs.all((x) =&gt; x &gt; 0));
+println(xs.all((x) =&gt; x % 2 == 1));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<h3>Methods that make a new list</h3>
+<div class="note warn"><b>The original list does not change</b><p><code>map</code>, <code>filter</code>, <code>sort</code> and the rest return a <b>new list</b> and leave the original alone. Writing just <code>xs.sort();</code> does not sort xs (and you get warning W0003 for the unused result). Use <code>xs = xs.sort();</code>.</p></div>
+<div class="api" id="list-map">
+<div class="sigs"><code class="sig">List&lt;U&gt; map(fn(T) -&gt; U f)</code></div>
+<p>Returns a new list with <code>f</code> applied to every element.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T) -&gt; U</code></td><td>A function from an element to a new value. U may differ from T</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p><code>List&lt;U&gt;</code> (same length)</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3];
+List&lt;int&gt; doubled = xs.map((x) =&gt; x * 2);
+List&lt;string&gt; labels = xs.map((x) =&gt; "#{x}");
+println(doubled[2]);
+println(labels.join(" "));</code></pre><div class="run-out"><b>Output</b><samp>6
+#1 #2 #3</samp></div>
+</div>
+<div class="api" id="list-filter">
+<div class="sigs"><code class="sig">List&lt;T&gt; filter(fn(T) -&gt; bool keep)</code></div>
+<p>Returns a new list with only the elements for which <code>keep</code> returns true, in the same order.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>keep</code></td><td><code>fn(T) -&gt; bool</code></td><td>Returns true for elements to keep</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p><code>List&lt;T&gt;</code></p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [5, 12, 7, 20];
+List&lt;int&gt; big = xs.filter((x) =&gt; x &gt;= 10);
+println(big.len);
+println(big[0]);</code></pre><div class="run-out"><b>Output</b><samp>2
+12</samp></div>
+</div>
+<div class="api" id="list-reduce">
+<div class="sigs"><code class="sig">U reduce(U init, fn(U, T) -&gt; U f)</code></div>
+<p>Starting from <code>init</code>, combines the elements one by one from the front with <code>f</code>, giving one value. Use it for sums, maximums and so on.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>init</code></td><td><code>U</code></td><td>The starting value (the result for an empty list)</td></tr><tr><td><code>f</code></td><td><code>fn(U, T) -&gt; U</code></td><td>Takes the result so far and the next element; returns the new result</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The combined value (same type as <code>init</code>)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li><code>[1, 2, 3].reduce(0, f)</code> is the same as <code>f(f(f(0, 1), 2), 3)</code>.</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; xs = [4, 9, 2];
+int sum = xs.reduce(0, (acc, x) =&gt; acc + x);
+string joined = xs.reduce("", (acc, x) =&gt; acc + "{x};");
+println(sum);
+println(joined);</code></pre><div class="run-out"><b>Output</b><samp>15
+4;9;2;</samp></div>
+</div>
+<div class="api" id="list-sort">
+<div class="sigs"><code class="sig">List&lt;T&gt; sort()</code><code class="sig">List&lt;T&gt; sort(fn(T, T) -&gt; bool less)</code></div>
+<p>Returns a new, sorted list. With no argument it sorts smallest first. With <code>less</code>, a goes before b whenever <code>less(a, b)</code> is true.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>less</code></td><td><code>fn(T, T) -&gt; bool</code></td><td>(optional) returns true if a should come first</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The sorted list</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Plain <code>sort()</code> needs elements that can be ordered (numbers, <code>char</code>, <code>string</code>, structs with <code>operator&lt;</code> and <code>operator==</code>).</li><li>Equal elements keep their order (a stable sort).</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; xs = [5, 3, 8, 1];
+List&lt;int&gt; up = xs.sort();
+List&lt;int&gt; down = xs.sort((a, b) =&gt; a &gt; b);
+println(up.map((x) =&gt; "{x}").join(" "));
+println(down.map((x) =&gt; "{x}").join(" "));
+List&lt;string&gt; words = ["pear", "fig", "apple"];
+println(words.sort((a, b) =&gt; a.len &lt; b.len).join(" "));</code></pre><div class="run-out"><b>Output</b><samp>1 3 5 8
+8 5 3 1
+fig pear apple</samp></div>
+</div>
+<div class="api" id="list-zip">
+<div class="sigs"><code class="sig">List&lt;(T, U)&gt; zip(List&lt;U&gt; other)</code></div>
+<p>Pairs up elements at the same position of two lists, giving a list of tuples.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>other</code></td><td><code>List&lt;U&gt;</code></td><td>The other list</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of pairs, as long as the shorter list</p></div>
+<pre><code class="ks">List&lt;string&gt; names = ["ann", "bob", "cat"];
+List&lt;int&gt; scores = [80, 95];
+for (auto (n, s) in names.zip(scores)) {
+    println("{n}: {s}");
+}</code></pre><div class="run-out"><b>Output</b><samp>ann: 80
+bob: 95</samp></div>
+</div>
+<div class="api" id="list-enumerate">
+<div class="sigs"><code class="sig">List&lt;(int, T)&gt; enumerate()</code></div>
+<p>Returns a list of (index, element) pairs, counting from 0. Handy for loops that need the index.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of pairs</p></div>
+<pre><code class="ks">for (auto (i, c) in ["a", "b"].enumerate()) {
+    println("{i}={c}");
+}</code></pre><div class="run-out"><b>Output</b><samp>0=a
+1=b</samp></div>
+</div>
+<div class="api" id="list-for_each">
+<div class="sigs"><code class="sig">void for_each(fn(T) f)</code></div>
+<p>Calls <code>f</code> on each element, from first to last.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T)</code></td><td>A function that receives each element</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>To change an outside variable inside, write <code>[ref name]</code> on the lambda (see <a href="reference.html#lambda">lambdas</a>).</li></ul></div>
+<pre><code class="ks">int total = 0;
+[1, 2, 3].for_each([ref total](int x) { total += x; });
+println(total);</code></pre><div class="run-out"><b>Output</b><samp>6</samp></div>
+</div>
+<p>There are also parallel versions such as <a href="#parallel"><code>par_map</code></a>, <a href="#pointers"><code>as_ptr</code> / <code>as_mut_ptr</code></a> for passing data to C, <a href="#string-join"><code>join</code></a> on <code>List&lt;string&gt;</code>, and <a href="#string-utf8"><code>utf8</code></a> on <code>List&lt;u8&gt;</code>.</p>
+</section>
+
+<section id="array">
+<h2><span class="n">06</span>Fixed-size arrays T[N]</h2>
+<p><code>f32[3]</code> is an array of exactly three <code>f32</code> values. The length is part of the type and cannot change (there is no <code>push</code>). It exists mainly for array fields of C structs; for everyday code a <code>List</code> is enough.</p>
+<div class="table"><table><thead><tr><th>Available</th><th>Meaning</th></tr></thead><tbody><tr><td><code>T[N] v = [a, b, …];</code></td><td>Create one (exactly N values)</td></tr><tr><td><code>v[i]</code> / <code>v[i] = x</code></td><td>Read / write (panics when out of range)</td></tr><tr><td><code>v.len</code></td><td>The number of elements, N</td></tr><tr><td><code>for (auto x in v)</code></td><td>Read in order</td></tr><tr><td><code>v.as_ptr()</code> / <code>v.as_mut_ptr()</code></td><td>A pointer to the first element (see <a href="#pointers">pointers</a>)</td></tr></tbody></table></div>
+<p>Arrays are value types: assigning one copies it.</p>
+<pre><code class="ks">f32[3] v = [1.0, 2.0, 3.0];
+v[0] = 4.0;
+f32[3] w = v;
+w[1] = 9.0;
+println(v.len);
+println(v[0]);
+println(v[1]);
+println(w[1]);</code></pre><div class="run-out"><b>Output</b><samp>3
+4.0
+2.0
+9.0</samp></div>
+</section>
+
+<section id="map">
+<h2><span class="n">07</span>Map&lt;K, V&gt;</h2>
+<p>A <code>Map&lt;K, V&gt;</code> stores key → value pairs, so you can quickly look up a value by its key. Write <code>["apple": 3, "pear": 5]</code> to make one; <code>[]</code> is an empty map.</p>
+<nav class="api-index" aria-label="API"><a href="#map-len">len</a><a href="#map-get">get</a><a href="#map-contains">contains</a><a href="#map-remove">remove</a><a href="#map-clear">clear</a><a href="#map-keys">keys</a><a href="#map-values">values</a></nav>
+<ul><li>Key types: integers, <code>char</code>, <code>bool</code>, <code>string</code>, and enums without payloads (anything else is E0345).</li><li>Iteration and <code>keys()</code> go in <b>ascending key order</b> (not insertion order), the same every run.</li><li>If a literal repeats a key, the later value wins.</li><li>Like lists, maps are value types.</li></ul>
+<h3>Reading and writing ([k])</h3>
+<div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>m[k]</code></td><td>Read the value for k. <b>Panics if k is missing</b></td></tr><tr><td><code>m[k] = v</code></td><td>Add k, or replace its value</td></tr><tr><td><code>m[k] += 1</code></td><td>Update the current value (panics if k is missing)</td></tr><tr><td><code>for (auto (k, v) in m)</code></td><td>Read each key and value</td></tr></tbody></table></div>
+<pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "pear": 5];
+stock["fig"] = 1;
+stock["apple"] += 10;
+println(stock["apple"]);
+for (auto (name, n) in stock) {
+    println("{name}: {n}");
+}</code></pre><div class="run-out"><b>Output</b><samp>13
+apple: 13
+fig: 1
+pear: 5</samp></div>
+<div class="api" id="map-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>The number of pairs (a property).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Number of pairs</p></div>
+<pre><code class="ks">Map&lt;int, string&gt; m = [1: "one", 2: "two"];
+println(m.len);</code></pre><div class="run-out"><b>Output</b><samp>2</samp></div>
+</div>
+<div class="api" id="map-get">
+<div class="sigs"><code class="sig">V? get(K key)</code></div>
+<p>Returns the value for <code>key</code>, or <code>null</code> if missing (no panic).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>K</code></td><td>The key to look up</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The value (<code>V?</code>)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Use this instead of <code>m[k]</code> when the key may be missing; <code>m.get(k) ?? 0</code> is a common pattern.</li></ul></div>
+<pre><code class="ks">Map&lt;string, int&gt; count = [];
+for (auto w in "a b a c a".split(" ")) {
+    count[w] = (count.get(w) ?? 0) + 1;
+}
+println(count["a"]);
+println(count.get("z") ?? 0);</code></pre><div class="run-out"><b>Output</b><samp>3
+0</samp></div>
+</div>
+<div class="api" id="map-contains">
+<div class="sigs"><code class="sig">bool contains(K key)</code></div>
+<p>true if <code>key</code> is present.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>K</code></td><td>The key</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["x": 1];
+println(m.contains("x"));
+println(m.contains("y"));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="map-remove">
+<div class="sigs"><code class="sig">bool remove(K key)</code></div>
+<p>Removes the pair for <code>key</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>K</code></td><td>The key to remove</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if it was there and removed, false otherwise</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["x": 1];
+println(m.remove("x"));
+println(m.remove("x"));
+println(m.len);</code></pre><div class="run-out"><b>Output</b><samp>true
+false
+0</samp></div>
+</div>
+<div class="api" id="map-clear">
+<div class="sigs"><code class="sig">void clear()</code></div>
+<p>Removes every pair.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["x": 1, "y": 2];
+m.clear();
+println(m.len);</code></pre><div class="run-out"><b>Output</b><samp>0</samp></div>
+</div>
+<div class="api" id="map-keys">
+<div class="sigs"><code class="sig">List&lt;K&gt; keys()</code></div>
+<p>Returns the keys as a list, smallest first.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of keys</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["b": 2, "a": 1, "c": 3];
+println(m.keys().join(","));</code></pre><div class="run-out"><b>Output</b><samp>a,b,c</samp></div>
+</div>
+<div class="api" id="map-values">
+<div class="sigs"><code class="sig">List&lt;V&gt; values()</code></div>
+<p>Returns the values as a list, in ascending key order.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of values</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["b": 2, "a": 1, "c": 3];
+println(m.values().reduce(0, (s, v) =&gt; s + v));</code></pre><div class="run-out"><b>Output</b><samp>6</samp></div>
+</div>
+</section>
+
+<section id="set">
+<h2><span class="n">08</span>Set&lt;T&gt;</h2>
+<p>A <code>Set&lt;T&gt;</code> is a collection that <b>never holds the same value twice</b>, handy for remembering what you have already seen. Write <code>Set&lt;int&gt; s = [3, 1, 2];</code>. Element types are the same as map keys, and iteration and <code>items()</code> go in ascending order.</p>
+<nav class="api-index" aria-label="API"><a href="#set-len">len</a><a href="#set-insert">insert</a><a href="#set-contains">contains</a><a href="#set-remove">remove</a><a href="#set-clear">clear</a><a href="#set-items">items</a></nav>
+<pre><code class="ks">Set&lt;string&gt; seen = [];
+for (auto w in "to be or not to be".split(" ")) {
+    seen.insert(w);
+}
+println(seen.len);
+for (auto w in seen) {
+    print("{w} ");
+}
+println("");</code></pre><div class="run-out"><b>Output</b><samp>4
+be not or to </samp></div>
+<div class="api" id="set-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>The number of elements (a property).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Number of elements</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [1, 2, 2, 3];
+println(s.len);</code></pre><div class="run-out"><b>Output</b><samp>3</samp></div>
+</div>
+<div class="api" id="set-insert">
+<div class="sigs"><code class="sig">bool insert(T value)</code></div>
+<p>Adds a value.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The value to add</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if newly added, false if it was already there</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [];
+println(s.insert(5));
+println(s.insert(5));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="set-contains">
+<div class="sigs"><code class="sig">bool contains(T value)</code></div>
+<p>true if the value is present.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The value</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool</p></div>
+<pre><code class="ks">Set&lt;char&gt; vowels = ['a', 'e', 'i', 'o', 'u'];
+println(vowels.contains('e'));</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
+</div>
+<div class="api" id="set-remove">
+<div class="sigs"><code class="sig">bool remove(T value)</code></div>
+<p>Removes a value.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The value to remove</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if it was there and removed</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [1, 2];
+println(s.remove(1));
+println(s.remove(9));</code></pre><div class="run-out"><b>Output</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="set-clear">
+<div class="sigs"><code class="sig">void clear()</code></div>
+<p>Removes every element.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [1, 2];
+s.clear();
+println(s.len);</code></pre><div class="run-out"><b>Output</b><samp>0</samp></div>
+</div>
+<div class="api" id="set-items">
+<div class="sigs"><code class="sig">List&lt;T&gt; items()</code></div>
+<p>Returns the elements as a list, smallest first.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A list of elements</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [30, 10, 20];
+println(s.items()[0]);</code></pre><div class="run-out"><b>Output</b><samp>10</samp></div>
+</div>
+</section>
+
+<section id="optional">
+<h2><span class="n">09</span>Maybe-missing values: T?</h2>
+<p>Adding <code>?</code> to a type, as in <code>T?</code>, means “a T, or no value (<code>null</code>)”. Ordinary types in kirsch cannot hold <code>null</code>; only places that may lack a value use <code>T?</code>, so you cannot accidentally use a missing value.</p>
+<nav class="api-index" aria-label="API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
+<h3>Getting the value out</h3>
+<div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a ?? b</code></td><td>The value inside a, or b if a is null</td></tr><tr><td><code>a?.name</code></td><td>null if a is null, otherwise <code>a.name</code> (the result is optional too)</td></tr><tr><td><code>if (T x = a) { … }</code></td><td>If a is not null, put its value in x and run the block</td></tr><tr><td><code>a?</code></td><td>If a is null, return null from the function right away (only in functions returning <code>U?</code>)</td></tr><tr><td><code>a == null</code></td><td>Whether it is null</td></tr></tbody></table></div>
+<pre><code class="ks">string? nickname = null;
+println(nickname ?? "(none)");
+nickname = "Kiki";
+println(nickname?.len ?? 0);
+if (string n = nickname) {
+    println("hello, {n}");
+}</code></pre><div class="run-out"><b>Output</b><samp>(none)
+4
+hello, Kiki</samp></div>
+<div class="api" id="optional-unwrap">
+<div class="sigs"><code class="sig">T unwrap()</code></div>
+<p>Takes the value out.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The value</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When it is null</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Use it only when you know it is not null; otherwise use <code>??</code> or <code>if (T x = a)</code>.</li></ul></div>
+<pre><code class="ks">int? n = "12".parse_int();
+println(n.unwrap() + 1);</code></pre><div class="run-out"><b>Output</b><samp>13</samp></div>
+</div>
+<div class="api" id="optional-expect">
+<div class="sigs"><code class="sig">T expect(string message)</code></div>
+<p>Takes the value out. If it is null, panics with <code>message</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>message</code></td><td><code>string</code></td><td>What to show if it is null</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The value</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When it is null (shows <code>message</code>)</p></div>
+<pre><code class="ks">int? port = "x".parse_int();
+int p = port.expect("port must be a number");</code></pre><div class="run-out"><b>Output</b><samp>panic: port must be a number
+  --&gt; main.kirsch:2</samp></div>
+</div>
+</section>
+
+<section id="result">
+<h2><span class="n">10</span>Success or failure: Result&lt;T, E&gt;</h2>
+<p>A <code>Result&lt;T, E&gt;</code> is the outcome of something that might fail. It holds either <code>Ok(value)</code> (a T) on success or <code>Err(error)</code> (an E) on failure. kirsch has no exceptions (throw / try / catch), so failures are returned as Results.</p>
+<nav class="api-index" aria-label="API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
+<pre><code class="ks">Result&lt;int, string&gt; r = parse_age("42");
+match (r) {
+    Ok(age) =&gt; println("age {age}"),
+    Err(e) =&gt; println("error: {e}"),
+}
+println(parse_age("-1").unwrap_err());</code></pre><div class="run-out"><b>Output</b><samp>age 42
+must not be negative</samp></div>
+<h3>Passing failures up with ?</h3>
+<p><code>expr?</code> returns the same <code>Err</code> from the function right away if expr is an <code>Err</code>, and otherwise gives you the value inside the <code>Ok</code>. It works in functions that return <code>Result&lt;U, E&gt;</code> with the same E.</p>
+<pre><code class="ks">println(add("2", "3").unwrap());
+println(add("2", "x").unwrap_err());</code></pre><div class="run-out"><b>Output</b><samp>5
+not a number: x</samp></div>
+<ul><li><code>Result&lt;void, E&gt;</code> (T is <code>void</code>) reports only success or failure. Its value is <code>Ok()</code>, and the match pattern is <code>Ok</code>.</li><li>Ignoring a returned Result gives warning W0002, so failures are not missed.</li><li>The type of <code>Ok(x)</code> / <code>Err(e)</code> comes from where it is used (variable or return type). It cannot be used where the type is unknown, as in <code>auto r = Ok(1);</code>.</li><li>Results cannot be compared with <code>==</code> or passed to <code>println</code>.</li></ul>
+<div class="api" id="result-is_ok">
+<div class="sigs"><code class="sig">bool is_ok()</code><code class="sig">bool is_err()</code></div>
+<p><code>is_ok()</code> is true for <code>Ok</code>; <code>is_err()</code> is true for <code>Err</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool</p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("bad");
+println(r.is_ok());
+println(r.is_err());</code></pre><div class="run-out"><b>Output</b><samp>false
+true</samp></div>
+</div>
+<div class="api" id="result-unwrap">
+<div class="sigs"><code class="sig">T unwrap()</code></div>
+<p>Takes out the value of an <code>Ok</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The Ok value</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When it is an <code>Err</code></p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Ok(7);
+println(r.unwrap());</code></pre><div class="run-out"><b>Output</b><samp>7</samp></div>
+</div>
+<div class="api" id="result-unwrap_err">
+<div class="sigs"><code class="sig">E unwrap_err()</code></div>
+<p>Takes out the error value of an <code>Err</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The Err value</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When it is an <code>Ok</code></p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("disk full");
+println(r.unwrap_err());</code></pre><div class="run-out"><b>Output</b><samp>disk full</samp></div>
+</div>
+<div class="api" id="result-expect">
+<div class="sigs"><code class="sig">T expect(string message)</code></div>
+<p>Takes out the value of an <code>Ok</code>. On <code>Err</code>, panics with <code>message</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>message</code></td><td><code>string</code></td><td>What to show on failure</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The Ok value</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When it is an <code>Err</code></p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Use it to stop with a reason when failing here would mean something is badly wrong.</li></ul></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("no config");
+int v = r.expect("cannot start");</code></pre><div class="run-out"><b>Output</b><samp>panic: cannot start
+  --&gt; main.kirsch:2</samp></div>
+</div>
+<div class="api" id="result-unwrap_or">
+<div class="sigs"><code class="sig">T unwrap_or(T fallback)</code></div>
+<p>Returns the value of an <code>Ok</code>, or <code>fallback</code> for an <code>Err</code>.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>fallback</code></td><td><code>T</code></td><td>The value to use on failure</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>T</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Not available on <code>Result&lt;void, E&gt;</code>.</li></ul></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("x");
+println(r.unwrap_or(-1));</code></pre><div class="run-out"><b>Output</b><samp>-1</samp></div>
+</div>
+</section>
+
+<section id="math">
+<h2><span class="n">11</span>Math: std.math</h2>
+<p>After <code>import std.math;</code>, call these as <code>math.sqrt(2.0)</code>.</p>
+<nav class="api-index" aria-label="API"><a href="#math-sqrt">sqrt</a><a href="#math-pow">pow</a><a href="#math-exp">exp</a><a href="#math-log">log</a><a href="#math-sin">sin</a><a href="#math-atan2">atan2</a><a href="#math-floor">floor</a><a href="#math-abs">abs</a><a href="#math-min">min</a><a href="#math-pi">pi</a></nav>
+<div class="note"><b>Arguments are not converted</b><p>You cannot pass an integer to a floating-point function (<code>math.sqrt(2)</code> is an error). Write <code>math.sqrt(2.0)</code>, or convert with <code>math.sqrt(f64(n))</code>.</p></div>
+<div class="api" id="math-sqrt">
+<div class="sigs"><code class="sig">f64 sqrt(f64 x)</code></div>
+<p>The square root (the number that squared gives x).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>A number</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>√x. <code>nan</code> (not a number) if x is negative</p></div>
+<pre><code class="ks">println(math.sqrt(16.0));
+println(math.sqrt(2.0));</code></pre><div class="run-out"><b>Output</b><samp>4.0
+1.4142135623730951</samp></div>
+</div>
+<div class="api" id="math-pow">
+<div class="sigs"><code class="sig">f64 pow(f64 base, f64 exponent)</code></div>
+<p>base raised to the power exponent.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>base</code></td><td><code>f64</code></td><td>The base</td></tr><tr><td><code>exponent</code></td><td><code>f64</code></td><td>The exponent (may be fractional or negative)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>base<sup>exponent</sup></p></div>
+<pre><code class="ks">println(math.pow(2.0, 10.0));
+println(math.pow(9.0, 0.5));</code></pre><div class="run-out"><b>Output</b><samp>1024.0
+3.0</samp></div>
+</div>
+<div class="api" id="math-exp">
+<div class="sigs"><code class="sig">f64 exp(f64 x)</code></div>
+<p>e (about 2.718) raised to the power x.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>The exponent</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>e<sup>x</sup></p></div>
+<pre><code class="ks">println(math.exp(0.0));
+println(math.exp(1.0));</code></pre><div class="run-out"><b>Output</b><samp>1.0
+2.718281828459045</samp></div>
+</div>
+<div class="api" id="math-log">
+<div class="sigs"><code class="sig">f64 log(f64 x)</code><code class="sig">f64 log10(f64 x)</code></div>
+<p><code>log</code> is the natural logarithm (base e); <code>log10</code> is base 10.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>A positive number</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The logarithm. <code>-inf</code> for 0, <code>nan</code> for negative x</p></div>
+<pre><code class="ks">println(math.log(math.exp(2.0)));
+println(math.log10(1000.0));</code></pre><div class="run-out"><b>Output</b><samp>2.0
+3.0</samp></div>
+</div>
+<div class="api" id="math-sin">
+<div class="sigs"><code class="sig">f64 sin(f64 x)</code><code class="sig">f64 cos(f64 x)</code><code class="sig">f64 tan(f64 x)</code></div>
+<p>Trigonometric functions. The angle is in <b>radians</b>, not degrees (180° = π radians).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>The angle in radians</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>f64</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Convert degrees with <code>deg * math.pi() / 180.0</code>.</li></ul></div>
+<pre><code class="ks">f64 rad = 90.0 * math.pi() / 180.0;
+println(math.sin(rad));
+println(math.round(math.cos(math.pi())));</code></pre><div class="run-out"><b>Output</b><samp>1.0
+-1.0</samp></div>
+</div>
+<div class="api" id="math-atan2">
+<div class="sigs"><code class="sig">f64 atan2(f64 y, f64 x)</code></div>
+<p>The angle (in radians, from -π to π) of the point (x, y). Note that y comes first.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>y</code></td><td><code>f64</code></td><td>The y coordinate</td></tr><tr><td><code>x</code></td><td><code>f64</code></td><td>The x coordinate</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The angle in radians</p></div>
+<pre><code class="ks">f64 a = math.atan2(1.0, 1.0);
+println(a * 180.0 / math.pi());</code></pre><div class="run-out"><b>Output</b><samp>45.0</samp></div>
+</div>
+<div class="api" id="math-floor">
+<div class="sigs"><code class="sig">f64 floor(f64 x)</code><code class="sig">f64 ceil(f64 x)</code><code class="sig">f64 round(f64 x)</code></div>
+<p><code>floor</code> rounds down, <code>ceil</code> rounds up, and <code>round</code> rounds to the nearest whole number. The result is still a float (<code>f64</code>).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>A number</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The rounded value (f64)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li><code>round</code> rounds halves away from zero (2.5 → 3.0, -2.5 → -3.0).</li><li>To get an integer, convert: <code>int(math.round(x))</code>.</li></ul></div>
+<pre><code class="ks">println(math.floor(-2.5));
+println(math.ceil(-2.5));
+println(math.round(-2.5));
+println(int(math.round(2.5)));</code></pre><div class="run-out"><b>Output</b><samp>-3.0
+-2.0
+-3.0
+3</samp></div>
+</div>
+<div class="api" id="math-abs">
+<div class="sigs"><code class="sig">int abs(int x)</code><code class="sig">i64 abs(i64 x)</code><code class="sig">f64 abs(f64 x)</code></div>
+<p>The absolute value (the size without the sign).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>int / i64 / f64</code></td><td>A number</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Same type as x</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>For the smallest integer (-2147483648 for <code>int</code>), which overflows (no panic in <code>--release</code>)</p></div>
+<pre><code class="ks">println(math.abs(-5));
+println(math.abs(-1.5));</code></pre><div class="run-out"><b>Output</b><samp>5
+1.5</samp></div>
+</div>
+<div class="api" id="math-min">
+<div class="sigs"><code class="sig">int min(int a, int b)   i64 min(i64 a, i64 b)   f64 min(f64 a, f64 b)</code><code class="sig">int max(int a, int b)   i64 max(i64 a, i64 b)   f64 max(f64 a, f64 b)</code></div>
+<p>The smaller (<code>min</code>) or larger (<code>max</code>) of two values.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a, b</code></td><td><code>int / i64 / f64</code></td><td>Two values of the same type</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Same type as a</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Both must have the same type (<code>math.min(1, 2.0)</code> is an error).</li><li>For floats, if one is <code>nan</code> the other is returned.</li><li>Clamp a value with <code>math.max(lo, math.min(x, hi))</code>.</li></ul></div>
+<pre><code class="ks">println(math.min(3, 7));
+println(math.max(2.5, -1.0));
+int hp = 130;
+println(math.max(0, math.min(hp, 100)));</code></pre><div class="run-out"><b>Output</b><samp>3
+2.5
+100</samp></div>
+</div>
+<div class="api" id="math-pi">
+<div class="sigs"><code class="sig">f64 pi()</code></div>
+<p>The number π (3.14159…).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>π</p></div>
+<pre><code class="ks">f64 r = 2.0;
+println(math.pi() * r * r);</code></pre><div class="run-out"><b>Output</b><samp>12.566370614359172</samp></div>
+</div>
+</section>
+
+<section id="io">
+<h2><span class="n">12</span>Files and I/O: std.io</h2>
+<p>After <code>import std.io;</code>, call these as <code>io.read_file(path)</code>. File operations can fail, so they return a <code>Result</code>. The <code>Err</code> holds a message with the file name and the reason (such as “No such file or directory”).</p>
+<nav class="api-index" aria-label="API"><a href="#io-read_file">read_file</a><a href="#io-write_file">write_file</a><a href="#io-append_file">append_file</a><a href="#io-file_exists">file_exists</a><a href="#io-read_bytes">read_bytes</a><a href="#io-write_bytes">write_bytes</a><a href="#io-read_line">read_line</a><a href="#io-eprintln">eprintln</a></nav>
+<p>Paths are relative to the directory the program runs in (or absolute if they start with <code>/</code>).</p>
+<div class="api" id="io-read_file">
+<div class="sigs"><code class="sig">Result&lt;string, string&gt; read_file(string path)</code></div>
+<p>Reads a whole file as a string.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>The file to read</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok(contents) or Err(message)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>If the contents are not valid UTF-8 you get an Err; read images and other binary data with <a href="#io-read_bytes"><code>read_bytes</code></a>.</li></ul></div>
+<pre><code class="ks">Result&lt;string, string&gt; r = io.read_file("missing.txt");
+match (r) {
+    Ok(text) =&gt; println(text),
+    Err(e) =&gt; println("failed: {e}"),
+}</code></pre><div class="run-out"><b>Output</b><samp>failed: cannot open file `missing.txt`: No such file or directory</samp></div>
+</div>
+<div class="api" id="io-write_file">
+<div class="sigs"><code class="sig">Result&lt;void, string&gt; write_file(string path, string text)</code></div>
+<p>Writes a string to a file. Creates the file if needed and <b>replaces its contents</b> if it exists.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>The file to write</td></tr><tr><td><code>text</code></td><td><code>string</code></td><td>The contents</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok() or Err(message)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>It does not create directories; writing into a missing directory is an Err.</li></ul></div>
+<pre><code class="ks">io.write_file("note.txt", "first\n").expect("write");
+io.append_file("note.txt", "second\n").expect("append");
+string text = io.read_file("note.txt").unwrap();
+print(text);</code></pre><div class="run-out"><b>Output</b><samp>first
+second</samp></div>
+</div>
+<div class="api" id="io-append_file">
+<div class="sigs"><code class="sig">Result&lt;void, string&gt; append_file(string path, string text)</code></div>
+<p>Adds a string to the end of a file, creating the file if needed.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>The file</td></tr><tr><td><code>text</code></td><td><code>string</code></td><td>What to add</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok() or Err(message)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>See <a href="#io-write_file"><code>write_file</code></a> for an example.</li></ul></div>
+</div>
+<div class="api" id="io-file_exists">
+<div class="sigs"><code class="sig">bool file_exists(string path)</code></div>
+<p>true if the file exists and can be opened for reading.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>The path</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool</p></div>
+<pre><code class="ks">println(io.file_exists("nothing-here.txt"));</code></pre><div class="run-out"><b>Output</b><samp>false</samp></div>
+</div>
+<div class="api" id="io-read_bytes">
+<div class="sigs"><code class="sig">Result&lt;List&lt;u8&gt;, string&gt; read_bytes(string path)</code></div>
+<p>Reads a file as raw bytes (images, SPIR-V shaders and so on).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>The file to read</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok(bytes) or Err(message)</p></div>
+<pre><code class="ks">List&lt;u8&gt; data = [0u8, 1u8, 255u8];
+io.write_bytes("data.bin", data).expect("write");
+List&lt;u8&gt; back = io.read_bytes("data.bin").unwrap();
+println(back.len);
+println(back[2]);</code></pre><div class="run-out"><b>Output</b><samp>3
+255</samp></div>
+</div>
+<div class="api" id="io-write_bytes">
+<div class="sigs"><code class="sig">Result&lt;void, string&gt; write_bytes(string path, List&lt;u8&gt; bytes)</code></div>
+<p>Writes raw bytes to a file (replacing its contents).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>The file to write</td></tr><tr><td><code>bytes</code></td><td><code>List&lt;u8&gt;</code></td><td>The bytes</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok() or Err(message)</p></div>
+</div>
+<div class="api" id="io-read_line">
+<div class="sigs"><code class="sig">string? read_line()</code></div>
+<p>Reads one line from the keyboard (standard input), without the line break. Returns <code>null</code> when input has ended.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The line (<code>string?</code>)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Anything already written with <code>print</code> is shown before it waits, so you can prompt with “Name: ”.</li><li>To read a number, follow it with <code>trim()</code> and <code>parse_int()</code>.</li></ul></div>
+<pre><code class="ks">print("name: ");
+string name = io.read_line() ?? "";
+println("hi, {name}");
+int total = 0;
+while (true) {
+    string? line = io.read_line();
+    if (string s = line) {
+        total += s.trim().parse_int() ?? 0;
+    } else {
+        break;
+    }
+}
+println(total);</code></pre><div class="run-out"><b>Output</b><samp>name: hi, Kiki
+6</samp></div>
+</div>
+<div class="api" id="io-eprintln">
+<div class="sigs"><code class="sig">void eprintln(string text)</code></div>
+<p>Writes a string and a newline to standard error. Use it to keep error messages apart from normal output.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>text</code></td><td><code>string</code></td><td>The text</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">import std.io;
+
+void main() {
+    println("result: 42");
+    io.eprintln("warning: cache is old");
+}</code></pre><div class="run-out"><b>Output</b><samp>result: 42</samp></div>
+</div>
+</section>
+
+<section id="time">
+<h2><span class="n">13</span>Time: std.time</h2>
+<p>Available after <code>import std.time;</code>. The clock is monotonic: it never jumps or goes backward when the system time changes. It is for measuring elapsed time, not for reading the date or time of day.</p>
+<nav class="api-index" aria-label="API"><a href="#time-monotonic">monotonic</a><a href="#time-millis">millis</a><a href="#time-sleep">sleep</a></nav>
+<div class="api" id="time-monotonic">
+<div class="sigs"><code class="sig">f64 monotonic()</code></div>
+<p>Seconds (as a float) since some fixed point. The difference between two calls is the elapsed time.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Seconds</p></div>
+<pre><code class="ks">f64 start = time.monotonic();
+time.sleep(0.05);
+f64 spent = time.monotonic() - start;
+println(spent &gt;= 0.05);</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
+</div>
+<div class="api" id="time-millis">
+<div class="sigs"><code class="sig">i64 millis()</code></div>
+<p>The same clock, as whole milliseconds.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Milliseconds</p></div>
+<pre><code class="ks">i64 t0 = time.millis();
+time.sleep(0.02);
+println(time.millis() - t0 &gt;= 20);</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
+</div>
+<div class="api" id="time-sleep">
+<div class="sigs"><code class="sig">void sleep(f64 seconds)</code></div>
+<p>Pauses for <code>seconds</code> seconds; fractions are fine (<code>0.5</code> is half a second).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>seconds</code></td><td><code>f64</code></td><td>How long to pause (no pause if 0 or less)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">for (auto i in 0..3) {
+    println(3 - i);
+    time.sleep(0.01);
+}</code></pre><div class="run-out"><b>Output</b><samp>3
+2
+1</samp></div>
+</div>
+</section>
+
+<section id="test">
+<h2><span class="n">14</span>Testing: std.test</h2>
+<p>Use these after <code>import std.test;</code>. Any argument-less function whose name starts with <code>test_</code> is a test, run with <code>kirsch test</code> (see <a href="tools.html#test">tools</a>). A failed check panics right there, and that test is marked as failed.</p>
+<nav class="api-index" aria-label="API"><a href="#test-assert">assert</a><a href="#test-assert_eq">assert_eq</a><a href="#test-assert_ne">assert_ne</a><a href="#test-fail">fail</a></nav>
+<pre><code class="ks">import std.test;
+
+int add(int a, int b) =&gt; a + b;
+
+void test_add() {
+    test.assert_eq(add(2, 3), 5);
+    test.assert_ne(add(2, 2), 5);
+}
+
+void test_strings() {
+    test.assert("kirsch".starts_with("ki"));
+}</code></pre>
+<div class="api" id="test-assert">
+<div class="sigs"><code class="sig">void assert(bool condition)</code></div>
+<p>Fails if <code>condition</code> is false.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>condition</code></td><td><code>bool</code></td><td>What should be true</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When condition is false</p></div>
+</div>
+<div class="api" id="test-assert_eq">
+<div class="sigs"><code class="sig">void assert_eq(T left, T right)</code></div>
+<p>Fails if the two values are not equal, and shows both values.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>left</code></td><td><code>T</code></td><td>The value to check (usually the computed one)</td></tr><tr><td><code>right</code></td><td><code>T</code></td><td>The expected value</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When they differ</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>T can be <code>int</code>, <code>i64</code>, <code>f64</code>, <code>bool</code>, <code>char</code> or <code>string</code>; both arguments must have the same type.</li></ul></div>
+<pre><code class="ks">test.assert_eq("ab".repeat(2), "abba");</code></pre><div class="run-out"><b>Output</b><samp>panic: assert_eq failed (not equal)
+  left: "abab"
+  right: "abba"
+  --&gt; main.kirsch:1</samp></div>
+</div>
+<div class="api" id="test-assert_ne">
+<div class="sigs"><code class="sig">void assert_ne(T left, T right)</code></div>
+<p>Fails if the two values <b>are</b> equal.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>left</code></td><td><code>T</code></td><td>The value to check</td></tr><tr><td><code>right</code></td><td><code>T</code></td><td>The value it must differ from</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When they are equal</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Same types as <code>assert_eq</code>.</li></ul></div>
+</div>
+<div class="api" id="test-fail">
+<div class="sigs"><code class="sig">void fail(string message)</code></div>
+<p>Fails immediately. Put it where the code should never get to.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>message</code></td><td><code>string</code></td><td>The message to show</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Does not return</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>Always</p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Ok(1);
+match (r) {
+    Ok(v) =&gt; test.assert_eq(v, 1),
+    Err(e) =&gt; test.fail("unexpected error: {e}"),
+}
+println("passed");</code></pre><div class="run-out"><b>Output</b><samp>passed</samp></div>
+</div>
+</section>
+
+<section id="thread">
+<h2><span class="n">15</span>Threads: std.thread</h2>
+<p>With <code>import std.thread;</code> you can run several pieces of work at the same time, on separate threads. In kirsch, threads are always started inside <code>thread.scope</code>. Leaving the scope waits for every thread started in it, so no thread is ever left running and forgotten.</p>
+<nav class="api-index" aria-label="API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
+<p>Only values that are safe to share can go to another thread (numbers, strings, lists, structs, <code>shared class</code>, and the <code>Mutex</code> / <code>Atomic</code> / <code>Channel</code> types below). Trying to pass an ordinary <code>class</code> is a compile error (E0362), so data races cannot happen. See the <a href="reference.html#threads">reference</a> for details.</p>
+<div class="api" id="thread-scope">
+<div class="sigs"><code class="sig">R thread.scope(fn(thread.Scope) -&gt; R body)</code></div>
+<p>Creates a scope, passes it to <code>body</code>, and after <code>body</code> returns, waits for every thread started in it.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>body</code></td><td><code>fn(thread.Scope) -&gt; R</code></td><td>A function that receives the scope and calls <code>s.spawn(...)</code>. You can omit the parameter type: <code>(s) { ... }</code></td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Whatever <code>body</code> returns (R)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>A panic in any thread stops the whole program.</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; first = [1, 2, 3];
+List&lt;int&gt; second = [10, 20];
+int total = thread.scope((s) {
+    auto a = s.spawn(() =&gt; first.reduce(0, (acc, x) =&gt; acc + x));
+    auto b = s.spawn(() =&gt; second.reduce(0, (acc, x) =&gt; acc + x));
+    return a.join() + b.join();
+});
+println(total);</code></pre><div class="run-out"><b>Output</b><samp>36</samp></div>
+</div>
+<div class="api" id="thread-spawn">
+<div class="sigs"><code class="sig">thread.Handle&lt;T&gt; spawn(fn() -&gt; T work)   // thread.Scope のメソッド / method of thread.Scope</code></div>
+<p>Starts running <code>work</code> on a new thread and returns immediately.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>work</code></td><td><code>fn() -&gt; T</code></td><td>The work to run (a lambda, or the name of a top-level function)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A handle to the thread; get its result with <code>join()</code> (optional)</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When called after the scope has ended</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>The lambda cannot change outer variables with <code>[ref x]</code>. Return a result, or use <code>Atomic</code>, <code>Mutex</code> or <code>Channel</code>.</li></ul></div>
+</div>
+<div class="api" id="thread-join">
+<div class="sigs"><code class="sig">T join()   // thread.Handle&lt;T&gt; のメソッド / method of thread.Handle&lt;T&gt;</code></div>
+<p>Waits for the thread to finish and returns what <code>work</code> returned.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The thread’s result (T)</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When called twice on the same handle</p></div>
+</div>
+<h3>Mutex&lt;T&gt; (a value used one thread at a time)</h3>
+<p>A box for a value that several threads read and write. Only one thread can touch it at a time, so the value never gets corrupted. Create one with <code>Mutex&lt;int&gt;(0)</code>. Copies refer to the same box (it is a shared handle).</p>
+<div class="api" id="mutex-get">
+<div class="sigs"><code class="sig">T get()</code></div>
+<p>Returns a copy of the current value.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A copy of the value</p></div>
+</div>
+<div class="api" id="mutex-set">
+<div class="sigs"><code class="sig">void set(T value)</code></div>
+<p>Replaces the value.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The new value</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+</div>
+<div class="api" id="mutex-update">
+<div class="sigs"><code class="sig">void update(fn(T) -&gt; T f)</code></div>
+<p>Passes the current value to <code>f</code> and replaces it with what <code>f</code> returns, while no other thread can touch it. This makes “read, compute, write” safe from interruptions.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T) -&gt; T</code></td><td>Takes the current value and returns the new one</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Using the same Mutex inside <code>f</code> makes the program hang.</li></ul></div>
+<pre><code class="ks">Mutex&lt;List&lt;string&gt;&gt; log = Mutex&lt;List&lt;string&gt;&gt;([]);
+thread.scope((s) {
+    for (auto i in 0..3) {
+        s.spawn(() {
+            log.update((List&lt;string&gt; l) {
+                List&lt;string&gt; next = l;
+                next.push("job {i}");
+                return next;
+            });
+        });
+    }
+});
+println(log.get().len);
+log.set([]);
+println(log.get().len);</code></pre><div class="run-out"><b>Output</b><samp>3
+0</samp></div>
+</div>
+<h3>Atomic&lt;T&gt; (a number safe to update from many threads)</h3>
+<p>A box for an integer or <code>bool</code> that many threads can update at once and still get correct results. Great for counters. Create one with <code>Atomic&lt;i64&gt;(0)</code>.</p>
+<div class="api" id="atomic-load">
+<div class="sigs"><code class="sig">T load()</code></div>
+<p>Reads the current value.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The value</p></div>
+</div>
+<div class="api" id="atomic-store">
+<div class="sigs"><code class="sig">void store(T value)</code></div>
+<p>Writes a value.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The new value</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+</div>
+<div class="api" id="atomic-fetch_add">
+<div class="sigs"><code class="sig">T fetch_add(T n)</code><code class="sig">T fetch_sub(T n)</code></div>
+<p>Adds n (or subtracts it, for <code>fetch_sub</code>). Integers only.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>n</code></td><td><code>T</code></td><td>The amount</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The value <b>before</b> the change</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Overflow wraps around instead of panicking.</li></ul></div>
+<pre><code class="ks">Atomic&lt;int&gt; hits = Atomic&lt;int&gt;(0);
+thread.scope((s) {
+    for (auto i in 0..4) {
+        s.spawn(() {
+            for (auto k in 0..1000) {
+                int before = hits.fetch_add(1);
+            }
+        });
+    }
+});
+println(hits.load());</code></pre><div class="run-out"><b>Output</b><samp>4000</samp></div>
+</div>
+<div class="api" id="atomic-exchange">
+<div class="sigs"><code class="sig">T exchange(T value)</code></div>
+<p>Sets the value to <code>value</code> and returns the previous one.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The new value</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The old value</p></div>
+</div>
+<div class="api" id="atomic-compare_exchange">
+<div class="sigs"><code class="sig">bool compare_exchange(T expected, T desired)</code></div>
+<p>If the current value equals <code>expected</code>, sets it to <code>desired</code> and returns true; otherwise changes nothing and returns false.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>expected</code></td><td><code>T</code></td><td>The value you expect it to have</td></tr><tr><td><code>desired</code></td><td><code>T</code></td><td>The value to put in</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>true if it was swapped</p></div>
+<pre><code class="ks">Atomic&lt;bool&gt; started = Atomic&lt;bool&gt;(false);
+println(started.compare_exchange(false, true));
+println(started.compare_exchange(false, true));
+println(started.exchange(false));
+started.store(true);
+println(started.load());</code></pre><div class="run-out"><b>Output</b><samp>true
+false
+true
+true</samp></div>
+</div>
+<h3>Channel&lt;T&gt; (a pipe for sending values between threads)</h3>
+<p>One thread <code>send</code>s values and another <code>receive</code>s them, in order. It can hold any number of values. Create one with <code>Channel&lt;string&gt;()</code>.</p>
+<div class="api" id="channel-send">
+<div class="sigs"><code class="sig">void send(T value)</code></div>
+<p>Sends a value and returns immediately.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>The value to send</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Panics when</span><p>When sending after <code>close()</code></p></div>
+</div>
+<div class="api" id="channel-receive">
+<div class="sigs"><code class="sig">T? receive()</code></div>
+<p>Receives one value, waiting until one arrives.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The value, or <code>null</code> once the channel is closed and empty</p></div>
+</div>
+<div class="api" id="channel-close">
+<div class="sigs"><code class="sig">void close()</code></div>
+<p>Signals that nothing more will be sent. The receiver gets the remaining values, then <code>null</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<pre><code class="ks">Channel&lt;int&gt; ch = Channel&lt;int&gt;();
+thread.scope((s) {
+    s.spawn(() {
+        for (auto i in 1..4) {
+            ch.send(i * i);
+        }
+        ch.close();
+    });
+    while (true) {
+        if (int v = ch.receive()) {
+            println("got {v}");
+        } else {
+            break;
+        }
+    }
+});</code></pre><div class="run-out"><b>Output</b><samp>got 1
+got 4
+got 9</samp></div>
+</div>
+</section>
+
+<section id="parallel">
+<h2><span class="n">16</span>Parallel list methods</h2>
+<p>These spread per-element work across all CPU cores. No import is needed. They are used like <code>map</code> and friends, but the function is called on several threads at once. Elements must be types that can go to another thread.</p>
+<nav class="api-index" aria-label="API"><a href="#par-par_map">par_map</a><a href="#par-par_filter">par_filter</a><a href="#par-par_for_each">par_for_each</a><a href="#par-par_reduce">par_reduce</a></nav>
+<ul><li>Pass a lambda or the name of a top-level function directly; <code>[ref x]</code> captures are not allowed.</li><li>With few elements or very light work they can be slower than the plain versions; use them for heavy work.</li></ul>
+<div class="api" id="par-par_map">
+<div class="sigs"><code class="sig">List&lt;U&gt; par_map(fn(T) -&gt; U f)</code></div>
+<p>Parallel <code>map</code>. The results keep the original order.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T) -&gt; U</code></td><td>The per-element work</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>List&lt;U&gt;</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4];
+List&lt;int&gt; sq = xs.par_map((int x) =&gt; x * x);
+println(sq.map((x) =&gt; "{x}").join(" "));</code></pre><div class="run-out"><b>Output</b><samp>1 4 9 16</samp></div>
+</div>
+<div class="api" id="par-par_filter">
+<div class="sigs"><code class="sig">List&lt;T&gt; par_filter(fn(T) -&gt; bool keep)</code></div>
+<p>Parallel <code>filter</code>. The results keep the original order.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>keep</code></td><td><code>fn(T) -&gt; bool</code></td><td>true to keep</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>List&lt;T&gt;</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [5, 12, 7, 20];
+println(xs.par_filter((int x) =&gt; x &gt; 6).len);</code></pre><div class="run-out"><b>Output</b><samp>3</samp></div>
+</div>
+<div class="api" id="par-par_for_each">
+<div class="sigs"><code class="sig">void par_for_each(fn(T) f)</code></div>
+<p>Parallel <code>for_each</code>. <b>The call order is not defined.</b></p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T)</code></td><td>The per-element work</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Collect results with an <code>Atomic</code> or <code>Mutex</code>.</li></ul></div>
+<pre><code class="ks">Atomic&lt;int&gt; sum = Atomic&lt;int&gt;(0);
+[1, 2, 3, 4].par_for_each((int x) {
+    int before = sum.fetch_add(x);
+});
+println(sum.load());</code></pre><div class="run-out"><b>Output</b><samp>10</samp></div>
+</div>
+<div class="api" id="par-par_reduce">
+<div class="sigs"><code class="sig">T par_reduce(T init, fn(T, T) -&gt; T f)</code></div>
+<p>Parallel <code>reduce</code>. It splits the list into chunks, combines each chunk, then combines the chunk results.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>init</code></td><td><code>T</code></td><td>The start value. It must <b>leave other values unchanged under f</b> (0 for +, 1 for ×)</td></tr><tr><td><code>f</code></td><td><code>fn(T, T) -&gt; T</code></td><td>Combines two values. It must <b>give the same result regardless of grouping</b> (sum, max, …)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The combined value</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Unlike <code>reduce</code>, the result has the same type T as the elements.</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; xs = [3, 9, 4];
+println(xs.par_reduce(0, (int a, int b) =&gt; a + b));</code></pre><div class="run-out"><b>Output</b><samp>16</samp></div>
+</div>
+</section>
+
+<section id="pointers">
+<h2><span class="n">17</span>Pointers and bytes (talking to C)</h2>
+<p>Methods for handing arrays and strings to C libraries. Everyday programs do not need them. For the pointer rules see <a href="reference.html#unsafe">unsafe in the reference</a>.</p>
+<nav class="api-index" aria-label="API"><a href="#ptr-as_ptr">as_ptr</a><a href="#ptr-read_c_string">read_c_string</a></nav>
+<div class="api" id="ptr-as_ptr">
+<div class="sigs"><code class="sig">*const T as_ptr()</code><code class="sig">*T as_mut_ptr()</code></div>
+<p>Returns a pointer to the first element of a list or fixed-size array. <code>as_mut_ptr</code> gives a pointer you can write through.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>A pointer (null for an empty list)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>The pointer becomes invalid once the list is changed or goes away.</li><li>C functions that take pointers are called inside <code>unsafe { }</code>.</li></ul></div>
+<pre><code class="ks">List&lt;i32&gt; xs = [10, 20, 30];
+*const i32 p = xs.as_ptr();
+unsafe {
+    println(*(p + 2));
+}</code></pre><div class="run-out"><b>Output</b><samp>30</samp></div>
+</div>
+<div class="api" id="ptr-read_c_string">
+<div class="sigs"><code class="sig">string read_c_string()   // *const u8 のメソッド / method of *const u8</code></div>
+<p>Reads the 0-terminated C string the pointer points to, as a <code>string</code>. Only inside <code>unsafe</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>The string</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>To pass a string to C, make 0-terminated bytes with <a href="#string-bytes"><code>c_bytes()</code></a> (or declare the <code>extern cpp</code> parameter as <code>string</code> and pass it directly).</li></ul></div>
+<pre><code class="ks">List&lt;u8&gt; bytes = "hello".c_bytes();
+unsafe {
+    string s = bytes.as_ptr().read_c_string();
+    println(s);
+}</code></pre><div class="run-out"><b>Output</b><samp>hello</samp></div>
+</div>
+</section>
+
+<section id="gfx-glfw">
+<h2><span class="n">18</span>Windows and input: gfx.glfw (bundled)</h2>
+<p>A library bundled with kirsch for opening windows and reading the keyboard and mouse (a wrapper around GLFW). Just write <code>import gfx.glfw;</code>; no kirsch.toml entry or unsafe code is needed.</p>
+<nav class="api-index" aria-label="API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
+<div class="note warn"><b>Use it inside a project</b><p>Bundled libraries work inside a project made with <code>kirsch new</code> (a directory with <code>kirsch.toml</code>). They are not available when you run a single file directly with <code>kirsch run a.kirsch</code> (E0013).</p></div>
+<div class="note"><b>Setup</b><p>You need the system GLFW and pkg-config (Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>, Arch: <code>sudo pacman -S glfw pkgconf</code>, macOS: <code>brew install glfw pkgconf</code>). <code>install.sh</code> installs them for you.</p></div>
+<pre><code class="ks">import gfx.glfw;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+    glfw.Window w = g.open_window(800, 600, "kirsch").expect("window");
+    while (!w.should_close()) {
+        g.poll_events();
+        if (w.is_key_down(glfw.Key.Escape)) {
+            w.set_should_close(true);
+        }
+        w.clear(0.1, 0.1, 0.15);
+        w.swap_buffers();
+    }
+}</code></pre>
+<h3>Glfw (the library itself)</h3>
+<div class="api" id="glfw-init">
+<div class="sigs"><code class="sig">static Result&lt;Glfw, string&gt; Glfw.init(InitOptions options = InitOptions{})</code></div>
+<p>Starts GLFW. Windows are opened from the <code>Glfw</code> you get here. When the <code>Glfw</code> and all its windows are gone, GLFW is shut down.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>options</code></td><td><code>InitOptions</code></td><td>(optional) choose the window system with <code>platform</code></td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok(Glfw) or Err(message)</p></div>
+<div class="meta-row"><span class="meta-k">Notes</span><ul><li>Pick X11 or Wayland with <code>glfw.Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})</code> (GLFW 3.4 or newer).</li></ul></div>
+</div>
+<div class="api" id="glfw-open_window">
+<div class="sigs"><code class="sig">Result&lt;Window, string&gt; open_window(int width, int height, string title, WindowOptions options = WindowOptions{})</code></div>
+<p>Opens a window, normally with an OpenGL context ready for drawing.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>width</code></td><td><code>int</code></td><td>Width (screen coordinates)</td></tr><tr><td><code>height</code></td><td><code>int</code></td><td>Height</td></tr><tr><td><code>title</code></td><td><code>string</code></td><td>Window title</td></tr><tr><td><code>options</code></td><td><code>WindowOptions</code></td><td>(optional) how to create it</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok(Window) or Err(message)</p></div>
+</div>
+<div class="api" id="glfw-poll_events">
+<div class="sigs"><code class="sig">void poll_events()</code><code class="sig">void wait_events()</code></div>
+<p>Processes pending events (keys, mouse, window actions). Call one every loop: <code>poll_events</code> never waits; <code>wait_events</code> waits until something happens (poll for games, wait for tools).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Nothing</p></div>
+</div>
+<div class="api" id="glfw-time">
+<div class="sigs"><code class="sig">f64 time()</code></div>
+<p>Seconds since initialization.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Seconds</p></div>
+</div>
+<div class="api" id="glfw-platform">
+<div class="sigs"><code class="sig">Platform platform()</code></div>
+<p>The window system in use (<code>Platform.X11</code>, etc.; <code>Any</code> on GLFW 3.3).</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Platform</p></div>
+</div>
+<div class="api" id="glfw-vulkan_supported">
+<div class="sigs"><code class="sig">bool vulkan_supported()</code><code class="sig">List&lt;string&gt; vulkan_extensions()</code></div>
+<p>Whether Vulkan can draw to windows, and the Vulkan extensions it needs. Used by <code>gfx.vulkan</code>.</p>
+<div class="meta-row"><span class="meta-k">Returns</span><p>bool / List&lt;string&gt;</p></div>
+</div>
+<h3>Window</h3>
+<p>A window is a class; it closes when the last variable referring to it goes away.</p>
+<div class="table wrap-code"><table><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>bool should_close()</code></td><td>true once the user asked to close it (e.g. the close button)</td></tr><tr><td><code>void set_should_close(bool value)</code></td><td>Set the close flag (true to end your loop)</td></tr><tr><td><code>void set_title(string title)</code></td><td>Change the title</td></tr><tr><td><code>void show()</code></td><td>Show a window opened with <code>visible: false</code></td></tr><tr><td><code>(int, int) size()</code></td><td>Window size (screen coordinates)</td></tr><tr><td><code>(int, int) framebuffer_size()</code></td><td>Drawable size in pixels (larger than size on high-DPI screens)</td></tr><tr><td><code>bool is_key_down(Key key)</code></td><td>true while the key is held down</td></tr><tr><td><code>bool is_mouse_down(MouseButton button)</code></td><td>true while the mouse button is held</td></tr><tr><td><code>(f64, f64) cursor_pos()</code></td><td>Mouse position (0, 0 is the top-left of the window)</td></tr><tr><td><code>void clear(f32 r, f32 g, f32 b, f32 a = 1.0)</code></td><td>Fill with one color (0.0–1.0 each; needs an OpenGL context)</td></tr><tr><td><code>void swap_buffers()</code></td><td>Show what was drawn; call at the end of each loop</td></tr><tr><td><code>void make_context_current()</code></td><td>Make this window’s OpenGL context current (not needed with one window)</td></tr><tr><td><code>ClientApi api()</code> / <code>bool has_context()</code></td><td>The context type, and whether there is one</td></tr></tbody></table></div>
+<h3>Types</h3>
+<div class="table wrap-code"><table><thead><tr><th>Type</th><th>Contents</th></tr></thead><tbody><tr><td><code>struct InitOptions</code></td><td><code>Platform platform = Platform.Any</code></td></tr><tr><td><code>enum Platform</code></td><td><code>Any</code>, <code>X11</code>, <code>Wayland</code></td></tr><tr><td><code>struct WindowOptions</code></td><td><code>bool resizable = true</code>, <code>bool visible = true</code>, <code>ClientApi api = ClientApi.OpenGL</code>, <code>int context_major = 0</code>, <code>int context_minor = 0</code>, <code>bool core_profile = false</code>, <code>bool vsync = true</code></td></tr><tr><td><code>enum ClientApi</code></td><td><code>None</code> (no context; for Vulkan), <code>OpenGL</code>, <code>OpenGLES</code></td></tr><tr><td><code>enum Key</code></td><td><code>Space Escape Enter Tab Backspace Left Right Up Down LeftShift LeftControl A D S W Q E R F Num0</code> … <code>Num9</code></td></tr><tr><td><code>enum MouseButton</code></td><td><code>Left</code>, <code>Right</code>, <code>Middle</code></td></tr></tbody></table></div>
+<p>Only write the <code>WindowOptions</code> fields you want to change: <code>glfw.WindowOptions{resizable: false, vsync: false}</code>.</p>
+</section>
+
+<section id="gfx-vulkan">
+<h2><span class="n">19</span>Drawing on the GPU: gfx.vulkan (bundled)</h2>
+<p>A bundled library for drawing with the GPU through Vulkan. You can load shaders and draw triangles without unsafe code. The Vulkan SDK is not needed, but running requires a Vulkan GPU driver. Vulkan objects are wrapped in classes and cleaned up automatically (after the GPU finishes) when no longer used.</p>
+<nav class="api-index" aria-label="API"><a href="#vk-create_for_window">create_for_window</a><a href="#vk-create_headless">create_headless</a></nav>
+<pre><code class="ks">import gfx.glfw;
+import gfx.vulkan;
+import std.io;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+    glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+    glfw.Window w = g.open_window(800, 600, "triangle", options).expect("window");
+    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
+    vulkan.Shader vs = gpu.create_shader(io.read_bytes("triangle.vert.spv").unwrap()).unwrap();
+    vulkan.Shader fs = gpu.create_shader(io.read_bytes("triangle.frag.spv").unwrap()).unwrap();
+    vulkan.Swapchain swapchain = gpu.create_swapchain().expect("swapchain");
+    vulkan.Pipeline pipeline = swapchain.create_pipeline(vs, fs).expect("pipeline");
+    while (!w.should_close()) {
+        g.poll_events();
+        swapchain.render(vulkan.Color{0.1, 0.1, 0.1}, (vulkan.Frame f) =&gt; f.draw(pipeline, 3))
+            .expect("render");
+    }
+}</code></pre>
+<div class="note warn"><b>Open Vulkan windows without a context</b><p>Windows drawn with Vulkan must be opened with <code>glfw.WindowOptions{api: glfw.ClientApi.None}</code>. Vulkan cannot draw to a window that has an OpenGL context (<code>create_for_window</code> returns an Err).</p></div>
+<h3>Gpu</h3>
+<div class="api" id="vk-create_for_window">
+<div class="sigs"><code class="sig">static Result&lt;Gpu, string&gt; Gpu.create_for_window(glfw.Glfw context, glfw.Window window, string app_name)</code></div>
+<p>Sets up the GPU for drawing to a window.</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>context</code></td><td><code>glfw.Glfw</code></td><td>GLFW</td></tr><tr><td><code>window</code></td><td><code>glfw.Window</code></td><td>The window (opened without a context)</td></tr><tr><td><code>app_name</code></td><td><code>string</code></td><td>Your app’s name (only passed to the driver)</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok(Gpu) or Err(message)</p></div>
+</div>
+<div class="api" id="vk-create_headless">
+<div class="sigs"><code class="sig">static Result&lt;Gpu, string&gt; Gpu.create_headless(string app_name)</code></div>
+<p>Sets up the GPU without a window, for drawing into a <code>RenderTarget</code> and reading back pixels (e.g. on machines without a screen).</p>
+<div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>app_name</code></td><td><code>string</code></td><td>Your app’s name</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">Returns</span><p>Ok(Gpu) or Err(message)</p></div>
+</div>
+<div class="table wrap-code"><table><thead><tr><th>Gpu method</th><th>Description</th></tr></thead><tbody><tr><td><code>Result&lt;Shader, string&gt; create_shader(List&lt;u8&gt; spirv)</code></td><td>Create a shader from SPIR-V (compiled with <code>glslc</code> or similar)</td></tr><tr><td><code>Result&lt;Swapchain, string&gt; create_swapchain()</code></td><td>Create a swapchain for the window (window GPUs only)</td></tr><tr><td><code>Result&lt;RenderTarget, string&gt; create_render_target(int width, int height)</code></td><td>Create an off-screen surface (RGBA, 4 bytes per pixel)</td></tr><tr><td><code>string device_name()</code></td><td>The GPU’s name</td></tr><tr><td><code>void wait_idle()</code></td><td>Wait until the GPU is idle</td></tr></tbody></table></div>
+<h3>Swapchain, RenderTarget, Pipeline, Frame</h3>
+<div class="table wrap-code"><table><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Result&lt;Pipeline, string&gt; create_pipeline(Shader vertex, Shader fragment)</code></td><td>(Swapchain, RenderTarget) Create a pipeline for drawing to this surface</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>(Swapchain) Clear with <code>clear</code>, draw with <code>commands</code>, and present. If the window was resized it rebuilds and skips that frame</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>(RenderTarget) Clear, draw, and wait until finished</td></tr><tr><td><code>List&lt;u8&gt; read_pixels()</code></td><td>(RenderTarget) The last drawn pixels (RGBA, row by row from the top-left)</td></tr><tr><td><code>(u32, u32) size()</code></td><td>(Swapchain, RenderTarget, Frame) Surface size in pixels</td></tr><tr><td><code>void draw(Pipeline pipeline, u32 vertex_count)</code></td><td>(Frame) Draw vertex_count vertices with pipeline (3 for one triangle)</td></tr></tbody></table></div>
+<p><code>struct Color { f32 r; f32 g; f32 b; f32 a = 1.0; }</code> is a color with components from 0.0 to 1.0 (<code>vulkan.Color{0.1, 0.1, 0.1}</code>). Working samples are in the repository under <code>examples/gfx/</code>. For lower-level control there are raw layers, <code>gfx.raw.vk</code> and <code>gfx.raw.glfw</code> (the C functions as-is, used with unsafe).</p>
+</section>
+</article>
+</div>
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="kirsch home">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
+<span>Kirsch</span>
+</a>
+<nav aria-label="Footer">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
+<a href="tools.html">Tools</a>
+<a href="roadmap.html">Roadmap</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
+</nav>
+<small>kirsch is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+</div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

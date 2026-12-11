@@ -42,6 +42,7 @@
 <nav class="site-nav" aria-label="メイン">
 <a href="guide.html">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
@@ -205,8 +206,8 @@ println(nickname ?? "名無し");</code></pre></div>
 <a href="roadmap.html">ロードマップを見る →</a>
 </div>
 <div class="status">
-<div class="card"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span>v0.3 でできること</b><p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、標準ライブラリ（文字列・数学・ファイル・テスト・時計）、テスト、整形、デバッガ対応、VS Code 拡張、C++ と C のライブラリの呼び出し、並行・並列処理、窓と Vulkan の同梱ライブラリ、英語と日本語のメッセージ、1 行でのセットアップと更新。</p></div>
-<div class="card warn"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg></span>まだできないこと</b><p>macOS と Windows への対応、C++ のテンプレートをそのまま使うこと。今のところ Linux で動作を確かめています。</p></div>
+<div class="card"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span>v0.3 でできること</b><p>値型と参照型、null 安全、enum と match、<code>Result</code> によるエラー処理、ジェネリクス、ラムダ、モジュールとパッケージ、<a href="stdlib.html">標準ライブラリ</a>（文字列・数学・ファイル・テスト・時計）、テスト、整形、デバッガ対応、言語サーバー（補完・定義へ移動・名前の変更など）と VS Code 拡張・Neovim・Helix・Emacs の設定、C++ と C のライブラリの呼び出し、並行・並列処理、窓と Vulkan の同梱ライブラリ、英語と日本語のメッセージ、Linux・macOS・Windows での 1 行のセットアップと更新。</p></div>
+<div class="card warn"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg></span>まだできないこと</b><p>C++ のテンプレートをそのまま使うこと、名前だけでパッケージを取ってくること（パッケージの置き場所）、VS Code のマーケットプレイスでの公開。</p></div>
 </div>
 </div>
 </section>
@@ -216,7 +217,7 @@ println(nickname ?? "名無し");</code></pre></div>
 <div class="cta">
 <svg class="emb" width="72" height="72" aria-hidden="true"><use href="#kirsch" width="72" height="72"></use></svg>
 <h2>まずは小さく始めよう。</h2>
-<p class="lead">Linux なら、次の 1 行で kirsch と、要るもの（C++ コンパイラ・CMake・vcpkg など）がそろいます。</p>
+<p class="lead">Linux・macOS（Homebrew）・Windows（MSYS2 UCRT64）で、次の 1 行で kirsch と、要るもの（C++ コンパイラ・CMake・vcpkg など）がそろいます。</p>
 <pre class="install"><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
 <p class="muted">入れる前に、何を入れるかを表示して確かめます。<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh">スクリプトの中身</a>も読めます。はじめてのプログラムからテストまでは、入門ガイドが順番に案内します。</p>
 <a class="btn btn-main" href="guide.html">はじめる <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -235,6 +236,7 @@ println(nickname ?? "名無し");</code></pre></div>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>

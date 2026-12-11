@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirsch 入門ガイド</title>
-<meta name="description" content="プログラミング言語 kirsch の入門ガイド。インストールから、はじめてのプログラム、型、関数、struct と class、null 安全、enum と match、エラー処理、プロジェクト、テスト、窓を開いて描くところまでを順番に説明します。">
+<meta name="description" content="プログラミング言語 kirsch の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="kirsch">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="kirsch 入門ガイド">
-<meta property="og:description" content="プログラミング言語 kirsch の入門ガイド。インストールから、はじめてのプログラム、型、関数、struct と class、null 安全、enum と match、エラー処理、プロジェクト、テスト、窓を開いて描くところまでを順番に説明します。">
+<meta property="og:description" content="プログラミング言語 kirsch の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
 <meta property="og:image:width" content="1200">
@@ -42,6 +42,7 @@
 <nav class="site-nav" aria-label="メイン">
 <a href="guide.html" aria-current="page">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
@@ -57,9 +58,9 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">ドキュメント</span>
+<span class="eyebrow">ドキュメント · v0.3</span>
 <h1>入門ガイド</h1>
-<p class="lead">kirsch をインストールして、プログラムを書き、ファイルを分け、テストするところまでを、順番にゆっくり説明します。上から読めば、kirsch でふつうのプログラムが書けるようになります。</p>
+<p class="lead">kirsch をインストールして、はじめてのプログラムを動かし、プロジェクトに分けて、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめての人でも読めるように書いています。</p>
 </div>
 </section>
 
@@ -69,497 +70,451 @@
 <summary>目次を開く</summary>
 <b>目次</b>
 <ol>
-<li><a href="#about">このガイドについて</a></li>
-<li><a href="#need">準備するもの</a></li>
-<li><a href="#install">インストール</a></li>
-<li><a href="#hello">はじめてのプログラム</a></li>
-<li><a href="#values">値と型</a></li>
-<li><a href="#functions">関数</a></li>
-<li><a href="#struct-class">struct と class</a></li>
-<li><a href="#null">null 安全</a></li>
-<li><a href="#enum">enum と match</a></li>
-<li><a href="#errors">エラー処理</a></li>
-<li><a href="#collections">リストとラムダ</a></li>
-<li><a href="#std">標準ライブラリ</a></li>
-<li><a href="#project">プロジェクトに分ける</a></li>
-<li><a href="#packages">ほかのパッケージを使う</a></li>
-<li><a href="#test">テストを書く</a></li>
-<li><a href="#fmt-debug">整形とデバッグ</a></li>
-<li><a href="#cpp">C++ のライブラリを使う</a></li>
-<li><a href="#parallel">並列処理</a></li>
-<li><a href="#window">窓を開いて絵を描く</a></li>
-<li><a href="#next">次に読むもの</a></li>
+<li><a href="#about">kirsch とは</a></li><li><a href="#need">準備するもの</a></li><li><a href="#install">インストール</a></li><li><a href="#editor">エディタを用意する</a></li><li><a href="#hello">はじめてのプログラム</a></li><li><a href="#values">値と変数</a></li><li><a href="#control">条件と繰り返し</a></li><li><a href="#functions">関数</a></li><li><a href="#collections">リストと辞書</a></li><li><a href="#struct-class">自分の型を作る: struct と class</a></li><li><a href="#null">値がないかもしれないとき（T?）</a></li><li><a href="#enum">場合分け: enum と match</a></li><li><a href="#errors">失敗を扱う</a></li><li><a href="#std">入力・ファイル・数学</a></li><li><a href="#project">プロジェクトに分ける</a></li><li><a href="#packages">ほかのパッケージを使う</a></li><li><a href="#test">テストを書く</a></li><li><a href="#fmt-debug">整形とデバッグ</a></li><li><a href="#cpp">C++ のライブラリを使う</a></li><li><a href="#parallel">並列に動かす</a></li><li><a href="#window">窓を開いて絵を描く</a></li><li><a href="#next">次に読むもの</a></li>
 </ol>
 </details>
 </nav>
 
 <article class="prose">
-
 <section id="about">
-<h2><span class="n">01</span>このガイドについて</h2>
-<p>kirsch は、C++ の速さと表現力を残しながら、C++ の面倒なところをなくすことを目指した言語です。面倒なところとは、たとえば次のようなものです。</p>
-<ul>
-<li>関数を別のファイルから使うために、ヘッダファイルを書くこと</li>
-<li>使い終わったメモリを、自分で片付けること</li>
-<li>値を渡すときに、コピーするかムーブするかを考えること</li>
-<li>テンプレートを使ったときの、とても長いエラーを読むこと</li>
-<li>ビルドのために CMake の設定を書くこと</li>
-</ul>
-<p>kirsch で書いたプログラムは、いったん C++23 のコードに変換されてから、C++ のコンパイラで実行ファイルになります。できあがるのは C++ で書いたものと同じ、速いネイティブのプログラムです。</p>
-<div class="note">
-<b>このガイドの読み方</b>
-<ul>
-<li>プログラミングをしたことがある人向けに書いています。C++ を知らなくても読めるように、言葉はできるだけ説明します。</li>
-<li>コードの中の <code>//</code> から行の終わりまではコメント（説明のメモ）で、プログラムの動きには関係しません。</li>
-<li>コードの箱の右上にある「コピー」を押すと、コードをそのままコピーできます。</li>
-</ul>
-</div>
-<div class="note warn">
-<b>v0.3 について</b>
-<p>いま公開しているのは v0.3 です。最初の版（v0.1）の機能に加えて、C++ のライブラリの呼び出し、並列処理、窓を開いて GPU で絵を描くためのライブラリ（GLFW・Vulkan）が使えます。v0.3 から、ソースファイルの拡張子は <code>.kirsch</code> です（以前は <code>.ks</code>）。これから入る機能は <a href="roadmap.html">ロードマップ</a> にまとめています。</p>
-</div>
+<h2><span class="n">01</span>kirsch とは</h2>
+<p>kirsch（キルシュ）は、<b>C++ の速さはそのままに、C++ の面倒なところをなくした</b>プログラミング言語です。書いたプログラムは C++23 に変換され、C++ のコンパイラでネイティブの実行ファイルになります。だから C++ と同じくらい速く動きます。</p>
+<div class="table"><table><thead><tr><th>C++ の面倒なところ</th><th>kirsch では</th></tr></thead><tbody><tr><td>new / delete、スマートポインタの使い分け</td><td>書かない。値型と参照カウント（ARC）で自動</td></tr><tr><td>std::move、コピーコンストラクタ、Rule of Five</td><td>ない。コンパイラが判断する</td></tr><tr><td>ヘッダファイル、#include</td><td>ない。1 ファイル = 1 モジュール</td></tr><tr><td>CMake の設定</td><td><code>kirsch</code> コマンド 1 つと <code>kirsch.toml</code></td></tr><tr><td>null による落ち方</td><td><code>T?</code> と書いた所だけ null になる</td></tr><tr><td>例外と長いテンプレートのエラー</td><td><code>Result</code> と <code>?</code>。制約は宣言の時点で確かめる</td></tr></tbody></table></div>
+<p>このガイドでは、kirsch を入れるところから、プログラムを書き、プロジェクトに分け、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめてでも読めるように書いています。どの例も実際に動かして、書いてある結果になることを確かめています。</p>
 </section>
 
 <section id="need">
 <h2><span class="n">02</span>準備するもの</h2>
-<p>kirsch は、変換した C++ をコンパイルするために、パソコンに入っている C++ のコンパイラを使います。次のものが要ります。次の節のセットアップのスクリプトを使えば、まとめて入ります。</p>
-<div class="table">
-<table>
-<thead><tr><th>もの</th><th>バージョン</th><th>何に使うか</th></tr></thead>
-<tbody>
-<tr><td>C++ コンパイラ</td><td>Clang 19 以上、または GCC 14 以上</td><td>kirsch が作った C++ をコンパイルする</td></tr>
-<tr><td>CMake</td><td>3.25 以上</td><td>プロジェクトをビルドする</td></tr>
-<tr><td>Ninja</td><td>—</td><td>プロジェクトをビルドする（CMake と組み合わせる）</td></tr>
-<tr><td>git</td><td>—</td><td>ソースを取ってくる。git のパッケージを使う</td></tr>
-<tr><td>vcpkg</td><td>—</td><td>C/C++ のライブラリを用意する。kirsch 自身のビルドにも使う</td></tr>
-</tbody>
-</table>
-</div>
-<p>今のところ、kirsch は Linux で動作を確かめています。macOS と Windows への対応は v0.1 のあとの予定です。</p>
+<p>kirsch は、変換した C++ をコンパイルするために、パソコンの C++ コンパイラなどを使います。次の節のインストールのスクリプトを使えば、まとめて入るので、自分で用意する必要はありません。</p>
+<div class="table"><table><thead><tr><th>もの</th><th>バージョン</th><th>何に使うか</th></tr></thead><tbody><tr><td>C++ コンパイラ</td><td>Clang 19 以上 / GCC 14 以上（macOS は Apple Clang 17 以上でもよい）</td><td>kirsch が作った C++ をコンパイルする</td></tr><tr><td>CMake</td><td>3.25 以上</td><td>プロジェクトをビルドする</td></tr><tr><td>Ninja</td><td>—</td><td>CMake と組み合わせてビルドする</td></tr><tr><td>git</td><td>—</td><td>ソースやパッケージを取ってくる</td></tr><tr><td>vcpkg</td><td>—</td><td>C/C++ のライブラリを用意する</td></tr><tr><td>GLFW・Vulkan のドライバ（なくてもよい）</td><td>—</td><td>窓を開いて描く（gfx）</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>OS</th><th>対応</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64。apt・pacman・dnf・zypper のディストリビューション</td></tr><tr><td>macOS</td><td>Apple Silicon。Homebrew を使う</td></tr><tr><td>Windows</td><td>MSYS2 の UCRT64 のシェルで使う（Visual Studio / MSVC にはまだ対応していません）</td></tr></tbody></table></div>
 </section>
 
 <section id="install">
 <h2><span class="n">03</span>インストール</h2>
-<p>Linux なら、ターミナルで次の 1 行を実行すると、kirsch と、前の節の表のものがすべて入ります。</p>
+<p>ターミナル（Windows は「MSYS2 UCRT64」）で、次の 1 行を実行します。</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
-<p>スクリプトは、足りないもの（コンパイラ・CMake・Ninja など）をパッケージマネージャー（pacman・apt・dnf・zypper）で入れ、vcpkg を <code>~/.kirsch/vcpkg</code> に入れ、kirsch の最新のリリースをビルドして <code>~/.local/bin/kirsch</code> に入れます。パッケージを入れる前に、何を入れるかを表示して確かめます。終わったら新しいターミナルを開いて、<code>kirsch --version</code> で確かめます。</p>
-<p>新しい版が出たら <code>kirsch update</code> で更新できます。新しい版に要る道具が足りなければ、それも入れます。<code>kirsch update --check</code> なら、更新があるかを調べるだけです。</p>
-<p>自分でビルドするときは、ターミナルで次のコマンドを順番に実行します。</p>
+<ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。kirsch もこのシェルから使います。</li></ul>
+<p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirsch/vcpkg</code> に入れ、kirsch の最新版をビルドして <code>~/.local/bin/kirsch</code> に入れます。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
+<pre><code class="sh">kirsch --version</code></pre>
+<h3>更新する</h3>
+<pre><code class="sh">kirsch update            # 新しい版があれば入れ直す
+kirsch update --check    # 調べるだけ</code></pre>
+<h3>自分でビルドする</h3>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
 cd kirsch
-cmake --preset release            # ビルドの準備
-cmake --build --preset release    # kirsch をビルドする
-cmake --install build/release --prefix ~/.local   # ~/.local に入れる</code></pre>
-<p>これで <code>~/.local/bin/kirsch</code> にコマンドが、<code>~/.local/share/kirsch/runtime/include</code> に kirsch のランタイム（プログラムが動くときに使う部品）が入ります。</p>
-<p><code>~/.local/bin</code> がコマンドの検索先（<code>PATH</code>）に入っていなければ、<code>~/.bashrc</code> などに次の行を足します。</p>
-<pre><code class="sh">export PATH="$HOME/.local/bin:$PATH"</code></pre>
-<p>入ったかどうかは、バージョンを表示して確かめます。</p>
-<pre><code class="sh">kirsch --version</code></pre>
-<div class="note">
-<b>C++ コンパイラを選ぶ</b>
-<p>kirsch は、環境変数 <code>CXX</code> に書かれたコンパイラを使います。<code>CXX</code> がなければ、<code>clang++</code>、<code>g++</code>、<code>c++</code> の順に探します。たとえば GCC を使いたいときは <code>CXX=g++ kirsch run hello.kirsch</code> のように書きます。</p>
-</div>
+cmake --preset release                             # ビルドの準備
+cmake --build --preset release                     # ビルド
+cmake --install build/release --prefix ~/.local    # ~/.local に入れる</code></pre>
+<p><code>~/.local/bin</code> がコマンドの検索先（PATH）になければ、<code>~/.bashrc</code> などに <code>export PATH="$HOME/.local/bin:$PATH"</code> を足します。</p>
+<h3>C++ コンパイラを選ぶ</h3>
+<p>kirsch は環境変数 <code>CXX</code> のコンパイラを使います。なければ <code>clang++</code> → <code>g++</code> → <code>c++</code> の順に探します。例: <code>CXX=g++ kirsch run hello.kirsch</code>。</p>
+<h3>メッセージを日本語にする</h3>
+<p>エラーなどのメッセージは、ふだんは英語です。日本語にするには、環境変数 <code>KIRSCH_LANG=ja</code> を設定するか（<code>export KIRSCH_LANG=ja</code> をシェルの設定に書くと楽です）、プロジェクトの <code>kirsch.toml</code> に <code>lang = "ja"</code> と書きます。</p>
+</section>
+
+<section id="editor">
+<h2><span class="n">04</span>エディタを用意する</h2>
+<p>VS Code を使うなら、kirsch の拡張を入れると、色付け・書き間違いの波線・型のホバー・補完・定義へ移動・名前の変更・保存時の整形が使えます。Neovim・Helix・Emacs の設定もあります。くわしくは <a href="tools.html#editor">ツールのページ</a> を見てください。</p>
 </section>
 
 <section id="hello">
-<h2><span class="n">04</span>はじめてのプログラム</h2>
-<p>好きな場所に <code>hello.kirsch</code> というファイルを作り、次のように書きます。kirsch のファイルの拡張子は <code>.kirsch</code> です。</p>
-<pre><code class="ks">void main() {
+<h2><span class="n">05</span>はじめてのプログラム</h2>
+<p>好きな場所に <code>hello.kirsch</code> というファイルを作って、次のように書きます。</p>
+<div class="code-title">hello.kirsch</div><pre><code class="ks">void main() {
     println("Hello, kirsch!");
-}</code></pre>
-<p>保存したら、同じ場所で次のコマンドを実行します。</p>
+}</code></pre><div class="run-out"><b>実行結果</b><samp>Hello, kirsch!</samp></div>
+<p>保存したら、同じ場所のターミナルで実行します。</p>
 <pre><code class="sh">kirsch run hello.kirsch      # ビルドして、すぐに実行する
-kirsch build hello.kirsch    # 実行ファイル ./hello を作るだけ</code></pre>
-<p>画面に <code>Hello, kirsch!</code> と出れば成功です。</p>
-<div class="note"><b>メッセージを日本語にする</b><p>エラーなどのメッセージは、既定では英語で出ます。日本語にするには、環境変数 <code>KIRSCH_LANG=ja</code> を設定するか（<code>export KIRSCH_LANG=ja</code> をシェルの設定に書いておくと楽です）、プロジェクトの <code>kirsch.toml</code> の <code>[package]</code> に <code>lang = "ja"</code> と書きます。このガイドのエラーの例は日本語で載せています。</p></div>
+kirsch build hello.kirsch    # 実行ファイル ./hello を作るだけ（Windows は hello.exe）</code></pre>
 <h3>この 3 行で起きていること</h3>
-<ul>
-<li><code>main</code> は、プログラムを始める場所（入口）です。<code>void main()</code> と書くか、終了コードを返したいときは <code>int main()</code> と書きます。</li>
-<li><code>println</code> は、文字を画面に書いて改行する関数です。改行したくないときは <code>print</code> を使います。</li>
-<li>文の終わりには <code>;</code>（セミコロン）を付けます。C++ と同じです。</li>
-</ul>
+<ul><li><code>void main() { … }</code> は、プログラムが動き始める場所（入口）です。<code>void</code> は「何も返さない」という意味です。終了コードを返したいときは <code>int main()</code> にして <code>return 1;</code> などと書きます。</li><li><code>println(…)</code> は、値を画面に書いて改行します。改行しないのは <code>print</code> です。</li><li>文の終わりには <code>;</code> を付けます。</li></ul>
+<h3>エラーを読んでみる</h3>
+<p>わざと間違えてみましょう。<code>;</code> を消して実行すると、どこがどう違うかを教えてくれます。</p>
+<pre><code>error[E0200]: `;` が必要なところに `}` がある
+ --&gt; hello.kirsch:2:30
+  |
+2 |     println("Hello, kirsch!")
+  |                              ^ ここに `;` が必要
+3 | }
+  | -</code></pre>
+<p><code>E0200</code> はエラーの番号です。番号ごとの意味は <a href="tools.html#errors">ツールのページの一覧</a> にあります。</p>
 </section>
 
 <section id="values">
-<h2><span class="n">05</span>値と型</h2>
-<p>プログラムでは、数や文字などの「値」を変数に入れて使います。変数には、どんな種類の値が入るか（型）を書きます。</p>
-<pre><code class="ks">void main() {
-    int count = 3;              // 整数（int は i32 と同じ）
-    i64 big = 10000000000;      // 大きな整数
-    f64 ratio = 0.75;           // 小数
-    bool ok = true;             // true か false
-    char c = 'あ';              // 1 文字
-    string name = "kirsch";     // 文字列
-    auto list = [1, 2, 3];      // auto と書くと型を自動で決める（List&lt;int&gt;）
+<h2><span class="n">06</span>値と変数</h2>
+<p>値を入れておく箱が変数です。「型 名前 = 値;」で作ります。型は値の種類です。</p>
+<pre><code class="ks">int age = 12;
+f64 height = 145.5;
+string name = "Kiki";
+bool likes_cats = true;
+char initial = 'K';
+println(name);
+println(age + 1);</code></pre><div class="run-out"><b>実行結果</b><samp>Kiki
+13</samp></div>
+<div class="table"><table><thead><tr><th>型</th><th>入るもの</th><th>例</th></tr></thead><tbody><tr><td><code>int</code></td><td>整数</td><td><code>42</code>, <code>-7</code></td></tr><tr><td><code>f64</code></td><td>小数</td><td><code>3.14</code></td></tr><tr><td><code>string</code></td><td>文字列</td><td><code>"hello"</code></td></tr><tr><td><code>bool</code></td><td>はい・いいえ</td><td><code>true</code>, <code>false</code></td></tr><tr><td><code>char</code></td><td>1 文字</td><td><code>'a'</code></td></tr></tbody></table></div>
+<p><code>auto</code> と書くと、型は値から決まります。書き換えたくない値には <code>const</code> を付けます。</p>
+<pre><code class="ks">auto count = 3;
+const f64 rate = 0.1;
+count = count + 1;
+count += 2;
+println(count);</code></pre><div class="run-out"><b>実行結果</b><samp>6</samp></div>
+<h3>計算</h3>
+<pre><code class="ks">println(7 + 2);
+println(7 - 2);
+println(7 * 2);
+println(7 / 2);
+println(7 % 2);
+println(7.0 / 2.0);</code></pre><div class="run-out"><b>実行結果</b><samp>9
+5
+14
+3
+1
+3.5</samp></div>
+<p>整数どうしの <code>/</code> は小数点以下を切り捨てます。<code>%</code> は割った余りです。</p>
+<div class="note"><b>型は自分で変換します</b><p>kirsch は型を勝手に変えません。<code>int</code> と <code>f64</code> を混ぜて計算するとエラーになるので、<code>f64(n)</code> のように変換します。最初は面倒に感じますが、「気づかないうちに値が丸められていた」というバグがなくなります。</p></div>
+<pre><code class="ks">int total = 7;
+int people = 2;
+f64 each = f64(total) / f64(people);
+println(each);</code></pre><div class="run-out"><b>実行結果</b><samp>3.5</samp></div>
+<h3>文字列と補間</h3>
+<p>文字列の中に <code>{式}</code> と書くと、その値が入ります（文字列補間）。<code>:</code> の後ろに書式を書くと、桁数をそろえられます。</p>
+<pre><code class="ks">string name = "Kiki";
+f64 score = 92.456;
+println("Hello, {name}!");
+println("score: {score:.1}");
+println("name has {name.len} bytes");</code></pre><div class="run-out"><b>実行結果</b><samp>Hello, Kiki!
+score: 92.5
+name has 4 bytes</samp></div>
+<p><code>name.len</code> は文字列の長さです。<code>len</code> は <code>()</code> を付けずに読む<b>プロパティ</b>で、値が持っている情報をそのまま読みます（<code>name.trim()</code> のように <code>()</code> を付けて呼ぶのは<b>メソッド</b>）。<code>len</code> は<b>バイト数</b>なので、英数字は 1 文字 1 バイトですが、日本語は 1 文字が 3 バイトです。文字の数は <code>name.chars().len</code> で数えます。くわしくは <a href="stdlib.html#properties">メソッドとプロパティ</a>。</p>
+<pre><code class="ks">string jp = "さくら";
+println(jp.len);
+println(jp.chars().len);</code></pre><div class="run-out"><b>実行結果</b><samp>9
+3</samp></div>
+<p>文字列のメソッド（<code>trim</code>・<code>split</code>・<code>replace</code> など）は <a href="stdlib.html#string">標準ライブラリ</a> にまとめています。</p>
+</section>
 
-    println("{name} は {count} 歳");   // 文字列の中に {変数} で値を埋め込める
-    println("{ratio:.1}");             // 小数点以下 1 桁で書く → 0.8
-}</code></pre>
-<h3>覚えておくこと</h3>
-<ul>
-<li><strong>数の型は勝手に変わりません。</strong> <code>int</code> の値を <code>i64</code> の変数に入れるときは、<code>i64(count)</code> のように変換を書きます。思わぬ桁あふれを防ぐためです。</li>
-<li><strong>計算があふれたときは止まります。</strong> 整数の計算が型の範囲を超えると、ふだんのビルドではプログラムがそこで止まり（panic）、どの行かを教えてくれます。<code>--release</code> を付けた速いビルドでは、止まらずに値が一周します。</li>
-<li><strong><code>const</code> を付けた変数は書き換えられません。</strong> 変わらない値には <code>const</code> を付けておくと安心です。</li>
-</ul>
-<p>型を間違えると、kirsch はこんなエラーを出します。どの行のどこが悪いのかと、直し方が書かれています。</p>
-<pre><code>error[E0303]: 型が一致しない
- --&gt; err.kirsch:3:15
-  |
-3 |     i64 big = count;
-  |     ---       ^^^^^ `i64` が必要だが、この式の型は `i32`
-  |     |
-  |     ここで `i64` と決めている
-  |
-  = note: 数値型どうしでも暗黙の型変換はしない
-  = help: 変換するなら `i64(...)` と書く</code></pre>
+<section id="control">
+<h2><span class="n">07</span>条件と繰り返し</h2>
+<h3>if: 条件で分ける</h3>
+<pre><code class="ks">int score = 75;
+if (score &gt;= 80) {
+    println("great");
+} else if (score &gt;= 60) {
+    println("good");
+} else {
+    println("keep going");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>good</samp></div>
+<p>比べる演算子は <code>==</code>（等しい）、<code>!=</code>（違う）、<code>&lt;</code>、<code>&lt;=</code>、<code>&gt;</code>、<code>&gt;=</code>。条件をつなぐのは <code>&amp;&amp;</code>（かつ）、<code>||</code>（または）、<code>!</code>（ではない）です。</p>
+<h3>for: 決まった回数繰り返す</h3>
+<pre><code class="ks">for (auto i in 0..5) {
+    print(i);
+}
+println("");
+for (auto fruit in ["apple", "cherry"]) {
+    println(fruit);
+}</code></pre><div class="run-out"><b>実行結果</b><samp>01234
+apple
+cherry</samp></div>
+<p><code>0..5</code> は 0 から 4 まで（5 は含みません）。C と同じ <code>for (int i = 0; i &lt; 5; i++)</code> も書けます。</p>
+<h3>while: 条件のあいだ繰り返す</h3>
+<pre><code class="ks">int n = 27;
+int steps = 0;
+while (n != 1) {
+    if (n % 2 == 0) {
+        n = n / 2;
+    } else {
+        n = 3 * n + 1;
+    }
+    steps++;
+}
+println("steps: {steps}");</code></pre><div class="run-out"><b>実行結果</b><samp>steps: 111</samp></div>
+<p><code>break</code> でループを抜け、<code>continue</code> で次の周回へ進みます。</p>
 </section>
 
 <section id="functions">
-<h2><span class="n">06</span>関数</h2>
-<p>関数は、処理にまとめて名前を付けたものです。戻り値の型、名前、引数の順に書きます。</p>
-<pre><code class="ks">int add(int a, int b) {
-    return a + b;
-}
-
-int square(int x) =&gt; x * x;      // 中身が式 1 つなら =&gt; で短く書ける
-
-void connect(string host, int port = 80, bool tls = false) {
-    println("{host}:{port} tls={tls}");
-}
-
-void main() {
-    println(add(1, square(3)));         // 10
-    connect("example.com", tls: true);  // 引数に名前を付けて渡せる
-}</code></pre>
-<ul>
-<li><code>int port = 80</code> のように書くと、呼ぶ側が省いたときに使う値（デフォルト値）を決められます。</li>
-<li><code>tls: true</code> のように、引数に名前を付けて渡せます。途中の引数を飛ばしたいときに便利です。</li>
-</ul>
-<h3>引数を書き換えたいとき</h3>
-<p>関数が受け取った引数は、読むことしかできません。呼び出し元の変数を関数の中で書き換えてほしいときは、引数に <code>ref</code> を付けます。呼ぶ側にも <code>ref</code> と書くので、「この変数は書き換えられるかもしれない」とひと目で分かります。</p>
-<pre><code class="ks">void push_twice(ref List&lt;int&gt; xs, int v) {
-    xs.push(v);
-    xs.push(v);
-}
-
-void main() {
-    List&lt;int&gt; nums = [];
-    push_twice(ref nums, 3);
-    println(nums.len);   // 2
-}</code></pre>
-<div class="note">
-<b>コピーかどうかは気にしなくてよい</b>
-<p>C++ では、大きな値を渡すときにコピーを避ける書き方を考える必要がありました。kirsch では、ふつうに書けばコンパイラが速い渡し方を選びます。</p>
-</div>
-</section>
-
-<section id="struct-class">
-<h2><span class="n">07</span>struct と class</h2>
-<p>いくつかの値をひとまとめにした、自分だけの型を作れます。作り方は 2 種類あり、<strong>代入したときにどうなるか</strong>が違います。</p>
-<div class="table">
-<table>
-<thead><tr><th></th><th>struct（値型）</th><th>class（参照型）</th></tr></thead>
-<tbody>
-<tr><td>代入すると</td><td>中身がコピーされる。別々のものになる</td><td>同じものを指す。片方を変えるともう片方も変わる</td></tr>
-<tr><td>たとえるなら</td><td>書類のコピーを渡す</td><td>共有フォルダの場所を教える</td></tr>
-<tr><td>向いているもの</td><td>座標、色、日付など、小さな「値」</td><td>口座、画面、接続など、ひとつしかない「もの」</td></tr>
-</tbody>
-</table>
-</div>
-<h3>struct: コピーされる型</h3>
-<pre><code class="ks">struct Vec2 {
-    f64 x = 0.0;
-    f64 y = 0.0;
-
-    f64 length() const =&gt; math.sqrt(x * x + y * y);
-    Vec2 operator+(Vec2 o) const =&gt; Vec2{x + o.x, y + o.y};
-};
-
-Vec2 a = Vec2{3.0, 4.0};
-Vec2 b = a;        // b は a のコピー
-b.x = 10.0;        // a.x は 3.0 のまま</code></pre>
-<p>大きな struct でも、書き換えるまでは中身を共有しているので、コピーは安く済みます。</p>
-<h3>class: 共有される型</h3>
-<pre><code class="ks">class Account {
-    string owner;
-    i64 balance = 0;
-
-    public Account(string owner) { this.owner = owner; }
-    public void deposit(i64 amount) { balance += amount; }
-    public i64 get_balance() const =&gt; balance;
-};
-
-void main() {
-    Account a = Account("kado");
-    Account b = a;             // a と b は同じ口座
-    b.deposit(100);
-    println(a.get_balance());  // 100
-}</code></pre>
-<p>class のオブジェクトは、それを指す変数がひとつもなくなった瞬間に自動で片付きます（<strong>参照カウント</strong>といいます）。<code>new</code> も <code>delete</code> も書きません。</p>
-<ul>
-<li>class のメンバは、何も書かなければ外から見えません（<code>private</code>）。外から使わせたいものに <code>public</code> を付けます。</li>
-<li>自分を書き換えないメソッドには <code>const</code> を付けます。</li>
-<li>ほかの class を引き継ぐ（継承する）ときは <code>class LoudGreeter : Greeter</code> と書きます。上書きできるメソッドには <code>virtual</code>、上書きする側には <code>override</code> を付けます。</li>
-</ul>
-<div class="note warn">
-<b>お互いを指し合う class に注意</b>
-<p>2 つのオブジェクトがお互いを指していると（循環参照）、どちらも「まだ使われている」ことになり、片付きません。親から子へは普通に、子から親へは <code>weak T?</code> で指すようにします。<code>weak</code> は「相手を生かしておかない参照」で、相手が片付くと自動で null になります。</p>
-<p>ふだんのビルドでは、片付かずに残ったオブジェクトがあると、プログラムの終わりに警告が出ます。くわしくは <a href="tools.html#leak">ツールのページ</a> を見てください。</p>
-</div>
-</section>
-
-<section id="null">
-<h2><span class="n">08</span>null 安全</h2>
-<p>「値がない」ことを表す特別な値を null といいます。多くの言語では、null の変数をうっかり使ってプログラムが落ちることがよくあります。</p>
-<p>kirsch では、ふつうの変数は null になりません。null を入れてもよい変数にだけ、型の後ろに <code>?</code> を付けます。</p>
-<pre><code class="ks">string? nickname = null;
-println(nickname ?? "名無し");      // null なら右の値を使う → 名無し
-
-nickname = "さくら";
-if (string n = nickname) {          // null でなければ、中身を n に取り出す
-    println("こんにちは、{n}さん");  // → こんにちは、さくらさん
-}</code></pre>
-<ul>
-<li><code>a ?? b</code> は「a が null なら b」という意味です。</li>
-<li><code>a?.b</code> は「a が null なら null、そうでなければ a.b」という意味です。</li>
-<li><code>if (string n = nickname)</code> は、null でないときだけ中身を取り出して使います。</li>
-</ul>
-<p>確かめずに使おうとすると、実行する前にコンパイラが止めてくれます。</p>
-<pre><code>error[E0322]: `string?` にはメンバ `len` がない
- --&gt; nul.kirsch:3:22
-  |
-3 |     println(nickname.len);
-  |             -------- ^^^
-  |             |
-  |             この式の型は `string?`</code></pre>
-</section>
-
-<section id="enum">
-<h2><span class="n">09</span>enum と match</h2>
-<p><code>enum</code> は「いくつかの種類のうち、どれか 1 つ」を表す型です。種類ごとに、別々の値を持たせることもできます。</p>
-<pre><code class="ks">enum Shape {
-    Circle(f64 radius),     // 円は半径を持つ
-    Rect(f64 w, f64 h),     // 長方形は幅と高さを持つ
-};</code></pre>
-<p>どの種類かで処理を分けるには <code>match</code> を使います。<code>=&gt;</code> の左に種類の形を、右にそのときの処理を書きます。形に書いた名前（<code>r</code> や <code>w</code>）には、中の値が入ります。</p>
-<pre><code class="ks">f64 area(Shape s) =&gt; match (s) {
-    Circle(r) =&gt; math.pi() * r * r,
-    Rect(w, h) =&gt; w * h,
-};</code></pre>
-<p>すべての種類を書いていないと、コンパイルエラーになります。あとから種類を増やしたときも、直す場所をコンパイラが全部教えてくれます。</p>
-<pre><code>error[E0348]: match が `Shape.Rect(_, _)` の場合を網羅していない
- --&gt; nomatch.kirsch:6:29
-  |
-6 | f64 area(Shape s) =&gt; match (s) {
-  |                             ^ 値が `Shape.Rect(_, _)` のときに当てはまる腕がない
-  |
-  = help: その場合の腕を書くか、`_ =&gt; ...` の腕を加える</code></pre>
-<p>数や文字列でも場合分けできます。<code>_</code> は「それ以外すべて」です。</p>
-<pre><code class="ks">match (code) {
-    0 =&gt; println("ok"),
-    1 =&gt; println("warn"),
-    _ =&gt; println("error"),
-}</code></pre>
-</section>
-
-<section id="errors">
-<h2><span class="n">10</span>エラー処理</h2>
-<p>ファイルが見つからない、入力が数ではない、といった「起こりうる失敗」は、kirsch では戻り値で知らせます。例外（<code>throw</code> / <code>try</code> / <code>catch</code>）はありません。</p>
-<p>失敗するかもしれない関数は <code>Result&lt;T, E&gt;</code> を返します。成功なら <code>Ok(値)</code>、失敗なら <code>Err(理由)</code> です。</p>
-<pre><code class="ks">Result&lt;int, string&gt; parse_age(string text) {
-    if (int v = text.parse_int()) {
-        return Ok(v);
-    }
-    return Err("数ではない: {text}");
-}
-
-Result&lt;int, string&gt; next_age(string text) {
-    int age = parse_age(text)?;     // 失敗なら、ここで呼び出し元に Err を返す
-    return Ok(age + 1);
-}
-
-void main() {
-    match (next_age("41")) {
-        Ok(n) =&gt; println("next: {n}"),
-        Err(e) =&gt; println("error: {e}"),
-    }
-}</code></pre>
-<p>式の後ろの <code>?</code> は、「成功なら中身を取り出し、失敗ならその失敗をそのまま返す」という意味です。失敗の受け渡しを 1 文字で書けます。</p>
-<div class="note">
-<b>回復できない誤りは panic</b>
-<p>リストの範囲の外を読んだ、<code>unwrap()</code> で中身がなかった、などのプログラムの誤りは <strong>panic</strong> になり、その場でプログラムが止まります。止まった場所は <code>.kirsch</code> の行で表示されます。</p>
-<pre><code>panic: リストの添字が範囲外
-  --&gt; oob.kirsch:3</code></pre>
-</div>
+<h2><span class="n">08</span>関数</h2>
+<p>同じ処理に名前を付けて、何度も使えるようにしたものが関数です。「戻り値の型 名前(引数) { … }」で書きます。</p>
+<pre><code class="ks">println(area(3, 4));
+println(is_even(7));
+greet("Kiki");
+greet("Momo", times: 2);</code></pre><div class="run-out"><b>実行結果</b><samp>12
+false
+hi, Kiki
+hi, Momo
+hi, Momo</samp></div>
+<ul><li><code>=&gt;</code> を使うと、式 1 つの関数を短く書けます。</li><li><code>int times = 1</code> のように書いた引数は省略できます。呼ぶときに <code>times: 2</code> と名前で渡すこともできます。</li><li>引数は関数の中では書き換えられません。呼んだ側の変数を書き換えたいときは <code>ref</code> を使います（<a href="reference.html#functions">リファレンス</a>）。</li></ul>
 </section>
 
 <section id="collections">
-<h2><span class="n">11</span>リストとラムダ</h2>
-<p>たくさんの値をまとめて扱うには、リスト（<code>List</code>）、辞書（<code>Map</code>）、集合（<code>Set</code>）を使います。</p>
-<pre><code class="ks">List&lt;int&gt; nums = [3, 1, 4, 1, 5];
-auto doubled = nums.map((x) =&gt; x * 2);        // 全部を 2 倍にする
-auto big = doubled.filter((x) =&gt; x &gt; 4);      // 4 より大きいものだけ残す
-auto sorted = nums.sort();                    // 小さい順に並べる
-
+<h2><span class="n">09</span>リストと辞書</h2>
+<h3>List: 順番に並べる</h3>
+<pre><code class="ks">List&lt;int&gt; scores = [70, 85, 90];
+scores.push(60);
+println(scores.len);
+println(scores[0]);
 int total = 0;
-nums.for_each([ref total](int x) { total += x; });   // 外の変数を書き換えるときは [ref 変数名]
-
-Map&lt;string, int&gt; counts = [];
-for (auto w in "a b a".split(" ")) {
-    counts[w] = (counts.get(w) ?? 0) + 1;     // 単語ごとに数える
+for (auto s in scores) {
+    total += s;
 }
+println(total / scores.len);</code></pre><div class="run-out"><b>実行結果</b><samp>4
+70
+76</samp></div>
+<p><code>scores.len</code> は要素の数を読むプロパティです（<code>()</code> は付けません）。<code>push</code> で足すと増えます。</p>
+<p><code>[i]</code> の番号は 0 から数えます。範囲の外を読むと、プログラムはその場で止まり（panic）、どの行かを教えてくれます。</p>
+<h3>関数を渡すメソッド</h3>
+<p>リストには、関数（ラムダ）を受け取って新しいリストを作るメソッドがあります。<code>(x) =&gt; x * 2</code> は「x を受け取って x * 2 を返す」小さな関数です。</p>
+<pre><code class="ks">List&lt;int&gt; nums = [5, 2, 8, 1];
+List&lt;int&gt; doubled = nums.map((x) =&gt; x * 2);
+List&lt;int&gt; big = nums.filter((x) =&gt; x &gt; 3);
+List&lt;int&gt; sorted = nums.sort();
+int sum = nums.reduce(0, (acc, x) =&gt; acc + x);
+println(doubled.map((x) =&gt; "{x}").join(","));
+println(big.len);
+println(sorted[0]);
+println(sum);</code></pre><div class="run-out"><b>実行結果</b><samp>10,4,16,2
+2
+1
+16</samp></div>
+<div class="note"><b>元のリストは変わりません</b><p><code>map</code>・<code>filter</code>・<code>sort</code> は新しいリストを返します。並べ替えたいときは <code>nums = nums.sort();</code> のように受け取ります。</p></div>
+<h3>Map: 名前で引く</h3>
+<pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "cherry": 12];
+stock["melon"] = 1;
+println(stock["cherry"]);
+println(stock.get("grape") ?? 0);
+for (auto (fruit, n) in stock) {
+    println("{fruit}: {n}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>12
+0
+apple: 3
+cherry: 12
+melon: 1</samp></div>
+<p><code>Set</code>（重ならない値の集まり）もあります。メソッドの一覧は <a href="stdlib.html#list">標準ライブラリ</a> にあります。</p>
+</section>
 
-for (auto i in 0..3) { print(i); }   // 0..3 は 0, 1, 2 → 012</code></pre>
-<p><code>(x) =&gt; x * 2</code> のような名前のない小さな関数を<strong>ラムダ</strong>といいます。<code>map</code> や <code>filter</code> は元のリストを変えず、新しいリストを返します。</p>
-<p>ラムダの中から外の変数を読むことはそのままできます。書き換えたいときだけ <code>[ref total]</code> のように書きます。</p>
+<section id="struct-class">
+<h2><span class="n">10</span>自分の型を作る: struct と class</h2>
+<p>いくつかの値をまとめて、自分の型を作れます。kirsch には 2 種類あります。</p>
+<div class="table"><table><thead><tr><th></th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>どんなもの</td><td>データ（座標・色・設定）</td><td>ひとつしかないもの（キャラクター・窓・ファイル）</td></tr><tr><td>代入すると</td><td>コピー</td><td>同じものを共有</td></tr><tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
+<pre><code class="ks">Point a = Point{1, 2};
+Point b = a;
+b.x = 10;
+println("a.x = {a.x}, b.x = {b.x}");
+println(a.dist2());</code></pre><div class="run-out"><b>実行結果</b><samp>a.x = 1, b.x = 10
+5</samp></div>
+<p><code>const</code> の付いたメソッドは「自分を書き換えない」という印です。</p>
+<pre><code class="ks">Player p = Player("Kiki");
+Player same = p;
+same.damage(30);
+println(p.hp);
+println(p.alive());</code></pre><div class="run-out"><b>実行結果</b><samp>70
+true</samp></div>
+<ul><li>class のメンバは、何も書かなければ <code>private</code>（外から使えない）です。外から使うものに <code>public</code> を付けます。</li><li><code>Player(…)</code> を呼ぶとコンストラクタが動きます。<code>new</code> も <code>delete</code> も書きません。最後に使われなくなった瞬間に自動で片付けられます。</li><li>継承・virtual・デストラクタ・interface などは <a href="reference.html#class">リファレンス</a> にあります。</li></ul>
+</section>
+
+<section id="null">
+<h2><span class="n">11</span>値がないかもしれないとき（T?）</h2>
+<p>「見つからないかもしれない」値は、型の後ろに <code>?</code> を付けて表します。<code>int?</code> は「int か、値がない（null）」です。ふつうの型には null が入らないので、null を確かめ忘れることがありません。</p>
+<pre><code class="ks">int? n = "42".parse_int();
+int? bad = "abc".parse_int();
+println(n ?? 0);
+println(bad ?? 0);
+if (int value = n) {
+    println("got {value}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>42
+0
+got 42</samp></div>
+<ul><li><code>a ?? b</code>: a が null なら b を使う</li><li><code>if (int v = a) { … }</code>: null でなければ取り出して使う</li><li><code>a?.len</code>: a が null なら null のまま、そうでなければ <code>a.len</code></li></ul>
+</section>
+
+<section id="enum">
+<h2><span class="n">12</span>場合分け: enum と match</h2>
+<p><code>enum</code> は「いくつかの決まった場合のどれか」を表します。場合ごとに値を持たせられます。<code>match</code> で場合ごとに処理を分けます。</p>
+<pre><code class="ks">List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
+for (auto s in shapes) {
+    println(area(s));
+}</code></pre><div class="run-out"><b>実行結果</b><samp>3.14
+6.0</samp></div>
+<p>match は<b>すべての場合を書いたか</b>をコンパイラが確かめます。あとで <code>Triangle</code> を足すと、直すべき match がすべてエラーで見つかります。数や文字列でも match できます（<code>_</code> は「それ以外ぜんぶ」）。</p>
+<pre><code class="ks">int day = 6;
+string kind = match (day) {
+    6 =&gt; "weekend",
+    7 =&gt; "weekend",
+    _ =&gt; "weekday",
+};
+println(kind);</code></pre><div class="run-out"><b>実行結果</b><samp>weekend</samp></div>
+</section>
+
+<section id="errors">
+<h2><span class="n">13</span>失敗を扱う</h2>
+<p>ファイルがない、入力が数でない、といった「起こりうる失敗」は、<code>Result&lt;T, E&gt;</code> で返します。成功なら <code>Ok(値)</code>、失敗なら <code>Err(理由)</code> です。kirsch には例外（try / catch）はありません。</p>
+<pre><code class="ks">match (parse_age("12")) {
+    Ok(a) =&gt; println("age {a}"),
+    Err(e) =&gt; println("error: {e}"),
+}
+match (parse_age("-3")) {
+    Ok(a) =&gt; println("age {a}"),
+    Err(e) =&gt; println("error: {e}"),
+}</code></pre><div class="run-out"><b>実行結果</b><samp>age 12
+error: too small: -3</samp></div>
+<h3>? で失敗をそのまま上に返す</h3>
+<pre><code class="ks">println(total_age("12", "30").unwrap());
+println(total_age("12", "x").unwrap_err());</code></pre><div class="run-out"><b>実行結果</b><samp>42
+not a number: x</samp></div>
+<p><code>式?</code> は「失敗ならここで同じ失敗を返す、成功なら中身を使う」という意味です。失敗の確かめを 1 文字で書けます。</p>
+<h3>panic</h3>
+<p>リストの範囲の外を読む、0 で割る、といった<b>バグ</b>のときは、プログラムがその場で止まって、理由と行を表示します（panic）。「ここで失敗するのはおかしい」ときは <code>expect("理由")</code> で止められます。</p>
 </section>
 
 <section id="std">
-<h2><span class="n">12</span>標準ライブラリ</h2>
-<p>文字列のメソッドは、何もしなくても使えます。数学の関数とファイルの読み書きは、ファイルの先頭で <code>import</code> してから使います。</p>
-<pre><code class="ks">import std.math;
-import std.io;
+<h2><span class="n">14</span>入力・ファイル・数学</h2>
+<p>標準ライブラリは <code>import</code> で取り込みます。全部の関数は <a href="stdlib.html">標準ライブラリのページ</a> にあります。ここでは、キーボードから数を読んで合計する小さなプログラムを作ります。</p>
+<pre><code class="ks">import std.io;
+import std.math;
 
 void main() {
-    println("  hi  ".trim().to_upper());          // 前後の空白を取って大文字に → HI
-    println(math.sqrt(2.0));                      // 2 の平方根
-
-    match (io.read_file("notes.txt")) {
-        Ok(text) =&gt; println(text.lines().len),    // 行の数
-        Err(e) =&gt; io.eprintln(e),                 // 読めなかった理由をエラー出力へ
+    println("numbers (empty line to finish):");
+    List&lt;f64&gt; nums = [];
+    while (true) {
+        string line = (io.read_line() ?? "").trim();
+        if (line.is_empty()) {
+            break;
+        }
+        if (f64 v = line.parse_float()) {
+            nums.push(v);
+        } else {
+            io.eprintln("not a number: {line}");
+        }
     }
-}</code></pre>
-<div class="table">
-<table>
-<thead><tr><th>モジュール</th><th>中身</th><th>import</th></tr></thead>
-<tbody>
-<tr><td>文字列・文字</td><td><code>trim</code>、<code>split</code>、<code>replace</code>、<code>parse_int</code> など</td><td>いらない</td></tr>
-<tr><td><code>std.math</code></td><td><code>sqrt</code>、<code>pow</code>、<code>sin</code>、<code>round</code>、<code>pi</code> など</td><td><code>import std.math;</code></td></tr>
-<tr><td><code>std.io</code></td><td>ファイルの読み書き、1 行の入力、エラー出力</td><td><code>import std.io;</code></td></tr>
-<tr><td><code>std.test</code></td><td>テストのための <code>assert</code> など</td><td><code>import std.test;</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>すべての関数の一覧は <a href="reference.html#builtins">リファレンスの「組み込み関数と標準ライブラリ」</a> にあります。</p>
+    f64 sum = nums.reduce(0.0, (acc, x) =&gt; acc + x);
+    println("sum: {sum}");
+    println("sqrt: {math.sqrt(sum):.3}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>numbers (empty line to finish):
+sum: 10.0
+sqrt: 3.162</samp></div>
+<p>ファイルの読み書きは <code>io.read_file</code> / <code>io.write_file</code> です。失敗するかもしれないので <code>Result</code> が返ります。</p>
+<pre><code class="ks">import std.io;
+
+void main() {
+    io.write_file("memo.txt", "milk\neggs\n").expect("cannot write");
+    string text = io.read_file("memo.txt").expect("cannot read");
+    for (auto (i, line) in text.lines().enumerate()) {
+        println("{i + 1}. {line}");
+    }
+}</code></pre><div class="run-out"><b>実行結果</b><samp>1. milk
+2. eggs</samp></div>
 </section>
 
 <section id="project">
-<h2><span class="n">13</span>プロジェクトに分ける</h2>
+<h2><span class="n">15</span>プロジェクトに分ける</h2>
 <p>ファイルが増えてきたら、プロジェクトにまとめます。<code>kirsch new</code> でひな形ができます。</p>
 <pre><code class="sh">kirsch new myapp
 cd myapp
 kirsch run</code></pre>
 <pre><code>myapp/
-  kirsch.toml      パッケージの名前と、使うパッケージ（依存）
+  kirsch.toml      名前・版・使うパッケージ
+  .gitignore       target/ を git に入れない
   src/
-    main.kirsch        プログラムの入口</code></pre>
-<p>kirsch では、<strong>1 つのファイルが 1 つのモジュール</strong>です。<code>src/geometry/vec.kirsch</code> というファイルは <code>geometry.vec</code> という名前のモジュールになり、ほかのファイルから <code>import</code> できます。ヘッダファイルは書きません。</p>
-<pre><code class="ks">// src/geometry/vec.kirsch
-public struct Vec2 {
+    main.kirsch    プログラムの入口
+  target/          ビルドしたもの（自動でできる）</code></pre>
+<p>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.kirsch</code> は <code>geometry.vec</code> というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは <code>public</code> を付けたものだけです。</p>
+<div class="code-title">src/geometry/vec.kirsch</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
-};
+}
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;</code></pre>
-<pre><code class="ks">// src/main.kirsch
-import geometry.vec;
+<div class="code-title">src/main.kirsch</div><pre><code class="ks">import geometry.vec;
 
 void main() {
     vec.Vec2 v = vec.Vec2{1.0, 2.0};
     println(vec.dot(v, v));
-}</code></pre>
-<ul>
-<li>ほかのモジュールから使えるのは、<code>public</code> を付けたものだけです。</li>
-<li><code>import geometry.vec;</code> と書くと、最後の名前（<code>vec</code>）を付けて <code>vec.dot(...)</code> のように使います。</li>
-<li><code>import geometry.vec { Vec2, dot };</code> と書けば、<code>Vec2</code> や <code>dot</code> をそのままの名前で使えます。</li>
-</ul>
-<p><code>kirsch build</code> は、変わったモジュールだけをコンパイルし直すので、2 回目からのビルドは速く終わります。実行ファイルは <code>target/debug/myapp</code> に、<code>--release</code> を付けたときは <code>target/release/myapp</code> にできます。</p>
+}</code></pre><div class="run-out"><b>実行結果</b><samp>5.0</samp></div>
+<p><code>kirsch build</code> は変わったモジュールだけをコンパイルし直すので、2 回目からは速く終わります。実行ファイルは <code>target/debug/myapp</code>（<code>--release</code> なら <code>target/release/myapp</code>）にできます。</p>
 </section>
 
 <section id="packages">
-<h2><span class="n">14</span>ほかのパッケージを使う</h2>
-<p>ほかの人が作った kirsch のパッケージは、<code>kirsch.toml</code> の <code>[dependencies]</code> に書くと使えます。手元のフォルダと、git のリポジトリのどちらからでも取ってこられます。</p>
+<h2><span class="n">16</span>ほかのパッケージを使う</h2>
+<p>ほかの人が作った kirsch のパッケージや、C/C++ のライブラリは、<code>kirsch add</code> で加えます。<code>kirsch.toml</code> に 1 行足されます。</p>
+<pre><code class="sh">kirsch add utils --git https://github.com/example/utils.git --tag v1.0.0
+kirsch add mathlib --path ../mathlib
+kirsch add --cpp fmt                     # vcpkg の C++ ライブラリ</code></pre>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
 
 [dependencies]
+utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 mathlib = { path = "../mathlib" }
-utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }</code></pre>
-<p>どのバージョンを使ったかは <code>kirsch.lock</code> に記録されるので、ほかの人のパソコンでも同じものでビルドできます。</p>
+
+[cpp.dependencies]
+fmt = "12.2.1"</code></pre>
+<p>使ったコミットや版は <code>kirsch.lock</code> に記録されるので、ほかの人のパソコンでも同じものでビルドできます。<code>kirsch.toml</code> の書き方は <a href="tools.html#toml">ツールのページ</a> にあります。</p>
 </section>
 
 <section id="test">
-<h2><span class="n">15</span>テストを書く</h2>
-<p>名前が <code>test_</code> で始まり、引数も戻り値もない関数（<code>void test_名前()</code>）がテストになります。<code>import std.test;</code> で、結果を確かめる <code>assert</code> などが使えます。</p>
-<pre><code class="ks">// src/calc.kirsch
-import std.test;
+<h2><span class="n">17</span>テストを書く</h2>
+<p><code>test_</code> で始まる名前の関数がテストです。<code>kirsch test</code> で全部を走らせます。</p>
+<pre><code class="ks">import std.test;
 
-public int add(int a, int b) =&gt; a + b;
+int add(int a, int b) =&gt; a + b;
 
 void test_add() {
-    test.assert_eq(add(1, 2), 3);      // 2 つの値が等しいことを確かめる
-    test.assert(add(-1, 1) == 0);      // 条件が true であることを確かめる
+    test.assert_eq(add(2, 3), 5);
+}
+
+void test_negative() {
+    test.assert_eq(add(-2, -3), -5);
 }</code></pre>
-<pre><code class="sh">kirsch test             # src/ のすべてのテスト
-kirsch test add         # 名前に add を含むテストだけ
-kirsch test calc.kirsch     # ファイル 1 つのテスト</code></pre>
-<p>失敗したテストは、どの値が違ったのかと、何行目で失敗したのかを見せてくれます。</p>
-<pre><code>2 個のテストを走らせる
-test test_add ... ok
-test test_wrong ... 失敗
-
----- test_wrong ----
-panic: assert_eq が失敗した（等しくない）
-  左: 4
-  右: 5
-  --&gt; calc.kirsch:11
-
-結果: 1 個成功、1 個失敗</code></pre>
-<p>テストは 1 つずつ別々に動くので、1 つのテストが止まっても、ほかのテストは最後まで走ります。</p>
+<pre><code class="sh">kirsch test            # すべてのテスト
+kirsch test add        # 名前に add を含むテストだけ</code></pre>
+<p>テストは 1 つずつ別に動くので、1 つが失敗しても残りは続けます。失敗したときは、比べた 2 つの値と行を表示します。</p>
 </section>
 
 <section id="fmt-debug">
-<h2><span class="n">16</span>整形とデバッグ</h2>
-<p><code>kirsch fmt</code> は、インデントや空白をそろえて、コードの見た目を整えます。チームで書いても見た目がばらばらになりません。</p>
-<pre><code class="sh">kirsch fmt              # src/ の .kirsch ファイルを整える
-kirsch fmt --check      # 整っていないファイルがあれば失敗する（CI 向け）</code></pre>
-<p>ふだんのビルドで作った実行ファイルは、gdb や lldb といったデバッガで、<code>.kirsch</code> の行のまま 1 行ずつ動かして調べられます。やり方は <a href="tools.html#debug">ツールのページ</a> で説明しています。</p>
+<h2><span class="n">18</span>整形とデバッグ</h2>
+<pre><code class="sh">kirsch fmt            # src/ のファイルの見た目を整える
+kirsch fmt --check    # 整っていなければ失敗する（CI 向け）</code></pre>
+<p>ふだんのビルドの実行ファイルは、gdb や lldb で <code>.kirsch</code> の行のまま 1 行ずつ動かせます。やり方は <a href="tools.html#debug">ツールのページ</a> にあります。</p>
 </section>
 
 <section id="cpp">
-<h2><span class="n">17</span>C++ のライブラリを使う</h2>
-<p>C++ には、長い年月をかけて作られたライブラリがたくさんあります。kirsch からは、C++ のヘッダを読み込み、使う関数と型を宣言して呼びます。vcpkg（C++ のパッケージ管理）のライブラリは、<code>kirsch add --cpp</code> で足せます。</p>
-<pre><code class="sh">kirsch add --cpp fmt    # kirsch.toml の [cpp.dependencies] に fmt を足す</code></pre>
-<pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";
+<h2><span class="n">19</span>C++ のライブラリを使う</h2>
+<p>kirsch は C++ に変換されるので、C++ の関数をそのまま呼べます。ヘッダを <code>import cpp</code> し、使うものを <code>extern cpp</code> に書きます。</p>
+<pre><code class="ks">import cpp "&lt;cmath&gt;";
 
-extern cpp "fmt" {
-    struct format_int {
-        format_int(i64 value);
-        string str() const;
-    }
+extern cpp "std" {
+    f64 hypot(f64 x, f64 y);
 }
 
 void main() {
-    println(format_int(1234567890).str());
-}</code></pre>
-<p>初めてのビルドでは、kirsch が vcpkg でライブラリを用意するので、少し時間がかかります。C++ の関数がエラー（例外）を投げたときは、プログラムを安全に止めて、呼んだ <code>.kirsch</code> の行を表示します。くわしくは <a href="reference.html#cpp">リファレンス</a> を見てください。</p>
+    println(hypot(5.0, 12.0));
+}</code></pre><div class="run-out"><b>実行結果</b><samp>13.0</samp></div>
+<p>くわしくは <a href="reference.html#cpp">リファレンス</a> を見てください。</p>
 </section>
 
 <section id="parallel">
-<h2><span class="n">18</span>並列処理</h2>
-<p>重い計算は <code>par_map</code> で CPU のいくつものコアに分けられます。使い方は <code>map</code> と同じで、結果の順番も変わりません。</p>
-<pre><code class="ks">List&lt;int&gt; image = indices.par_map((int i) =&gt; mandelbrot(size, i));</code></pre>
-<p>自分でスレッドを動かすときは <code>import std.thread;</code> して <code>thread.scope</code> を使います。ふつうの class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいものは <code>shared class</code> にし、書き換える値は <code>Mutex&lt;T&gt;</code> や <code>Atomic&lt;T&gt;</code> に入れます。くわしくは <a href="reference.html#threads">リファレンス</a> を見てください。</p>
+<h2><span class="n">20</span>並列に動かす</h2>
+<p>重い計算は、<code>par_map</code> を使うだけで CPU のコアを全部使って並列に動きます。</p>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4, 5, 6];
+List&lt;int&gt; squares = xs.par_map((int x) =&gt; x * x);
+println(squares.map((x) =&gt; "{x}").join(" "));</code></pre><div class="run-out"><b>実行結果</b><samp>1 4 9 16 25 36</samp></div>
+<p>自分でスレッドを動かすときは <code>thread.scope</code> を使います。共有してはいけない値をほかのスレッドに渡そうとすると、コンパイルの時点でエラーになるので、データ競合は起きません。</p>
+<pre><code class="ks">int total = thread.scope((s) {
+    auto a = s.spawn(() =&gt; 20);
+    auto b = s.spawn(() =&gt; 22);
+    return a.join() + b.join();
+});
+println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>42</samp></div>
 </section>
 
 <section id="window">
-<h2><span class="n">19</span>窓を開いて絵を描く</h2>
-<p>kirsch には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。<code>kirsch.toml</code> に書かなくても、import すれば使えます。窓は GLFW、描画は Vulkan で、どちらも <code>unsafe</code> を書かずに使えます。</p>
-<p>先に GLFW を OS のパッケージで入れておきます。Vulkan のドライバも要ります（GPU のドライバに入っています）。</p>
+<h2><span class="n">21</span>窓を開いて絵を描く</h2>
+<p>kirsch には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。プロジェクトの中で <code>import</code> すれば、kirsch.toml に書かなくても使えます。先に GLFW を入れておきます（install.sh を使った場合は入っています）。</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
-sudo pacman -S glfw pkgconf                # Arch Linux</code></pre>
-<pre><code class="ks">import gfx.glfw;
+sudo pacman -S glfw pkgconf                # Arch Linux
+brew install glfw pkgconf                  # macOS</code></pre>
+<div class="code-title">src/main.kirsch</div><pre><code class="ks">import gfx.glfw;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
@@ -573,20 +528,14 @@ void main() {
         w.swap_buffers();          // 描いたものを窓に出す
     }
 }</code></pre>
-<p>窓には OpenGL の文脈ができていて、ループの最後の <code>swap_buffers</code> で描いたものが窓に出ます。X11 か Wayland かを選ぶときは <code>glfw.Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})</code> のようにします（GLFW 3.4 以上）。Vulkan で描くときは <code>glfw.WindowOptions{api: glfw.ClientApi.None}</code> を <code>open_window</code> に渡して、文脈を作らずに開きます。</p>
-<p>Vulkan で三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。そのフォルダで <code>kirsch run</code> すると、色のついた三角形の窓が開きます。くわしくは <a href="reference.html#gfx">リファレンス</a> を見てください。</p>
+<p>Vulkan で三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。そのフォルダで <code>kirsch run</code> すると窓が開きます。使える関数は <a href="stdlib.html#gfx-glfw">標準ライブラリの gfx</a> にあります。</p>
 </section>
 
 <section id="next">
-<h2><span class="n">20</span>次に読むもの</h2>
+<h2><span class="n">22</span>次に読むもの</h2>
 <p>おつかれさまでした。ここまでで、kirsch のふつうのプログラムが書けるようになりました。</p>
-<div class="next">
-<a href="reference.html">言語リファレンス<span>機能をひとつずつ、くわしく調べる</span></a>
-<a href="tools.html">ツール<span>コマンド、テスト、デバッガ、警告の読み方</span></a>
-<a href="roadmap.html">ロードマップ<span>いまできること、これから入るもの</span></a>
-</div>
+<div class="next"><a href="reference.html">言語リファレンス<span>書き方をひとつずつ、くわしく</span></a><a href="stdlib.html">標準ライブラリ<span>すべての関数とメソッド</span></a><a href="tools.html">ツール<span>コマンド・設定・エラーの一覧</span></a><a href="roadmap.html">ロードマップ<span>いまできること、これから</span></a></div>
 </section>
-
 </article>
 </div>
 </main>
@@ -600,6 +549,7 @@ void main() {
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>

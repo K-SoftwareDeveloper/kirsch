@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirsch tools</title>
-<meta name="description" content="How to use the kirsch command (new, build, run, test, fmt, add, bindgen, update), how to write kirsch.toml, how to read error messages, the debugger, and the VS Code extension.">
+<meta name="description" content="kirsch tools: every option of new, build, run, test, fmt, add, bindgen, lsp and update, kirsch.toml, environment variables, error and warning codes, debugging and editors.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -19,7 +19,7 @@
 <meta property="og:site_name" content="kirsch">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="kirsch tools">
-<meta property="og:description" content="How to use the kirsch command (new, build, run, test, fmt, add, bindgen, update), how to write kirsch.toml, how to read error messages, the debugger, and the VS Code extension.">
+<meta property="og:description" content="kirsch tools: every option of new, build, run, test, fmt, add, bindgen, lsp and update, kirsch.toml, environment variables, error and warning codes, debugging and editors.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/tools.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
 <meta property="og:image:width" content="1200">
@@ -42,6 +42,7 @@
 <nav class="site-nav" aria-label="Main">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
 <a href="tools.html" aria-current="page">Tools</a>
 <a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
@@ -57,9 +58,9 @@
 <main id="main">
 <section class="doc-hero">
 <div class="wrap">
-<span class="eyebrow">Documentation</span>
+<span class="eyebrow">Documentation · v0.3</span>
 <h1>Tools</h1>
-<p class="lead">In kirsch, creating projects, building, running, testing and formatting are all done with a single command, <code>kirsch</code>. This page explains how to use each one, what to do when something goes wrong, and how to set up your editor.</p>
+<p class="lead">Every <code>kirsch</code> subcommand and option, <code>kirsch.toml</code>, environment variables, the error code list, debugging, and editor setup.</p>
 </div>
 </section>
 
@@ -69,147 +70,66 @@
 <summary>Open contents</summary>
 <b>Contents</b>
 <ol>
-<li><a href="#overview">Commands</a></li>
-<li><a href="#new">kirsch new</a></li>
-<li><a href="#build-run">kirsch build and run</a></li>
-<li><a href="#test">kirsch test</a></li>
-<li><a href="#fmt">kirsch fmt</a></li>
-<li><a href="#toml">kirsch.toml</a></li>
-<li><a href="#errors">Reading error messages</a></li>
-<li><a href="#debug">Using a debugger</a></li>
-<li><a href="#leak">Warnings about uncleaned objects</a></li>
-<li><a href="#editor">Editor (VS Code)</a></li>
+<li><a href="#overview">Command overview</a></li><li><a href="#new">kirsch new</a></li><li><a href="#build-run">kirsch build / kirsch run</a></li><li><a href="#test">kirsch test</a></li><li><a href="#fmt">kirsch fmt</a></li><li><a href="#toml">kirsch.toml</a></li><li><a href="#add">kirsch add</a></li><li><a href="#bindgen">kirsch bindgen</a></li><li><a href="#update">kirsch update and the install script</a></li><li><a href="#env">Environment variables</a></li><li><a href="#messages">Reading errors and warnings</a></li><li><a href="#errors">Error and warning codes</a></li><li><a href="#debug">Debugging</a></li><li><a href="#leak">Unfreed-object reports</a></li><li><a href="#editor">Editors and the language server</a></li>
 </ol>
 </details>
 </nav>
 
 <article class="prose">
-
 <section id="overview">
-<h2><span class="n">01</span>Commands</h2>
-<div class="table">
-<table>
-<thead><tr><th>Command</th><th>What it does</th></tr></thead>
-<tbody>
-<tr><td><code>kirsch new &lt;name&gt;</code></td><td>Create a new project</td></tr>
-<tr><td><code>kirsch build [file.kirsch] [--release]</code></td><td>Build an executable</td></tr>
-<tr><td><code>kirsch run [file.kirsch] [--release] [-- args...]</code></td><td>Build and run right away</td></tr>
-<tr><td><code>kirsch test [file.kirsch] [name]</code></td><td>Run tests</td></tr>
-<tr><td><code>kirsch fmt [files...] [--check]</code></td><td>Tidy up how the code looks</td></tr>
-<tr><td><code>kirsch add &lt;name&gt; --git &lt;URL&gt; | --path &lt;dir&gt;</code></td><td>Add a kirsch package to <code>kirsch.toml</code></td></tr>
-<tr><td><code>kirsch add --cpp &lt;name&gt;</code></td><td>Add a vcpkg C/C++ library to <code>kirsch.toml</code></td></tr>
-<tr><td><code>kirsch bindgen &lt;header&gt; [--prefix p] [-o out.kirsch]</code></td><td>Generate kirsch declarations (<code>extern cpp</code>) from a C header (needs libclang)</td></tr>
-<tr><td><code>kirsch update [--check] [-y]</code></td><td>Update kirsch to the latest release. Installs any tools the new version needs (compiler, CMake and so on) and updates vcpkg</td></tr>
-<tr><td><code>kirsch lsp</code></td><td>Run the language server for editors (editors usually start it automatically)</td></tr>
-<tr><td><code>kirsch --version</code></td><td>Show the version</td></tr>
-<tr><td><code>kirsch --help</code></td><td>Show usage</td></tr>
-</tbody>
-</table>
-</div>
-<p>Parts in <code>[ ]</code> are optional. Without a file name, the project in the current folder is used.</p>
+<h2><span class="n">01</span>Command overview</h2>
+<p>Everything is done with the single <code>kirsch</code> command; no CMake files or header management. Every command prints its usage with <code>--help</code>.</p>
+<div class="table"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><a href="#new"><code>kirsch new</code></a></td><td>Create a project</td></tr><tr><td><a href="#build-run"><code>kirsch build</code></a></td><td>Build</td></tr><tr><td><a href="#build-run"><code>kirsch run</code></a></td><td>Build and run</td></tr><tr><td><a href="#test"><code>kirsch test</code></a></td><td>Run tests</td></tr><tr><td><a href="#fmt"><code>kirsch fmt</code></a></td><td>Format code</td></tr><tr><td><a href="#add"><code>kirsch add</code></a></td><td>Add a dependency (package or C/C++ library)</td></tr><tr><td><a href="#bindgen"><code>kirsch bindgen</code></a></td><td>Generate declarations from a C header</td></tr><tr><td><a href="#editor"><code>kirsch lsp</code></a></td><td>Language server for editors</td></tr><tr><td><a href="#update"><code>kirsch update</code></a></td><td>Update kirsch</td></tr><tr><td><code>kirsch --version</code></td><td>Show the version</td></tr></tbody></table></div>
 </section>
 
 <section id="new">
 <h2><span class="n">02</span>kirsch new</h2>
-<p>Creates a template for a new project.</p>
-<pre><code class="sh">kirsch new myapp
-cd myapp
-kirsch run</code></pre>
-<pre><code>myapp/
-  kirsch.toml      package name and dependencies
-  src/
-    main.kirsch        entry point of the program</code></pre>
-<p>Add more files under <code>src/</code>. Each file is a module (<code>src/geometry/vec.kirsch</code> is <code>geometry.vec</code>).</p>
+<pre><code class="sh">kirsch new myapp</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>name</code></td><td>Project (package) name: lowercase letters, digits and <code>_</code>, starting with a letter; not a reserved word</td></tr></tbody></table></div>
+<p>Creates <code>myapp/kirsch.toml</code>, a Hello-world <code>myapp/src/main.kirsch</code>, and <code>myapp/.gitignore</code> containing <code>/target/</code>. Refuses if the directory is not empty (E0012). It does not run git init.</p>
 </section>
 
 <section id="build-run">
-<h2><span class="n">03</span>kirsch build and run</h2>
-<p><code>build</code> creates an executable; <code>run</code> runs it right after building.</p>
-<pre><code class="sh">kirsch run                    # build and run the project
-kirsch run -- input.txt 3     # arguments after -- go to the program
-kirsch build --release        # build with optimizations
-kirsch run hello.kirsch           # a single file can be built and run too</code></pre>
-<h3>Two kinds of builds</h3>
-<div class="table">
-<table>
-<thead><tr><th></th><th>Ordinary build</th><th><code>--release</code></th></tr></thead>
-<tbody>
-<tr><td>Good for</td><td>Writing and investigating</td><td>Shipping the finished program</td></tr>
-<tr><td>Speed</td><td>Normal</td><td>Fast (optimized)</td></tr>
-<tr><td>On integer overflow</td><td>Stops with a panic</td><td>Wraps around</td></tr>
-<tr><td>Debugger</td><td>Works (with <code>.kirsch</code> lines)</td><td>No (no debug info)</td></tr>
-<tr><td>Warnings about uncleaned objects</td><td>Yes</td><td>No</td></tr>
-<tr><td>Output (projects)</td><td><code>target/debug/&lt;name&gt;</code></td><td><code>target/release/&lt;name&gt;</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>When you build a single file, the executable is created in the same folder without an extension (<code>./hello</code> for <code>hello.kirsch</code>).</p>
-<div class="note">
-<b>Fast from the second build on</b>
-<p>Project builds recompile only the modules that changed. CMake and Ninja are used under the hood, but you never write their configuration.</p>
-</div>
-<div class="note">
-<b>Choosing a C++ compiler</b>
-<p>The compiler in the <code>CXX</code> environment variable is used. Otherwise kirsch looks for <code>clang++</code>, <code>g++</code> and <code>c++</code>, in that order. Clang 19+ or GCC 14+ is required.</p>
-</div>
+<h2><span class="n">03</span>kirsch build / kirsch run</h2>
+<pre><code class="sh">kirsch build                      # the project in this directory
+kirsch build --release            # optimized build
+kirsch build hello.kirsch         # one file → ./hello
+kirsch run                        # build and run
+kirsch run hello.kirsch -- a b    # everything after -- goes to the program</code></pre>
+<h3>kirsch build</h3>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>file</code></td><td>The <code>.kirsch</code> file to build. If omitted, looks upward from the current directory for <code>kirsch.toml</code> and builds that project</td></tr><tr><td><code>-o, --output PATH</code></td><td>Output executable (single files only; default: the file name without <code>.kirsch</code>)</td></tr><tr><td><code>--release</code></td><td>Optimize. Integer overflow wraps instead of panicking, and leak reports are off</td></tr><tr><td><code>--emit-cpp PATH</code></td><td>Also write the generated C++ to PATH (single files only)</td></tr></tbody></table></div>
+<h3>kirsch run</h3>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>file</code></td><td>The <code>.kirsch</code> file to run (default: the project)</td></tr><tr><td><code>args...</code></td><td>Arguments after <code>--</code> are passed to the program</td></tr><tr><td><code>--release</code></td><td>Build optimized, then run</td></tr></tbody></table></div>
+<h3>Outputs</h3>
+<div class="table"><table><thead><tr><th>Case</th><th>Executable</th></tr></thead><tbody><tr><td>Single file</td><td><code>./hello</code> (<code>hello.exe</code> on Windows)</td></tr><tr><td>Project</td><td><code>target/debug/&lt;name&gt;</code></td></tr><tr><td>Project <code>--release</code></td><td><code>target/release/&lt;name&gt;</code></td></tr></tbody></table></div>
+<ul><li>Project builds put generated C++ in <code>target/gen/</code> and build with CMake and Ninja, recompiling only changed modules.</li><li><code>kirsch build</code> prints the executable path on success. <code>kirsch run</code> runs silently, and its exit code is the program’s.</li><li>Pick the C++ compiler with <code>CXX</code> (default search: <code>clang++</code>, <code>g++</code>, <code>c++</code>).</li></ul>
 </section>
 
 <section id="test">
 <h2><span class="n">04</span>kirsch test</h2>
-<p>Functions of the form <code>void test_name()</code> are tests. <code>import std.test;</code> gives you functions for checking things.</p>
-<pre><code class="ks">import std.test;
-
-public int add(int a, int b) =&gt; a + b;
-
-void test_add() {
-    test.assert_eq(add(1, 2), 3);
-    test.assert(add(-1, 1) == 0);
-}</code></pre>
-<div class="table">
-<table>
-<thead><tr><th>Function</th><th>Checks that</th></tr></thead>
-<tbody>
-<tr><td><code>test.assert(cond)</code></td><td><code>cond</code> is <code>true</code></td></tr>
-<tr><td><code>test.assert_eq(a, b)</code></td><td><code>a</code> and <code>b</code> are equal</td></tr>
-<tr><td><code>test.assert_ne(a, b)</code></td><td><code>a</code> and <code>b</code> are not equal</td></tr>
-<tr><td><code>test.fail(msg)</code></td><td>Fails the test right there</td></tr>
-</tbody>
-</table>
-</div>
-<pre><code class="sh">kirsch test             # all tests in src/
-kirsch test add         # only tests whose names contain add
-kirsch test calc.kirsch     # tests in one file</code></pre>
-<p>The results look like this. For failed tests, you can see the differing values and the line.</p>
-<pre><code>running 2 tests
-test test_add ... ok
-test test_wrong ... FAILED
-
----- test_wrong ----
-panic: assert_eq failed (not equal)
-  left: 4
-  right: 5
-  --&gt; calc.kirsch:11
-
-result: 1 passed, 1 failed</code></pre>
-<p>Each test runs in its own process. If one panics, only that test fails and the rest run to the end.</p>
+<pre><code class="sh">kirsch test               # every test in the project
+kirsch test add           # only names containing "add"
+kirsch test calc.kirsch   # tests in that file (and its imports)</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>file</code></td><td>A <code>.kirsch</code> file to test (default: everything in the project’s <code>src/</code>)</td></tr><tr><td><code>filter</code></td><td>Run only tests whose name contains this. Names are <code>test_add</code> in the entry module, <code>geo.vec.test_dot</code> elsewhere</td></tr><tr><td><code>--release</code></td><td>Test an optimized build</td></tr></tbody></table></div>
+<ul><li><code>void test_name()</code> (no parameters, top level) is a test. No main is needed. Assertions are in <a href="stdlib.html#test">std.test</a>.</li><li>Each test runs in its own process, so only the panicking test fails and the rest continue. The exit code is 1 if any failed.</li><li>Build output goes in <code>target/test/</code>.</li></ul>
 </section>
 
 <section id="fmt">
 <h2><span class="n">05</span>kirsch fmt</h2>
-<p>Makes code easier to read by normalizing indentation and spacing.</p>
-<pre><code class="sh">kirsch fmt              # format the .kirsch files in src/
-kirsch fmt a.kirsch b.kirsch    # format only these files
-kirsch fmt --check      # fail if any file is not formatted (no changes)</code></pre>
-<p>Use <code>--check</code> in CI (automatic checks on every change) to make sure nobody forgot to format.</p>
+<pre><code class="sh">kirsch fmt                 # format everything in src/
+kirsch fmt a.kirsch        # only the given files
+kirsch fmt --check         # do not write; fail if untidy (for CI)</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>files...</code></td><td>Files to format (default: the project’s <code>src/</code>)</td></tr><tr><td><code>--check</code></td><td>Do not write; list untidy files and exit with 1 (E0019)</td></tr></tbody></table></div>
+<ul><li>Only whitespace changes. Tokens, comments and line breaks stay as written (long lines are not wrapped).</li><li>Indent with 4 spaces, at most one blank line in a row, no trailing spaces, one final newline.</li><li>Files with syntax errors are left alone. There are no style options.</li></ul>
 </section>
 
 <section id="toml">
 <h2><span class="n">06</span>kirsch.toml</h2>
-<p>The project settings file. It holds the name, the version and the packages you use.</p>
+<p>The project settings file. Unknown keys are an error (E0010), so typos are caught right away.</p>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
-lang = "en"
+lang = "ja"
 
 [dependencies]
 mathlib = { path = "../mathlib" }
@@ -217,22 +137,65 @@ utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 
 [cpp.dependencies]
 fmt = "12.2.1"
+sdl3 = { version = "3.4.22", features = ["vulkan"] }
 
 [system.dependencies]
 glfw3 = "3.3"</code></pre>
-<dl class="term">
-<dt><code>[package]</code></dt><dd>The name and version of this project. The name is also used for the executable. <code>lang</code> sets the language of messages (<code>"en"</code>, the default, or <code>"ja"</code>). The <code>KIRSCH_LANG</code> environment variable takes precedence if set.</dd>
-<dt><code>path</code></dt><dd>Use a kirsch package from a local folder.</dd>
-<dt><code>git</code></dt><dd>Fetch a package from a git repository. <code>tag</code> pins the version.</dd>
-<dt><code>[cpp.dependencies]</code></dt><dd>Libraries to fetch from vcpkg (the C/C++ package manager) and their versions. On the first build, kirsch prepares them with vcpkg.</dd>
-<dt><code>[system.dependencies]</code></dt><dd>Libraries installed on your system, by pkg-config name and version. Install them with your OS packages.</dd>
-<dt><code>kirsch.lock</code></dt><dd>A record of the versions actually used. It is created automatically. Commit it to git so others build with the same versions.</dd>
-</dl>
+<div class="table"><table><thead><tr><th>Key</th><th>Meaning</th></tr></thead><tbody><tr><td><code>[package] name</code></td><td>(required) Name, also used for the executable. Lowercase letters, digits, <code>_</code></td></tr><tr><td><code>[package] version</code></td><td>(required) Version</td></tr><tr><td><code>[package] lang</code></td><td>Message language: <code>"en"</code> (default) or <code>"ja"</code>, for errors, warnings, the language server and panics. <code>KIRSCH_LANG</code> takes priority</td></tr><tr><td><code>[dependencies]</code></td><td>kirsch packages: <code>{ path = "dir" }</code> or <code>{ git = "URL" }</code> (with at most one of <code>rev</code>, <code>tag</code>, <code>branch</code>). The package’s own name must match</td></tr><tr><td><code>[cpp.dependencies]</code></td><td>vcpkg C/C++ libraries: <code>"version"</code> (at least), <code>"*"</code> (baseline), or <code>{ version, features }</code></td></tr><tr><td><code>[system.dependencies]</code></td><td>System libraries (pkg-config name = minimum version or <code>"*"</code>), installed with your OS package manager</td></tr></tbody></table></div>
+<h3>kirsch.lock</h3>
+<p>Records the commits of git dependencies and the vcpkg baseline (which library versions to use). It is created automatically. <b>Commit it to git</b> so others build with the same versions. Delete the relevant line to re-resolve.</p>
+<h3>Directory layout</h3>
+<pre><code>myapp/
+  kirsch.toml
+  kirsch.lock          created automatically
+  src/
+    main.kirsch        entry point (lib.kirsch for libraries)
+    geo/vec.kirsch     module geo.vec
+    helper.cpp         C++ compiled along (optional)
+  target/
+    debug/myapp        normal builds
+    release/myapp      --release
+    test/              tests
+    gen/               generated C++
+    deps/              git dependencies</code></pre>
 </section>
 
-<section id="errors">
-<h2><span class="n">07</span>Reading error messages</h2>
-<p>kirsch errors are colored and show information in this order.</p>
+<section id="add">
+<h2><span class="n">07</span>kirsch add</h2>
+<pre><code class="sh">kirsch add utils --git https://github.com/example/utils.git --tag v1.0.0
+kirsch add mathlib --path ../mathlib
+kirsch add --cpp fmt
+kirsch add --cpp sdl3 --version 3.4.22 --features vulkan</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>name</code></td><td>Package (library) name</td></tr><tr><td><code>--git URL</code></td><td>Fetch from a git repository</td></tr><tr><td><code>--rev / --tag / --branch</code></td><td>(with --git) the commit, tag or branch</td></tr><tr><td><code>--path DIR</code></td><td>A package in a local directory</td></tr><tr><td><code>--cpp</code></td><td>Add a vcpkg C/C++ library</td></tr><tr><td><code>--version V</code></td><td>(with --cpp) minimum version; default: vcpkg’s baseline version (<code>"*"</code> if vcpkg is not set up yet)</td></tr><tr><td><code>--features A B</code></td><td>(with --cpp) vcpkg features (list as many as needed)</td></tr></tbody></table></div>
+<p>It appends one line to <code>kirsch.toml</code>, leaving other lines and comments alone. Name-only additions (<code>kirsch add json</code>) await a package registry.</p>
+<p>vcpkg is taken from <code>VCPKG_ROOT</code>, or else <code>~/.kirsch/vcpkg</code> (fetched on first build if missing).</p>
+</section>
+
+<section id="bindgen">
+<h2><span class="n">08</span>kirsch bindgen</h2>
+<p>Reads a C header and writes a <code>.kirsch</code> file of <a href="reference.html#c-libs"><code>extern cpp</code> declarations</a>. Needs libclang (point to it with <code>KIRSCH_LIBCLANG</code>).</p>
+<pre><code class="sh">kirsch bindgen "&lt;GLFW/glfw3.h&gt;" --prefix glfw -o src/raw_glfw.kirsch</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>header</code></td><td>Header to read (<code>"&lt;GLFW/glfw3.h&gt;"</code> or a path)</td></tr><tr><td><code>--prefix P</code></td><td>Only names starting with P (case-insensitive; repeatable)</td></tr><tr><td><code>--allow FILE</code></td><td>File listing functions to generate (one per line; <code>#</code> starts a comment)</td></tr><tr><td><code>--clang-arg ARG</code></td><td>Argument for libclang (such as <code>-I</code>; repeatable)</td></tr><tr><td><code>--import H</code></td><td>Header for the output’s <code>import cpp</code> (default: header)</td></tr><tr><td><code>--vk-xml FILE</code></td><td>The Vulkan registry (vk.xml): adds sType defaults, optional arguments and List wrappers</td></tr><tr><td><code>-o, --output FILE</code></td><td>The <code>.kirsch</code> to write (default: stdout)</td></tr></tbody></table></div>
+</section>
+
+<section id="update">
+<h2><span class="n">09</span>kirsch update and the install script</h2>
+<pre><code class="sh">kirsch update                # move to the latest release
+kirsch update --check        # only check
+kirsch update --version v0.3.1</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>Option / argument</th><th>Meaning</th></tr></thead><tbody><tr><td><code>--check</code></td><td>Install nothing; just show new versions and missing tools</td></tr><tr><td><code>-y, --yes</code></td><td>Do not ask before installing packages</td></tr><tr><td><code>--force</code></td><td>Rebuild even if up to date</td></tr><tr><td><code>--version V</code></td><td>Version to install (<code>v0.3.0</code>, <code>main</code>, …)</td></tr></tbody></table></div>
+<p><code>kirsch update</code> runs the installed <code>install.sh</code>: it fetches the new source into <code>~/.kirsch/src</code>, builds it, reinstalls in place, installs missing or outdated tools, and updates vcpkg.</p>
+<p><code>install.sh</code> options: <code>--prefix DIR</code> (install location, default <code>~/.local</code>), <code>--minimal</code> (skip optional GLFW, Vulkan, libclang), <code>--no-modify-path</code> (leave shell config alone).</p>
+</section>
+
+<section id="env">
+<h2><span class="n">10</span>Environment variables</h2>
+<div class="table"><table><thead><tr><th>Variable</th><th>Meaning</th></tr></thead><tbody><tr><td><code>CXX</code></td><td>The C++ compiler to use</td></tr><tr><td><code>KIRSCH_LANG</code></td><td>Message language (<code>en</code> / <code>ja</code>); overrides kirsch.toml’s lang</td></tr><tr><td><code>KIRSCH_CXXFLAGS</code></td><td>Extra flags for compiling C++</td></tr><tr><td><code>KIRSCH_LEAK_CHECK=0</code></td><td>(run time) Silence the unfreed-object report</td></tr><tr><td><code>KIRSCH_PANIC=abort</code></td><td>(run time) Abort on panic, so a debugger stops there</td></tr><tr><td><code>VCPKG_ROOT</code></td><td>Location of vcpkg to use</td></tr><tr><td><code>KIRSCH_LIB_DIR</code></td><td>Location of bundled libraries (gfx)</td></tr><tr><td><code>KIRSCH_LIBCLANG</code></td><td>libclang used by bindgen</td></tr><tr><td><code>KIRSCH_RUNTIME_INCLUDE</code></td><td>Location of the runtime headers (normally found automatically)</td></tr><tr><td><code>KIRSCH_HOME</code></td><td>Where install.sh keeps sources, vcpkg and tools (default <code>~/.kirsch</code>)</td></tr><tr><td><code>NO_COLOR</code></td><td>Disable colored messages</td></tr></tbody></table></div>
+</section>
+
+<section id="messages">
+<h2><span class="n">11</span>Reading errors and warnings</h2>
+<p>Errors are reported in terms of your own <code>.kirsch</code> code; you never need to read errors from the generated C++.</p>
 <pre><code>error[E0303]: mismatched types
  --&gt; err.kirsch:3:15
   |
@@ -243,130 +206,79 @@ glfw3 = "3.3"</code></pre>
   |
   = note: there are no implicit conversions, even between numeric types
   = help: to convert, write `i64(...)`</code></pre>
-<dl class="term">
-<dt><code>error[E0303]</code></dt><dd>The kind of error and its code. The same code means the same kind of mistake.</dd>
-<dt><code>--&gt; err.kirsch:3:15</code></dt><dd>File name, line and column: line 3, character 15.</dd>
-<dt><code>^^^^^</code></dt><dd>Where the problem is. <code>---</code> marks related places.</dd>
-<dt><code>note</code></dt><dd>Why it is an error.</dd>
-<dt><code>help</code></dt><dd>A hint on how to fix it.</dd>
-</dl>
-<p>Errors are reported in terms of the <code>.kirsch</code> code you wrote, not C++. You never need to read errors from the generated C++.</p>
+<dl class="term"><dt><code>error[E0303]</code></dt><dd>Kind and code; see <a href="#errors">the list below</a></dd><dt><code>--&gt; err.kirsch:3:15</code></dt><dd>File, line, column</dd><dt><code>^^^^^</code> / <code>---</code></dt><dd>The problem / related places</dd><dt><code>note</code></dt><dd>Why it is an error</dd><dt><code>help</code></dt><dd>How to fix it</dd></dl>
+<p><code>warning</code>s do not stop the build, but they usually point at a bug.</p>
+<pre><code>warning[W0003]: the result of `sort` is unused
+ --&gt; w.kirsch:3:5
+  |
+3 |     xs.sort();
+  |     ^^^^^^^^^ the original list is not changed
+  |
+  = help: to use the sorted list, write `xs = xs.sort();`</code></pre>
+</section>
+
+<section id="errors">
+<h2><span class="n">12</span>Error and warning codes</h2>
+<p>E00xx are tool errors, E01xx lexical, E02xx syntax, E03xx semantic (types and so on), and W are warnings.</p>
+<div class="table"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody><tr><td><code id="E0001">E0001</code></td><td>cannot read the source file</td></tr><tr><td><code id="E0002">E0002</code></td><td>the source file is not valid UTF-8</td></tr><tr><td><code id="E0003">E0003</code></td><td>no main function</td></tr><tr><td><code id="E0004">E0004</code></td><td>main has the wrong shape for an entry point</td></tr><tr><td><code id="E0005">E0005</code></td><td>C++ compiler not found</td></tr><tr><td><code id="E0006">E0006</code></td><td>failed to compile the generated C++ (internal kirsch error)</td></tr><tr><td><code id="E0007">E0007</code></td><td>kirsch runtime library not found</td></tr><tr><td><code id="E0008">E0008</code></td><td>cannot write a file</td></tr><tr><td><code id="E0009">E0009</code></td><td>cannot start the built program</td></tr><tr><td><code id="E0010">E0010</code></td><td>kirsch.toml is malformed</td></tr><tr><td><code id="E0011">E0011</code></td><td>kirsch.toml not found</td></tr><tr><td><code id="E0012">E0012</code></td><td>cannot create the project</td></tr><tr><td><code id="E0013">E0013</code></td><td>imported module not found</td></tr><tr><td><code id="E0014">E0014</code></td><td>modules import each other in a cycle</td></tr><tr><td><code id="E0015">E0015</code></td><td>build tools (CMake, Ninja, …) not found</td></tr><tr><td><code id="E0016">E0016</code></td><td>building the generated C++ failed (internal kirsch error)</td></tr><tr><td><code id="E0017">E0017</code></td><td>cannot fetch a dependency</td></tr><tr><td><code id="E0018">E0018</code></td><td>formatting would change tokens (internal kirsch error)</td></tr><tr><td><code id="E0019">E0019</code></td><td>unformatted files (<code>kirsch fmt --check</code>)</td></tr><tr><td><code id="E0020">E0020</code></td><td>cannot prepare a C/C++ library (vcpkg)</td></tr><tr><td><code id="E0021">E0021</code></td><td><code>kirsch bindgen</code> cannot read the C header</td></tr><tr><td><code id="E0022">E0022</code></td><td>cannot start <code>kirsch update</code></td></tr><tr><td><code id="E0100">E0100</code></td><td>a character that cannot be used in source code</td></tr><tr><td><code id="E0101">E0101</code></td><td>unterminated block comment <code>/* */</code></td></tr><tr><td><code id="E0102">E0102</code></td><td>unterminated string literal</td></tr><tr><td><code id="E0103">E0103</code></td><td>invalid escape in a string literal</td></tr><tr><td><code id="E0104">E0104</code></td><td>malformed number literal</td></tr><tr><td><code id="E0105">E0105</code></td><td>invalid type suffix on a number literal</td></tr><tr><td><code id="E0106">E0106</code></td><td>number literal too large</td></tr><tr><td><code id="E0107">E0107</code></td><td>a literal that is not supported yet</td></tr><tr><td><code id="E0108">E0108</code></td><td>a character literal that is not exactly one character</td></tr><tr><td><code id="E0109">E0109</code></td><td>invalid format specifier in interpolation</td></tr><tr><td><code id="E0200">E0200</code></td><td>a required symbol or name is missing (a forgotten <code>;</code> or <code>)</code>, …)</td></tr><tr><td><code id="E0201">E0201</code></td><td>an expression is missing</td></tr><tr><td><code id="E0202">E0202</code></td><td>a type is missing</td></tr><tr><td><code id="E0203">E0203</code></td><td>something other than a declaration at the top level</td></tr><tr><td><code id="E0204">E0204</code></td><td>syntax that is not supported yet</td></tr><tr><td><code id="E0300">E0300</code></td><td>name not found (undeclared variable or function)</td></tr><tr><td><code id="E0301">E0301</code></td><td>the same name declared twice in one scope</td></tr><tr><td><code id="E0302">E0302</code></td><td>type name not found</td></tr><tr><td><code id="E0303">E0303</code></td><td>mismatched types (no implicit conversions)</td></tr><tr><td><code id="E0304">E0304</code></td><td>a value of the wrong type for an operator or built-in</td></tr><tr><td><code id="E0305">E0305</code></td><td>integer literal out of range for its type</td></tr><tr><td><code id="E0306">E0306</code></td><td>calling something that is not a function</td></tr><tr><td><code id="E0307">E0307</code></td><td>wrong number of arguments</td></tr><tr><td><code id="E0308">E0308</code></td><td>assigning to something that cannot be assigned</td></tr><tr><td><code id="E0309">E0309</code></td><td>modifying a read-only variable (such as a parameter)</td></tr><tr><td><code id="E0310">E0310</code></td><td>reading an uninitialized variable</td></tr><tr><td><code id="E0311">E0311</code></td><td>a function may end without returning a value</td></tr><tr><td><code id="E0312">E0312</code></td><td><code>return</code> with/without a value does not match the return type</td></tr><tr><td><code id="E0313">E0313</code></td><td><code>break</code> / <code>continue</code> outside a loop</td></tr><tr><td><code id="E0314">E0314</code></td><td>a variable or parameter of type <code>void</code></td></tr><tr><td><code id="E0315">E0315</code></td><td>a function is used as a value</td></tr><tr><td><code id="E0316">E0316</code></td><td>a type or feature that is not supported yet</td></tr><tr><td><code id="E0317">E0317</code></td><td>those types cannot be converted</td></tr><tr><td><code id="E0318">E0318</code></td><td>float literal out of range for its type</td></tr><tr><td><code id="E0319">E0319</code></td><td>const variable without an initial value</td></tr><tr><td><code id="E0320">E0320</code></td><td>static field has no initial value</td></tr><tr><td><code id="E0321">E0321</code></td><td>a type is used as a value</td></tr><tr><td><code id="E0322">E0322</code></td><td>no member with that name</td></tr><tr><td><code id="E0323">E0323</code></td><td><code>this</code> or a field used outside a method</td></tr><tr><td><code id="E0324">E0324</code></td><td>invalid struct literal</td></tr><tr><td><code id="E0325">E0325</code></td><td>a modifier that is not allowed on that declaration</td></tr><tr><td><code id="E0326">E0326</code></td><td>a struct contains itself as a value</td></tr><tr><td><code id="E0327">E0327</code></td><td>static and instance members mixed up</td></tr><tr><td><code id="E0328">E0328</code></td><td>invalid operator overload</td></tr><tr><td><code id="E0329">E0329</code></td><td>invalid default argument</td></tr><tr><td><code id="E0330">E0330</code></td><td>invalid use of named arguments</td></tr><tr><td><code id="E0331">E0331</code></td><td>no overload matches the arguments</td></tr><tr><td><code id="E0332">E0332</code></td><td>ambiguous overload</td></tr><tr><td><code id="E0333">E0333</code></td><td>invalid <code>ref</code> argument</td></tr><tr><td><code id="E0334">E0334</code></td><td>a value that cannot be interpolated</td></tr><tr><td><code id="E0335">E0335</code></td><td>cannot infer the type</td></tr><tr><td><code id="E0336">E0336</code></td><td>invalid <code>defer</code></td></tr><tr><td><code id="E0337">E0337</code></td><td>using a private / protected member from outside</td></tr><tr><td><code id="E0338">E0338</code></td><td>invalid constructor or destructor</td></tr><tr><td><code id="E0339">E0339</code></td><td>a reference-type field is not initialized</td></tr><tr><td><code id="E0340">E0340</code></td><td>invalid use of <code>weak</code></td></tr><tr><td><code id="E0341">E0341</code></td><td>invalid inheritance</td></tr><tr><td><code id="E0342">E0342</code></td><td>invalid use of virtual / override</td></tr><tr><td><code id="E0343">E0343</code></td><td>invalid interface declaration or use</td></tr><tr><td><code id="E0344">E0344</code></td><td>an interface method is not implemented</td></tr><tr><td><code id="E0345">E0345</code></td><td>a type that cannot be a map key / set element</td></tr><tr><td><code id="E0346">E0346</code></td><td>invalid enum</td></tr><tr><td><code id="E0347">E0347</code></td><td>pattern does not fit the matched type</td></tr><tr><td><code id="E0348">E0348</code></td><td>match does not cover every case</td></tr><tr><td><code id="E0349">E0349</code></td><td>invalid match arm</td></tr><tr><td><code id="E0350">E0350</code></td><td><code>?</code> cannot be used here</td></tr><tr><td><code id="E0351">E0351</code></td><td>invalid generic type parameters</td></tr><tr><td><code id="E0352">E0352</code></td><td>a type argument does not meet its constraint</td></tr><tr><td><code id="E0353">E0353</code></td><td>invalid use of a lambda or function value</td></tr><tr><td><code id="E0354">E0354</code></td><td>invalid <code>[ref x]</code> capture</td></tr><tr><td><code id="E0355">E0355</code></td><td>a non-escaping lambda or function parameter escapes</td></tr><tr><td><code id="E0356">E0356</code></td><td>using a variable after its ownership moved</td></tr><tr><td><code id="E0357">E0357</code></td><td>copying a non-copyable value (<code>unique struct</code>, …)</td></tr><tr><td><code id="E0358">E0358</code></td><td>using a non-<code>public</code> declaration of another module</td></tr><tr><td><code id="E0359">E0359</code></td><td>an <code>unsafe</code>-only operation outside <code>unsafe</code></td></tr><tr><td><code id="E0360">E0360</code></td><td>invalid use of a raw pointer</td></tr><tr><td><code id="E0361">E0361</code></td><td>invalid <code>extern cpp</code> declaration</td></tr><tr><td><code id="E0362">E0362</code></td><td>passing a value that cannot cross threads to another thread</td></tr><tr><td><code id="E0363">E0363</code></td><td>invalid <code>shared class</code> (a field that is not thread-safe, …)</td></tr><tr><td><code id="W0001">W0001</code></td><td>unreachable match arm (an earlier arm takes everything)</td></tr><tr><td><code id="W0002">W0002</code></td><td>a <code>Result</code> value is not used</td></tr><tr><td><code id="W0003">W0003</code></td><td>the result of a method that only returns a new value (<code>map</code>, …) is not used</td></tr></tbody></table></div>
 </section>
 
 <section id="debug">
-<h2><span class="n">08</span>Using a debugger</h2>
-<p>When kirsch generates C++, it records the original <code>.kirsch</code> file names and lines. So with debuggers such as gdb and lldb you can set breakpoints on <code>.kirsch</code> lines and step line by line.</p>
-<p>Pass an executable from an ordinary build (without <code>--release</code>) to the debugger as is.</p>
-<pre><code class="sh">kirsch build              # project: target/debug/&lt;name&gt;
-kirsch build prog.kirsch      # single file: ./prog</code></pre>
-<h3>gdb</h3>
-<pre><code class="sh">gdb ./prog
-(gdb) break prog.kirsch:3        # stop at line 3 of the .kirsch file
-(gdb) run                    # run
-(gdb) bt                     # where it was called from (as .kirsch lines)
-(gdb) next                   # step one line
-(gdb) info locals            # show variable values</code></pre>
-<h3>lldb</h3>
+<h2><span class="n">13</span>Debugging</h2>
+<p>kirsch writes the original <code>.kirsch</code> lines into the generated C++, so gdb and lldb can set breakpoints on <code>.kirsch</code> lines and step through them. Use a normal (non-<code>--release</code>) build.</p>
+<pre><code class="sh">kirsch build prog.kirsch
+gdb ./prog
+(gdb) break prog.kirsch:3     # stop at line 3
+(gdb) run
+(gdb) bt                      # call stack (in .kirsch lines)
+(gdb) next                    # step one line
+(gdb) info locals             # show variables</code></pre>
 <pre><code class="sh">lldb ./prog
 (lldb) breakpoint set --file prog.kirsch --line 3
 (lldb) run
 (lldb) bt
 (lldb) frame variable</code></pre>
 <h3>Names in the debugger</h3>
-<p>The debugger shows the C++ names generated by kirsch. They currently map like this.</p>
-<div class="table">
-<table>
-<thead><tr><th>kirsch</th><th>Name in C++</th><th>Example</th></tr></thead>
-<tbody>
-<tr><td>Function</td><td><code>ks::f_&lt;name&gt;</code> (in modules other than the entry, characters for the module are added)</td><td><code>ks::f_square</code>, <code>ks::f_3geo3vec_dot</code></td></tr>
-<tr><td>Parameters and variables</td><td><code>v&lt;number&gt;_&lt;name&gt;</code></td><td><code>v0_x</code>, <code>v1_total</code></td></tr>
-<tr><td>Fields</td><td><code>m_&lt;name&gt;</code></td><td><code>p.m_x</code></td></tr>
-</tbody>
-</table>
-</div>
-<p>To stop at a function, write <code>break ks::f_square</code>; to look at a variable, <code>print v0_x</code>. Showing kirsch names directly is future work.</p>
-<h3>Stopping where a panic happens</h3>
-<p>A panic normally prints a message and the <code>.kirsch</code> location and exits with code 101. To inspect the moment of a panic in a debugger, run with the environment variable <code>KIRSCH_PANIC=abort</code>. The debugger stops there and you can see the call stack.</p>
+<div class="table"><table><thead><tr><th>kirsch</th><th>C++ name</th><th>Example</th></tr></thead><tbody><tr><td>Function</td><td><code>ks::f_&lt;name&gt;</code></td><td><code>ks::f_square</code></td></tr><tr><td>Parameter / variable</td><td><code>v&lt;n&gt;_&lt;name&gt;</code></td><td><code>v0_total</code></td></tr><tr><td>Field</td><td><code>m_&lt;name&gt;</code></td><td><code>p.m_x</code></td></tr><tr><td>Type</td><td><code>t_&lt;name&gt;</code></td><td><code>t_Point</code></td></tr></tbody></table></div>
+<h3>Stopping at a panic</h3>
 <pre><code class="sh">KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog</code></pre>
-<p>A breakpoint on <code>break kirsch::rt::panic</code> works too.</p>
+<p><code>break kirsch::rt::panic</code> works too.</p>
 </section>
 
 <section id="leak">
-<h2><span class="n">09</span>Warnings about uncleaned objects</h2>
-<p>A class object is cleaned up automatically when no variable points to it. But when two objects point to each other (a <strong>reference cycle</strong>), both are considered “still in use” and are never cleaned up. This is a memory leak.</p>
-<p>In ordinary builds, kirsch counts the objects that are still alive when the program ends and tells you if any remain.</p>
+<h2><span class="n">14</span>Unfreed-object reports</h2>
+<p>If class objects point to each other (a cycle), neither is freed. Normal builds count what is left when the program ends and tell you.</p>
 <pre><code class="ks">class Node {
     public Node? next;
-    public Node() {}
 };
 
 void main() {
     Node a = Node();
     Node b = Node();
     a.next = b;
-    b.next = a;      // a and b point to each other
+    b.next = a;
     println("done");
 }</code></pre>
 <pre><code>done
 warning: 2 object(s) were not freed when the program exited (possibly a reference cycle)
   Node: 2
   = help: make one side of the cycle `weak` (set KIRSCH_LEAK_CHECK=0 to silence this report)</code></pre>
-<h3>How to fix it</h3>
-<p>Make one of the two references <code>weak</code>. A <code>weak</code> reference does not keep its target alive, so the cycle is broken and both are cleaned up. Once the target is gone, the reference becomes null automatically.</p>
-<pre><code class="ks">class Parent {
-    public string name;
-    public List&lt;Child&gt; children = [];     // parent to child: an ordinary reference
-    public Parent(string n) { name = n; }
-};
-
-class Child {
-    public string name;
-    public weak Parent? parent;           // child to parent: weak
-    public Child(string n) { name = n; }
-};</code></pre>
-<div class="note">
-<b>Turning the report off</b>
-<p>Run with the environment variable <code>KIRSCH_LEAK_CHECK=0</code> and the warning is not shown. <code>--release</code> builds do not count objects at all.</p>
-</div>
+<p>Fix it by making one side <code>weak</code> (see the <a href="reference.html#class">reference</a>). The report does not change the exit code, and <code>--release</code> builds do not count.</p>
 </section>
 
 <section id="editor">
-<h2><span class="n">10</span>Editor (VS Code)</h2>
-<p>With the kirsch extension for VS Code, you get the following while editing <code>.kirsch</code> files.</p>
-<ul>
-<li><strong>Highlighting</strong>: keywords, types, strings, comments and more in distinct colors.</li>
-<li><strong>Squiggles for mistakes</strong>: red squiggles where there are errors, rechecked as you type, even without saving. Hover over one to read the same message as <code>kirsch build</code>.</li>
-<li><strong>Formatting</strong>: “Format Document” (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> on Linux) formats like <code>kirsch fmt</code>.</li>
-<li><strong>Type info</strong>: hover over a variable or function name to see its type or signature.</li>
-</ul>
-
-<h3>Installing</h3>
-<p>Install kirsch first and check that <code>kirsch --version</code> works in a terminal. The extension runs <code>kirsch lsp</code> in the background.</p>
-<p>Then download <code>kirsch.vsix</code> from the GitHub releases page and install it into VS Code.</p>
+<h2><span class="n">15</span>Editors and the language server</h2>
+<p><code>kirsch lsp</code> is a built-in language server (LSP). Any LSP-capable editor can use it by launching <code>kirsch lsp</code>.</p>
+<div class="table"><table><thead><tr><th>Feature</th><th>What it does</th></tr></thead><tbody><tr><td>Diagnostics</td><td>Squiggles on errors, updated as you type</td></tr><tr><td>Formatting</td><td>Same as <code>kirsch fmt</code></td></tr><tr><td>Hover</td><td>Types, declaration signatures, doc comments</td></tr><tr><td>Definition / references</td><td>Works across modules</td></tr><tr><td>Rename</td><td>Rewrites your project’s files (not extern cpp or other packages)</td></tr><tr><td>Completion</td><td>Members after <code>.</code>, names in scope, keywords</td></tr><tr><td>Highlights / outline</td><td>Same-name highlights, document symbols</td></tr></tbody></table></div>
+<h3>VS Code</h3>
+<p>Download <code>kirsch.vsix</code> from the GitHub releases page and install it. Make sure <code>kirsch --version</code> works first.</p>
 <pre><code class="sh">code --install-extension kirsch.vsix</code></pre>
-<p>To install from the VS Code UI, choose “Install from VSIX...” from the “…” menu of the Extensions view.</p>
-
-<h3>Building it yourself</h3>
-<p>You can build it in <code>editors/vscode</code> in the repository. You need Node.js and npm (not needed to build kirsch itself).</p>
-<pre><code class="sh">cd editors/vscode
-npm ci
-npm run package     # creates kirsch.vsix</code></pre>
-
-<h3>Settings</h3>
-<dl class="term">
-<dt><code>kirsch.path</code></dt><dd>The location of the <code>kirsch</code> command. If empty, it is looked up in <code>PATH</code>. If you installed it in <code>~/.local/bin</code> but it is not found, write something like <code>/home/yourname/.local/bin/kirsch</code> here.</dd>
-<dt><code>kirsch.trace.server</code></dt><dd>Logs the traffic between the extension and <code>kirsch lsp</code> to the “kirsch” output panel. Useful when something does not work.</dd>
-</dl>
-
-<div class="note">
-<b>When it does not work</b>
-<p>If you see “Could not start the kirsch language server”, <code>kirsch</code> was not found. Set <code>kirsch.path</code>. After reinstalling kirsch, reload it with “kirsch: Restart Language Server” from the command palette.</p>
-</div>
-
+<dl class="term"><dt><code>kirsch.path</code></dt><dd>Path to kirsch (empty: search PATH). User settings only</dd><dt><code>kirsch.trace.server</code></dt><dd>Log language-server traffic to the output panel</dd></dl>
+<p>The server does not start in untrusted folders. After reinstalling kirsch, run “kirsch: Restart Language Server” from the command palette.</p>
 <h3>Other editors</h3>
-<p><code>kirsch lsp</code> speaks LSP (the Language Server Protocol, a common protocol between editors and language tools) over standard input and output. In any editor that supports LSP, such as Neovim or Helix, set the language server command to <code>kirsch lsp</code> to get the same squiggles, formatting and type info (highlighting is currently provided for VS Code only).</p>
+<div class="table"><table><thead><tr><th>Editor</th><th>Highlighting</th><th>Setup</th></tr></thead><tbody><tr><td>Neovim 0.11+</td><td>tree-sitter</td><td><code>editors/neovim</code></td></tr><tr><td>Helix</td><td>tree-sitter</td><td><code>editors/helix</code></td></tr><tr><td>Emacs 29+</td><td>regex (LSP via Eglot)</td><td><code>editors/emacs</code></td></tr></tbody></table></div>
+<p>Setup notes are in <code>editors/README.md</code> in the repository; the tree-sitter grammar is in <code>editors/tree-sitter-kirsch</code>.</p>
 </section>
-
 </article>
 </div>
 </main>
@@ -380,6 +292,7 @@ npm run package     # creates kirsch.vsix</code></pre>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>

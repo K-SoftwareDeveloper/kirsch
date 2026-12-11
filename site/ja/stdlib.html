@@ -1,0 +1,1601 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>kirsch 標準ライブラリ</title>
+<meta name="description" content="kirsch の標準ライブラリのすべての関数・メソッド。文字列・リスト・辞書・集合・T?・Result・math・io・time・test・thread・並列メソッド・gfx を、引数・戻り値・例つきで説明します。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/ja/stdlib.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/stdlib.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="kirsch">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="kirsch 標準ライブラリ">
+<meta property="og:description" content="kirsch の標準ライブラリのすべての関数・メソッド。文字列・リスト・辞書・集合・T?・Result・math・io・time・test・thread・並列メソッド・gfx を、引数・戻り値・例つきで説明します。">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/stdlib.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="kirsch のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="site-head">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
+<span>Kirsch</span>
+</a>
+<nav class="site-nav" aria-label="メイン">
+<a href="guide.html">入門ガイド</a>
+<a href="reference.html">リファレンス</a>
+<a href="stdlib.html" aria-current="page">ライブラリ</a>
+<a href="tools.html">ツール</a>
+<a href="roadmap.html">ロードマップ</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a class="lang-switch" href="../stdlib.html" hreflang="en" lang="en">English</a>
+<button type="button" class="theme-btn" aria-label="テーマを切り替える">
+<svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+<svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
+</button>
+</nav>
+</div>
+</header>
+
+<main id="main">
+<section class="doc-hero">
+<div class="wrap">
+<span class="eyebrow">ドキュメント · v0.3</span>
+<h1>標準ライブラリ</h1>
+<p class="lead">kirsch に入っている関数とメソッドを、ひとつ残らず載せています。形・引数・戻り値・エラーになる場合と、そのまま動かせる例を見られます。言語の書き方そのものは <a href="reference.html">リファレンス</a> にあります。</p>
+</div>
+</section>
+
+<div class="wrap doc">
+<nav class="toc" aria-label="目次">
+<details open>
+<summary>目次を開く</summary>
+<b>目次</b>
+<ol>
+<li><a href="#overview">このページの読み方</a></li><li><a href="#builtins">組み込み関数（print・println・型の変換）</a></li><li><a href="#string">文字列 string</a></li><li><a href="#char">文字 char</a></li><li><a href="#list">リスト List&lt;T&gt;</a></li><li><a href="#array">固定長の配列 T[N]</a></li><li><a href="#map">辞書 Map&lt;K, V&gt;</a></li><li><a href="#set">集合 Set&lt;T&gt;</a></li><li><a href="#optional">値がないかもしれない T?</a></li><li><a href="#result">成功か失敗か Result&lt;T, E&gt;</a></li><li><a href="#math">数学 std.math</a></li><li><a href="#io">ファイルと入出力 std.io</a></li><li><a href="#time">時間 std.time</a></li><li><a href="#test">テスト std.test</a></li><li><a href="#thread">スレッド std.thread</a></li><li><a href="#parallel">リストの並列メソッド</a></li><li><a href="#pointers">ポインタとバイト列（C との受け渡し）</a></li><li><a href="#gfx-glfw">窓と入力 gfx.glfw（同梱）</a></li><li><a href="#gfx-vulkan">GPU で描く gfx.vulkan（同梱）</a></li>
+</ol>
+</details>
+</nav>
+
+<article class="prose">
+<section id="overview">
+<h2><span class="n">01</span>このページの読み方</h2>
+<p>kirsch に最初から入っている関数・メソッドを、<b>ひとつ残らず</b>載せたページです。それぞれに「形（シグネチャ）」「引数」「戻り値」「エラーになる場合」と、そのまま動かせる例と実行結果を付けています。例はどれも、実際に kirsch でコンパイルして動かし、書いてある結果になることを確かめています。</p>
+<h3>形（シグネチャ）の読み方</h3>
+<p>関数の形は、kirsch で関数を書くときと同じ並びで書いています。</p>
+<pre><code class="ks">List&lt;string&gt; split(string sep)</code></pre>
+<dl class="term"><dt><code>List&lt;string&gt;</code>（いちばん前）</dt><dd>戻り値の型。この関数が返す値の型です。<code>void</code> なら何も返しません。</dd><dt><code>split</code></dt><dd>名前</dd><dt><code>(string sep)</code></dt><dd>引数。型（<code>string</code>）と名前（<code>sep</code>）の組を、渡す順に並べます。</dd><dt><code>= 値</code></dt><dd>引数の後ろに <code>= 値</code> があれば、その引数は省略できます（省略すると、その値になります）。</dd></dl>
+<ul><li><code>s.split(",")</code> のように <code>値.名前(...)</code> で呼ぶものを<b>メソッド</b>、<code>math.sqrt(2.0)</code> のようにモジュールの名前を付けて呼ぶものを<b>関数</b>と呼びます。</li><li><code>len</code> のように <code>()</code> を付けずに読むものは<b>プロパティ</b>です（<code>s.len</code>）。くわしくは <a href="#properties">次の説明</a> を見てください。</li><li><code>T</code> や <code>U</code> は「どんな型でもよい」という意味の型引数です。<code>List&lt;int&gt;</code> なら <code>T</code> は <code>int</code> です。</li><li><code>int?</code> の <code>?</code> は「値がないこと（<code>null</code>）もある」という意味です（<a href="#optional">T?</a>）。</li><li><code>fn(T) -&gt; bool</code> は「T を受け取って bool を返す関数」という型です。ここにはラムダ <code>(x) =&gt; x &gt; 0</code> などを渡します。</li></ul>
+<h3 id="properties">メソッドとプロパティ</h3>
+<p>値の後ろに <code>.</code> を付けて使うもの（メンバ）には、2 種類あります。</p>
+<div class="table"><table><thead><tr><th></th><th>メソッド</th><th>プロパティ</th></tr></thead><tbody><tr><td>書き方</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>付ける（引数があれば中に書く）</td><td>付けない</td></tr><tr><td>すること</td><td>何かの処理をして、結果を返す</td><td>値が持っている情報を、そのまま読む</td></tr><tr><td>代入</td><td>—</td><td>できない（読むだけ）</td></tr></tbody></table></div>
+<p>プロパティは、変数のように読めるメンバです。計算の手間はかからず、何度読んでもかまいません。kirsch の標準ライブラリにあるプロパティは、要素の数を表す <code>len</code> だけです。</p>
+<div class="table"><table><thead><tr><th>型</th><th>プロパティ</th><th>意味</th></tr></thead><tbody><tr><td><a href="#string-len"><code>string</code></a></td><td><code>int len</code></td><td>バイト数（文字の数ではない）</td></tr><tr><td><a href="#list-len"><code>List&lt;T&gt;</code></a></td><td><code>int len</code></td><td>要素の数</td></tr><tr><td><a href="#array"><code>T[N]</code></a></td><td><code>int len</code></td><td>要素の数（いつも N）</td></tr><tr><td><a href="#map-len"><code>Map&lt;K, V&gt;</code></a></td><td><code>int len</code></td><td>組の数</td></tr><tr><td><a href="#set-len"><code>Set&lt;T&gt;</code></a></td><td><code>int len</code></td><td>要素の数</td></tr></tbody></table></div>
+<pre><code class="ks">string word = "kirsch";
+List&lt;int&gt; xs = [10, 20, 30];
+println(word.len);
+println(xs.len);
+println(xs.len * 2);
+if (xs.len &gt; 2) {
+    println("more than two");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>6
+3
+6
+more than two</samp></div>
+<p>メソッドとプロパティを取り違えると、コンパイルの時点で教えてくれます。</p>
+<pre><code>error[E0306]: `len` は呼び出せない
+ --&gt; main.kirsch:3:15
+  |
+3 |     println(s.len());
+  |               ^^^ メソッドではない
+  |
+  = help: 値を読むなら `()` を付けずに `.len` と書く</code></pre>
+<pre><code>error[E0315]: メソッド `is_empty` は値として使えない
+ --&gt; main.kirsch:3:15
+  |
+3 |     println(s.is_empty);
+  |               ^^^^^^^^ メソッドを値として使っている
+  |
+  = help: 呼び出すなら `is_empty(...)` と書く</code></pre>
+<pre><code>error[E0309]: `len` は書き換えられない
+ --&gt; main.kirsch:3:8
+  |
+3 |     xs.len = 5;
+  |        ^^^ 読み取り専用のメンバ</code></pre>
+<p>要素の数を変えたいときは、<code>push</code>・<code>pop</code>・<code>clear</code> などのメソッドを使います。自分で作る struct や class には、プロパティを作る書き方はありません。代わりに <code>public</code> のフィールド（<code>p.x</code> のように読める）か、値を返すメソッド（<code>p.length()</code>）を使います。フィールドはプロパティと違い、代入もできます（<a href="reference.html#struct">リファレンス</a>）。</p>
+<h3>panic（パニック）とは</h3>
+<p>「panic する」とは、プログラムを続けられない誤りが起きたので、その場でプログラムを止めることです。止まるときに、理由と <code>.kirsch</code> ファイルの行を表示し、終了コード 101 で終わります。たとえばリストの範囲の外を読むと panic します。</p>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3];
+println(xs[5]);</code></pre><div class="run-out"><b>実行結果</b><samp>panic: リストの添字が範囲外
+  --&gt; main.kirsch:2</samp></div>
+<p>panic は「バグがある」という知らせです。ファイルがない、入力が数でない、のように<b>起こりうる失敗</b>は、panic ではなく <a href="#result">Result</a> や <a href="#optional">T?</a> で返すので、プログラムの中で対処できます。</p>
+<h3>import が要るもの・要らないもの</h3>
+<div class="table"><table><thead><tr><th>名前</th><th>import</th><th>使い方</th></tr></thead><tbody><tr><td><code>print</code> / <code>println</code>、型の変換</td><td>要らない</td><td><code>println(x)</code>, <code>i64(x)</code></td></tr><tr><td>文字列・文字・リスト・辞書・集合・<code>T?</code>・<code>Result</code> のメソッド</td><td>要らない</td><td><code>s.trim()</code>, <code>xs.map(f)</code></td></tr><tr><td><code>std.math</code></td><td><code>import std.math;</code></td><td><code>math.sqrt(2.0)</code></td></tr><tr><td><code>std.io</code></td><td><code>import std.io;</code></td><td><code>io.read_file("a.txt")</code></td></tr><tr><td><code>std.time</code></td><td><code>import std.time;</code></td><td><code>time.millis()</code></td></tr><tr><td><code>std.test</code></td><td><code>import std.test;</code></td><td><code>test.assert_eq(a, b)</code></td></tr><tr><td><code>std.thread</code></td><td><code>import std.thread;</code></td><td><code>thread.scope(...)</code></td></tr><tr><td><code>gfx.glfw</code> / <code>gfx.vulkan</code>（同梱）</td><td><code>import gfx.glfw;</code></td><td><code>glfw.Glfw.init()</code></td></tr></tbody></table></div>
+<p><code>import std.math { sqrt, pi };</code> のように <code>{ }</code> で名前を選ぶと、<code>math.</code> を付けずに <code>sqrt(2.0)</code> と呼べます。</p>
+</section>
+
+<section id="builtins">
+<h2><span class="n">02</span>組み込み関数（print・println・型の変換）</h2>
+<p>import しなくても、どこからでも使える関数です。</p>
+<div class="api" id="fn-println">
+<div class="sigs"><code class="sig">void println(T value)</code></div>
+<p>値を 1 つ、標準出力に書いて改行します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>int / f64 / bool / char / string …</code></td><td>書く値。数値（どの大きさの整数・小数でも）・<code>bool</code>・<code>char</code>・<code>string</code> のどれか。</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし（<code>void</code>）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>引数はちょうど 1 つです。いくつかの値を並べたいときは、文字列補間 <code>"{a} {b}"</code> を使います。</li><li>小数は、元の値に戻せる一番短い書き方で書きます。整数と見分けられるように、<code>1.0</code> は <code>1.0</code> と書きます。</li><li>リスト・辞書・struct などはそのまま渡せません。中身を取り出して書きます。</li></ul></div>
+<pre><code class="ks">println("Hello");
+println(42);
+println(1.0);
+println(0.1 + 0.2);
+println(true);
+println('k');
+int age = 20;
+println("age: {age}");</code></pre><div class="run-out"><b>実行結果</b><samp>Hello
+42
+1.0
+0.30000000000000004
+true
+k
+age: 20</samp></div>
+</div>
+<div class="api" id="fn-print">
+<div class="sigs"><code class="sig">void print(T value)</code></div>
+<p><code>println</code> と同じですが、最後に改行しません。続けて書くと同じ行に並びます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>int / f64 / bool / char / string …</code></td><td>書く値（<code>println</code> と同じ型）。</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">for (auto i in 0..3) {
+    print(i);
+    print(" ");
+}
+println("end");</code></pre><div class="run-out"><b>実行結果</b><samp>0 1 2 end</samp></div>
+</div>
+<div class="api" id="fn-convert">
+<div class="sigs"><code class="sig">i8(x)  i16(x)  i32(x)  i64(x)  int(x)</code><code class="sig">u8(x)  u16(x)  u32(x)  u64(x)  uint(x)  isize(x)  usize(x)</code><code class="sig">f32(x)  f64(x)  float(x)  double(x)</code><code class="sig">char(x)</code></div>
+<p>型の名前を関数のように使うと、値をその型に変換できます。kirsch は<b>勝手に型を変えない</b>ので、<code>int</code> を <code>i64</code> の変数に入れるときも、この変換を書きます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>数値か char</code></td><td>変換する値。</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>変換した値</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>値が変換先の型に入らないとき（例: <code>u8(300)</code>、<code>int(1e20)</code>）。<code>--release</code> のビルドでは panic せず、整数は下の桁だけを残し、小数から整数は範囲の端の値にします。<code>char(x)</code> は、x が Unicode の文字の番号でなければ、いつでも panic します。</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>小数から整数へは、0 の方へ切り捨てます（<code>int(3.9)</code> は 3、<code>int(-3.9)</code> は -3）。</li><li>整数から小数へは、一番近い値になります。</li><li><code>char</code> と整数の間は、Unicode の番号で変換します（<code>u32('A')</code> は 65）。<code>char</code> と小数、<code>bool</code> とほかの型の間は変換できません。</li><li>数を文字列にするのは変換ではなく、文字列補間 <code>"{n}"</code> で行います。文字列を数にするのは <a href="#string-parse_int"><code>parse_int</code></a> です。</li></ul></div>
+<pre><code class="ks">int a = 10;
+i64 b = i64(a);
+f64 c = f64(a) / 4.0;
+println(b);
+println(c);
+println(int(3.9));
+println(int(-3.9));
+println(u32('A'));
+println(char(97u32));</code></pre><div class="run-out"><b>実行結果</b><samp>10
+2.5
+3
+-3
+65
+a</samp></div>
+</div>
+</section>
+
+<section id="string">
+<h2><span class="n">03</span>文字列 string</h2>
+<p><code>string</code> は文字の並び（UTF-8）です。<b>一度作った文字列は変わりません</b>。<code>trim()</code> などのメソッドは、元の文字列はそのままにして、新しい文字列を返します。import は要りません。</p>
+<nav class="api-index" aria-label="API"><a href="#string-len">len</a><a href="#string-is_empty">is_empty</a><a href="#string-chars">chars</a><a href="#string-contains">contains</a><a href="#string-starts_with">starts_with</a><a href="#string-ends_with">ends_with</a><a href="#string-find">find</a><a href="#string-replace">replace</a><a href="#string-split">split</a><a href="#string-lines">lines</a><a href="#string-trim">trim</a><a href="#string-to_upper">to_upper</a><a href="#string-repeat">repeat</a><a href="#string-slice">slice</a><a href="#string-parse_int">parse_int</a><a href="#string-parse_float">parse_float</a><a href="#string-bytes">bytes</a><a href="#string-join">join</a><a href="#string-utf8">utf8</a></nav>
+<div class="note"><b>位置と長さは「バイト」で数えます</b><p><code>len</code>・<code>find</code>・<code>slice</code> が扱う位置は、文字の数ではなく UTF-8 の<b>バイト</b>の数です。英数字は 1 文字 1 バイトですが、日本語の文字は 1 文字 3 バイトです。文字ごとに扱いたいときは <a href="#string-chars"><code>chars()</code></a> で文字のリストにします。</p></div>
+<h3>演算子</h3>
+<div class="table"><table><thead><tr><th>書き方</th><th>意味</th></tr></thead><tbody><tr><td><code>a + b</code></td><td>つなげた新しい文字列</td></tr><tr><td><code>s += t</code></td><td><code>s = s + t</code> と同じ</td></tr><tr><td><code>a == b</code>, <code>a != b</code></td><td>中身が同じか</td></tr><tr><td><code>a &lt; b</code> …</td><td>辞書の順（バイトの順）で比べる</td></tr><tr><td><code>"x = {x}"</code></td><td>文字列補間（<a href="reference.html#strings">リファレンス</a>）</td></tr></tbody></table></div>
+<pre><code class="ks">string a = "kir";
+string b = a + "sch";
+b += "!";
+println(b);
+println(a == "kir");
+println("apple" &lt; "banana");</code></pre><div class="run-out"><b>実行結果</b><samp>kirsch!
+true
+true</samp></div>
+<div class="api" id="string-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>文字列のバイト数（プロパティなので <code>()</code> は付けません）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>バイト数（<code>int</code>）</p></div>
+<pre><code class="ks">println("hello".len);
+println("さくら".len);
+println("".len);</code></pre><div class="run-out"><b>実行結果</b><samp>5
+9
+0</samp></div>
+</div>
+<div class="api" id="string-is_empty">
+<div class="sigs"><code class="sig">bool is_empty()</code></div>
+<p>空文字列 <code>""</code> なら <code>true</code>。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>空なら true</p></div>
+<pre><code class="ks">println("".is_empty());
+println(" ".is_empty());</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="string-chars">
+<div class="sigs"><code class="sig">List&lt;char&gt; chars()</code></div>
+<p>文字列を 1 文字ずつに分けたリストを返します。日本語や絵文字も 1 文字として数えます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>文字のリスト</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>文字の数を知りたいときは <code>s.chars().len</code> と書きます。</li></ul></div>
+<pre><code class="ks">List&lt;char&gt; cs = "さくら".chars();
+println(cs.len);
+println(cs[0]);
+for (auto c in "abc".chars()) {
+    print(c.to_upper());
+}
+println("");</code></pre><div class="run-out"><b>実行結果</b><samp>3
+さ
+ABC</samp></div>
+</div>
+<div class="api" id="string-contains">
+<div class="sigs"><code class="sig">bool contains(string part)</code></div>
+<p><code>part</code> がどこかに含まれていれば <code>true</code>。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>探す文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>含まれていれば true</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>空文字列はどの文字列にも含まれます（<code>true</code>）。</li></ul></div>
+<pre><code class="ks">println("kirsch".contains("rs"));
+println("kirsch".contains("x"));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="string-starts_with">
+<div class="sigs"><code class="sig">bool starts_with(string prefix)</code></div>
+<p><code>prefix</code> で始まっていれば <code>true</code>。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>prefix</code></td><td><code>string</code></td><td>先頭にあるか調べる文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>始まっていれば true</p></div>
+<pre><code class="ks">println("main.kirsch".starts_with("main"));
+println("main.kirsch".starts_with("kirsch"));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="string-ends_with">
+<div class="sigs"><code class="sig">bool ends_with(string suffix)</code></div>
+<p><code>suffix</code> で終わっていれば <code>true</code>。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>suffix</code></td><td><code>string</code></td><td>最後にあるか調べる文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>終わっていれば true</p></div>
+<pre><code class="ks">println("main.kirsch".ends_with(".kirsch"));</code></pre><div class="run-out"><b>実行結果</b><samp>true</samp></div>
+</div>
+<div class="api" id="string-find">
+<div class="sigs"><code class="sig">int? find(string part)</code></div>
+<p><code>part</code> が最初に現れる位置（先頭から何バイト目か。0 から数える）を返します。見つからなければ <code>null</code>。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>探す文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>位置（<code>int?</code>）。なければ null</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>結果は <code>int?</code> なので、<code>??</code> で「なかったときの値」を決めるか、<code>if (int i = ...)</code> で取り出して使います。</li></ul></div>
+<pre><code class="ks">string s = "key=value";
+if (int i = s.find("=")) {
+    println(s.slice(0, i));
+    println(s.slice(i + 1, s.len));
+}
+println("abc".find("z") ?? -1);</code></pre><div class="run-out"><b>実行結果</b><samp>key
+value
+-1</samp></div>
+</div>
+<div class="api" id="string-replace">
+<div class="sigs"><code class="sig">string replace(string from, string to)</code></div>
+<p><code>from</code> を<b>すべて</b> <code>to</code> に置き換えた新しい文字列を返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>from</code></td><td><code>string</code></td><td>置き換える文字列</td></tr><tr><td><code>to</code></td><td><code>string</code></td><td>代わりに入れる文字列（空でもよい）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>置き換えた文字列</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>from</code> が空文字列のとき</p></div>
+<pre><code class="ks">println("a-b-c".replace("-", "+"));
+println("a-b-c".replace("-", ""));</code></pre><div class="run-out"><b>実行結果</b><samp>a+b+c
+abc</samp></div>
+</div>
+<div class="api" id="string-split">
+<div class="sigs"><code class="sig">List&lt;string&gt; split(string sep)</code></div>
+<p><code>sep</code> のところで区切って、部分のリストを返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>sep</code></td><td><code>string</code></td><td>区切りの文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>区切った部分のリスト</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>sep</code> が空文字列のとき</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>区切りが続くところや、先頭・最後の区切りの外側は、空文字列 <code>""</code> になります（<code>"a,,b".split(",")</code> は <code>["a", "", "b"]</code>）。</li><li>区切りが 1 つもなければ、元の文字列 1 つだけのリストになります。</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; parts = "red,green,,blue".split(",");
+println(parts.len);
+for (auto p in parts) {
+    println("[{p}]");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>4
+[red]
+[green]
+[]
+[blue]</samp></div>
+</div>
+<div class="api" id="string-lines">
+<div class="sigs"><code class="sig">List&lt;string&gt; lines()</code></div>
+<p>改行（<code>\n</code> と <code>\r\n</code>）で区切った行のリストを返します。各行に改行の文字は含みません。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>行のリスト</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>最後の改行の後ろは行にしません（<code>"a\nb\n"</code> は 2 行）。空文字列は 0 行です。</li></ul></div>
+<pre><code class="ks">string text = "one\ntwo\r\nthree\n";
+List&lt;string&gt; ls = text.lines();
+println(ls.len);
+println(ls[1]);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+two</samp></div>
+</div>
+<div class="api" id="string-trim">
+<div class="sigs"><code class="sig">string trim()</code><code class="sig">string trim_start()</code><code class="sig">string trim_end()</code></div>
+<p>前後の空白（スペース・タブ・改行など）を取り除いた文字列を返します。<code>trim_start</code> は前だけ、<code>trim_end</code> は後ろだけを取り除きます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>空白を取り除いた文字列</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>取り除くのは ASCII の空白（スペース・<code>\t</code>・<code>\n</code>・<code>\r</code>・<code>\v</code>・<code>\f</code>）だけです。全角スペースは残ります。</li></ul></div>
+<pre><code class="ks">string s = "  hi  ";
+println("[{s.trim()}]");
+println("[{s.trim_start()}]");
+println("[{s.trim_end()}]");</code></pre><div class="run-out"><b>実行結果</b><samp>[hi]
+[hi  ]
+[  hi]</samp></div>
+</div>
+<div class="api" id="string-to_upper">
+<div class="sigs"><code class="sig">string to_upper()</code><code class="sig">string to_lower()</code></div>
+<p>英字を大文字（<code>to_upper</code>）・小文字（<code>to_lower</code>）にした文字列を返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>変えた文字列</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>変えるのは ASCII の英字（a〜z・A〜Z）だけです。ほかの文字はそのままです。</li></ul></div>
+<pre><code class="ks">println("Kirsch 1.0".to_upper());
+println("Kirsch 1.0".to_lower());</code></pre><div class="run-out"><b>実行結果</b><samp>KIRSCH 1.0
+kirsch 1.0</samp></div>
+</div>
+<div class="api" id="string-repeat">
+<div class="sigs"><code class="sig">string repeat(int count)</code></div>
+<p>文字列を <code>count</code> 回つなげた文字列を返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>count</code></td><td><code>int</code></td><td>つなげる回数（0 なら空文字列）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>つなげた文字列</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>count</code> が負の数のとき</p></div>
+<pre><code class="ks">println("ab".repeat(3));
+println("-".repeat(10));</code></pre><div class="run-out"><b>実行結果</b><samp>ababab
+----------</samp></div>
+</div>
+<div class="api" id="string-slice">
+<div class="sigs"><code class="sig">string slice(int start, int end)</code></div>
+<p><code>start</code> バイト目から、<code>end</code> バイト目の<b>手前</b>までの部分を返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>start</code></td><td><code>int</code></td><td>始まりの位置（含む）</td></tr><tr><td><code>end</code></td><td><code>int</code></td><td>終わりの位置（含まない）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>部分の文字列</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>start</code> が負、<code>end</code> が <code>start</code> より小さい、<code>end</code> が <code>len</code> より大きいとき。また、位置が日本語などの文字の途中にあるとき。</p></div>
+<pre><code class="ks">string s = "hello world";
+println(s.slice(0, 5));
+println(s.slice(6, s.len));
+println("さくら".slice(3, 6));</code></pre><div class="run-out"><b>実行結果</b><samp>hello
+world
+く</samp></div>
+</div>
+<div class="api" id="string-parse_int">
+<div class="sigs"><code class="sig">int? parse_int()</code></div>
+<p>文字列全体を 10 進数の整数として読みます。読めなければ <code>null</code>。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>整数（<code>int?</code>）。読めなければ null</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>先頭に <code>+</code> か <code>-</code> を 1 つ付けてもかまいません。</li><li>前後の空白・途中の文字・<code>int</code> に入らない大きな数は読めません（<code>null</code>）。入力を読むときは先に <code>trim()</code> します。</li></ul></div>
+<pre><code class="ks">println("42".parse_int() ?? 0);
+println("-7".parse_int() ?? 0);
+println("4x".parse_int() ?? 0);
+println(" 5".parse_int() ?? 0);
+println(" 5".trim().parse_int() ?? 0);</code></pre><div class="run-out"><b>実行結果</b><samp>42
+-7
+0
+0
+5</samp></div>
+</div>
+<div class="api" id="string-parse_float">
+<div class="sigs"><code class="sig">f64? parse_float()</code></div>
+<p>文字列全体を 10 進数の小数として読みます。<code>1.5</code>・<code>-2</code>・<code>1e3</code> のような書き方を読めます。読めなければ <code>null</code>。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>小数（<code>f64?</code>）。読めなければ null</p></div>
+<pre><code class="ks">println("3.25".parse_float() ?? 0.0);
+println("1e3".parse_float() ?? 0.0);
+println("abc".parse_float() ?? -1.0);</code></pre><div class="run-out"><b>実行結果</b><samp>3.25
+1000.0
+-1.0</samp></div>
+</div>
+<div class="api" id="string-bytes">
+<div class="sigs"><code class="sig">List&lt;u8&gt; bytes()</code><code class="sig">List&lt;u8&gt; c_bytes()</code></div>
+<p>文字列の UTF-8 のバイトの並びを <code>List&lt;u8&gt;</code> で返します。<code>c_bytes</code> は最後に 0 を 1 つ足します（C の関数に文字列を渡すとき用。<a href="#pointers">ポインタとバイト列</a>）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>バイトのリスト</p></div>
+<pre><code class="ks">List&lt;u8&gt; b = "hé".bytes();
+println(b.len);
+println(b[0]);
+println("hi".c_bytes().len);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+104
+3</samp></div>
+</div>
+<div class="api" id="string-join">
+<div class="sigs"><code class="sig">string join(string sep)   // List&lt;string&gt; のメソッド / a method of List&lt;string&gt;</code></div>
+<p>文字列のリストの要素を、間に <code>sep</code> をはさんでつなげます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>sep</code></td><td><code>string</code></td><td>間にはさむ文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>つなげた文字列</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>空のリストなら空文字列です。</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; words = ["red", "green", "blue"];
+println(words.join(", "));
+println("a b c".split(" ").join("/"));</code></pre><div class="run-out"><b>実行結果</b><samp>red, green, blue
+a/b/c</samp></div>
+</div>
+<div class="api" id="string-utf8">
+<div class="sigs"><code class="sig">string? utf8()   // List&lt;u8&gt; のメソッド / a method of List&lt;u8&gt;</code></div>
+<p>バイトのリストを UTF-8 の文字列として読みます。UTF-8 として正しくなければ <code>null</code>。<code>bytes()</code> の逆です。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>文字列（<code>string?</code>）</p></div>
+<pre><code class="ks">List&lt;u8&gt; ok = [104u8, 105u8];
+println(ok.utf8() ?? "bad");
+List&lt;u8&gt; broken = [255u8];
+println(broken.utf8() ?? "bad");</code></pre><div class="run-out"><b>実行結果</b><samp>hi
+bad</samp></div>
+</div>
+</section>
+
+<section id="char">
+<h2><span class="n">04</span>文字 char</h2>
+<p><code>char</code> は 1 文字です（Unicode の文字 1 つ。<code>'a'</code>、<code>'あ'</code>）。<code>s.chars()</code> で文字列から取り出せます。比べる（<code>==</code>・<code>&lt;</code>）ことはできますが、足し算などの計算はできません。計算したいときは <code>u32(c)</code> で番号にします。</p>
+<nav class="api-index" aria-label="API"><a href="#char-is_digit">is_digit</a><a href="#char-is_alpha">is_alpha</a><a href="#char-is_whitespace">is_whitespace</a><a href="#char-to_upper">to_upper</a><a href="#char-to_string">to_string</a></nav>
+<div class="api" id="char-is_digit">
+<div class="sigs"><code class="sig">bool is_digit()</code></div>
+<p><code>0</code>〜<code>9</code> なら true。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>数字なら true</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>ASCII の数字だけです（全角の数字は false）。</li></ul></div>
+<pre><code class="ks">println('7'.is_digit());
+println('x'.is_digit());</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="char-is_alpha">
+<div class="sigs"><code class="sig">bool is_alpha()</code></div>
+<p>英字（<code>a</code>〜<code>z</code>・<code>A</code>〜<code>Z</code>）なら true。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>英字なら true</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>ASCII の英字だけです（<code>'あ'</code> は false）。</li></ul></div>
+<pre><code class="ks">println('k'.is_alpha());
+println('あ'.is_alpha());</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="char-is_whitespace">
+<div class="sigs"><code class="sig">bool is_whitespace()</code></div>
+<p>空白の文字（スペース・タブ・改行・全角スペースなど）なら true。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>空白なら true</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>Unicode で空白とされている文字すべてが対象です。</li></ul></div>
+<pre><code class="ks">println(' '.is_whitespace());
+println('\t'.is_whitespace());
+println('a'.is_whitespace());</code></pre><div class="run-out"><b>実行結果</b><samp>true
+true
+false</samp></div>
+</div>
+<div class="api" id="char-to_upper">
+<div class="sigs"><code class="sig">char to_upper()</code><code class="sig">char to_lower()</code></div>
+<p>英字を大文字・小文字にします。英字でなければそのまま返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>変えた文字</p></div>
+<pre><code class="ks">println('a'.to_upper());
+println('Q'.to_lower());
+println('1'.to_upper());</code></pre><div class="run-out"><b>実行結果</b><samp>A
+q
+1</samp></div>
+</div>
+<div class="api" id="char-to_string">
+<div class="sigs"><code class="sig">string to_string()</code></div>
+<p>その 1 文字だけの文字列を返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>1 文字の文字列</p></div>
+<pre><code class="ks">string s = 'k'.to_string() + "irsch";
+println(s);</code></pre><div class="run-out"><b>実行結果</b><samp>kirsch</samp></div>
+</div>
+</section>
+
+<section id="list">
+<h2><span class="n">05</span>リスト List&lt;T&gt;</h2>
+<p><code>List&lt;T&gt;</code> は、同じ型の値を順番に並べたものです。長さはあとから変えられます。<code>[1, 2, 3]</code> のように書いて作り、<code>[]</code> は空のリストです。</p>
+<nav class="api-index" aria-label="API"><a href="#list-len">len</a><a href="#list-push">push</a><a href="#list-pop">pop</a><a href="#list-clear">clear</a><a href="#list-contains">contains</a><a href="#list-find">find</a><a href="#list-any">any</a><a href="#list-all">all</a><a href="#list-map">map</a><a href="#list-filter">filter</a><a href="#list-reduce">reduce</a><a href="#list-sort">sort</a><a href="#list-zip">zip</a><a href="#list-enumerate">enumerate</a><a href="#list-for_each">for_each</a></nav>
+<p>リストは<b>値</b>として振る舞います。別の変数に代入すると、それぞれが自分のリストを持っているように見えます（中では、書き換えるまでコピーを遅らせているので速いです）。</p>
+<pre><code class="ks">List&lt;int&gt; a = [1, 2, 3];
+List&lt;int&gt; b = a;
+b.push(4);
+println(a.len);
+println(b.len);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+4</samp></div>
+<h3>添字（[i]）</h3>
+<p><code>xs[i]</code> で i 番目（0 から数える）の要素を読み、<code>xs[i] = v</code> で書き換えます。範囲の外なら panic します。</p>
+<pre><code class="ks">List&lt;string&gt; names = ["ann", "bob"];
+println(names[0]);
+names[1] = "ben";
+println(names[1]);</code></pre><div class="run-out"><b>実行結果</b><samp>ann
+ben</samp></div>
+<h3>for で順に読む</h3>
+<pre><code class="ks">List&lt;int&gt; xs = [10, 20, 30];
+for (auto x in xs) {
+    print("{x} ");
+}
+println("");
+for (auto (i, x) in xs.enumerate()) {
+    println("{i}: {x}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>10 20 30 
+0: 10
+1: 20
+2: 30</samp></div>
+<h3>書き換えるメソッド</h3>
+<div class="api" id="list-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>要素の数（プロパティ）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>要素の数</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [4, 5, 6];
+println(xs.len);
+List&lt;int&gt; empty = [];
+println(empty.len);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+0</samp></div>
+</div>
+<div class="api" id="list-push">
+<div class="sigs"><code class="sig">void push(T value)</code></div>
+<p>最後に要素を 1 つ足します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>足す値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>リストを書き換えるので、<code>const</code> の変数や、<code>ref</code> のない引数には使えません。</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; todo = [];
+todo.push("wash");
+todo.push("cook");
+println(todo.len);
+println(todo[1]);</code></pre><div class="run-out"><b>実行結果</b><samp>2
+cook</samp></div>
+</div>
+<div class="api" id="list-pop">
+<div class="sigs"><code class="sig">T pop()</code></div>
+<p>最後の要素を取り除いて、その値を返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>取り除いた要素</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>リストが空のとき</p></div>
+<pre><code class="ks">List&lt;int&gt; stack = [1, 2, 3];
+println(stack.pop());
+println(stack.len);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+2</samp></div>
+</div>
+<div class="api" id="list-clear">
+<div class="sigs"><code class="sig">void clear()</code></div>
+<p>要素をすべて取り除きます（長さ 0 になります）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2];
+xs.clear();
+println(xs.len);</code></pre><div class="run-out"><b>実行結果</b><samp>0</samp></div>
+</div>
+<h3>調べるメソッド</h3>
+<div class="api" id="list-contains">
+<div class="sigs"><code class="sig">bool contains(T value)</code></div>
+<p><code>value</code> と等しい要素があれば true。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>探す値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>あれば true</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>要素は <code>==</code> で比べられる型（数値・<code>bool</code>・<code>char</code>・<code>string</code>・値のない enum・<code>operator==</code> のある struct）でなければなりません。class は比べられません。</li></ul></div>
+<pre><code class="ks">List&lt;string&gt; fruits = ["apple", "cherry"];
+println(fruits.contains("cherry"));
+println(fruits.contains("melon"));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="list-find">
+<div class="sigs"><code class="sig">T? find(fn(T) -&gt; bool pred)</code></div>
+<p><code>pred</code> が true を返す<b>最初の</b>要素を返します。なければ <code>null</code>。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>pred</code></td><td><code>fn(T) -&gt; bool</code></td><td>要素を受け取って、探しているものなら true を返す関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>見つけた要素（<code>T?</code>）</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [3, 8, 5, 12];
+println(xs.find((x) =&gt; x &gt; 6) ?? -1);
+println(xs.find((x) =&gt; x &gt; 100) ?? -1);</code></pre><div class="run-out"><b>実行結果</b><samp>8
+-1</samp></div>
+</div>
+<div class="api" id="list-any">
+<div class="sigs"><code class="sig">bool any(fn(T) -&gt; bool pred)</code></div>
+<p><code>pred</code> が true を返す要素が<b>1 つでも</b>あれば true。空のリストでは false。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>pred</code></td><td><code>fn(T) -&gt; bool</code></td><td>調べる関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 3, 4];
+println(xs.any((x) =&gt; x % 2 == 0));</code></pre><div class="run-out"><b>実行結果</b><samp>true</samp></div>
+</div>
+<div class="api" id="list-all">
+<div class="sigs"><code class="sig">bool all(fn(T) -&gt; bool pred)</code></div>
+<p><code>pred</code> が<b>すべての</b>要素で true なら true。空のリストでは true。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>pred</code></td><td><code>fn(T) -&gt; bool</code></td><td>調べる関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 3, 4];
+println(xs.all((x) =&gt; x &gt; 0));
+println(xs.all((x) =&gt; x % 2 == 1));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<h3>新しいリストを作るメソッド</h3>
+<div class="note warn"><b>元のリストは変わりません</b><p><code>map</code>・<code>filter</code>・<code>sort</code> などは、元のリストを書き換えずに<b>新しいリスト</b>を返します。<code>xs.sort();</code> と書いただけでは xs は並べ替わりません（結果を使っていないと警告 W0003 が出ます）。<code>xs = xs.sort();</code> のように結果を受け取ります。</p></div>
+<div class="api" id="list-map">
+<div class="sigs"><code class="sig">List&lt;U&gt; map(fn(T) -&gt; U f)</code></div>
+<p>各要素に <code>f</code> を当てはめた結果を並べた、新しいリストを返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T) -&gt; U</code></td><td>要素を受け取って、新しい値を返す関数。U は T と違う型でもよい</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p><code>List&lt;U&gt;</code>（長さは元と同じ）</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3];
+List&lt;int&gt; doubled = xs.map((x) =&gt; x * 2);
+List&lt;string&gt; labels = xs.map((x) =&gt; "#{x}");
+println(doubled[2]);
+println(labels.join(" "));</code></pre><div class="run-out"><b>実行結果</b><samp>6
+#1 #2 #3</samp></div>
+</div>
+<div class="api" id="list-filter">
+<div class="sigs"><code class="sig">List&lt;T&gt; filter(fn(T) -&gt; bool keep)</code></div>
+<p><code>keep</code> が true を返す要素だけを残した、新しいリストを返します。順番はそのままです。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>keep</code></td><td><code>fn(T) -&gt; bool</code></td><td>残すなら true を返す関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p><code>List&lt;T&gt;</code></p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [5, 12, 7, 20];
+List&lt;int&gt; big = xs.filter((x) =&gt; x &gt;= 10);
+println(big.len);
+println(big[0]);</code></pre><div class="run-out"><b>実行結果</b><samp>2
+12</samp></div>
+</div>
+<div class="api" id="list-reduce">
+<div class="sigs"><code class="sig">U reduce(U init, fn(U, T) -&gt; U f)</code></div>
+<p><code>init</code> から始めて、要素を先頭から順に <code>f</code> でまとめ、1 つの値にします。合計や最大値を求めるのに使います。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>init</code></td><td><code>U</code></td><td>最初の値（空のリストならこれがそのまま結果）</td></tr><tr><td><code>f</code></td><td><code>fn(U, T) -&gt; U</code></td><td>「ここまでの結果」と「次の要素」を受け取り、新しい結果を返す関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>まとめた値（<code>init</code> と同じ型）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li><code>[1, 2, 3].reduce(0, f)</code> は <code>f(f(f(0, 1), 2), 3)</code> と同じです。</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; xs = [4, 9, 2];
+int sum = xs.reduce(0, (acc, x) =&gt; acc + x);
+string joined = xs.reduce("", (acc, x) =&gt; acc + "{x};");
+println(sum);
+println(joined);</code></pre><div class="run-out"><b>実行結果</b><samp>15
+4;9;2;</samp></div>
+</div>
+<div class="api" id="list-sort">
+<div class="sigs"><code class="sig">List&lt;T&gt; sort()</code><code class="sig">List&lt;T&gt; sort(fn(T, T) -&gt; bool less)</code></div>
+<p>並べ替えた新しいリストを返します。引数なしなら小さい順。<code>less</code> を渡すと、<code>less(a, b)</code> が true のとき a を b より前に置きます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>less</code></td><td><code>fn(T, T) -&gt; bool</code></td><td>（省略できる）a を前にするなら true を返す関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>並べ替えたリスト</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>引数なしの <code>sort()</code> は、要素が大小を比べられる型（数値・<code>char</code>・<code>string</code>・<code>operator&lt;</code> と <code>operator==</code> のある struct）のときだけ使えます。</li><li>等しい要素の順番は変えません（安定な並べ替え）。</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; xs = [5, 3, 8, 1];
+List&lt;int&gt; up = xs.sort();
+List&lt;int&gt; down = xs.sort((a, b) =&gt; a &gt; b);
+println(up.map((x) =&gt; "{x}").join(" "));
+println(down.map((x) =&gt; "{x}").join(" "));
+List&lt;string&gt; words = ["pear", "fig", "apple"];
+println(words.sort((a, b) =&gt; a.len &lt; b.len).join(" "));</code></pre><div class="run-out"><b>実行結果</b><samp>1 3 5 8
+8 5 3 1
+fig pear apple</samp></div>
+</div>
+<div class="api" id="list-zip">
+<div class="sigs"><code class="sig">List&lt;(T, U)&gt; zip(List&lt;U&gt; other)</code></div>
+<p>2 つのリストの、同じ位置の要素を組（タプル）にしたリストを返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>other</code></td><td><code>List&lt;U&gt;</code></td><td>組にするもう 1 つのリスト</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>組のリスト。長さは短い方に合わせる</p></div>
+<pre><code class="ks">List&lt;string&gt; names = ["ann", "bob", "cat"];
+List&lt;int&gt; scores = [80, 95];
+for (auto (n, s) in names.zip(scores)) {
+    println("{n}: {s}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>ann: 80
+bob: 95</samp></div>
+</div>
+<div class="api" id="list-enumerate">
+<div class="sigs"><code class="sig">List&lt;(int, T)&gt; enumerate()</code></div>
+<p>「番号（0 から）と要素」の組のリストを返します。for で番号付きで回すときに使います。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>組のリスト</p></div>
+<pre><code class="ks">for (auto (i, c) in ["a", "b"].enumerate()) {
+    println("{i}={c}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>0=a
+1=b</samp></div>
+</div>
+<div class="api" id="list-for_each">
+<div class="sigs"><code class="sig">void for_each(fn(T) f)</code></div>
+<p>各要素について、先頭から順に <code>f</code> を呼びます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T)</code></td><td>要素を受け取る関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>外側の変数を書き換えたいときは、ラムダに <code>[ref 変数]</code> と書きます（<a href="reference.html#lambda">ラムダ</a>）。</li></ul></div>
+<pre><code class="ks">int total = 0;
+[1, 2, 3].for_each([ref total](int x) { total += x; });
+println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>6</samp></div>
+</div>
+<p>このほか、並列に動く <a href="#parallel"><code>par_map</code> などのメソッド</a>、C に渡すための <a href="#pointers"><code>as_ptr</code> / <code>as_mut_ptr</code></a>、<code>List&lt;string&gt;</code> の <a href="#string-join"><code>join</code></a>、<code>List&lt;u8&gt;</code> の <a href="#string-utf8"><code>utf8</code></a> があります。</p>
+</section>
+
+<section id="array">
+<h2><span class="n">06</span>固定長の配列 T[N]</h2>
+<p><code>f32[3]</code> は「<code>f32</code> がちょうど 3 個」の配列です。長さは型の一部なので、あとから変えられません（<code>push</code> などはありません）。主に C の構造体の配列のフィールドを読み書きするためにあります。ふだんは <code>List</code> を使えば十分です。</p>
+<div class="table"><table><thead><tr><th>使えるもの</th><th>意味</th></tr></thead><tbody><tr><td><code>T[N] v = [a, b, …];</code></td><td>作る（要素の数は N と同じにする）</td></tr><tr><td><code>v[i]</code> / <code>v[i] = x</code></td><td>読む・書き換える（範囲の外なら panic）</td></tr><tr><td><code>v.len</code></td><td>要素の数 N</td></tr><tr><td><code>for (auto x in v)</code></td><td>順に読む</td></tr><tr><td><code>v.as_ptr()</code> / <code>v.as_mut_ptr()</code></td><td>先頭を指すポインタ（<a href="#pointers">ポインタとバイト列</a>）</td></tr></tbody></table></div>
+<p>配列は値型です。代入するとコピーになります。</p>
+<pre><code class="ks">f32[3] v = [1.0, 2.0, 3.0];
+v[0] = 4.0;
+f32[3] w = v;
+w[1] = 9.0;
+println(v.len);
+println(v[0]);
+println(v[1]);
+println(w[1]);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+4.0
+2.0
+9.0</samp></div>
+</section>
+
+<section id="map">
+<h2><span class="n">07</span>辞書 Map&lt;K, V&gt;</h2>
+<p><code>Map&lt;K, V&gt;</code> は「キー → 値」の組を集めたものです。キーから値をすばやく引けます。<code>["apple": 3, "pear": 5]</code> のように書いて作り、<code>[]</code> は空の辞書です。</p>
+<nav class="api-index" aria-label="API"><a href="#map-len">len</a><a href="#map-get">get</a><a href="#map-contains">contains</a><a href="#map-remove">remove</a><a href="#map-clear">clear</a><a href="#map-keys">keys</a><a href="#map-values">values</a></nav>
+<ul><li>キーにできる型: 整数・<code>char</code>・<code>bool</code>・<code>string</code>・値を持たない enum（それ以外は E0345）。</li><li>for で回したときや <code>keys()</code> の順番は、<b>キーの小さい順</b>です（書いた順ではありません）。毎回同じ順になります。</li><li>リテラルに同じキーを 2 回書くと、後ろの値が使われます。</li><li>リストと同じく値型です。</li></ul>
+<h3>読む・書く（[k]）</h3>
+<div class="table"><table><thead><tr><th>書き方</th><th>意味</th></tr></thead><tbody><tr><td><code>m[k]</code></td><td>k の値を読む。<b>k がなければ panic</b></td></tr><tr><td><code>m[k] = v</code></td><td>k がなければ足し、あれば置き換える</td></tr><tr><td><code>m[k] += 1</code></td><td>今の値を書き換える（k がなければ panic）</td></tr><tr><td><code>for (auto (k, v) in m)</code></td><td>キーと値の組を順に読む</td></tr></tbody></table></div>
+<pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "pear": 5];
+stock["fig"] = 1;
+stock["apple"] += 10;
+println(stock["apple"]);
+for (auto (name, n) in stock) {
+    println("{name}: {n}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>13
+apple: 13
+fig: 1
+pear: 5</samp></div>
+<div class="api" id="map-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>組の数（プロパティ）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>組の数</p></div>
+<pre><code class="ks">Map&lt;int, string&gt; m = [1: "one", 2: "two"];
+println(m.len);</code></pre><div class="run-out"><b>実行結果</b><samp>2</samp></div>
+</div>
+<div class="api" id="map-get">
+<div class="sigs"><code class="sig">V? get(K key)</code></div>
+<p><code>key</code> の値を返します。なければ <code>null</code>（panic しません）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>K</code></td><td>探すキー</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>値（<code>V?</code>）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>キーがないかもしれないときは、<code>m[k]</code> ではなくこちらを使います。<code>m.get(k) ?? 0</code> のように書くと便利です。</li></ul></div>
+<pre><code class="ks">Map&lt;string, int&gt; count = [];
+for (auto w in "a b a c a".split(" ")) {
+    count[w] = (count.get(w) ?? 0) + 1;
+}
+println(count["a"]);
+println(count.get("z") ?? 0);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+0</samp></div>
+</div>
+<div class="api" id="map-contains">
+<div class="sigs"><code class="sig">bool contains(K key)</code></div>
+<p><code>key</code> があれば true。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>K</code></td><td>調べるキー</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["x": 1];
+println(m.contains("x"));
+println(m.contains("y"));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="map-remove">
+<div class="sigs"><code class="sig">bool remove(K key)</code></div>
+<p><code>key</code> の組を取り除きます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>key</code></td><td><code>K</code></td><td>取り除くキー</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>あって取り除いたら true、なければ false</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["x": 1];
+println(m.remove("x"));
+println(m.remove("x"));
+println(m.len);</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false
+0</samp></div>
+</div>
+<div class="api" id="map-clear">
+<div class="sigs"><code class="sig">void clear()</code></div>
+<p>組をすべて取り除きます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["x": 1, "y": 2];
+m.clear();
+println(m.len);</code></pre><div class="run-out"><b>実行結果</b><samp>0</samp></div>
+</div>
+<div class="api" id="map-keys">
+<div class="sigs"><code class="sig">List&lt;K&gt; keys()</code></div>
+<p>キーのリストを、小さい順で返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>キーのリスト</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["b": 2, "a": 1, "c": 3];
+println(m.keys().join(","));</code></pre><div class="run-out"><b>実行結果</b><samp>a,b,c</samp></div>
+</div>
+<div class="api" id="map-values">
+<div class="sigs"><code class="sig">List&lt;V&gt; values()</code></div>
+<p>値のリストを、キーの小さい順で返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>値のリスト</p></div>
+<pre><code class="ks">Map&lt;string, int&gt; m = ["b": 2, "a": 1, "c": 3];
+println(m.values().reduce(0, (s, v) =&gt; s + v));</code></pre><div class="run-out"><b>実行結果</b><samp>6</samp></div>
+</div>
+</section>
+
+<section id="set">
+<h2><span class="n">08</span>集合 Set&lt;T&gt;</h2>
+<p><code>Set&lt;T&gt;</code> は、<b>同じ値を 2 つ持たない</b>集まりです。「もう見たか」を記録するのに便利です。<code>Set&lt;int&gt; s = [3, 1, 2];</code> のように書いて作ります。要素にできる型は辞書のキーと同じで、for や <code>items()</code> は小さい順に並びます。</p>
+<nav class="api-index" aria-label="API"><a href="#set-len">len</a><a href="#set-insert">insert</a><a href="#set-contains">contains</a><a href="#set-remove">remove</a><a href="#set-clear">clear</a><a href="#set-items">items</a></nav>
+<pre><code class="ks">Set&lt;string&gt; seen = [];
+for (auto w in "to be or not to be".split(" ")) {
+    seen.insert(w);
+}
+println(seen.len);
+for (auto w in seen) {
+    print("{w} ");
+}
+println("");</code></pre><div class="run-out"><b>実行結果</b><samp>4
+be not or to </samp></div>
+<div class="api" id="set-len">
+<div class="sigs"><code class="sig">int len</code></div>
+<p>要素の数（プロパティ）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>要素の数</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [1, 2, 2, 3];
+println(s.len);</code></pre><div class="run-out"><b>実行結果</b><samp>3</samp></div>
+</div>
+<div class="api" id="set-insert">
+<div class="sigs"><code class="sig">bool insert(T value)</code></div>
+<p>値を加えます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>加える値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>新しく加えたら true、もうあったら false</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [];
+println(s.insert(5));
+println(s.insert(5));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="set-contains">
+<div class="sigs"><code class="sig">bool contains(T value)</code></div>
+<p>値があれば true。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>調べる値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool</p></div>
+<pre><code class="ks">Set&lt;char&gt; vowels = ['a', 'e', 'i', 'o', 'u'];
+println(vowels.contains('e'));</code></pre><div class="run-out"><b>実行結果</b><samp>true</samp></div>
+</div>
+<div class="api" id="set-remove">
+<div class="sigs"><code class="sig">bool remove(T value)</code></div>
+<p>値を取り除きます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>取り除く値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>あって取り除いたら true</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [1, 2];
+println(s.remove(1));
+println(s.remove(9));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false</samp></div>
+</div>
+<div class="api" id="set-clear">
+<div class="sigs"><code class="sig">void clear()</code></div>
+<p>要素をすべて取り除きます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [1, 2];
+s.clear();
+println(s.len);</code></pre><div class="run-out"><b>実行結果</b><samp>0</samp></div>
+</div>
+<div class="api" id="set-items">
+<div class="sigs"><code class="sig">List&lt;T&gt; items()</code></div>
+<p>要素を小さい順に並べたリストを返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>要素のリスト</p></div>
+<pre><code class="ks">Set&lt;int&gt; s = [30, 10, 20];
+println(s.items()[0]);</code></pre><div class="run-out"><b>実行結果</b><samp>10</samp></div>
+</div>
+</section>
+
+<section id="optional">
+<h2><span class="n">09</span>値がないかもしれない T?</h2>
+<p>型の後ろに <code>?</code> を付けた <code>T?</code> は、「T の値か、値がないこと（<code>null</code>）」を表します。kirsch では、ふつうの型には <code>null</code> を入れられません。値がないかもしれないところだけ <code>T?</code> にするので、「null だと思わずに使ってしまった」というバグが起きません。</p>
+<nav class="api-index" aria-label="API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
+<h3>値の取り出し方</h3>
+<div class="table"><table><thead><tr><th>書き方</th><th>意味</th></tr></thead><tbody><tr><td><code>a ?? b</code></td><td>a が null なら b、そうでなければ a の中身</td></tr><tr><td><code>a?.name</code></td><td>a が null なら null、そうでなければ <code>a.name</code>（結果も <code>?</code> 付き）</td></tr><tr><td><code>if (T x = a) { … }</code></td><td>a が null でなければ、中身を x に入れてブロックを実行する</td></tr><tr><td><code>a?</code></td><td>a が null なら、その場で関数から null を返す（戻り値が <code>U?</code> の関数の中だけ）</td></tr><tr><td><code>a == null</code></td><td>null かどうか</td></tr></tbody></table></div>
+<pre><code class="ks">string? nickname = null;
+println(nickname ?? "(none)");
+nickname = "Kiki";
+println(nickname?.len ?? 0);
+if (string n = nickname) {
+    println("hello, {n}");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>(none)
+4
+hello, Kiki</samp></div>
+<div class="api" id="optional-unwrap">
+<div class="sigs"><code class="sig">T unwrap()</code></div>
+<p>中身を取り出します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>中身</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>null のとき</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>null でないと分かっているときだけ使います。分からないときは <code>??</code> や <code>if (T x = a)</code> を使います。</li></ul></div>
+<pre><code class="ks">int? n = "12".parse_int();
+println(n.unwrap() + 1);</code></pre><div class="run-out"><b>実行結果</b><samp>13</samp></div>
+</div>
+<div class="api" id="optional-expect">
+<div class="sigs"><code class="sig">T expect(string message)</code></div>
+<p>中身を取り出します。null なら <code>message</code> を表示して panic します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>message</code></td><td><code>string</code></td><td>null だったときに表示する説明</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>中身</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>null のとき（<code>message</code> を表示）</p></div>
+<pre><code class="ks">int? port = "x".parse_int();
+int p = port.expect("port must be a number");</code></pre><div class="run-out"><b>実行結果</b><samp>panic: port must be a number
+  --&gt; main.kirsch:2</samp></div>
+</div>
+</section>
+
+<section id="result">
+<h2><span class="n">10</span>成功か失敗か Result&lt;T, E&gt;</h2>
+<p><code>Result&lt;T, E&gt;</code> は、失敗するかもしれない処理の結果です。成功なら <code>Ok(値)</code>（値の型は T）、失敗なら <code>Err(エラー)</code>（エラーの型は E）のどちらかが入っています。kirsch には例外（throw / try / catch）がないので、失敗は Result で返します。</p>
+<nav class="api-index" aria-label="API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
+<pre><code class="ks">Result&lt;int, string&gt; r = parse_age("42");
+match (r) {
+    Ok(age) =&gt; println("age {age}"),
+    Err(e) =&gt; println("error: {e}"),
+}
+println(parse_age("-1").unwrap_err());</code></pre><div class="run-out"><b>実行結果</b><samp>age 42
+must not be negative</samp></div>
+<h3>? で失敗をそのまま返す</h3>
+<p><code>式?</code> は、式が <code>Err</code> ならその場で関数から同じ <code>Err</code> を返し、<code>Ok</code> なら中身を取り出します。戻り値が <code>Result&lt;U, E&gt;</code>（E が同じ）の関数の中で使えます。</p>
+<pre><code class="ks">println(add("2", "3").unwrap());
+println(add("2", "x").unwrap_err());</code></pre><div class="run-out"><b>実行結果</b><samp>5
+not a number: x</samp></div>
+<ul><li>T を <code>void</code> にした <code>Result&lt;void, E&gt;</code> は「成功したか、失敗したか」だけを返します。値は <code>Ok()</code>、match のパターンは <code>Ok</code> です。</li><li>Result を返す関数の結果を使わないと、警告 W0002 が出ます（失敗を見落とさないように）。</li><li><code>Ok(x)</code> / <code>Err(e)</code> の型は、置かれた場所（変数の型や戻り値の型）から決まります。<code>auto r = Ok(1);</code> のように決まらない所では使えません。</li><li><code>==</code> で比べることと、<code>println</code> に渡すことはできません。</li></ul>
+<div class="api" id="result-is_ok">
+<div class="sigs"><code class="sig">bool is_ok()</code><code class="sig">bool is_err()</code></div>
+<p><code>Ok</code> なら <code>is_ok()</code> が true、<code>Err</code> なら <code>is_err()</code> が true。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool</p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("bad");
+println(r.is_ok());
+println(r.is_err());</code></pre><div class="run-out"><b>実行結果</b><samp>false
+true</samp></div>
+</div>
+<div class="api" id="result-unwrap">
+<div class="sigs"><code class="sig">T unwrap()</code></div>
+<p><code>Ok</code> の中身を取り出します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok の値</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>Err</code> のとき</p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Ok(7);
+println(r.unwrap());</code></pre><div class="run-out"><b>実行結果</b><samp>7</samp></div>
+</div>
+<div class="api" id="result-unwrap_err">
+<div class="sigs"><code class="sig">E unwrap_err()</code></div>
+<p><code>Err</code> の中身（エラーの値）を取り出します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Err の値</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>Ok</code> のとき</p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("disk full");
+println(r.unwrap_err());</code></pre><div class="run-out"><b>実行結果</b><samp>disk full</samp></div>
+</div>
+<div class="api" id="result-expect">
+<div class="sigs"><code class="sig">T expect(string message)</code></div>
+<p><code>Ok</code> の中身を取り出します。<code>Err</code> なら <code>message</code> を表示して panic します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>message</code></td><td><code>string</code></td><td>失敗したときに表示する説明</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok の値</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>Err</code> のとき</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>「ここで失敗するのはおかしい」ときに、理由を書いて止めるのに使います。</li></ul></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("no config");
+int v = r.expect("cannot start");</code></pre><div class="run-out"><b>実行結果</b><samp>panic: cannot start
+  --&gt; main.kirsch:2</samp></div>
+</div>
+<div class="api" id="result-unwrap_or">
+<div class="sigs"><code class="sig">T unwrap_or(T fallback)</code></div>
+<p><code>Ok</code> なら中身を、<code>Err</code> なら <code>fallback</code> を返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>fallback</code></td><td><code>T</code></td><td>失敗したときに使う値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>T</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li><code>Result&lt;void, E&gt;</code> にはありません。</li></ul></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Err("x");
+println(r.unwrap_or(-1));</code></pre><div class="run-out"><b>実行結果</b><samp>-1</samp></div>
+</div>
+</section>
+
+<section id="math">
+<h2><span class="n">11</span>数学 std.math</h2>
+<p><code>import std.math;</code> と書くと、<code>math.sqrt(2.0)</code> のように使えます。</p>
+<nav class="api-index" aria-label="API"><a href="#math-sqrt">sqrt</a><a href="#math-pow">pow</a><a href="#math-exp">exp</a><a href="#math-log">log</a><a href="#math-sin">sin</a><a href="#math-atan2">atan2</a><a href="#math-floor">floor</a><a href="#math-abs">abs</a><a href="#math-min">min</a><a href="#math-pi">pi</a></nav>
+<div class="note"><b>引数の型は変換されません</b><p>小数の関数に整数をそのまま渡すことはできません（<code>math.sqrt(2)</code> はエラー）。<code>math.sqrt(2.0)</code> と書くか、<code>math.sqrt(f64(n))</code> と変換します。</p></div>
+<div class="api" id="math-sqrt">
+<div class="sigs"><code class="sig">f64 sqrt(f64 x)</code></div>
+<p>平方根（2 乗すると x になる数）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>√x。x が負なら <code>nan</code>（数でない値）</p></div>
+<pre><code class="ks">println(math.sqrt(16.0));
+println(math.sqrt(2.0));</code></pre><div class="run-out"><b>実行結果</b><samp>4.0
+1.4142135623730951</samp></div>
+</div>
+<div class="api" id="math-pow">
+<div class="sigs"><code class="sig">f64 pow(f64 base, f64 exponent)</code></div>
+<p>累乗（base の exponent 乗）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>base</code></td><td><code>f64</code></td><td>底</td></tr><tr><td><code>exponent</code></td><td><code>f64</code></td><td>指数（小数・負でもよい）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>base<sup>exponent</sup></p></div>
+<pre><code class="ks">println(math.pow(2.0, 10.0));
+println(math.pow(9.0, 0.5));</code></pre><div class="run-out"><b>実行結果</b><samp>1024.0
+3.0</samp></div>
+</div>
+<div class="api" id="math-exp">
+<div class="sigs"><code class="sig">f64 exp(f64 x)</code></div>
+<p>e（自然対数の底、約 2.718）の x 乗。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>指数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>e<sup>x</sup></p></div>
+<pre><code class="ks">println(math.exp(0.0));
+println(math.exp(1.0));</code></pre><div class="run-out"><b>実行結果</b><samp>1.0
+2.718281828459045</samp></div>
+</div>
+<div class="api" id="math-log">
+<div class="sigs"><code class="sig">f64 log(f64 x)</code><code class="sig">f64 log10(f64 x)</code></div>
+<p><code>log</code> は自然対数（e を底とする対数）、<code>log10</code> は 10 を底とする対数。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>正の数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>対数。x が 0 なら <code>-inf</code>、負なら <code>nan</code></p></div>
+<pre><code class="ks">println(math.log(math.exp(2.0)));
+println(math.log10(1000.0));</code></pre><div class="run-out"><b>実行結果</b><samp>2.0
+3.0</samp></div>
+</div>
+<div class="api" id="math-sin">
+<div class="sigs"><code class="sig">f64 sin(f64 x)</code><code class="sig">f64 cos(f64 x)</code><code class="sig">f64 tan(f64 x)</code></div>
+<p>三角関数。角度は度ではなく<b>ラジアン</b>で渡します（180 度 = π ラジアン）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>角度（ラジアン）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>f64</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>度からラジアンへは <code>deg * math.pi() / 180.0</code> で変換します。</li></ul></div>
+<pre><code class="ks">f64 rad = 90.0 * math.pi() / 180.0;
+println(math.sin(rad));
+println(math.round(math.cos(math.pi())));</code></pre><div class="run-out"><b>実行結果</b><samp>1.0
+-1.0</samp></div>
+</div>
+<div class="api" id="math-atan2">
+<div class="sigs"><code class="sig">f64 atan2(f64 y, f64 x)</code></div>
+<p>点 (x, y) の向きの角度（ラジアン、-π〜π）。y を先に渡すことに気をつけてください。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>y</code></td><td><code>f64</code></td><td>y 座標</td></tr><tr><td><code>x</code></td><td><code>f64</code></td><td>x 座標</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>角度（ラジアン）</p></div>
+<pre><code class="ks">f64 a = math.atan2(1.0, 1.0);
+println(a * 180.0 / math.pi());</code></pre><div class="run-out"><b>実行結果</b><samp>45.0</samp></div>
+</div>
+<div class="api" id="math-floor">
+<div class="sigs"><code class="sig">f64 floor(f64 x)</code><code class="sig">f64 ceil(f64 x)</code><code class="sig">f64 round(f64 x)</code></div>
+<p><code>floor</code> は小さい方の整数へ、<code>ceil</code> は大きい方の整数へ、<code>round</code> は近い方の整数へ丸めます。結果は小数（<code>f64</code>）のままです。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>f64</code></td><td>数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>丸めた値（f64）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li><code>round</code> はちょうど真ん中（.5）のとき、0 から遠い方へ丸めます（2.5 → 3.0、-2.5 → -3.0）。</li><li>整数にしたいときは <code>int(math.round(x))</code> のように変換します。</li></ul></div>
+<pre><code class="ks">println(math.floor(-2.5));
+println(math.ceil(-2.5));
+println(math.round(-2.5));
+println(int(math.round(2.5)));</code></pre><div class="run-out"><b>実行結果</b><samp>-3.0
+-2.0
+-3.0
+3</samp></div>
+</div>
+<div class="api" id="math-abs">
+<div class="sigs"><code class="sig">int abs(int x)</code><code class="sig">i64 abs(i64 x)</code><code class="sig">f64 abs(f64 x)</code></div>
+<p>絶対値（符号を取った大きさ）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>int / i64 / f64</code></td><td>数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>x と同じ型</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>整数で、一番小さい値（<code>int</code> なら -2147483648）を渡したとき（オーバーフロー。<code>--release</code> では panic しない）</p></div>
+<pre><code class="ks">println(math.abs(-5));
+println(math.abs(-1.5));</code></pre><div class="run-out"><b>実行結果</b><samp>5
+1.5</samp></div>
+</div>
+<div class="api" id="math-min">
+<div class="sigs"><code class="sig">int min(int a, int b)   i64 min(i64 a, i64 b)   f64 min(f64 a, f64 b)</code><code class="sig">int max(int a, int b)   i64 max(i64 a, i64 b)   f64 max(f64 a, f64 b)</code></div>
+<p>2 つのうち小さい方（<code>min</code>）・大きい方（<code>max</code>）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>a, b</code></td><td><code>int / i64 / f64</code></td><td>比べる 2 つの値（同じ型）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>a と同じ型</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>2 つの型はそろえます（<code>math.min(1, 2.0)</code> はエラー）。</li><li>小数で片方が <code>nan</code> なら、もう片方を返します。</li><li>値を範囲に収めるには <code>math.max(lo, math.min(x, hi))</code> と書きます。</li></ul></div>
+<pre><code class="ks">println(math.min(3, 7));
+println(math.max(2.5, -1.0));
+int hp = 130;
+println(math.max(0, math.min(hp, 100)));</code></pre><div class="run-out"><b>実行結果</b><samp>3
+2.5
+100</samp></div>
+</div>
+<div class="api" id="math-pi">
+<div class="sigs"><code class="sig">f64 pi()</code></div>
+<p>円周率 π（3.14159…）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>π</p></div>
+<pre><code class="ks">f64 r = 2.0;
+println(math.pi() * r * r);</code></pre><div class="run-out"><b>実行結果</b><samp>12.566370614359172</samp></div>
+</div>
+</section>
+
+<section id="io">
+<h2><span class="n">12</span>ファイルと入出力 std.io</h2>
+<p><code>import std.io;</code> と書くと、<code>io.read_file(path)</code> のように使えます。ファイルの操作は失敗することがあるので、結果は <code>Result</code> で返ります。失敗したときの <code>Err</code> には、ファイルの名前と理由（「No such file or directory」など）を書いた文字列が入ります。</p>
+<nav class="api-index" aria-label="API"><a href="#io-read_file">read_file</a><a href="#io-write_file">write_file</a><a href="#io-append_file">append_file</a><a href="#io-file_exists">file_exists</a><a href="#io-read_bytes">read_bytes</a><a href="#io-write_bytes">write_bytes</a><a href="#io-read_line">read_line</a><a href="#io-eprintln">eprintln</a></nav>
+<p>パスは、プログラムを実行したときの今いるディレクトリから見た場所です（<code>/</code> で始まれば絶対パス）。</p>
+<div class="api" id="io-read_file">
+<div class="sigs"><code class="sig">Result&lt;string, string&gt; read_file(string path)</code></div>
+<p>ファイルの中身をすべて文字列として読みます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>読むファイルのパス</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok(中身) か Err(説明)</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>中身が UTF-8 として正しくなければ Err です。画像などは <a href="#io-read_bytes"><code>read_bytes</code></a> で読みます。</li></ul></div>
+<pre><code class="ks">Result&lt;string, string&gt; r = io.read_file("missing.txt");
+match (r) {
+    Ok(text) =&gt; println(text),
+    Err(e) =&gt; println("failed: {e}"),
+}</code></pre><div class="run-out"><b>実行結果</b><samp>failed: cannot open file `missing.txt`: No such file or directory</samp></div>
+</div>
+<div class="api" id="io-write_file">
+<div class="sigs"><code class="sig">Result&lt;void, string&gt; write_file(string path, string text)</code></div>
+<p>ファイルに文字列を書きます。ファイルがなければ作り、あれば<b>中身を置き換えます</b>。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>書くファイルのパス</td></tr><tr><td><code>text</code></td><td><code>string</code></td><td>書く中身</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok() か Err(説明)</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>ディレクトリは作りません。ない場所に書くと Err です。</li></ul></div>
+<pre><code class="ks">io.write_file("note.txt", "first\n").expect("write");
+io.append_file("note.txt", "second\n").expect("append");
+string text = io.read_file("note.txt").unwrap();
+print(text);</code></pre><div class="run-out"><b>実行結果</b><samp>first
+second</samp></div>
+</div>
+<div class="api" id="io-append_file">
+<div class="sigs"><code class="sig">Result&lt;void, string&gt; append_file(string path, string text)</code></div>
+<p>ファイルの最後に文字列を足します。ファイルがなければ作ります。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>ファイルのパス</td></tr><tr><td><code>text</code></td><td><code>string</code></td><td>足す中身</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok() か Err(説明)</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>例は <a href="#io-write_file"><code>write_file</code></a> を見てください。</li></ul></div>
+</div>
+<div class="api" id="io-file_exists">
+<div class="sigs"><code class="sig">bool file_exists(string path)</code></div>
+<p>ファイルがあって読めるなら true。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>調べるパス</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool</p></div>
+<pre><code class="ks">println(io.file_exists("nothing-here.txt"));</code></pre><div class="run-out"><b>実行結果</b><samp>false</samp></div>
+</div>
+<div class="api" id="io-read_bytes">
+<div class="sigs"><code class="sig">Result&lt;List&lt;u8&gt;, string&gt; read_bytes(string path)</code></div>
+<p>ファイルの中身を、バイトのリストとしてそのまま読みます（画像・シェーダの SPIR-V など）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>読むファイルのパス</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok(バイト) か Err(説明)</p></div>
+<pre><code class="ks">List&lt;u8&gt; data = [0u8, 1u8, 255u8];
+io.write_bytes("data.bin", data).expect("write");
+List&lt;u8&gt; back = io.read_bytes("data.bin").unwrap();
+println(back.len);
+println(back[2]);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+255</samp></div>
+</div>
+<div class="api" id="io-write_bytes">
+<div class="sigs"><code class="sig">Result&lt;void, string&gt; write_bytes(string path, List&lt;u8&gt; bytes)</code></div>
+<p>バイトのリストをそのままファイルに書きます（中身は置き換え）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>path</code></td><td><code>string</code></td><td>書くファイルのパス</td></tr><tr><td><code>bytes</code></td><td><code>List&lt;u8&gt;</code></td><td>書くバイト</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok() か Err(説明)</p></div>
+</div>
+<div class="api" id="io-read_line">
+<div class="sigs"><code class="sig">string? read_line()</code></div>
+<p>キーボード（標準入力）から 1 行読みます。行の終わりの改行は含みません。入力が終わっていれば <code>null</code>。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>読んだ行（<code>string?</code>）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>読む前に、それまでに <code>print</code> した文字を画面に出します。「名前: 」と出してから入力を待てます。</li><li>数を読むときは <code>read_line()</code> の後に <code>trim()</code> と <code>parse_int()</code> を使います。</li></ul></div>
+<pre><code class="ks">print("name: ");
+string name = io.read_line() ?? "";
+println("hi, {name}");
+int total = 0;
+while (true) {
+    string? line = io.read_line();
+    if (string s = line) {
+        total += s.trim().parse_int() ?? 0;
+    } else {
+        break;
+    }
+}
+println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>name: hi, Kiki
+6</samp></div>
+</div>
+<div class="api" id="io-eprintln">
+<div class="sigs"><code class="sig">void eprintln(string text)</code></div>
+<p>標準エラー出力に文字列を書いて改行します。エラーのメッセージを、ふつうの出力と分けて出すのに使います。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>text</code></td><td><code>string</code></td><td>書く文字列</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">import std.io;
+
+void main() {
+    println("result: 42");
+    io.eprintln("warning: cache is old");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>result: 42</samp></div>
+</div>
+</section>
+
+<section id="time">
+<h2><span class="n">13</span>時間 std.time</h2>
+<p><code>import std.time;</code> と書くと使えます。時計は「単調な時計」で、パソコンの時刻を変えても戻ったり飛んだりしません。経過時間を測るためのもので、今日の日付や時刻を知るためのものではありません。</p>
+<nav class="api-index" aria-label="API"><a href="#time-monotonic">monotonic</a><a href="#time-millis">millis</a><a href="#time-sleep">sleep</a></nav>
+<div class="api" id="time-monotonic">
+<div class="sigs"><code class="sig">f64 monotonic()</code></div>
+<p>ある時点からの秒数（小数）。2 回呼んだ差が、その間にかかった秒数です。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>秒数</p></div>
+<pre><code class="ks">f64 start = time.monotonic();
+time.sleep(0.05);
+f64 spent = time.monotonic() - start;
+println(spent &gt;= 0.05);</code></pre><div class="run-out"><b>実行結果</b><samp>true</samp></div>
+</div>
+<div class="api" id="time-millis">
+<div class="sigs"><code class="sig">i64 millis()</code></div>
+<p>同じ時計の、ミリ秒（1000 分の 1 秒）の整数。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>ミリ秒</p></div>
+<pre><code class="ks">i64 t0 = time.millis();
+time.sleep(0.02);
+println(time.millis() - t0 &gt;= 20);</code></pre><div class="run-out"><b>実行結果</b><samp>true</samp></div>
+</div>
+<div class="api" id="time-sleep">
+<div class="sigs"><code class="sig">void sleep(f64 seconds)</code></div>
+<p><code>seconds</code> 秒のあいだ止まります。小数も使えます（<code>0.5</code> は 0.5 秒）。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>seconds</code></td><td><code>f64</code></td><td>止まる秒数（0 以下なら止まらない）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">for (auto i in 0..3) {
+    println(3 - i);
+    time.sleep(0.01);
+}</code></pre><div class="run-out"><b>実行結果</b><samp>3
+2
+1</samp></div>
+</div>
+</section>
+
+<section id="test">
+<h2><span class="n">14</span>テスト std.test</h2>
+<p><code>import std.test;</code> と書いて使います。<code>test_</code> で始まる名前の、引数のない関数がテストになり、<code>kirsch test</code> で走らせます（使い方は <a href="tools.html#test">ツール</a>）。確かめに失敗すると、その場で panic し、そのテストが「失敗」になります。</p>
+<nav class="api-index" aria-label="API"><a href="#test-assert">assert</a><a href="#test-assert_eq">assert_eq</a><a href="#test-assert_ne">assert_ne</a><a href="#test-fail">fail</a></nav>
+<pre><code class="ks">import std.test;
+
+int add(int a, int b) =&gt; a + b;
+
+void test_add() {
+    test.assert_eq(add(2, 3), 5);
+    test.assert_ne(add(2, 2), 5);
+}
+
+void test_strings() {
+    test.assert("kirsch".starts_with("ki"));
+}</code></pre>
+<div class="api" id="test-assert">
+<div class="sigs"><code class="sig">void assert(bool condition)</code></div>
+<p><code>condition</code> が false なら失敗します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>condition</code></td><td><code>bool</code></td><td>成り立つはずの条件</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>condition が false のとき</p></div>
+</div>
+<div class="api" id="test-assert_eq">
+<div class="sigs"><code class="sig">void assert_eq(T left, T right)</code></div>
+<p>2 つの値が等しくなければ失敗します。失敗すると、両方の値を表示します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>left</code></td><td><code>T</code></td><td>調べる値（ふつうは計算した結果）</td></tr><tr><td><code>right</code></td><td><code>T</code></td><td>あるべき値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>等しくないとき</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>T に使えるのは <code>int</code>・<code>i64</code>・<code>f64</code>・<code>bool</code>・<code>char</code>・<code>string</code> です。2 つの型はそろえます。</li></ul></div>
+<pre><code class="ks">test.assert_eq("ab".repeat(2), "abba");</code></pre><div class="run-out"><b>実行結果</b><samp>panic: assert_eq が失敗した（等しくない）
+  左: "abab"
+  右: "abba"
+  --&gt; main.kirsch:1</samp></div>
+</div>
+<div class="api" id="test-assert_ne">
+<div class="sigs"><code class="sig">void assert_ne(T left, T right)</code></div>
+<p>2 つの値が<b>等しければ</b>失敗します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>left</code></td><td><code>T</code></td><td>調べる値</td></tr><tr><td><code>right</code></td><td><code>T</code></td><td>違うはずの値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>等しいとき</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>使える型は <code>assert_eq</code> と同じです。</li></ul></div>
+</div>
+<div class="api" id="test-fail">
+<div class="sigs"><code class="sig">void fail(string message)</code></div>
+<p>その場で失敗します。「ここに来てはいけない」ところに置きます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>message</code></td><td><code>string</code></td><td>表示する説明</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>戻らない</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>いつでも</p></div>
+<pre><code class="ks">Result&lt;int, string&gt; r = Ok(1);
+match (r) {
+    Ok(v) =&gt; test.assert_eq(v, 1),
+    Err(e) =&gt; test.fail("unexpected error: {e}"),
+}
+println("passed");</code></pre><div class="run-out"><b>実行結果</b><samp>passed</samp></div>
+</div>
+</section>
+
+<section id="thread">
+<h2><span class="n">15</span>スレッド std.thread</h2>
+<p><code>import std.thread;</code> で、いくつもの処理を同時に（別々のスレッドで）動かせます。kirsch では、スレッドは必ず <code>thread.scope</code> の中で起動します。scope を抜けるときに、中で起動したスレッドがすべて終わるのを待つので、「動いたまま忘れられたスレッド」が残りません。</p>
+<nav class="api-index" aria-label="API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
+<p>別のスレッドに渡せるのは、安全に渡せる値だけです（数値・文字列・リスト・struct・<code>shared class</code>・下の <code>Mutex</code> / <code>Atomic</code> / <code>Channel</code> など）。ふつうの <code>class</code> を渡そうとするとコンパイルエラー（E0362）になるので、データ競合が起きません。詳しくは <a href="reference.html#threads">リファレンス</a>。</p>
+<div class="api" id="thread-scope">
+<div class="sigs"><code class="sig">R thread.scope(fn(thread.Scope) -&gt; R body)</code></div>
+<p>スコープを作って <code>body</code> に渡し、<code>body</code> が終わったら、その中で起動したスレッドがすべて終わるのを待ちます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>body</code></td><td><code>fn(thread.Scope) -&gt; R</code></td><td>スコープを受け取る関数。ここで <code>s.spawn(...)</code> する。引数の型は省略して <code>(s) { ... }</code> と書ける</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p><code>body</code> が返した値（R）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>どれかのスレッドの中で panic すると、プログラム全体が止まります。</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; first = [1, 2, 3];
+List&lt;int&gt; second = [10, 20];
+int total = thread.scope((s) {
+    auto a = s.spawn(() =&gt; first.reduce(0, (acc, x) =&gt; acc + x));
+    auto b = s.spawn(() =&gt; second.reduce(0, (acc, x) =&gt; acc + x));
+    return a.join() + b.join();
+});
+println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>36</samp></div>
+</div>
+<div class="api" id="thread-spawn">
+<div class="sigs"><code class="sig">thread.Handle&lt;T&gt; spawn(fn() -&gt; T work)   // thread.Scope のメソッド / method of thread.Scope</code></div>
+<p><code>work</code> を新しいスレッドで動かし始めます。待たずにすぐ戻ります。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>work</code></td><td><code>fn() -&gt; T</code></td><td>スレッドで動かす関数（ラムダか、トップレベルの関数の名前）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>スレッドのハンドル。結果は <code>join()</code> で受け取る（使わなくてもよい）</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>scope が終わった後で呼んだとき</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>ラムダは外側の変数を <code>[ref x]</code> で書き換えることはできません。結果を返すか、<code>Atomic</code>・<code>Mutex</code>・<code>Channel</code> を使います。</li></ul></div>
+</div>
+<div class="api" id="thread-join">
+<div class="sigs"><code class="sig">T join()   // thread.Handle&lt;T&gt; のメソッド / method of thread.Handle&lt;T&gt;</code></div>
+<p>スレッドが終わるのを待って、<code>work</code> が返した値を受け取ります。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>スレッドの結果（T）</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p>同じハンドルで 2 回呼んだとき</p></div>
+</div>
+<h3>Mutex&lt;T&gt;（1 つずつ順番に使う値）</h3>
+<p>いくつものスレッドから読み書きする値を入れておく箱です。同時に触れるのは 1 つのスレッドだけなので、値が壊れません。<code>Mutex&lt;int&gt;(0)</code> のように作ります。コピーしても同じ箱を指します（中身を共有するハンドル）。</p>
+<div class="api" id="mutex-get">
+<div class="sigs"><code class="sig">T get()</code></div>
+<p>今の値のコピーを返します。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>値のコピー</p></div>
+</div>
+<div class="api" id="mutex-set">
+<div class="sigs"><code class="sig">void set(T value)</code></div>
+<p>値を置き換えます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>新しい値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+</div>
+<div class="api" id="mutex-update">
+<div class="sigs"><code class="sig">void update(fn(T) -&gt; T f)</code></div>
+<p>今の値を <code>f</code> に渡し、<code>f</code> が返した値に置き換えます。その間、ほかのスレッドは触れません。「読んで、計算して、書く」を途中で割り込まれずに行えます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T) -&gt; T</code></td><td>今の値を受け取り、新しい値を返す関数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li><code>f</code> の中で同じ Mutex を使うと、止まったまま動かなくなります。</li></ul></div>
+<pre><code class="ks">Mutex&lt;List&lt;string&gt;&gt; log = Mutex&lt;List&lt;string&gt;&gt;([]);
+thread.scope((s) {
+    for (auto i in 0..3) {
+        s.spawn(() {
+            log.update((List&lt;string&gt; l) {
+                List&lt;string&gt; next = l;
+                next.push("job {i}");
+                return next;
+            });
+        });
+    }
+});
+println(log.get().len);
+log.set([]);
+println(log.get().len);</code></pre><div class="run-out"><b>実行結果</b><samp>3
+0</samp></div>
+</div>
+<h3>Atomic&lt;T&gt;（同時に足しても壊れない数）</h3>
+<p>整数か <code>bool</code> を入れる箱で、いくつものスレッドから同時に足したり読んだりしても正しく動きます。カウンタに向いています。<code>Atomic&lt;i64&gt;(0)</code> のように作ります。</p>
+<div class="api" id="atomic-load">
+<div class="sigs"><code class="sig">T load()</code></div>
+<p>今の値を読みます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>値</p></div>
+</div>
+<div class="api" id="atomic-store">
+<div class="sigs"><code class="sig">void store(T value)</code></div>
+<p>値を書きます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>新しい値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+</div>
+<div class="api" id="atomic-fetch_add">
+<div class="sigs"><code class="sig">T fetch_add(T n)</code><code class="sig">T fetch_sub(T n)</code></div>
+<p>n を足す（<code>fetch_sub</code> は引く）。整数のときだけ使えます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>n</code></td><td><code>T</code></td><td>足す・引く数</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p><b>足す前の</b>値</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>オーバーフローしても panic せず、ぐるっと回ります（ラップアラウンド）。</li></ul></div>
+<pre><code class="ks">Atomic&lt;int&gt; hits = Atomic&lt;int&gt;(0);
+thread.scope((s) {
+    for (auto i in 0..4) {
+        s.spawn(() {
+            for (auto k in 0..1000) {
+                int before = hits.fetch_add(1);
+            }
+        });
+    }
+});
+println(hits.load());</code></pre><div class="run-out"><b>実行結果</b><samp>4000</samp></div>
+</div>
+<div class="api" id="atomic-exchange">
+<div class="sigs"><code class="sig">T exchange(T value)</code></div>
+<p>値を <code>value</code> にして、前の値を返します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>新しい値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>前の値</p></div>
+</div>
+<div class="api" id="atomic-compare_exchange">
+<div class="sigs"><code class="sig">bool compare_exchange(T expected, T desired)</code></div>
+<p>今の値が <code>expected</code> なら <code>desired</code> にして true を返します。違えば何もせず false。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>expected</code></td><td><code>T</code></td><td>今そうであってほしい値</td></tr><tr><td><code>desired</code></td><td><code>T</code></td><td>入れたい値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>入れ替えたら true</p></div>
+<pre><code class="ks">Atomic&lt;bool&gt; started = Atomic&lt;bool&gt;(false);
+println(started.compare_exchange(false, true));
+println(started.compare_exchange(false, true));
+println(started.exchange(false));
+started.store(true);
+println(started.load());</code></pre><div class="run-out"><b>実行結果</b><samp>true
+false
+true
+true</samp></div>
+</div>
+<h3>Channel&lt;T&gt;（スレッドの間で値を送る通り道）</h3>
+<p>一方のスレッドが <code>send</code> した値を、もう一方が <code>receive</code> で順に受け取ります。いくつでもためておけます。<code>Channel&lt;string&gt;()</code> のように作ります。</p>
+<div class="api" id="channel-send">
+<div class="sigs"><code class="sig">void send(T value)</code></div>
+<p>値を送ります。待たずにすぐ戻ります。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>value</code></td><td><code>T</code></td><td>送る値</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">panic する場合</span><p><code>close()</code> した後で送ったとき</p></div>
+</div>
+<div class="api" id="channel-receive">
+<div class="sigs"><code class="sig">T? receive()</code></div>
+<p>値を 1 つ受け取ります。まだ届いていなければ、届くまで待ちます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>受け取った値。閉じていて、もう値がなければ <code>null</code></p></div>
+</div>
+<div class="api" id="channel-close">
+<div class="sigs"><code class="sig">void close()</code></div>
+<p>もう送らないことを知らせます。受け取る側は、残りを受け取った後に <code>null</code> を受け取ります。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<pre><code class="ks">Channel&lt;int&gt; ch = Channel&lt;int&gt;();
+thread.scope((s) {
+    s.spawn(() {
+        for (auto i in 1..4) {
+            ch.send(i * i);
+        }
+        ch.close();
+    });
+    while (true) {
+        if (int v = ch.receive()) {
+            println("got {v}");
+        } else {
+            break;
+        }
+    }
+});</code></pre><div class="run-out"><b>実行結果</b><samp>got 1
+got 4
+got 9</samp></div>
+</div>
+</section>
+
+<section id="parallel">
+<h2><span class="n">16</span>リストの並列メソッド</h2>
+<p>リストの要素ごとの仕事を、CPU のコアを全部使って並列に行うメソッドです。<code>import</code> は要りません。使い方は <code>map</code> などと同じですが、渡す関数は同時に別々のスレッドで呼ばれます。要素は別のスレッドに渡せる型でなければなりません。</p>
+<nav class="api-index" aria-label="API"><a href="#par-par_map">par_map</a><a href="#par-par_filter">par_filter</a><a href="#par-par_for_each">par_for_each</a><a href="#par-par_reduce">par_reduce</a></nav>
+<ul><li>渡す関数は、ラムダかトップレベルの関数の名前を直接書きます。<code>[ref x]</code> のキャプチャは使えません。</li><li>要素が少なく、1 つの仕事が軽いと、かえって遅くなることがあります。重い計算に使います。</li></ul>
+<div class="api" id="par-par_map">
+<div class="sigs"><code class="sig">List&lt;U&gt; par_map(fn(T) -&gt; U f)</code></div>
+<p><code>map</code> の並列版。結果の順番は元のリストと同じです。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T) -&gt; U</code></td><td>要素ごとの計算</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>List&lt;U&gt;</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4];
+List&lt;int&gt; sq = xs.par_map((int x) =&gt; x * x);
+println(sq.map((x) =&gt; "{x}").join(" "));</code></pre><div class="run-out"><b>実行結果</b><samp>1 4 9 16</samp></div>
+</div>
+<div class="api" id="par-par_filter">
+<div class="sigs"><code class="sig">List&lt;T&gt; par_filter(fn(T) -&gt; bool keep)</code></div>
+<p><code>filter</code> の並列版。結果の順番は元のリストと同じです。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>keep</code></td><td><code>fn(T) -&gt; bool</code></td><td>残すなら true</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>List&lt;T&gt;</p></div>
+<pre><code class="ks">List&lt;int&gt; xs = [5, 12, 7, 20];
+println(xs.par_filter((int x) =&gt; x &gt; 6).len);</code></pre><div class="run-out"><b>実行結果</b><samp>3</samp></div>
+</div>
+<div class="api" id="par-par_for_each">
+<div class="sigs"><code class="sig">void par_for_each(fn(T) f)</code></div>
+<p><code>for_each</code> の並列版。<b>呼ばれる順番は決まっていません。</b></p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>f</code></td><td><code>fn(T)</code></td><td>要素ごとの処理</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>結果を集めるときは <code>Atomic</code> や <code>Mutex</code> を使います。</li></ul></div>
+<pre><code class="ks">Atomic&lt;int&gt; sum = Atomic&lt;int&gt;(0);
+[1, 2, 3, 4].par_for_each((int x) {
+    int before = sum.fetch_add(x);
+});
+println(sum.load());</code></pre><div class="run-out"><b>実行結果</b><samp>10</samp></div>
+</div>
+<div class="api" id="par-par_reduce">
+<div class="sigs"><code class="sig">T par_reduce(T init, fn(T, T) -&gt; T f)</code></div>
+<p><code>reduce</code> の並列版。リストを塊に分けて、塊ごとにまとめてから、塊の結果をまとめます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>init</code></td><td><code>T</code></td><td>出発の値。<b>f で合わせても相手を変えない値</b>（足し算なら 0、掛け算なら 1）にする</td></tr><tr><td><code>f</code></td><td><code>fn(T, T) -&gt; T</code></td><td>2 つをまとめる関数。<b>まとめる順番を変えても結果が同じ</b>もの（足し算・最大値など）にする</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>まとめた値</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li><code>reduce</code> と違い、結果の型は要素と同じ T です。</li></ul></div>
+<pre><code class="ks">List&lt;int&gt; xs = [3, 9, 4];
+println(xs.par_reduce(0, (int a, int b) =&gt; a + b));</code></pre><div class="run-out"><b>実行結果</b><samp>16</samp></div>
+</div>
+</section>
+
+<section id="pointers">
+<h2><span class="n">17</span>ポインタとバイト列（C との受け渡し）</h2>
+<p>C のライブラリに配列や文字列を渡すためのメソッドです。ふだんのプログラムでは使いません。ポインタの細かい規則は <a href="reference.html#unsafe">リファレンスの unsafe</a> を見てください。</p>
+<nav class="api-index" aria-label="API"><a href="#ptr-as_ptr">as_ptr</a><a href="#ptr-read_c_string">read_c_string</a></nav>
+<div class="api" id="ptr-as_ptr">
+<div class="sigs"><code class="sig">*const T as_ptr()</code><code class="sig">*T as_mut_ptr()</code></div>
+<p>リストか固定長の配列の、先頭の要素を指すポインタを返します。<code>as_mut_ptr</code> は書き換えられるポインタです。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>ポインタ（空のリストなら null）</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>ポインタは、元のリストを書き換えるか、元のリストがなくなると使えなくなります。</li><li>ポインタを受け取る C の関数は <code>unsafe { }</code> の中で呼びます。</li></ul></div>
+<pre><code class="ks">List&lt;i32&gt; xs = [10, 20, 30];
+*const i32 p = xs.as_ptr();
+unsafe {
+    println(*(p + 2));
+}</code></pre><div class="run-out"><b>実行結果</b><samp>30</samp></div>
+</div>
+<div class="api" id="ptr-read_c_string">
+<div class="sigs"><code class="sig">string read_c_string()   // *const u8 のメソッド / method of *const u8</code></div>
+<p>ポインタが指す、0 で終わる C の文字列を読んで <code>string</code> にします。<code>unsafe</code> の中だけで使えます。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>読んだ文字列</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li>文字列を C に渡すときは、<a href="#string-bytes"><code>c_bytes()</code></a> で最後に 0 の付いたバイト列にします（<code>extern cpp</code> の引数を <code>string</code> と宣言すれば、そのまま渡せます）。</li></ul></div>
+<pre><code class="ks">List&lt;u8&gt; bytes = "hello".c_bytes();
+unsafe {
+    string s = bytes.as_ptr().read_c_string();
+    println(s);
+}</code></pre><div class="run-out"><b>実行結果</b><samp>hello</samp></div>
+</div>
+</section>
+
+<section id="gfx-glfw">
+<h2><span class="n">18</span>窓と入力 gfx.glfw（同梱）</h2>
+<p>kirsch に同梱しているライブラリで、窓を開いてキーボードやマウスを読むためのものです（GLFW を包んだもの）。<code>import gfx.glfw;</code> と書けば、kirsch.toml に書かなくても使えます。unsafe は要りません。</p>
+<nav class="api-index" aria-label="API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
+<div class="note warn"><b>プロジェクトの中で使います</b><p>同梱のライブラリは、<code>kirsch new</code> で作ったプロジェクト（<code>kirsch.toml</code> のあるディレクトリ）の中で使えます。<code>.kirsch</code> ファイル 1 つを直接 <code>kirsch run a.kirsch</code> するときは使えません（E0013）。</p></div>
+<div class="note"><b>準備</b><p>システムの GLFW と pkg-config が要ります（Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>、Arch: <code>sudo pacman -S glfw pkgconf</code>、macOS: <code>brew install glfw pkgconf</code>）。<code>install.sh</code> で kirsch を入れた場合は入っています。</p></div>
+<pre><code class="ks">import gfx.glfw;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+    glfw.Window w = g.open_window(800, 600, "kirsch").expect("window");
+    while (!w.should_close()) {
+        g.poll_events();
+        if (w.is_key_down(glfw.Key.Escape)) {
+            w.set_should_close(true);
+        }
+        w.clear(0.1, 0.1, 0.15);
+        w.swap_buffers();
+    }
+}</code></pre>
+<h3>Glfw（GLFW 全体）</h3>
+<div class="api" id="glfw-init">
+<div class="sigs"><code class="sig">static Result&lt;Glfw, string&gt; Glfw.init(InitOptions options = InitOptions{})</code></div>
+<p>GLFW を使い始めます。窓はここで作った <code>Glfw</code> から開きます。<code>Glfw</code> とその窓がすべてなくなると、GLFW も片付けます。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>options</code></td><td><code>InitOptions</code></td><td>（省略できる）<code>platform</code> で窓のシステムを選ぶ</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok(Glfw) か Err(説明)</p></div>
+<div class="meta-row"><span class="meta-k">補足</span><ul><li><code>glfw.Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})</code> のように X11 / Wayland を選べます（GLFW 3.4 以上）。</li></ul></div>
+</div>
+<div class="api" id="glfw-open_window">
+<div class="sigs"><code class="sig">Result&lt;Window, string&gt; open_window(int width, int height, string title, WindowOptions options = WindowOptions{})</code></div>
+<p>窓を開きます。ふつうは OpenGL の描画の準備（文脈）も作ります。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>width</code></td><td><code>int</code></td><td>幅（画面の座標）</td></tr><tr><td><code>height</code></td><td><code>int</code></td><td>高さ</td></tr><tr><td><code>title</code></td><td><code>string</code></td><td>窓のタイトル</td></tr><tr><td><code>options</code></td><td><code>WindowOptions</code></td><td>（省略できる）窓の作り方</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok(Window) か Err(説明)</p></div>
+</div>
+<div class="api" id="glfw-poll_events">
+<div class="sigs"><code class="sig">void poll_events()</code><code class="sig">void wait_events()</code></div>
+<p>キー・マウス・窓の操作などの届いた出来事を処理します。ループの中で毎回呼びます。<code>poll_events</code> は待たず、<code>wait_events</code> は何か起きるまで待ちます（ゲームなら poll、道具なら wait）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>なし</p></div>
+</div>
+<div class="api" id="glfw-time">
+<div class="sigs"><code class="sig">f64 time()</code></div>
+<p>初期化してからの秒数。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>秒</p></div>
+</div>
+<div class="api" id="glfw-platform">
+<div class="sigs"><code class="sig">Platform platform()</code></div>
+<p>使っている窓のシステム（<code>Platform.X11</code> など。GLFW 3.3 では <code>Any</code>）。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Platform</p></div>
+</div>
+<div class="api" id="glfw-vulkan_supported">
+<div class="sigs"><code class="sig">bool vulkan_supported()</code><code class="sig">List&lt;string&gt; vulkan_extensions()</code></div>
+<p>Vulkan で窓に描けるか、そのために要る Vulkan の拡張の名前。<code>gfx.vulkan</code> が使います。</p>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>bool / List&lt;string&gt;</p></div>
+</div>
+<h3>Window（窓）</h3>
+<p>窓は class です。最後の変数がなくなると閉じます。</p>
+<div class="table wrap-code"><table><thead><tr><th>メソッド</th><th>説明</th></tr></thead><tbody><tr><td><code>bool should_close()</code></td><td>閉じるボタンなどで「閉じて」と言われたら true</td></tr><tr><td><code>void set_should_close(bool value)</code></td><td>閉じるかどうかを決める（true でループを抜けるようにする）</td></tr><tr><td><code>void set_title(string title)</code></td><td>タイトルを変える</td></tr><tr><td><code>void show()</code></td><td>見えない窓（<code>visible: false</code>）を見えるようにする</td></tr><tr><td><code>(int, int) size()</code></td><td>窓の大きさ（画面の座標）</td></tr><tr><td><code>(int, int) framebuffer_size()</code></td><td>描く面の大きさ（画素。高解像度の画面では size より大きい）</td></tr><tr><td><code>bool is_key_down(Key key)</code></td><td>キーが押されていれば true</td></tr><tr><td><code>bool is_mouse_down(MouseButton button)</code></td><td>マウスのボタンが押されていれば true</td></tr><tr><td><code>(f64, f64) cursor_pos()</code></td><td>マウスの位置（窓の左上が 0, 0）</td></tr><tr><td><code>void clear(f32 r, f32 g, f32 b, f32 a = 1.0)</code></td><td>描く面を 1 色で塗る（色は 0.0〜1.0。OpenGL の文脈が要る）</td></tr><tr><td><code>void swap_buffers()</code></td><td>描いたものを窓に出す。ループの最後で呼ぶ</td></tr><tr><td><code>void make_context_current()</code></td><td>この窓の OpenGL の文脈を今のものにする（窓が 1 つなら不要）</td></tr><tr><td><code>ClientApi api()</code> / <code>bool has_context()</code></td><td>作った描画の文脈と、文脈があるか</td></tr></tbody></table></div>
+<h3>型</h3>
+<div class="table wrap-code"><table><thead><tr><th>型</th><th>中身</th></tr></thead><tbody><tr><td><code>struct InitOptions</code></td><td><code>Platform platform = Platform.Any</code></td></tr><tr><td><code>enum Platform</code></td><td><code>Any</code>, <code>X11</code>, <code>Wayland</code></td></tr><tr><td><code>struct WindowOptions</code></td><td><code>bool resizable = true</code>, <code>bool visible = true</code>, <code>ClientApi api = ClientApi.OpenGL</code>, <code>int context_major = 0</code>, <code>int context_minor = 0</code>, <code>bool core_profile = false</code>, <code>bool vsync = true</code></td></tr><tr><td><code>enum ClientApi</code></td><td><code>None</code>（文脈なし。Vulkan 用）, <code>OpenGL</code>, <code>OpenGLES</code></td></tr><tr><td><code>enum Key</code></td><td><code>Space Escape Enter Tab Backspace Left Right Up Down LeftShift LeftControl A D S W Q E R F Num0</code> … <code>Num9</code></td></tr><tr><td><code>enum MouseButton</code></td><td><code>Left</code>, <code>Right</code>, <code>Middle</code></td></tr></tbody></table></div>
+<p><code>WindowOptions</code> は、変えたいところだけ書けます: <code>glfw.WindowOptions{resizable: false, vsync: false}</code>。</p>
+</section>
+
+<section id="gfx-vulkan">
+<h2><span class="n">19</span>GPU で描く gfx.vulkan（同梱）</h2>
+<p>Vulkan で GPU を使って描くための同梱ライブラリです。unsafe なしで、シェーダを読み込んで三角形などを描けます。Vulkan SDK は要りませんが、実行には GPU の Vulkan ドライバが要ります。Vulkan のオブジェクトは class で包んであり、使わなくなると（GPU の仕事が終わるのを待ってから）自動で片付きます。</p>
+<nav class="api-index" aria-label="API"><a href="#vk-create_for_window">create_for_window</a><a href="#vk-create_headless">create_headless</a></nav>
+<pre><code class="ks">import gfx.glfw;
+import gfx.vulkan;
+import std.io;
+
+void main() {
+    glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
+    glfw.WindowOptions options = glfw.WindowOptions{api: glfw.ClientApi.None};
+    glfw.Window w = g.open_window(800, 600, "triangle", options).expect("window");
+    vulkan.Gpu gpu = vulkan.Gpu.create_for_window(g, w, "triangle").expect("Vulkan");
+    vulkan.Shader vs = gpu.create_shader(io.read_bytes("triangle.vert.spv").unwrap()).unwrap();
+    vulkan.Shader fs = gpu.create_shader(io.read_bytes("triangle.frag.spv").unwrap()).unwrap();
+    vulkan.Swapchain swapchain = gpu.create_swapchain().expect("swapchain");
+    vulkan.Pipeline pipeline = swapchain.create_pipeline(vs, fs).expect("pipeline");
+    while (!w.should_close()) {
+        g.poll_events();
+        swapchain.render(vulkan.Color{0.1, 0.1, 0.1}, (vulkan.Frame f) =&gt; f.draw(pipeline, 3))
+            .expect("render");
+    }
+}</code></pre>
+<div class="note warn"><b>Vulkan で描く窓は文脈なしで開きます</b><p>Vulkan で描く窓は <code>glfw.WindowOptions{api: glfw.ClientApi.None}</code> で開きます。OpenGL の文脈のある窓には、Vulkan では描けません（<code>create_for_window</code> が Err を返します）。</p></div>
+<h3>Gpu</h3>
+<div class="api" id="vk-create_for_window">
+<div class="sigs"><code class="sig">static Result&lt;Gpu, string&gt; Gpu.create_for_window(glfw.Glfw context, glfw.Window window, string app_name)</code></div>
+<p>窓に描くための GPU を用意します。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>context</code></td><td><code>glfw.Glfw</code></td><td>GLFW</td></tr><tr><td><code>window</code></td><td><code>glfw.Window</code></td><td>描く窓（文脈なしで開いたもの）</td></tr><tr><td><code>app_name</code></td><td><code>string</code></td><td>アプリの名前（ドライバに伝えるだけ）</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok(Gpu) か Err(説明)</p></div>
+</div>
+<div class="api" id="vk-create_headless">
+<div class="sigs"><code class="sig">static Result&lt;Gpu, string&gt; Gpu.create_headless(string app_name)</code></div>
+<p>窓を使わない GPU を用意します。画面のない環境で、<code>RenderTarget</code> に描いて画素を読むときに使います。</p>
+<div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>app_name</code></td><td><code>string</code></td><td>アプリの名前</td></tr></tbody></table></div></div>
+<div class="meta-row"><span class="meta-k">戻り値</span><p>Ok(Gpu) か Err(説明)</p></div>
+</div>
+<div class="table wrap-code"><table><thead><tr><th>Gpu のメソッド</th><th>説明</th></tr></thead><tbody><tr><td><code>Result&lt;Shader, string&gt; create_shader(List&lt;u8&gt; spirv)</code></td><td>SPIR-V（<code>glslc</code> などでコンパイルしたシェーダ）からシェーダを作る</td></tr><tr><td><code>Result&lt;Swapchain, string&gt; create_swapchain()</code></td><td>窓に描くためのスワップチェーンを作る（<code>create_for_window</code> の GPU だけ）</td></tr><tr><td><code>Result&lt;RenderTarget, string&gt; create_render_target(int width, int height)</code></td><td>画面に出さない描く面（RGBA、1 画素 4 バイト）を作る</td></tr><tr><td><code>string device_name()</code></td><td>GPU の名前</td></tr><tr><td><code>void wait_idle()</code></td><td>GPU の仕事がすべて終わるまで待つ</td></tr></tbody></table></div>
+<h3>Swapchain・RenderTarget・Pipeline・Frame</h3>
+<div class="table wrap-code"><table><thead><tr><th>メソッド</th><th>説明</th></tr></thead><tbody><tr><td><code>Result&lt;Pipeline, string&gt; create_pipeline(Shader vertex, Shader fragment)</code></td><td>（Swapchain・RenderTarget）この面に描くための「描き方」を作る</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>（Swapchain）<code>clear</code> の色で塗ってから <code>commands</code> で描き、窓に出す。窓の大きさが変わったときは作り直して、その 1 枚は描かない</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>（RenderTarget）塗ってから描き、描き終わるまで待つ</td></tr><tr><td><code>List&lt;u8&gt; read_pixels()</code></td><td>（RenderTarget）最後に描いた画素（RGBA、左上から行の順）</td></tr><tr><td><code>(u32, u32) size()</code></td><td>（Swapchain・RenderTarget・Frame）描く面の大きさ（画素）</td></tr><tr><td><code>void draw(Pipeline pipeline, u32 vertex_count)</code></td><td>（Frame）pipeline で頂点を vertex_count 個描く（三角形 1 つなら 3）</td></tr></tbody></table></div>
+<p><code>struct Color { f32 r; f32 g; f32 b; f32 a = 1.0; }</code> は 0.0〜1.0 の色です（<code>vulkan.Color{0.1, 0.1, 0.1}</code>）。動くサンプルは、リポジトリの <code>examples/gfx/</code> にあります。もっと細かく Vulkan を使いたいときは、生の層 <code>gfx.raw.vk</code> / <code>gfx.raw.glfw</code>（unsafe で使う、C の関数そのまま）も使えます。</p>
+</section>
+</article>
+</div>
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="kirsch トップページ">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
+<span>Kirsch</span>
+</a>
+<nav aria-label="フッター">
+<a href="guide.html">入門ガイド</a>
+<a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
+<a href="tools.html">ツール</a>
+<a href="roadmap.html">ロードマップ</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
+</nav>
+<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+</div>
+</footer>
+
+<script src="../site.js"></script>
+</body>
+</html>
