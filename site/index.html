@@ -7,8 +7,8 @@
 <meta name="description" content="The official site of the kirsch programming language. kirsch compiles to C++23 and then to native code, with no header files and no manual memory management. Code examples, features, a comparison with C++, and installation.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0B0006" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#FBF7F8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/">
@@ -27,7 +27,7 @@
 <meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;500&amp;family=Noto+Sans+JP:wght@300;400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -57,39 +57,33 @@
 <main id="main">
 
 <section class="hero">
-<div class="petals" aria-hidden="true">
-<svg class="petal" style="left:6%;width:14px;height:14px;animation-duration:16s;animation-delay:-2s"><use href="#kPetalS" width="14" height="14"></use></svg>
-<svg class="petal b" style="left:17%;width:10px;height:10px;animation-duration:19s;animation-delay:-9s"><use href="#kPetalS" width="10" height="10"></use></svg>
-<svg class="petal" style="left:29%;width:12px;height:12px;animation-duration:14s;animation-delay:-5s"><use href="#kPetalS" width="12" height="12"></use></svg>
-<svg class="petal b" style="left:41%;width:16px;height:16px;animation-duration:21s;animation-delay:-13s"><use href="#kPetalS" width="16" height="16"></use></svg>
-<svg class="petal" style="left:52%;width:11px;height:11px;animation-duration:17s;animation-delay:-1s"><use href="#kPetalS" width="11" height="11"></use></svg>
-<svg class="petal b" style="left:61%;width:14px;height:14px;animation-duration:15s;animation-delay:-7s"><use href="#kPetalS" width="14" height="14"></use></svg>
-<svg class="petal" style="left:70%;width:18px;height:18px;animation-duration:20s;animation-delay:-11s"><use href="#kPetalS" width="18" height="18"></use></svg>
-<svg class="petal b" style="left:78%;width:10px;height:10px;animation-duration:13s;animation-delay:-4s"><use href="#kPetalS" width="10" height="10"></use></svg>
-<svg class="petal" style="left:86%;width:13px;height:13px;animation-duration:18s;animation-delay:-15s"><use href="#kPetalS" width="13" height="13"></use></svg>
-<svg class="petal b" style="left:94%;width:12px;height:12px;animation-duration:16s;animation-delay:-6s"><use href="#kPetalS" width="12" height="12"></use></svg>
-</div>
 <div class="wrap">
 <div class="hero-text">
 <span class="eyebrow">The kirsch programming language</span>
 <h1>Quiet words, one sharp point.</h1>
 <p class="lead">kirsch is a programming language that keeps the speed of C++ and drops the hassle. No header files, no <code>new</code> and <code>delete</code>, no long CMake setup. You write only what you want to do.</p>
 <div class="actions">
-<a class="btn btn-main" href="guide.html">Get started</a>
+<a class="btn btn-main" href="guide.html">Get started <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 <a class="btn btn-ghost" href="https://github.com/K-SoftwareDeveloper/kirsch">View on GitHub</a>
 </div>
 <div class="cmd" aria-label="Example command"><span class="p">$</span><span>kirsch run hello.kirsch</span><span class="cursor" aria-hidden="true"></span></div>
 </div>
-<div class="emblem">
-<span class="ring" aria-hidden="true"></span><span class="ring r2" aria-hidden="true"></span>
-<svg viewBox="0 0 200 200" role="img" aria-label="The kirsch emblem: two cherries with cherry blossoms and leaves"><use href="#kirsch" width="200" height="200"></use></svg>
+<div class="stage" aria-hidden="true">
+<div class="layer l-glow"><i></i><i></i></div>
+<div class="layer l-grid"></div>
+<div class="layer l-emblem"><svg viewBox="0 0 200 200"><use href="#kirsch" width="200" height="200"></use></svg></div>
+<div class="layer l-cards">
+<div class="float f1"><span class="p">$</span> kirsch run hello.kirsch<br><span class="ok">Hello, kirsch!</span></div>
+<div class="float f2">.kirsch → C++23 → native</div>
+</div>
+<div class="layer l-chips"><span class="chip c1">C++23</span><span class="chip c2">T?</span><span class="chip c3">Result&lt;T, E&gt;</span></div>
 </div>
 </div>
 </section>
 
 <section class="band">
-<div class="wrap split">
-<div class="stack">
+<div class="wrap row">
+<div class="row-text stack">
 <span class="eyebrow">At a glance</span>
 <h2>Code that reads like what it does.</h2>
 <p class="lead">It looks close to C++, so if you have written C++, Java or C#, you can read it right away. The example computes the areas of a circle and a rectangle.</p>
@@ -97,7 +91,7 @@
 <a href="guide.html">Read the guide →</a>
 </div>
 <div class="codebox">
-<div class="codebox-head"><span>shapes.kirsch</span><span>kirsch run shapes.kirsch</span></div>
+<div class="codebox-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>shapes.kirsch</span><span class="run">kirsch run shapes.kirsch</span></div>
 <pre><code class="ks">import std.math;
 
 enum Shape {
@@ -122,90 +116,42 @@ void main() {
 </section>
 
 <section class="band">
-<div class="wrap cards">
-<div class="card">
-<span class="no">01</span>
-<h3>Simplicity over complexity</h3>
-<p>No header files, no manual memory cleanup, no choosing between copy and move. Split your code into files and <code>import</code> them. Objects are cleaned up automatically when you are done with them.</p>
-</div>
-<div class="card">
-<span class="no">02</span>
-<h3>Clarity over decoration</h3>
-<p>The syntax is close to C++, so there is little new to learn. Errors come with a code, the exact line in your <code>.kirsch</code> file, and a hint on how to fix it.</p>
-</div>
-<div class="card">
-<span class="no">03</span>
-<h3>Consistency over experiments</h3>
-<p>Values that may be empty (null) are <code>T?</code>; functions that may fail return <code>Result</code>. The risky parts are written in the types, and the compiler tells you when you miss one.</p>
-</div>
+<div class="wrap bento">
+<div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="no">01</span><h3>Simplicity over complexity</h3><p>No header files, no manual memory cleanup, no choosing between copy and move. Split your code into files and <code>import</code> them. Objects are cleaned up automatically when you are done with them.</p></div>
+<div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="no">02</span><h3>Clarity over decoration</h3><p>The syntax is close to C++, so there is little new to learn. Errors come with a code, the exact line in your <code>.kirsch</code> file, and a hint on how to fix it.</p></div>
+<div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="no">03</span><h3>Consistency over experiments</h3><p>Values that may be empty (null) are <code>T?</code>; functions that may fail return <code>Result</code>. The risky parts are written in the types, and the compiler tells you when you miss one.</p></div>
 </div>
 </section>
 
 <section class="band">
-<div class="wrap stack" style="gap:40px">
-<div class="stack" style="max-width:720px">
+<div class="wrap">
+<div class="head">
 <span class="eyebrow">Features</span>
 <h2>Everyday tools, included from the start.</h2>
 <p class="lead">The main features available in kirsch v0.3. See the guide and the reference for details.</p>
 </div>
-<div class="features">
-<div class="feature">
-<h3>Types that copy, types that share</h3>
-<p>A <code>struct</code> is copied on assignment; a <code>class</code> is shared. A shared object is cleaned up the moment nobody uses it anymore.</p>
-<pre><code class="ks">Vec2 b = a;        // b is a copy of a
-Account y = x;     // y and x are the same account</code></pre>
-</div>
-<div class="feature">
-<h3>No null crashes</h3>
-<p>Ordinary variables are never empty. Add <code>?</code> only when emptiness is allowed. Using such a value without checking it is a compile-time error.</p>
-<pre><code class="ks">string? nickname = null;
-println(nickname ?? "anonymous");</code></pre>
-</div>
-<div class="feature">
-<h3>Never miss a case</h3>
-<p>Use <code>enum</code> for “one of these” and <code>match</code> to handle each case. If you forget a case, the compiler shows an example of it as an error.</p>
-<pre><code class="ks">match (code) {
+<div class="zig">
+<div class="row"><div class="row-text"><span class="no">01</span><h3>Types that copy, types that share</h3><p>A <code>struct</code> is copied on assignment; a <code>class</code> is shared. A shared object is cleaned up the moment nobody uses it anymore.</p></div><pre><code class="ks">Vec2 b = a;        // b is a copy of a
+Account y = x;     // y and x are the same account</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">02</span><h3>No null crashes</h3><p>Ordinary variables are never empty. Add <code>?</code> only when emptiness is allowed. Using such a value without checking it is a compile-time error.</p></div><pre><code class="ks">string? nickname = null;
+println(nickname ?? "anonymous");</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">03</span><h3>Never miss a case</h3><p>Use <code>enum</code> for “one of these” and <code>match</code> to handle each case. If you forget a case, the compiler shows an example of it as an error.</p></div><pre><code class="ks">match (code) {
     0 =&gt; println("ok"),
     _ =&gt; println("error"),
-}</code></pre>
-</div>
-<div class="feature">
-<h3>Error handling without exceptions</h3>
-<p>Functions that may fail return <code>Result</code>. A single <code>?</code> passes a failure straight up to the caller.</p>
-<pre><code class="ks">string text = io.read_file(path)?;</code></pre>
-</div>
-<div class="feature">
-<h3>Generics and lambdas</h3>
-<p>Write functions and types that work with any type. Transform lists with <code>map</code> and <code>filter</code> by passing short functions.</p>
-<pre><code class="ks">auto big = nums.filter((x) =&gt; x &gt; 4);</code></pre>
-</div>
-<div class="feature">
-<h3>Split into files, publish as packages</h3>
-<p>Each file is a module. Only what you mark <code>public</code> is visible from outside. To use other packages, list them in <code>kirsch.toml</code>.</p>
-<pre><code class="ks">import geometry.vec;</code></pre>
-</div>
-<div class="feature">
-<h3>Use C++ libraries as they are</h3>
-<p>Include a C++ header, declare the functions and types you use, and call them. vcpkg libraries are fetched with one line in <code>kirsch.toml</code>. C++ exceptions are caught at the boundary and stop the program safely.</p>
-<pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";</code></pre>
-</div>
-<div class="feature">
-<h3>Run things in parallel, safely</h3>
-<p><code>par_map</code> spreads work on a list across CPU cores. Passing a value that must not cross threads is a compile-time error, so values never get corrupted.</p>
-<pre><code class="ks">auto squares = xs.par_map((int x) =&gt; x * x);</code></pre>
-</div>
-<div class="feature">
-<h3>Open a window, draw with the GPU</h3>
-<p>kirsch comes with GLFW for windows and Vulkan for GPU drawing. Just import them; you never have to write risky pointer code.</p>
-<pre><code class="ks">import gfx.vulkan;</code></pre>
-</div>
+}</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">04</span><h3>Error handling without exceptions</h3><p>Functions that may fail return <code>Result</code>. A single <code>?</code> passes a failure straight up to the caller.</p></div><pre><code class="ks">string text = io.read_file(path)?;</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">05</span><h3>Generics and lambdas</h3><p>Write functions and types that work with any type. Transform lists with <code>map</code> and <code>filter</code> by passing short functions.</p></div><pre><code class="ks">auto big = nums.filter((x) =&gt; x &gt; 4);</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">06</span><h3>Split into files, publish as packages</h3><p>Each file is a module. Only what you mark <code>public</code> is visible from outside. To use other packages, list them in <code>kirsch.toml</code>.</p></div><pre><code class="ks">import geometry.vec;</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">07</span><h3>Use C++ libraries as they are</h3><p>Include a C++ header, declare the functions and types you use, and call them. vcpkg libraries are fetched with one line in <code>kirsch.toml</code>. C++ exceptions are caught at the boundary and stop the program safely.</p></div><pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">08</span><h3>Run things in parallel, safely</h3><p><code>par_map</code> spreads work on a list across CPU cores. Passing a value that must not cross threads is a compile-time error, so values never get corrupted.</p></div><pre><code class="ks">auto squares = xs.par_map((int x) =&gt; x * x);</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">09</span><h3>Open a window, draw with the GPU</h3><p>kirsch comes with GLFW for windows and Vulkan for GPU drawing. Just import them; you never have to write risky pointer code.</p></div><pre><code class="ks">import gfx.vulkan;</code></pre></div>
 </div>
 </div>
 </section>
 
 <section class="band">
-<div class="wrap stack" style="gap:32px">
-<div class="stack" style="max-width:720px">
+<div class="wrap">
+<div class="head">
 <span class="eyebrow">Compared with C++</span>
 <h2>The same work, with less effort.</h2>
 <p class="lead">What you had to watch out for yourself in C++, the language and tools take care of in kirsch.</p>
@@ -228,8 +174,8 @@ println(nickname ?? "anonymous");</code></pre>
 </section>
 
 <section class="band">
-<div class="wrap split" style="align-items:start">
-<div class="stack">
+<div class="wrap">
+<div class="head">
 <span class="eyebrow">Tools</span>
 <h2>Just one command.</h2>
 <p class="lead">Creating projects, building, testing and formatting are all done with the <code>kirsch</code> command.</p>
@@ -251,34 +197,30 @@ println(nickname ?? "anonymous");</code></pre>
 </section>
 
 <section class="band">
-<div class="wrap split" style="align-items:start">
-<div class="stack">
+<div class="wrap">
+<div class="head">
 <span class="eyebrow">Status</span>
 <h2>The current version is v0.3.</h2>
 <p class="lead">On top of the core language and everyday tools, it adds C++ interop, concurrency and parallelism, and libraries for game development.</p>
 <a href="roadmap.html">See the roadmap →</a>
 </div>
-<div class="stack">
-<div class="note">
-<b>What v0.3 can do</b>
-<p>Value and reference types, null safety, enum and match, error handling with <code>Result</code>, generics, lambdas, modules and packages, a standard library (strings, math, files, testing, clocks), testing, formatting, debugger support, a VS Code extension, calling C++ and C libraries, concurrency and parallelism, bundled window and Vulkan libraries, messages in English and Japanese, and one-line setup and updates.</p>
-</div>
-<div class="note warn">
-<b>Not yet</b>
-<p>macOS and Windows support, and using C++ templates directly. It is currently tested on Linux.</p>
-</div>
+<div class="status">
+<div class="card"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></svg></span>What v0.3 can do</b><p>Value and reference types, null safety, enum and match, error handling with <code>Result</code>, generics, lambdas, modules and packages, a standard library (strings, math, files, testing, clocks), testing, formatting, debugger support, a VS Code extension, calling C++ and C libraries, concurrency and parallelism, bundled window and Vulkan libraries, messages in English and Japanese, and one-line setup and updates.</p></div>
+<div class="card warn"><b><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 7v5l3 2"/></svg></span>Not yet</b><p>macOS and Windows support, and using C++ templates directly. It is currently tested on Linux.</p></div>
 </div>
 </div>
 </section>
 
-<section class="band closing">
+<section class="band">
 <div class="wrap">
-<svg width="72" height="72" aria-hidden="true"><use href="#kirsch" width="72" height="72"></use></svg>
+<div class="cta">
+<svg class="emb" width="72" height="72" aria-hidden="true"><use href="#kirsch" width="72" height="72"></use></svg>
 <h2>Start small.</h2>
 <p class="lead">On Linux, this one line installs kirsch and everything it needs (a C++ compiler, CMake, vcpkg and more).</p>
 <pre class="install"><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
-<p>It shows what it will install and asks before installing. You can also read <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh">the script</a>. The guide walks you from your first program to testing.</p>
-<a class="btn btn-main" href="guide.html">Get started</a>
+<p class="muted">It shows what it will install and asks before installing. You can also read <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh">the script</a>. The guide walks you from your first program to testing.</p>
+<a class="btn btn-main" href="guide.html">Get started <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+</div>
 </div>
 </section>
 

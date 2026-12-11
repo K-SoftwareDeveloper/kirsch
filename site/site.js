@@ -90,7 +90,7 @@
   // コピーするボタン
   for (const pre of document.querySelectorAll('pre')) {
     const code = pre.querySelector('code');
-    if (!code || pre.closest('.feature')) continue;
+    if (!code) continue;
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'copy';
@@ -108,7 +108,7 @@
   }
 
   // 狭い画面では目次を閉じておく
-  if (matchMedia('(max-width: 900px)').matches) {
+  if (matchMedia('(max-width: 1023px)').matches) {
     for (const d of document.querySelectorAll('.toc details')) d.open = false;
   }
 
@@ -128,5 +128,90 @@
       const sec = document.getElementById(id);
       if (sec) tocObserver.observe(sec);
     }
+  }
+
+  // ここから下は動き。「視差効果を減らす」設定のときは、どれも動かさない
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // 読んだ量を示す上の線、スクロールしたらヘッダーに影、ヒーローの奥行き（パララックス）
+  const bar = document.createElement('div');
+  bar.className = 'progress';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.prepend(bar);
+  const head = document.querySelector('.site-head');
+  const stage = document.querySelector('.stage');
+  let ticking = false;
+  const onScroll = () => {
+    ticking = false;
+    const y = window.scrollY;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.setProperty('--progress', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
+    if (head) head.classList.toggle('scrolled', y > 8);
+    if (stage && !still) stage.style.setProperty('--sy', (Math.min(y, 1200) * 0.3).toFixed(1));
+  };
+  window.addEventListener('scroll', () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  onScroll();
+
+  // ヒーローの層は、マウスの位置にも少しだけついてくる
+  if (stage && !still && matchMedia('(pointer: fine)').matches) {
+    const area = stage.closest('.hero') || stage;
+    area.addEventListener('pointermove', e => {
+      const r = stage.getBoundingClientRect();
+      stage.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
+      stage.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
+    });
+    area.addEventListener('pointerleave', () => {
+      stage.style.setProperty('--mx', '0');
+      stage.style.setProperty('--my', '0');
+    });
+  }
+
+  // スクロールで現れる: 下から 16px 浮かび上がる。並んだものは 120ms ずつずらす
+  if (!still && 'IntersectionObserver' in window) {
+    root.classList.add('js');
+    const groups = ['.hero-text > *', '.stage', '.head > *', '.row-text > *', '.row > pre', '.codebox', '.bento > .card',
+      '.cmds > div', '.status > .card', '.cta > *', '.band .table', '.doc-hero .wrap > *', '.track li', '.next a'];
+    const done = e => {
+      if (e.propertyName !== 'transform') return;
+      const el = e.currentTarget;
+      el.classList.remove('rv', 'in');
+      el.style.removeProperty('--i');
+      el.removeEventListener('transitionend', done);
+    };
+    const revealer = new IntersectionObserver(entries => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        e.target.classList.add('in');
+        revealer.unobserve(e.target);
+      }
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    const counts = new Map();
+    for (const el of document.querySelectorAll(groups.join(','))) {
+      if (el.classList.contains('rv')) continue;
+      const i = counts.get(el.parentElement) || 0;
+      counts.set(el.parentElement, i + 1);
+      el.classList.add('rv');
+      el.style.setProperty('--i', String(Math.min(i, 6)));
+      el.addEventListener('transitionend', done);
+      revealer.observe(el);
+    }
+  }
+
+  // ページの切り替え: 同じサイトの別ページへ行くときは、いまのページを 300ms で消してから移る
+  if (!still) {
+    document.addEventListener('click', e => {
+      const a = e.target.closest('a[href]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (a.target === '_blank' || a.hasAttribute('download')) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin || url.pathname === location.pathname) return;
+      e.preventDefault();
+      root.classList.add('leaving');
+      setTimeout(() => { location.href = url.href; }, 300);
+    });
+    // 戻るボタンでキャッシュから戻ったときは、消したままにしない
+    window.addEventListener('pageshow', () => root.classList.remove('leaving'));
   }
 }
