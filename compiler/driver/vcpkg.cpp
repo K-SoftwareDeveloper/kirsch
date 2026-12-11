@@ -223,7 +223,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     } else {
         const auto has_commit = [&] {
             const auto result = run_command(
-                {git->string(), "-C", root.string(), "cat-file", "-e", baseline + "^{commit}"});
+                {git->string(), "-C", root.string(), "cat-file", "-e", baseline + "^0"});
             return result && result->status == 0;
         };
         if (!has_commit()) {

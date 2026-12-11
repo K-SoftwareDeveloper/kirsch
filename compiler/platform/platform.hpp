@@ -67,7 +67,7 @@ make_temp_dir(std::string_view prefix);
 // そのシグナルの番号。Windows にシグナルはないので、いつも nullopt。
 [[nodiscard]] std::optional<int> terminating_signal(int status);
 
-// 実行時に読み込む共有ライブラリ（.so / .dylib / .dll）。
+// 実行時に読み込む共有ライブラリ（.so / .dylib / .dll）。Windows では破棄しても解放しない。
 class SharedLibrary {
 public:
     SharedLibrary() = default;

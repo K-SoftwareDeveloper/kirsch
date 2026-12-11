@@ -34,6 +34,7 @@ add_executable(kirsch_unit_tests
     kir_test.cpp
     lexer_test.cpp
     lsp_test.cpp
+    main.cpp
     deps_test.cpp
     manifest_test.cpp
     parser_test.cpp
@@ -57,7 +58,9 @@ add_executable(kirsch_unit_tests
 )
 
 target_link_libraries(kirsch_unit_tests PRIVATE
-    Catch2::Catch2WithMain
+    Catch2::Catch2
+    # main.cpp の CommandLineToArgvW
+    $<$<PLATFORM_ID:Windows>:shell32>
     kirsch::ast
     kirsch::bindgen
     kirsch::codegen

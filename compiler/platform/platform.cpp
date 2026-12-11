@@ -315,7 +315,8 @@ SharedLibrary::~SharedLibrary() {
         return;
     }
 #if defined(_WIN32)
-    FreeLibrary(static_cast<HMODULE>(handle_));
+    // Windows では解放しない（プロセスが終わるときに OS が片付ける）。libclang.dll は、解放すると
+    // その後のプロセスの終了処理で落ちることがある（DLL の中のスレッドや終了時の処理が残るため）
 #else
     dlclose(handle_);
 #endif
