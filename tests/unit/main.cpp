@@ -13,8 +13,11 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
-#include <shellapi.h>
+// clang-format off
 #include <windows.h>
+// <windows.h> の後に含める
+#include <shellapi.h>
+// clang-format on
 
 #include <string>
 #include <vector>
