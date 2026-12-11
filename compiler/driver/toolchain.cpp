@@ -262,20 +262,27 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
         args.emplace_back("-static");
     }
-    // リンクは source の隣（kirsch の作業ディレクトリ）に出力してから output に移す。MSYS2 の
-    // GNU ld はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む output を直接
-    // 書けないため（docs/tech-stack.md §6.1）
-    std::filesystem::path linked = source;
-    linked.replace_filename(std::format("kirsch-program{}", platform::kExecutableSuffix));
+    // Windows では、リンクは source の隣（kirsch の作業ディレクトリ）に出力してから output に移す。
+    // MSYS2 の GNU ld はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む output
+    // を直接書けないため（docs/tech-stack.md §6.1）。ほかの OS では output に直接書く（macOS の
+    // デバッグ情報 <output>.dSYM も output の隣にできるように）
+    std::filesystem::path linked = output;
+    if constexpr (platform::kOs == platform::Os::Windows) {
+        linked = source;
+        linked.replace_filename(std::format("kirsch-program{}", platform::kExecutableSuffix));
+    }
     args.emplace_back("-o");
     args.push_back(linked.string());
     if (auto compiled = run(args); !compiled) {
         return compiled;
     }
+    if (linked == output) {
+        return {};
+    }
     std::error_code ec;
     std::filesystem::rename(linked, output, ec);
     if (ec) {
-        // 別のドライブ・ファイルシステムなら、コピーしてから消す
+        // 別のドライブなら、コピーしてから消す
         ec.clear();
         std::filesystem::copy_file(linked, output,
                                    std::filesystem::copy_options::overwrite_existing, ec);

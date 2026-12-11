@@ -218,8 +218,8 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
   - 子プロセスは reproc が UTF-16 で起動する（`CreateProcessW`）。コンパイラ・CMake・Ninja がそのパスを
     読めるかは、それぞれ次第（MSYS2 の GCC・CMake・Ninja で確かめている）。
   - MSYS2 の GNU ld（binutils）はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む
-    パスに実行ファイルを書けない。そこで、1 つのファイルのビルドでは kirsch の作業ディレクトリ（一時
-    ディレクトリ）にリンクしてから移す。プロジェクトでは Windows だけ、CMake のビルドディレクトリの中
+    パスに実行ファイルを書けない。そこで Windows では、1 つのファイルのビルドは kirsch の作業ディレクトリ
+    （一時ディレクトリ）にリンクしてから移し、プロジェクトは CMake のビルドディレクトリの中
     （`target/<debug|release>/cmake/out/`。Ninja が相対パスで渡す）にリンクしてから `target/<debug|release>/`
     にコピーする。ASCII でない文字を含むパスにある、リンクするライブラリ（そういうパスのプロジェクトの
     `target/vcpkg_installed` など）は、まだ GNU ld が開けない。
