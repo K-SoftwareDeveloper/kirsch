@@ -215,6 +215,23 @@ std::string compiler_launcher(const CompilerCommand& compiler) {
 // - Windows: lld（Unicode のパスを開ける。GNU ld は ANSI のコードページで開くので、ASCII でない
 //   文字を含むパスのライブラリを扱えない。Clang から使うとき。docs/tech-stack.md §6.1）
 // - macOS: システムのリンカ
+// kirsch の vcpkg の triplet（share/kirsch/triplets。開発中はソースツリーの triplets）。
+std::optional<std::filesystem::path> triplets_dir() {
+    std::error_code ec;
+    if (const std::optional<std::filesystem::path> self = platform::executable_path()) {
+        const std::filesystem::path installed =
+            self->parent_path() / ".." / "share" / "kirsch" / "triplets";
+        if (std::filesystem::is_directory(installed, ec)) {
+            return installed.lexically_normal();
+        }
+    }
+    const std::filesystem::path source_tree{KIRSCH_SOURCE_TRIPLETS_DIR};
+    if (std::filesystem::is_directory(source_tree, ec)) {
+        return source_tree;
+    }
+    return std::nullopt;
+}
+
 std::string_view fast_linker() {
     if constexpr (platform::kOs == platform::Os::MacOs) {
         return {};
@@ -618,9 +635,18 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
             std::format("-DKIRSCH_VCPKG_MANIFEST={:016x}", hash_text(build.vcpkg->manifest_json)));
         if constexpr (platform::kOs == platform::Os::Windows) {
             // MSYS2 の MinGW-w64 の GCC / Clang でビルドするので、vcpkg も MinGW の triplet
-            // にする（vcpkg の既定は MSVC 用）。VCPKG_DEFAULT_TRIPLET で変えられる
+            // にする（vcpkg の既定は MSVC 用）。Clang なら、ライブラリも Clang でビルドする
+            // kirsch の triplet（triplets/x64-mingw-clang-static.cmake）。GCC なら vcpkg の
+            // x64-mingw-static。VCPKG_DEFAULT_TRIPLET で変えられる
+            std::string default_triplet = "x64-mingw-static";
+            if (compiler.compiler.find("clang") != std::string::npos) {
+                if (const std::optional<std::filesystem::path> triplets = triplets_dir()) {
+                    default_triplet = "x64-mingw-clang-static";
+                    configure.push_back("-DVCPKG_OVERLAY_TRIPLETS=" + triplets->generic_string());
+                }
+            }
             const std::string triplet =
-                env_value("VCPKG_DEFAULT_TRIPLET").value_or("x64-mingw-static");
+                env_value("VCPKG_DEFAULT_TRIPLET").value_or(default_triplet);
             configure.push_back("-DVCPKG_TARGET_TRIPLET=" + triplet);
             configure.push_back("-DVCPKG_HOST_TRIPLET=" +
                                 env_value("VCPKG_DEFAULT_HOST_TRIPLET").value_or(triplet));

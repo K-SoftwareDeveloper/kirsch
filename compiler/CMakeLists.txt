@@ -261,6 +261,7 @@ target_link_libraries(kirsch_driver
 target_compile_definitions(kirsch_driver PRIVATE
     KIRSCH_SOURCE_RUNTIME_INCLUDE="${PROJECT_SOURCE_DIR}/runtime/include"
     KIRSCH_SOURCE_LIB_DIR="${PROJECT_SOURCE_DIR}/lib"
+    KIRSCH_SOURCE_TRIPLETS_DIR="${PROJECT_SOURCE_DIR}/triplets"
     KIRSCH_SOURCE_INSTALL_SCRIPT="${PROJECT_SOURCE_DIR}/install.sh"
 )
 
@@ -361,6 +362,10 @@ install(TARGETS kirsch RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 # 同梱のライブラリ（driver/bundled.hpp）: share/kirsch/lib
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/lib/
     DESTINATION ${CMAKE_INSTALL_DATADIR}/kirsch/lib
+)
+# vcpkg の triplet（Windows で、ライブラリを Clang でビルドする）: share/kirsch/triplets
+install(DIRECTORY ${PROJECT_SOURCE_DIR}/triplets/
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/kirsch/triplets
 )
 # セットアップ・更新のスクリプト（driver/update.hpp。`kirsch update` が呼ぶ）: share/kirsch/install.sh
 install(PROGRAMS ${PROJECT_SOURCE_DIR}/install.sh

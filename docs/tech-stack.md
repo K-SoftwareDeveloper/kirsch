@@ -203,13 +203,16 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
 - **Windows の既定のコンパイラは Clang（MSYS2 の UCRT64 の clang。libstdc++ を使う）と lld。**
   install.sh が入れ、kirsch も clang++ を先に探す。GCC のドライバと binutils は引数・ファイル名を
   ANSI のコードページで扱うので、そのコードページで表せない文字のパスを扱えないため（下の「パスは
-  UTF-8」）。GCC も使える（`CXX=g++`）。vcpkg は MinGW のライブラリを GCC でビルドするので、GCC も入れる。
-  GCC でビルドしたライブラリと Clang でビルドしたコードを一緒にリンクすると、GNU ld は形の違う COMDAT
-  のセクション（inline 変数など）を多重定義にするので、Windows では kirsch 自身も、kirsch が作る
-  プログラムも、lld があれば lld でリンクする。
-- Windows の vcpkg は MinGW の triplet（`x64-mingw-static`）を使う（vcpkg の既定は MSVC 用）。kirsch の
-  ビルドでは CMakeLists.txt が、プロジェクトの `[cpp.dependencies]` では kirsch が指定する。
-  `VCPKG_DEFAULT_TRIPLET` で変えられる。
+  UTF-8」）。GCC も使える（`CXX=g++`）。install.sh は GCC も入れる（GCC を使うときの vcpkg の
+  triplet と、windres のため）。Windows では kirsch 自身も、kirsch が作るプログラムも、lld があれば
+  lld でリンクする。
+- Windows の vcpkg は MinGW の triplet を使う（vcpkg の既定は MSVC 用）。Clang を使うときは、ライブラリも
+  Clang と lld でビルドする kirsch の triplet `x64-mingw-clang-static`（`triplets/`。インストールすると
+  `share/kirsch/triplets`。`VCPKG_OVERLAY_TRIPLETS` で渡す）、GCC なら vcpkg の `x64-mingw-static`。
+  GCC でビルドしたライブラリと Clang でビルドしたコードを混ぜると、GNU ld が形の違う COMDAT の
+  セクション（inline 変数など）を多重定義にするため。kirsch のビルドでは CMakeLists.txt が（コンパイラの
+  名前に clang があるかで）、プロジェクトの `[cpp.dependencies]` では kirsch が（使う C++ コンパイラで）
+  選ぶ。`VCPKG_DEFAULT_TRIPLET` で変えられる。
 - Windows では、kirsch.exe も生成したプログラムも `-static` でリンクする（MSYS2 の外でも、MinGW の
   DLL なしで動くように）。実行ファイルには `.exe` を付ける（`kirsch build a.kirsch` は `a.exe`、
   プロジェクトは `target/debug/<name>.exe`）。

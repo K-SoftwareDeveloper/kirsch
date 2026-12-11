@@ -3,9 +3,22 @@ cmake_minimum_required(VERSION 3.25)
 # Windows では MSYS2 の MinGW-w64（GCC / Clang）でビルドする（docs/tech-stack.md §6）。vcpkg の
 # ライブラリもそれに合わせて MinGW の triplet でビルドする（vcpkg の既定は MSVC 用）。
 # project() の前に決める（vcpkg のツールチェーンが project() で triplet を読むため）
+# Clang でビルドするとき（Windows の既定。CXX=clang++）は、ライブラリも Clang でビルドする
+# triplet（triplets/x64-mingw-clang-static.cmake）にする。GCC なら vcpkg の x64-mingw-static
 if(CMAKE_HOST_WIN32 AND NOT DEFINED VCPKG_TARGET_TRIPLET)
-    set(VCPKG_TARGET_TRIPLET x64-mingw-static CACHE STRING "vcpkg triplet")
-    set(VCPKG_HOST_TRIPLET x64-mingw-static CACHE STRING "vcpkg host triplet")
+    set(kirsch_cxx "${CMAKE_CXX_COMPILER}")
+    if(NOT kirsch_cxx)
+        set(kirsch_cxx "$ENV{CXX}")
+    endif()
+    if(kirsch_cxx MATCHES "clang")
+        set(kirsch_triplet x64-mingw-clang-static)
+        set(VCPKG_OVERLAY_TRIPLETS "${CMAKE_CURRENT_SOURCE_DIR}/triplets" CACHE STRING
+            "vcpkg overlay triplets")
+    else()
+        set(kirsch_triplet x64-mingw-static)
+    endif()
+    set(VCPKG_TARGET_TRIPLET ${kirsch_triplet} CACHE STRING "vcpkg triplet")
+    set(VCPKG_HOST_TRIPLET ${kirsch_triplet} CACHE STRING "vcpkg host triplet")
 endif()
 
 project(kirsch
