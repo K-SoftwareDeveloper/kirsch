@@ -230,7 +230,8 @@ Windows の標準出力の設定（`runtime/include/kirsch/io.hpp`）だけ。
 Linux のジョブ（§2.6。`.github/workflows/ci.yml`）に加えて、macOS（`macos-15`、Apple Clang、Debug）と Windows（`windows-2025`、
 MSYS2 の UCRT64 の GCC、Debug）でビルドしてテストを回す。サニタイザは Linux だけ。
 同梱の gfx のテストは、macOS では Homebrew の GLFW・vulkan-loader・MoltenVK で、Windows では MSYS2 の
-GLFW・vulkan-loader と mesa の lavapipe（`VK_DRIVER_FILES` で選ぶ）で回す。
+GLFW・vulkan-loader と mesa の lavapipe で回す（ランナーは管理者の権限で動き、そのときの Vulkan の
+ローダーは `VK_DRIVER_FILES` などの環境変数を使わないので、lavapipe をレジストリに登録する）。
 
 gfx の OS ごとの違いは `lib/gfx/src/gfx_vulkan_loader.h` にまとめる。macOS の Homebrew の libvulkan は
 dlopen の既定の探す場所にないので、そこで探して volk と GLFW（3.4 以上の `glfwInitVulkanLoader`）に渡す。
