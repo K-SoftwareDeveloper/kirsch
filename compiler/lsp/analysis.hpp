@@ -61,6 +61,9 @@ private:
     std::map<std::filesystem::path, Packages> packages_;
 };
 
+// ソースファイルの URI（正規化した絶対パスの file URI）。
+[[nodiscard]] std::string file_uri(const source::SourceFile& file);
+
 // 診断の一覧を、ファイルごとの LSP の Diagnostic の配列にする。ソースの位置を持たない診断は
 // fallback_uri のファイルの先頭に付ける。
 void add_lsp_diagnostics(const std::vector<diag::Diagnostic>& diagnostics,

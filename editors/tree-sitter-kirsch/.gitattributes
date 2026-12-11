@@ -1,0 +1,5 @@
+# tree-sitter generate が作るファイル（grammar.js から作り直す。手で書き換えない）
+src/parser.c linguist-generated=true -diff
+src/grammar.json linguist-generated=true -diff
+src/node-types.json linguist-generated=true -diff
+src/tree_sitter/** linguist-generated=true

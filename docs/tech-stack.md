@@ -1,7 +1,7 @@
 # kirsch 技術スタック (v1.0)
 
 > 状態: 確定（2026-12-07）。
-> 最終更新: 2026-12-09
+> 最終更新: 2026-12-11
 > 前提: 言語仕様は [spec.md](spec.md) v0.3
 
 ---
@@ -144,11 +144,15 @@ v0.1 で LSP サーバーと VS Code 拡張を出す（2026-12-09 に決定。�
 | 解析の単位 | ファイルから上へ `kirsch.toml` を探す。見つかればプロジェクトの全モジュールを解析し、なければそのファイル 1 つだけを解析する |
 | 位置の単位 | LSP 3.17 の `positionEncoding` で UTF-8 を選べるクライアントなら UTF-8、そうでなければ UTF-16。kirsch 内部のバイトオフセットとの変換は 1 か所にまとめる |
 | v0.1 の機能 | 診断（`publishDiagnostics`）、整形（`textDocument/formatting`）、ホバー（`textDocument/hover`） |
-| v0.1 の後 | 定義へ移動、参照の一覧、補完、ドキュメントシンボル、リネーム |
+| v0.1 の後に加えた機能 | 定義へ移動（`definition`）、参照の一覧（`references`）、ハイライト（`documentHighlight`）、リネーム（`prepareRename` / `rename`）、補完（`completion`）、ドキュメントシンボル（`documentSymbol`） |
 
 - **診断**: 今のコンパイラの診断（`diag::Diagnostic`）をそのまま LSP の形に直す。エラーコード（`E0303` など）は `code` に、主な位置は `range` に、ほかのラベルは `relatedInformation` に、`note` / `help` は本文の後ろに付ける。
 - **整形**: `kirsch fmt` と同じ整形器（`format::format`）を使い、ファイル全体を置き換える編集を 1 つ返す。構文エラーで整形できないときは、何も変えない。
 - **ホバー**: カーソルの位置にあるいちばん内側の式・宣言を探し、式なら型（`Analysis::type_of`）、名前なら宣言の形（関数の引数と戻り値、フィールドの型など）を Markdown で返す。`///` のドキュメントコメントを出すのは v0.1 の後。
+- **名前の出現の索引**（`compiler/lsp/index.cpp`）: AST をすべてたどり、意味解析の結果（`symbol_of`・`member_of`・`type_symbol_of` など）から「どの名前がどの宣言を指すか」を集める。定義へ移動・参照の一覧・ハイライト・リネームはこれを使う。コンストラクタ・デストラクタの名前は class を、override したメソッドは元のメソッド（interface のメソッドを実装したものは interface のメソッド）を指すものとしてまとめる。要求のたびに作り直す（速度の工夫は後回し）。
+- **リネーム**: 索引の出現をすべて書き換える `WorkspaceEdit` を返す。新しい名前が識別子でないか予約語なら `InvalidParams`。`extern cpp` の宣言（C++ の名前とつながっている）と、ほかのパッケージ（依存・同梱のライブラリ）のファイルに出現があるものは `RequestFailed` にする。
+- **補完**: `.` の後なら、左の式の型のメンバ（フィールド・メソッド・組み込みの型のメンバ・標準ライブラリのメソッド）。左が型の名前なら static メンバか enum のケース、import したモジュールの別名ならその公開された名前。それ以外は、その位置で使える変数（前に宣言したものだけ）、メソッドの中なら自身のメンバ、モジュールのトップレベルの宣言、import した名前、組み込みの型、キーワード。絞り込みはクライアントに任せる。
+- **ドキュメントシンボル**: AST だけから、トップレベルの宣言とそのメンバ（フィールド・メソッド・enum のケース）を木にして返す。
 
 ### 5.2 VS Code 拡張
 
@@ -156,9 +160,9 @@ v0.1 で LSP サーバーと VS Code 拡張を出す（2026-12-09 に決定。�
 |---|---|
 | 置き場所 | `editors/vscode/` |
 | 言語 | TypeScript。**vscode-languageclient** で `kirsch lsp` を起動する。esbuild で 1 ファイルにまとめる |
-| 色付け | TextMate 文法（`kirsch.tmLanguage.json`）。tree-sitter は使わない |
+| 色付け | TextMate 文法（`kirsch.tmLanguage.json`）。tree-sitter は使わない（tree-sitter 文法はほかのエディタ用。§5.4） |
 | そのほか | `.kirsch` の関連付け、コメント・括弧の設定（`language-configuration.json`）、`kirsch` コマンドの場所の設定（`kirsch.path`。なければ `PATH` から探す） |
-| 配布 | v0.1 では `.vsix` ファイルを作って GitHub Release に置く。Marketplace への公開は v0.1 の後に決める |
+| 配布 | `.vsix` ファイルを作って GitHub Release に置く。Marketplace（publisher `kirsch-lang`）へは、手で動かすワークフロー（`.github/workflows/vscode-publish.yml`。Secrets の `VSCE_PAT` を使う）で公開する |
 | 開発に要るもの | Node.js と npm（拡張のビルドにだけ使う。kirsch 本体のビルドには要らない） |
 
 ### 5.3 テスト
@@ -166,6 +170,17 @@ v0.1 で LSP サーバーと VS Code 拡張を出す（2026-12-09 に決定。�
 - 単体テスト（Catch2）: JSON-RPC の読み書き、位置の変換（UTF-8 / UTF-16）、診断の変換。
 - CLI テスト（`tests/cli/lsp.cmake`）: `kirsch lsp` に決まった一連のメッセージを流し、返ってきた JSON を確かめる。
 - VS Code 拡張: v0.1 では手で確かめる（自動テストは後回し）。
+- tree-sitter 文法: `tree-sitter test`（`editors/tree-sitter-kirsch/test/corpus`）。CI はコミットした生成物（`src/`）が grammar.js と合っているかも確かめる。
+
+### 5.4 tree-sitter 文法とほかのエディタ
+
+| 項目 | 方針 |
+|---|---|
+| 置き場所 | `editors/tree-sitter-kirsch/`（文法）、`editors/neovim/`・`editors/helix/`・`editors/emacs/`（各エディタの設定） |
+| 文法 | `grammar.js`。コンパイラの構文解析と同じ形を目指すが、色付け・折りたたみ・字下げのためのもの（誤りの検査は `kirsch lsp`）。入れ子のブロックコメントだけ外部スキャナ（`src/scanner.c`）で読む |
+| 生成物 | `tree-sitter generate` が作る `src/parser.c` などもコミットする（Helix や nvim-treesitter はリポジトリの `src/` をそのままビルドする）。tree-sitter-cli は `package.json` で版を固定する |
+| クエリ | `queries/`（nvim-treesitter のキャプチャの名前）。Helix 用は名前を置き換え、パターンの順を逆にしたもの（`editors/helix/queries/kirsch/`） |
+| 開発に要るもの | Node.js と npm（文法を変えるときだけ。kirsch 本体のビルドには要らない） |
 
 ---
 

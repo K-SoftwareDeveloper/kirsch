@@ -1,5 +1,5 @@
 {
-  "description": "kirsch language support (highlighting, diagnostics, formatting, hover)",
+  "description": "kirsch language support (highlighting, diagnostics, formatting, hover, go to definition, references, rename, completion, outline)",
   "untrustedWorkspaces.description": "The language server (kirsch lsp) fetches git dependencies listed in the project's kirsch.toml, so it only runs in trusted folders. Highlighting works in Restricted Mode too.",
   "kirsch.path.description": "Location of the `kirsch` command. If empty, it is looked up in `PATH`. Can only be set in user settings (not in the settings of an opened folder).",
   "kirsch.trace.server.description": "Log the traffic with kirsch lsp to the output panel (for troubleshooting).",

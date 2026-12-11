@@ -5,6 +5,16 @@
   "version": "0.3.0",
   "publisher": "kirsch-lang",
   "license": "(MIT OR Apache-2.0)",
+  "icon": "images/icon.png",
+  "homepage": "https://github.com/K-SoftwareDeveloper/kirsch/tree/main/editors/vscode",
+  "bugs": {
+    "url": "https://github.com/K-SoftwareDeveloper/kirsch/issues"
+  },
+  "keywords": [
+    "kirsch",
+    "lsp",
+    "language server"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/K-SoftwareDeveloper/kirsch.git",
@@ -80,7 +90,8 @@
     "watch": "npm run build -- --sourcemap --watch",
     "check": "tsc --noEmit",
     "vscode:prepublish": "npm run check && npm run build",
-    "package": "cp ../../LICENSE-MIT ../../LICENSE-APACHE . && vsce package --skip-license --out kirsch.vsix"
+    "package": "cp ../../LICENSE-MIT ../../LICENSE-APACHE . && vsce package --skip-license --out kirsch.vsix",
+    "publish": "vsce publish --skip-license --packagePath kirsch.vsix"
   },
   "dependencies": {
     "vscode-languageclient": "12.0.0"

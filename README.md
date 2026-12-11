@@ -62,7 +62,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 - [入門ガイド](docs/guide/getting-started.md)
 - [言語リファレンス](docs/reference.md)
 - [デバッガで調べる](docs/debugging.md)
-- [VS Code 拡張](editors/vscode/README.md)
+- [エディタ（VS Code・Neovim・Helix・Emacs）](editors/README.md)
 - [サンプル: 窓と Vulkan の三角形](examples/gfx/)
 - [言語仕様](docs/spec.md)
 - [技術スタック](docs/tech-stack.md)

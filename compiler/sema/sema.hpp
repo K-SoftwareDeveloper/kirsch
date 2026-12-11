@@ -675,7 +675,8 @@ enum class BuiltinMember : std::uint8_t {
     MutexSet,
     MutexUpdate,
     // `Atomic<T>`。`a.load()` / `a.store(v)` / `a.fetch_add(n)` / `a.fetch_sub(n)`（整数だけ。前の
-    // 値を返す）/ `a.exchange(v)`（前の値を返す）/ `a.compare_exchange(expected, desired)`（bool）。
+    // 値を返す）/ `a.exchange(v)`（前の値を返す）/ `a.compare_exchange(expected,
+    // desired)`（bool）。
     AtomicLoad,
     AtomicStore,
     AtomicFetchAdd,
@@ -1007,6 +1008,13 @@ public:
     [[nodiscard]] std::span<const std::optional<std::uint32_t>>
     call_args_of(const ast::CallExpr& expr) const;
 
+    // 型の書き方（NamedTypeExpr / GenericTypeExpr）の名前が指す struct / enum（LSP の定義へ移動・
+    // 参照・リネームで使う）。組み込みの型・型引数・見つからなかった名前なら nullopt。
+    [[nodiscard]] std::optional<Symbol> type_symbol_of(const ast::TypeExpr& type) const {
+        const auto it = type_symbols_.find(&type);
+        return it == type_symbols_.end() ? std::nullopt : std::optional{it->second};
+    }
+
 private:
     friend class Analyzer;
 
@@ -1078,6 +1086,7 @@ private:
     std::unordered_map<const ast::MemberExpr*, Member> members_;
     std::unordered_map<const ast::Expr*, const Function*> operators_;
     std::unordered_map<const ast::StructLiteralExpr*, std::vector<const Field*>> literal_fields_;
+    std::unordered_map<const ast::TypeExpr*, Symbol> type_symbols_;
     std::vector<std::vector<std::string>> module_paths_;
     std::vector<std::vector<std::uint32_t>> module_imports_;
     std::vector<std::vector<std::string>> module_cpp_includes_;
@@ -1113,6 +1122,17 @@ struct ModuleInput {
 //   - import したモジュールが modules になければ E0013。
 [[nodiscard]] Analysis analyze(std::span<const ModuleInput> modules,
                                diag::DiagnosticEngine& diagnostics);
+
+// 組み込みの型のメンバ（`s.len`、`xs.push` など）の名前 1 つ。
+struct BuiltinMemberName {
+    std::string_view name;
+    // メソッドなら true（false なら値として読むメンバ）。
+    bool is_method = false;
+};
+
+// 型 object の値に使える組み込みのメンバ（表の順。LSP の補完で使う）。標準ライブラリの
+// メソッド（stdlib.hpp の native_functions()）は含まない。
+[[nodiscard]] std::vector<BuiltinMemberName> builtin_member_names(Type object);
 
 // file だけのプログラム（入口のモジュール 1 つ）を意味解析する。
 [[nodiscard]] Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics);

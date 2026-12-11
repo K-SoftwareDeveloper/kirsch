@@ -1,0 +1,167 @@
+============================================================
+変数と制御構文
+============================================================
+
+void main() {
+    const int n = 10;
+    List<int> xs = [1, 2, 3];
+    int[3] arr = [1, 2, 3];
+    if (int? q = find(xs)) { println(q); } else { return; }
+    while (n > 0) { break; }
+    for (int i = 0; i < n; i++) { continue; }
+    for (auto i in 0..n) {}
+    for (auto (k, v) in m) {}
+    defer close();
+    unsafe { *p = 1; }
+}
+
+------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameter_list)
+    (block
+      (variable_declaration
+        (type_identifier)
+        (identifier)
+        (integer_literal))
+      (variable_declaration
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))
+        (identifier)
+        (list_literal
+          (integer_literal)
+          (integer_literal)
+          (integer_literal)))
+      (variable_declaration
+        (array_type
+          (type_identifier)
+          (integer_literal))
+        (identifier)
+        (list_literal
+          (integer_literal)
+          (integer_literal)
+          (integer_literal)))
+      (if_statement
+        (binding
+          (optional_type
+            (type_identifier))
+          (identifier)
+          (call_expression
+            (identifier)
+            (argument_list
+              (argument
+                (identifier)))))
+        (block
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (argument
+                  (identifier))))))
+        (block
+          (return_statement)))
+      (while_statement
+        (binary_expression
+          (identifier)
+          (integer_literal))
+        (block
+          (break_statement)))
+      (for_statement
+        (variable_declaration
+          (type_identifier)
+          (identifier)
+          (integer_literal))
+        (binary_expression
+          (identifier)
+          (identifier))
+        (update_expression
+          (identifier))
+        (block
+          (continue_statement)))
+      (for_in_statement
+        (auto)
+        (identifier)
+        (integer_literal)
+        (identifier)
+        (block))
+      (for_in_statement
+        (auto)
+        (identifier)
+        (identifier)
+        (identifier)
+        (block))
+      (defer_statement
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list))))
+      (unsafe_block
+        (block
+          (expression_statement
+            (assignment_expression
+              (unary_expression
+                (identifier))
+              (integer_literal))))))))
+
+============================================================
+match
+============================================================
+
+void main() {
+    match (s) {
+        Circle(r) => println(r),
+        Shape.Rect(w, _) => { println(w); }
+        -1 => 0,
+        Red => 1
+    }
+}
+
+------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameter_list)
+    (block
+      (expression_statement
+        (match_expression
+          (identifier)
+          (match_body
+            (match_arm
+              (case_pattern
+                (identifier)
+                (name_pattern
+                  (identifier)))
+              (call_expression
+                (identifier)
+                (argument_list
+                  (argument
+                    (identifier)))))
+            (match_arm
+              (case_pattern
+                (identifier)
+                (identifier)
+                (name_pattern
+                  (identifier))
+                (wildcard_pattern))
+              (block
+                (expression_statement
+                  (call_expression
+                    (identifier)
+                    (argument_list
+                      (argument
+                        (identifier)))))))
+            (match_arm
+              (literal_pattern
+                (integer_literal))
+              (integer_literal))
+            (match_arm
+              (name_pattern
+                (identifier))
+              (integer_literal))))))))

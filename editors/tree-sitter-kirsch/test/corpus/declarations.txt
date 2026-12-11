@@ -1,0 +1,220 @@
+============================================================
+import と関数
+============================================================
+
+import geometry.vec;
+import geometry.vec { Vec2, dot };
+import cpp "<cmath>";
+
+public int add(int a, int b) => a + b;
+
+------------------------------------------------------------
+
+(source_file
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (module_path
+      (identifier)
+      (identifier))
+    (import_list
+      (identifier)
+      (identifier)))
+  (cpp_import
+    (string_literal
+      (string_content)))
+  (function_declaration
+    (visibility)
+    (type_identifier)
+    (identifier)
+    (parameter_list
+      (parameter
+        (type_identifier)
+        (identifier))
+      (parameter
+        (type_identifier)
+        (identifier)))
+    (binary_expression
+      (identifier)
+      (identifier))))
+
+============================================================
+struct と class
+============================================================
+
+struct Vec2 {
+    f64 x = 0.0;
+    f64 length() const => x;
+    static Vec2 zero() => Vec2{x: 0.0};
+    Vec2 operator+(Vec2 o) const => Vec2{x: x + o.x};
+};
+
+shared class Node : Base, Drawable {
+    private weak Node? parent;
+    public Node(int v) { value = v; }
+    ~Node() {}
+    override void draw() const {}
+};
+
+------------------------------------------------------------
+
+(source_file
+  (struct_declaration
+    (identifier)
+    (member_list
+      (field_declaration
+        (type_identifier)
+        (identifier)
+        (float_literal))
+      (method_declaration
+        (type_identifier)
+        (identifier)
+        (parameter_list)
+        (identifier))
+      (method_declaration
+        (type_identifier)
+        (identifier)
+        (parameter_list)
+        (struct_literal
+          (identifier)
+          (field_initializer
+            (identifier)
+            (float_literal))))
+      (method_declaration
+        (type_identifier)
+        (operator_name)
+        (parameter_list
+          (parameter
+            (type_identifier)
+            (identifier)))
+        (struct_literal
+          (identifier)
+          (field_initializer
+            (identifier)
+            (binary_expression
+              (identifier)
+              (member_expression
+                (identifier)
+                (identifier))))))))
+  (struct_declaration
+    (identifier)
+    (type_identifier)
+    (type_identifier)
+    (member_list
+      (field_declaration
+        (access_modifier)
+        (optional_type
+          (type_identifier))
+        (identifier))
+      (constructor_declaration
+        (access_modifier)
+        (identifier)
+        (parameter_list
+          (parameter
+            (type_identifier)
+            (identifier)))
+        (block
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (identifier)))))
+      (destructor_declaration
+        (identifier)
+        (parameter_list)
+        (block))
+      (method_declaration
+        (type_identifier)
+        (identifier)
+        (parameter_list)
+        (block)))))
+
+============================================================
+enum と interface と extern
+============================================================
+
+enum Shape { Circle(f64 radius), Rect(f64, f64) };
+
+interface Drawable { void draw() const; };
+
+extern cpp "std" {
+    f64 sqrt(f64 x);
+    const i32 LIMIT;
+}
+
+------------------------------------------------------------
+
+(source_file
+  (enum_declaration
+    (identifier)
+    (enum_case_list
+      (enum_case
+        (identifier)
+        (enum_case_field
+          (type_identifier)
+          (identifier)))
+      (enum_case
+        (identifier)
+        (enum_case_field
+          (type_identifier))
+        (enum_case_field
+          (type_identifier)))))
+  (struct_declaration
+    (identifier)
+    (member_list
+      (method_declaration
+        (type_identifier)
+        (identifier)
+        (parameter_list))))
+  (extern_block
+    (string_literal
+      (string_content))
+    (function_declaration
+      (type_identifier)
+      (identifier)
+      (parameter_list
+        (parameter
+          (type_identifier)
+          (identifier))))
+    (extern_constant
+      (type_identifier)
+      (identifier))))
+
+============================================================
+ジェネリクス
+============================================================
+
+T max<T: Comparable>(T a, T b) => a;
+class Stack<T> { List<T> items; };
+
+------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (identifier)
+        (type_identifier)))
+    (parameter_list
+      (parameter
+        (type_identifier)
+        (identifier))
+      (parameter
+        (type_identifier)
+        (identifier)))
+    (identifier))
+  (struct_declaration
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (identifier)))
+    (member_list
+      (field_declaration
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))
+        (identifier)))))

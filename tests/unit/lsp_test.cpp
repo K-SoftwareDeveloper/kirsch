@@ -6,11 +6,13 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using kirsch::lsp::Json;
@@ -631,4 +633,302 @@ TEST_CASE("lsp: initialize でホバーできることを伝える", "[lsp]") {
     const auto out = server.handle(request(1, "initialize", Json::parse(R"({"capabilities":{}})")));
     REQUIRE(out.size() == 1);
     CHECK(out.front().at("result").at("capabilities").at("hoverProvider") == true);
+}
+
+// --- 定義へ移動・参照・リネーム・シンボル・補完 ---------------------------------------------
+
+namespace {
+
+// 行は 0 始まり（下の位置の指定で使う）。
+constexpr const char* kNavSource = R"(struct Vec2 {
+    f64 x;
+    f64 length() const => x;
+};
+
+class Node {
+    int value;
+    Node(int v) { value = v; }
+    ~Node() {}
+};
+
+enum Shape { Circle(f64 radius), Rect(f64 w, f64 h) };
+
+int add(int a, int b) => a + b;
+
+void main() {
+    int count = add(1, 2);
+    Vec2 v = Vec2{x: 3.0};
+    println(v.length() + v.x);
+    Node n = Node(count);
+    Shape s = Shape.Circle(1.0);
+    for (auto i in 0..10) {
+        println(count + i);
+    }
+}
+)";
+
+Json position_request(std::int64_t id, const std::string& method, const std::string& uri, int line,
+                      int character, Json extra = Json::object()) {
+    extra["textDocument"] = Json::object({{"uri", uri}});
+    extra["position"] = Json::object({{"line", line}, {"character", character}});
+    return request(id, method, std::move(extra));
+}
+
+Json result_of(Server& server, const Json& message) {
+    const auto out = server.handle(message);
+    REQUIRE(out.size() == 1);
+    REQUIRE(out.front().contains("result"));
+    return out.front().at("result");
+}
+
+Json range(int line, int start, int end) {
+    return Json::object({
+        {"start", Json::object({{"line", line}, {"character", start}})},
+        {"end", Json::object({{"line", line}, {"character", end}})},
+    });
+}
+
+// 位置の一覧を (行, 文字) の組にする。
+std::vector<std::pair<int, int>> starts(const Json& locations) {
+    std::vector<std::pair<int, int>> result;
+    for (const Json& location : locations) {
+        const Json& start =
+            location.contains("range") ? location.at("range").at("start") : location.at("start");
+        result.emplace_back(start.at("line").get<int>(), start.at("character").get<int>());
+    }
+    return result;
+}
+
+std::vector<std::string> labels(const Json& items) {
+    std::vector<std::string> result;
+    for (const Json& item : items) {
+        result.push_back(item.at("label").get<std::string>());
+    }
+    return result;
+}
+
+bool has_label(const Json& items, const std::string& label) {
+    const auto all = labels(items);
+    return std::ranges::find(all, label) != all.end();
+}
+
+} // namespace
+
+TEST_CASE("lsp: initialize で定義へ移動などができることを伝える", "[lsp]") {
+    Server server;
+    const auto out = server.handle(request(1, "initialize", Json::parse(R"({"capabilities":{}})")));
+    REQUIRE(out.size() == 1);
+    const Json& caps = out.front().at("result").at("capabilities");
+    CHECK(caps.at("definitionProvider") == true);
+    CHECK(caps.at("referencesProvider") == true);
+    CHECK(caps.at("documentHighlightProvider") == true);
+    CHECK(caps.at("documentSymbolProvider") == true);
+    CHECK(caps.at("renameProvider").at("prepareProvider") == true);
+    CHECK(caps.at("completionProvider").at("triggerCharacters") == Json::array({"."}));
+}
+
+TEST_CASE("lsp: 定義へ移動", "[lsp]") {
+    const TempDir dir{"definition"};
+    const std::string uri = dir.uri("a.kirsch");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
+
+    // 関数の呼び出し → 関数の名前
+    Json loc = result_of(server, position_request(2, "textDocument/definition", uri, 16, 17));
+    CHECK(loc.at("uri") == uri);
+    CHECK(loc.at("range") == range(13, 4, 7));
+    // 型の名前 → struct の名前
+    loc = result_of(server, position_request(2, "textDocument/definition", uri, 17, 5));
+    CHECK(loc.at("range") == range(0, 7, 11));
+    // フィールド → フィールドの宣言（名前の直後にカーソルがあっても）
+    loc = result_of(server, position_request(2, "textDocument/definition", uri, 18, 28));
+    CHECK(loc.at("range") == range(1, 8, 9));
+    // enum のケース
+    loc = result_of(server, position_request(2, "textDocument/definition", uri, 20, 22));
+    CHECK(loc.at("range") == range(11, 13, 19));
+    // 変数
+    loc = result_of(server, position_request(2, "textDocument/definition", uri, 22, 24));
+    CHECK(loc.at("range") == range(21, 14, 15));
+    // 何もない所
+    CHECK(result_of(server, position_request(2, "textDocument/definition", uri, 3, 0)).is_null());
+}
+
+TEST_CASE("lsp: 参照の一覧とハイライト", "[lsp]") {
+    const TempDir dir{"references"};
+    const std::string uri = dir.uri("a.kirsch");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
+
+    const Json with_decl = Json::object({{"context", {{"includeDeclaration", true}}}});
+    const Json without_decl = Json::object({{"context", {{"includeDeclaration", false}}}});
+    Json refs =
+        result_of(server, position_request(3, "textDocument/references", uri, 16, 9, with_decl));
+    CHECK(starts(refs) == std::vector<std::pair<int, int>>{{16, 8}, {19, 18}, {22, 16}});
+    refs =
+        result_of(server, position_request(3, "textDocument/references", uri, 16, 9, without_decl));
+    CHECK(starts(refs) == std::vector<std::pair<int, int>>{{19, 18}, {22, 16}});
+
+    // class の名前はコンストラクタ・デストラクタの名前も含む（`~Node` は `Node` の部分）
+    refs = result_of(server, position_request(3, "textDocument/references", uri, 5, 7, with_decl));
+    CHECK(starts(refs) ==
+          std::vector<std::pair<int, int>>{{5, 6}, {7, 4}, {8, 5}, {19, 4}, {19, 13}});
+
+    const Json highlights =
+        result_of(server, position_request(4, "textDocument/documentHighlight", uri, 1, 8));
+    CHECK(starts(highlights) ==
+          std::vector<std::pair<int, int>>{{1, 8}, {2, 26}, {17, 18}, {18, 27}});
+}
+
+TEST_CASE("lsp: リネーム", "[lsp]") {
+    const TempDir dir{"rename"};
+    const std::string uri = dir.uri("a.kirsch");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
+
+    const Json prepared =
+        result_of(server, position_request(5, "textDocument/prepareRename", uri, 13, 12));
+    CHECK(prepared.at("range") == range(13, 12, 13));
+    CHECK(prepared.at("placeholder") == "a");
+
+    const Json edit = result_of(server, position_request(6, "textDocument/rename", uri, 13, 12,
+                                                         Json::object({{"newName", "lhs"}})));
+    const Json& edits = edit.at("changes").at(uri);
+    CHECK(starts(edits) == std::vector<std::pair<int, int>>{{13, 12}, {13, 25}});
+    for (const Json& e : edits) {
+        CHECK(e.at("newText") == "lhs");
+    }
+
+    // 予約語や名前でないものには変えられない
+    for (const char* bad : {"while", "1x", "a-b", ""}) {
+        const auto out = server.handle(position_request(7, "textDocument/rename", uri, 13, 12,
+                                                        Json::object({{"newName", bad}})));
+        REQUIRE(out.size() == 1);
+        CHECK(error_code(out.front()) == -32602);
+    }
+    // 名前のない所は null
+    CHECK(
+        result_of(server, position_request(8, "textDocument/prepareRename", uri, 3, 0)).is_null());
+}
+
+TEST_CASE("lsp: extern cpp の宣言は名前を変えられない", "[lsp]") {
+    const TempDir dir{"rename-extern"};
+    const std::string uri = dir.uri("a.kirsch");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen",
+                                     open_params(uri, "import cpp \"<cmath>\";\n"
+                                                      "extern cpp \"std\" { f64 sqrt(f64 x); }\n"
+                                                      "void main() { println(sqrt(2.0)); }\n")));
+    const auto out = server.handle(position_request(9, "textDocument/prepareRename", uri, 2, 23));
+    REQUIRE(out.size() == 1);
+    CHECK(error_code(out.front()) == -32803);
+}
+
+TEST_CASE("lsp: プロジェクトではモジュールをまたいで参照・リネームする", "[lsp]") {
+    const TempDir dir{"cross-module"};
+    dir.write("kirsch.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
+    dir.write("src/geo.kirsch", "public int twice(int x) => x * 2;\n");
+    const std::string main_text = "import geo;\nimport geo { twice };\n\n"
+                                  "void main() { println(geo.twice(1) + twice(2)); }\n";
+    dir.write("src/main.kirsch", main_text);
+    const std::string main_uri = dir.uri("src/main.kirsch");
+    const std::string geo_uri = dir.uri("src/geo.kirsch");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(main_uri, main_text)));
+
+    const Json def =
+        result_of(server, position_request(2, "textDocument/definition", main_uri, 3, 39));
+    CHECK(def.at("uri") == geo_uri);
+    CHECK(def.at("range") == range(0, 11, 16));
+
+    const Json edit = result_of(server, position_request(3, "textDocument/rename", main_uri, 3, 39,
+                                                         Json::object({{"newName", "double"}})));
+    CHECK(starts(edit.at("changes").at(geo_uri)) == std::vector<std::pair<int, int>>{{0, 11}});
+    CHECK(starts(edit.at("changes").at(main_uri)) ==
+          std::vector<std::pair<int, int>>{{1, 13}, {3, 26}, {3, 37}});
+}
+
+TEST_CASE("lsp: ドキュメントシンボル", "[lsp]") {
+    const TempDir dir{"symbols"};
+    const std::string uri = dir.uri("a.kirsch");
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
+
+    const Json symbols =
+        result_of(server, request(10, "textDocument/documentSymbol",
+                                  Json::object({{"textDocument", Json::object({{"uri", uri}})}})));
+    REQUIRE(symbols.size() == 5);
+    CHECK(symbols.at(0).at("name") == "Vec2");
+    CHECK(symbols.at(0).at("kind") == 23);
+    CHECK(symbols.at(0).at("selectionRange") == range(0, 7, 11));
+    REQUIRE(symbols.at(0).at("children").size() == 2);
+    CHECK(symbols.at(0).at("children").at(0).at("name") == "x");
+    CHECK(symbols.at(0).at("children").at(1).at("name") == "length");
+    CHECK(symbols.at(0).at("children").at(1).at("kind") == 6);
+    CHECK(symbols.at(0).at("children").at(0).at("detail") == "f64");
+    CHECK(symbols.at(1).at("name") == "Node");
+    CHECK(symbols.at(1).at("kind") == 5);
+    CHECK(symbols.at(1).at("children").at(2).at("name") == "~Node");
+    CHECK(symbols.at(2).at("name") == "Shape");
+    CHECK(symbols.at(2).at("children").at(0).at("name") == "Circle");
+    CHECK(symbols.at(2).at("children").at(0).at("detail") == "(f64 radius)");
+    CHECK(symbols.at(3).at("name") == "add");
+    CHECK(symbols.at(3).at("kind") == 12);
+    CHECK(symbols.at(3).at("detail") == "(int a, int b) -> int");
+}
+
+TEST_CASE("lsp: 補完", "[lsp]") {
+    const TempDir dir{"completion"};
+    const std::string uri = dir.uri("a.kirsch");
+    // 書きかけの行 line を main の中に置いたソース（行 9 が書きかけの行）
+    const auto source = [](const std::string& line) {
+        return "import std.math;\n"
+               "struct Vec2 {\n"
+               "    f64 x;\n"
+               "    f64 length() const => x;\n"
+               "    static Vec2 zero() => Vec2{x: 0.0};\n"
+               "};\n"
+               "enum Color { Red, Green };\n"
+               "void main() {\n"
+               "    Vec2 v = Vec2.zero();\n"
+               "    " +
+               line +
+               "\n"
+               "    string s = \"a\";\n"
+               "}\n";
+    };
+    Server server;
+    initialize(server);
+    (void)server.handle(notification("textDocument/didOpen", open_params(uri, source(""))));
+    std::int64_t version = 1;
+    // line を書いた後の、その行の終わりでの補完
+    const auto complete = [&](const std::string& line) {
+        (void)server.handle(
+            notification("textDocument/didChange", change_params(uri, ++version, source(line))));
+        return result_of(server, position_request(11, "textDocument/completion", uri, 9,
+                                                  static_cast<int>(line.size()) + 4));
+    };
+    CHECK(labels(complete("v.")) == std::vector<std::string>{"x", "length"});
+    CHECK(labels(complete("v.le")) == std::vector<std::string>{"x", "length"});
+    const Json string_members = complete("\"abc\".");
+    CHECK(has_label(string_members, "len"));
+    CHECK(has_label(string_members, "trim"));
+    CHECK(labels(complete("Color.")) == std::vector<std::string>{"Red", "Green"});
+    CHECK(has_label(complete("math."), "sqrt"));
+    CHECK(labels(complete("Vec2.")) == std::vector<std::string>{"zero"});
+
+    // 名前の補完: 前に宣言した変数、トップレベルの宣言、キーワード（後の変数は出ない）
+    const Json names = complete("");
+    CHECK(labels(names).front() == "v");
+    CHECK(has_label(names, "main"));
+    CHECK(has_label(names, "Vec2"));
+    CHECK(has_label(names, "math"));
+    CHECK(has_label(names, "while"));
+    CHECK(has_label(names, "i64"));
+    CHECK_FALSE(has_label(names, "s"));
 }
