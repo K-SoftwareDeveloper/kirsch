@@ -6,9 +6,9 @@
 
 - macOS（Apple Silicon。Xcode 16.3 以上の Apple Clang か Homebrew の LLVM）と Windows（MSYS2 の UCRT64 / CLANG64 の GCC・Clang）に対応した（#101）。MSVC にはまだ対応しない
 - Windows では、実行ファイルに `.exe` を付け（`kirsch build a.kirsch` は `a.exe`、プロジェクトは `target/debug/<name>.exe`）、MinGW の DLL なしで動くよう静的にリンクする。標準出力は `\n` を `\r\n` に変えずに書き、コンソールは UTF-8 にする
-- install.sh: macOS では Homebrew、Windows では MSYS2 の pacman で、要る道具を入れる
+- install.sh: macOS では Homebrew、Windows では MSYS2 の pacman で、要る道具を入れる。Windows の既定のコンパイラは Clang と lld（どんな文字のパスも扱える。GCC は引数を ANSI のコードページで扱う）
 - `kirsch bindgen`: macOS の `libclang.dylib` と Windows の `libclang.dll` を探す
-- Windows で、ASCII でない文字を含むパス（日本語のディレクトリ・ファイル名など）を扱えるようにした（kirsch.exe はアクティブなコードページを UTF-8 にするマニフェストを埋め込む。Windows 10 1903 以上）。GCC（引数を ANSI のコードページで扱う）でも、実行ファイル・オブジェクトを ASCII のパスに書かせ、`-pipe` で一時ファイルを使わず、`%TEMP%` には短いパスを渡す。リンクは lld があれば使う（install.sh が入れる）。どんな文字のパスでも使うなら Clang
+- Windows で、ASCII でない文字を含むパス（日本語のディレクトリ・ファイル名など）を扱えるようにした（kirsch.exe はアクティブなコードページを UTF-8 にするマニフェストを埋め込む。Windows 10 1903 以上）。GCC（引数を ANSI のコードページで扱う）でも、実行ファイル・オブジェクトを ASCII のパスに書かせ、`-pipe` で一時ファイルを使わず、`%TEMP%` には短いパスを渡す。リンクは lld があれば使う（install.sh が入れる）
 - `kirsch lsp`: Windows のパス（`file:///c%3A/...`）を扱う
 - CI に macOS と Windows のジョブを加えた
 - 同梱の gfx（GLFW・Vulkan）を macOS（MoltenVK）と Windows でも使えるようにした。macOS では Homebrew の libvulkan / MoltenVK を探して読み込み、portability の拡張（`VK_KHR_portability_enumeration`・`VK_KHR_portability_subset`）があれば有効にする

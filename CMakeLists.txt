@@ -73,10 +73,18 @@ target_compile_options(kirsch_warnings INTERFACE
 
 # MinGW の COFF は 1 つのオブジェクトファイルのセクションの数に上限がある（大きなファイルで
 # "too many sections" になる）ので、上限の大きい形式にする
+# （Clang の組み込みのアセンブラは、要るときに自分でそうする）
 if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(-Wa,-mbig-obj)
-    # MinGW の libstdc++ では、std::print の端末への書き出しが別のライブラリ（stdc++exp）にある
-    link_libraries(stdc++exp)
+endif()
+# MinGW の libstdc++ では、std::print の端末への書き出しが別のライブラリ（stdc++exp）にある
+# （GCC と、MSYS2 の UCRT64 の Clang。CLANG64 の Clang は libc++ なので要らない）
+if(MINGW)
+    include(CheckCXXSymbolExists)
+    check_cxx_symbol_exists(__GLIBCXX__ version KIRSCH_LIBSTDCXX)
+    if(KIRSCH_LIBSTDCXX)
+        link_libraries(stdc++exp)
+    endif()
 endif()
 # Windows の kirsch.exe は、MinGW の libstdc++ などの DLL がなくても動くように静的にリンクする
 if(MINGW)

@@ -208,9 +208,10 @@ packages_for() {
     brew:cmake) echo "cmake" ;;
     brew:extras) echo "glfw vulkan-loader molten-vk llvm" ;;
     msys2:base) echo "git curl zip unzip tar $mp-pkgconf $mp-ninja $mp-cmake" ;;
-    # lld: ASCII でない文字を含むパスでもリンクできるように（MSYS2 の GNU ld は扱えない）
-    msys2:gcc) echo "$mp-gcc $mp-lld" ;;
-    msys2:clang) echo "$mp-clang" ;;
+    # Windows の既定は Clang（どんな文字のパスも扱える。GCC は ANSI のコードページで扱う）と
+    # lld。GCC は vcpkg が MinGW のライブラリをビルドするのに使う
+    msys2:gcc) echo "$mp-clang $mp-lld $mp-gcc" ;;
+    msys2:clang) echo "$mp-clang $mp-lld" ;;
     msys2:cmake) echo "$mp-cmake" ;;
     msys2:extras) echo "$mp-glfw $mp-vulkan-loader $mp-clang" ;;
     pacman:base) echo "git curl zip unzip tar pkgconf ninja cmake" ;;
@@ -411,6 +412,10 @@ ensure_tools() {
         to_install=$(packages_for base)
     fi
     if ! find_cxx >/dev/null; then
+        to_install="$to_install $(packages_for gcc)"
+    elif [ "$os" = windows ] && [ "$mode" = install ] &&
+        { ! have clang++ || ! have ld.lld || ! have gcc; }; then
+        # Windows の既定は Clang（GCC だけのときにも、初めて入れるときに入れる）
         to_install="$to_install $(packages_for gcc)"
     fi
     if ! find_cmake >/dev/null; then

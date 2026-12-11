@@ -73,7 +73,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 
 必要なもの: Clang 19 以上または GCC 14 以上、CMake、Ninja、git、vcpkg（詳細は [技術スタック](docs/tech-stack.md)）。
 
-macOS は Xcode 16.3 以上の Apple Clang でもよい。Windows は MSYS2 の UCRT64（GCC）か CLANG64（Clang）のシェルでビルドする（MSVC には対応しない。vcpkg の triplet は CMakeLists.txt が `x64-mingw-static` にする。vcpkg の準備は `bootstrap-vcpkg.bat`）。OS ごとの方針は [技術スタック §6](docs/tech-stack.md#6-対象プラットフォーム)。
+macOS は Xcode 16.3 以上の Apple Clang でもよい。Windows は MSYS2 の UCRT64 のシェルで、Clang（既定。`CXX=clang++`）か GCC でビルドする（MSVC には対応しない。vcpkg の triplet は CMakeLists.txt が `x64-mingw-static` にする。vcpkg の準備は `bootstrap-vcpkg.bat`）。OS ごとの方針は [技術スタック §6](docs/tech-stack.md#6-対象プラットフォーム)。
 
 あるとよいもの: libclang のヘッダ（`kirsch bindgen`。Ubuntu: `libclang-19-dev`、Arch: `clang`）、pkg-config と GLFW（同梱の gfx ライブラリのテスト。Ubuntu: `pkg-config libglfw3-dev`、Arch: `pkgconf glfw`）、Vulkan のドライバ（gfx のテストで描画する。画面のない環境では mesa の lavapipe）。なければ、それを使うテストは登録しない。
 
@@ -111,7 +111,7 @@ GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、
 | Linux | GCC 14 / Clang 19（対応する最低バージョン） | `debug` / `asan` |
 | Linux | Clang 19 | `tsan` |
 | macOS | Apple Clang（Xcode） | `debug` |
-| Windows | MSYS2 の UCRT64 の GCC | `debug` |
+| Windows | MSYS2 の UCRT64 の Clang（kirsch のコマンドのテストは GCC でも） | `debug` |
 
 ## ライセンス
 

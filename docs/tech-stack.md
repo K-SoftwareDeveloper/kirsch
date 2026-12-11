@@ -200,6 +200,10 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
 - **Windows は MSYS2 の MinGW-w64 を使い、MSVC には（まだ）対応しない。** 生成した C++ のコンパイルの
   オプション（`-std=c++23 -fno-exceptions -g` など）が GCC / Clang の形で、MSVC（cl.exe / clang-cl）
   では別の書き方になるため。MSVC で kirsch をビルドしようとすると CMake がエラーにする。
+- **Windows の既定のコンパイラは Clang（MSYS2 の UCRT64 の clang。libstdc++ を使う）と lld。**
+  install.sh が入れ、kirsch も clang++ を先に探す。GCC のドライバと binutils は引数・ファイル名を
+  ANSI のコードページで扱うので、そのコードページで表せない文字のパスを扱えないため（下の「パスは
+  UTF-8」）。GCC も使える（`CXX=g++`）。vcpkg は MinGW のライブラリを GCC でビルドするので、GCC も入れる。
 - Windows の vcpkg は MinGW の triplet（`x64-mingw-static`）を使う（vcpkg の既定は MSVC 用）。kirsch の
   ビルドでは CMakeLists.txt が、プロジェクトの `[cpp.dependencies]` では kirsch が指定する。
   `VCPKG_DEFAULT_TRIPLET` で変えられる。
@@ -230,9 +234,8 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
     - リンクは lld（`ld.lld`。install.sh が入れる）があれば `-fuse-ld=lld` で使う。
   - それでも GCC では、表せない文字を含むパスの、リンクするライブラリ（そういうパスのプロジェクトの
     `target/vcpkg_installed` など）・インクルードするヘッダ・短いパスのない `%TEMP%` は扱えない。
-    どんな文字のパスでも使うなら Clang（MSYS2 の CLANG64 か、UCRT64 の clang）を使う（kirsch は
-    clang++ を先に探す）。CI では、ASCII でないパスのテスト（cli/unicode-path）を GCC と Clang の
-    両方で回す。
+    そのため Windows の既定は Clang にしている（上）。CI では、ASCII でないパスのテスト
+    （cli/unicode-path）を Clang と GCC の両方で回す（GCC では表せる範囲だけ）。
 - Windows にシグナルはないので、`kirsch run` はプログラムの終了コードをそのまま返す（Linux・macOS
   ではシグナルで止まったときに 128 + シグナル番号）。
 - リンカ: Linux は速いリンカ（mold・lld）があれば使う。Windows は lld があれば使う（上の ASCII でない文字を含むパスのため）。macOS はシステムのリンカ。
@@ -254,7 +257,8 @@ Windows の標準出力の設定（`runtime/include/kirsch/io.hpp`）と、フ�
 ### 6.3 CI
 
 Linux のジョブ（§2.6。`.github/workflows/ci.yml`）に加えて、macOS（`macos-15`、Apple Clang、Debug）と Windows（`windows-2025`、
-MSYS2 の UCRT64 の GCC、Debug）でビルドしてテストを回す。サニタイザは Linux だけ。
+MSYS2 の UCRT64 の Clang、Debug）でビルドしてテストを回す。Windows では、kirsch のコマンドのテスト（ラベル
+`cli`）を GCC（`CXX=g++`）でも回す。サニタイザは Linux だけ。
 同梱の gfx のテストは、macOS では Homebrew の GLFW・vulkan-loader・MoltenVK で、Windows では MSYS2 の
 GLFW・vulkan-loader と mesa の lavapipe で回す（ランナーは管理者の権限で動き、そのときの Vulkan の
 ローダーは `VK_DRIVER_FILES` などの環境変数を使わないので、lavapipe をレジストリに登録する）。
