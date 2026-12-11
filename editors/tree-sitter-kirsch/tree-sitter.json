@@ -1,0 +1,32 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "kirsch",
+      "camelcase": "Kirsch",
+      "title": "kirsch",
+      "scope": "source.kirsch",
+      "file-types": ["kirsch"],
+      "injection-regex": "^kirsch$",
+      "highlights": "queries/highlights.scm",
+      "locals": "queries/locals.scm",
+      "class-name": "TreeSitterKirsch"
+    }
+  ],
+  "metadata": {
+    "version": "0.3.0",
+    "license": "MIT OR Apache-2.0",
+    "description": "kirsch grammar for tree-sitter",
+    "links": {
+      "repository": "https://github.com/K-SoftwareDeveloper/kirsch"
+    }
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "node": false,
+    "python": false,
+    "rust": false,
+    "swift": false
+  }
+}

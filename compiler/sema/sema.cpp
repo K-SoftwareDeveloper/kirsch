@@ -934,6 +934,17 @@ public:
     Analyzer(Analysis& result, diag::DiagnosticEngine& diagnostics)
         : result_(result), diagnostics_(diagnostics) {}
 
+    // builtin_member_names() の中身（メンバの表は private なので、ここから引く）。
+    static std::vector<BuiltinMemberName> member_names(Type object) {
+        std::vector<BuiltinMemberName> names;
+        for (const BuiltinMemberInfo& info : kBuiltinMembers) {
+            if (info.object == object.kind() && find_builtin_member(object, info.name)) {
+                names.push_back({.name = info.name, .is_method = info.is_method});
+            }
+        }
+        return names;
+    }
+
     void run(std::span<const ModuleInput> modules) {
         scopes_.emplace_back(); // 組み込み関数
         scopes_.back().emplace("println", Entry{.symbol = BuiltinFunction::Println, .span = {}});
@@ -1881,6 +1892,7 @@ private:
         }
         if (const Entry* entry = lookup(named->name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+                result_.type_symbols_.insert_or_assign(type, Symbol{*st});
                 if ((*st)->is_generic()) {
                     report(Diagnostic::error(Code::InvalidGeneric,
                                              i18n::format("`{}` には型引数を書く", name))
@@ -1891,6 +1903,7 @@ private:
                 return (*st)->type();
             }
             if (const auto* const* en = std::get_if<const Enum*>(&entry->symbol)) {
+                result_.type_symbols_.insert_or_assign(type, Symbol{*en});
                 return (*en)->type();
             }
         }
@@ -2192,6 +2205,7 @@ private:
         }
         if (const Entry* entry = name == "List" ? nullptr : lookup(type.name())) {
             if (const auto* const* st = std::get_if<const Struct*>(&entry->symbol)) {
+                result_.type_symbols_.insert_or_assign(&type, Symbol{*st});
                 return resolve_instance(type, **st, args);
             }
         }
@@ -10500,6 +10514,10 @@ private:
         return record(&expr, TypeKind::Void);
     }
 };
+
+std::vector<BuiltinMemberName> builtin_member_names(Type object) {
+    return Analyzer::member_names(object);
+}
 
 Analysis analyze(std::span<const ModuleInput> modules, diag::DiagnosticEngine& diagnostics) {
     Analysis result;

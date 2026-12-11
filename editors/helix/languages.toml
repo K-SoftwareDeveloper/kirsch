@@ -1,0 +1,22 @@
+# kirsch を Helix で使うための設定の例。~/.config/helix/languages.toml に足す。
+# 使い方は README.md を参照。
+
+[[language]]
+name = "kirsch"
+scope = "source.kirsch"
+file-types = ["kirsch"]
+roots = ["kirsch.toml"]
+comment-token = "//"
+block-comment-tokens = { start = "/*", end = "*/" }
+indent = { tab-width = 4, unit = "    " }
+language-servers = ["kirsch-lsp"]
+auto-format = true
+
+[language-server.kirsch-lsp]
+command = "kirsch"
+args = ["lsp"]
+
+# rev は kirsch のリリースのタグ（v0.3.0 など）かコミット
+[[grammar]]
+name = "kirsch"
+source = { git = "https://github.com/K-SoftwareDeveloper/kirsch", rev = "main", subpath = "editors/tree-sitter-kirsch" }

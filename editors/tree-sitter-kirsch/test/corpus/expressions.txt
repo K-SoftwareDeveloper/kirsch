@@ -1,0 +1,220 @@
+============================================================
+演算子の優先順位
+============================================================
+
+void main() {
+    x = a + b * c == d && e || f ?? g;
+    y = !a.b?.c[0]++;
+}
+
+------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameter_list)
+    (block
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (binary_expression
+            (binary_expression
+              (binary_expression
+                (binary_expression
+                  (binary_expression
+                    (identifier)
+                    (binary_expression
+                      (identifier)
+                      (identifier)))
+                  (identifier))
+                (identifier))
+              (identifier))
+            (identifier))))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (unary_expression
+            (update_expression
+              (index_expression
+                (member_expression
+                  (member_expression
+                    (identifier)
+                    (identifier))
+                  (identifier))
+                (integer_literal)))))))))
+
+============================================================
+型と式の見分け
+============================================================
+
+void main() {
+    bool b = a < c;
+    int m = max<int>(1, 2);
+    a * b;
+    vec.Vec2 v = vec.Vec2{x: 1.0, y: 2.0};
+}
+
+------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameter_list)
+    (block
+      (variable_declaration
+        (type_identifier)
+        (identifier)
+        (binary_expression
+          (identifier)
+          (identifier)))
+      (variable_declaration
+        (type_identifier)
+        (identifier)
+        (call_expression
+          (generic_name
+            (identifier)
+            (type_arguments
+              (type_identifier)))
+          (argument_list
+            (argument
+              (integer_literal))
+            (argument
+              (integer_literal)))))
+      (expression_statement
+        (binary_expression
+          (identifier)
+          (identifier)))
+      (variable_declaration
+        (scoped_type_identifier
+          (identifier)
+          (type_identifier))
+        (identifier)
+        (struct_literal
+          (scoped_type_identifier
+            (identifier)
+            (type_identifier))
+          (field_initializer
+            (identifier)
+            (float_literal))
+          (field_initializer
+            (identifier)
+            (float_literal)))))))
+
+============================================================
+ラムダと呼び出し
+============================================================
+
+void main() {
+    auto f = (x) => x * 2;
+    auto g = [ref total](int x) { total += x; };
+    connect(host, port: 80, ref buffer);
+}
+
+------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameter_list)
+    (block
+      (variable_declaration
+        (auto)
+        (identifier)
+        (lambda_expression
+          (lambda_parameters
+            (lambda_parameter
+              (identifier)))
+          (binary_expression
+            (identifier)
+            (integer_literal))))
+      (variable_declaration
+        (auto)
+        (identifier)
+        (lambda_expression
+          (capture_list
+            (identifier))
+          (lambda_parameters
+            (lambda_parameter
+              (type_identifier)
+              (identifier)))
+          (block
+            (expression_statement
+              (assignment_expression
+                (identifier)
+                (identifier))))))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (argument
+              (identifier))
+            (argument
+              (identifier)
+              (integer_literal))
+            (argument
+              (identifier))))))))
+
+============================================================
+文字列とコメント
+============================================================
+
+/* 外 /* 入れ子 */ 外 */
+/// ドキュメント
+void main() {
+    s = "x = {x:.2}\n";
+    r = r"C:\path";
+    m = """
+        "quoted" {y}
+        """;
+    c = '\u{1F600}';
+    t = p.0;
+}
+
+------------------------------------------------------------
+
+(source_file
+  (block_comment)
+  (line_comment)
+  (function_declaration
+    (type_identifier)
+    (identifier)
+    (parameter_list)
+    (block
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (string_literal
+            (string_content)
+            (interpolation
+              (identifier)
+              (format_spec))
+            (escape_sequence))))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (raw_string_literal)))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (string_literal
+            (string_content)
+            (string_content)
+            (string_content)
+            (string_content)
+            (string_content)
+            (interpolation
+              (identifier))
+            (string_content))))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (char_literal)))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (member_expression
+            (identifier)
+            (tuple_index)))))))

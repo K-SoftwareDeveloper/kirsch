@@ -3,9 +3,13 @@
 #include "diag/diagnostic.hpp"
 #include "format/format.hpp"
 #include "i18n/i18n.hpp"
+#include "lexer/token.hpp"
+#include "lsp/completion.hpp"
 #include "lsp/hover.hpp"
+#include "lsp/index.hpp"
 #include "lsp/json_rpc.hpp"
 #include "lsp/position.hpp"
+#include "lsp/symbols.hpp"
 #include "lsp/uri.hpp"
 #include "source/source_manager.hpp"
 
@@ -13,6 +17,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <istream>
@@ -96,6 +101,94 @@ Json publish_diagnostics(const std::string& uri, Json diagnostics) {
     });
 }
 
+Json position_json(Position position) {
+    return Json::object({{"line", position.line}, {"character", position.character}});
+}
+
+Json range_json(const LineIndex& index, source::Span span, PositionEncoding encoding) {
+    return Json::object({
+        {"start", position_json(index.position(span.begin, encoding))},
+        {"end", position_json(index.position(span.end, encoding))},
+    });
+}
+
+// textDocument と position を持つ要求の引数。
+struct PositionParams {
+    std::string_view uri;
+    Position position;
+};
+
+std::optional<PositionParams> position_params(const Json& params) {
+    const Json* doc = member(params, "textDocument");
+    const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
+    const auto position = position_member(params, "position");
+    if (!uri || !position) {
+        return std::nullopt;
+    }
+    return PositionParams{.uri = *uri, .position = *position};
+}
+
+// ソースの範囲を、LSP の Location（URI と範囲）に直す。ファイルごとの行の索引を覚えておく。
+class Locations {
+public:
+    Locations(const source::SourceManager& sources, PositionEncoding encoding)
+        : sources_(sources), encoding_(encoding) {}
+
+    std::string uri(source::FileId file) const { return file_uri(sources_.file(file)); }
+
+    Json range(source::Span span) { return range_json(index(span.file), span, encoding_); }
+
+    Json location(source::Span span) {
+        return Json::object({{"uri", uri(span.file)}, {"range", range(span)}});
+    }
+
+private:
+    const LineIndex& index(source::FileId file) {
+        auto it = indexes_.find(file);
+        if (it == indexes_.end()) {
+            it = indexes_.emplace(file, LineIndex{sources_.file(file).text()}).first;
+        }
+        return it->second;
+    }
+
+    // NOLINTNEXTLINE(cppcoreguidelines-avoid-const-or-ref-data-members)
+    const source::SourceManager& sources_;
+    PositionEncoding encoding_;
+    std::map<source::FileId, LineIndex> indexes_;
+};
+
+// name が名前（識別子）として正しく、予約語でなければ true。
+bool is_valid_name(std::string_view name) {
+    if (name.empty() || (name.front() >= '0' && name.front() <= '9')) {
+        return false;
+    }
+    const bool chars_ok = std::ranges::all_of(name, [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '_';
+    });
+    return chars_ok && !lexer::keyword_kind(name);
+}
+
+Json document_symbol_json(const DocumentSymbol& symbol, Locations& locations) {
+    Json item = Json::object({
+        {"name", symbol.name},
+        {"kind", static_cast<int>(symbol.kind)},
+        {"range", locations.range(symbol.range)},
+        {"selectionRange", locations.range(symbol.selection)},
+    });
+    if (!symbol.detail.empty()) {
+        item.emplace("detail", symbol.detail);
+    }
+    if (!symbol.children.empty()) {
+        Json children = Json::array();
+        for (const DocumentSymbol& child : symbol.children) {
+            children.push_back(document_symbol_json(child, locations));
+        }
+        item.emplace("children", std::move(children));
+    }
+    return item;
+}
+
 // id として正しい値（数か文字列）か。
 bool is_valid_id(const Json& id) {
     return id.is_number_integer() || id.is_string();
@@ -175,6 +268,34 @@ void Server::handle_request(const Json& id, std::string_view method, const Json&
         out.push_back(formatting(id, params));
         return;
     }
+    if (method == "textDocument/definition") {
+        out.push_back(definition(id, params));
+        return;
+    }
+    if (method == "textDocument/references") {
+        out.push_back(references(id, params));
+        return;
+    }
+    if (method == "textDocument/documentHighlight") {
+        out.push_back(document_highlight(id, params));
+        return;
+    }
+    if (method == "textDocument/documentSymbol") {
+        out.push_back(document_symbol(id, params));
+        return;
+    }
+    if (method == "textDocument/prepareRename") {
+        out.push_back(prepare_rename(id, params));
+        return;
+    }
+    if (method == "textDocument/rename") {
+        out.push_back(rename(id, params));
+        return;
+    }
+    if (method == "textDocument/completion") {
+        out.push_back(completion(id, params));
+        return;
+    }
     out.push_back(error_response(id, ErrorCode::MethodNotFound,
                                  i18n::tr("対応していない要求: ") + std::string{method}));
 }
@@ -228,6 +349,12 @@ Json Server::initialize(const Json& params) {
         {"textDocumentSync", sync},
         {"documentFormattingProvider", true},
         {"hoverProvider", true},
+        {"definitionProvider", true},
+        {"referencesProvider", true},
+        {"documentHighlightProvider", true},
+        {"documentSymbolProvider", true},
+        {"renameProvider", Json::object({{"prepareProvider", true}})},
+        {"completionProvider", Json::object({{"triggerCharacters", Json::array({"."})}})},
     });
     const Json server_info = Json::object({
         {"name", "kirsch"},
@@ -392,17 +519,10 @@ Json Server::formatting(const Json& id, const Json& params) {
     return response(id, Json::array({Json::object({{"range", range}, {"newText", *formatted}})}));
 }
 
-Json Server::hover(const Json& id, const Json& params) {
-    const Json* doc = member(params, "textDocument");
-    const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
-    const auto position = position_member(params, "position");
-    if (!uri || !position) {
-        return error_response(id, ErrorCode::InvalidParams,
-                              i18n::tr("textDocument.uri か position がない"));
-    }
-    const auto path = uri_to_path(*uri);
+std::optional<Server::Located> Server::locate(std::string_view uri) const {
+    const auto path = uri_to_path(uri);
     if (!path) {
-        return response(id, nullptr);
+        return std::nullopt;
     }
     const std::string wanted = std::filesystem::path{*path}.lexically_normal().string();
     // そのファイルを含む最後の解析の結果から探す
@@ -415,26 +535,260 @@ Json Server::hover(const Json& id, const Json& params) {
                 continue;
             }
             const source::SourceFile& file = snapshot.sources->file(module.file->file);
-            if (std::filesystem::path{file.path()}.lexically_normal().string() != wanted) {
-                continue;
+            if (std::filesystem::path{file.path()}.lexically_normal().string() == wanted) {
+                return Located{.snapshot = &snapshot, .file = &file};
             }
-            const LineIndex index{file.text()};
-            const auto info =
-                lsp::hover(*snapshot.program, file.id(), index.offset(*position, encoding_));
-            if (!info) {
-                return response(id, nullptr);
-            }
-            const Position start = index.position(info->span.begin, encoding_);
-            const Position end = index.position(info->span.end, encoding_);
-            const Json range = Json::object({
-                {"start", Json::object({{"line", start.line}, {"character", start.character}})},
-                {"end", Json::object({{"line", end.line}, {"character", end.character}})},
-            });
-            const Json contents = Json::object({{"kind", "markdown"}, {"value", info->markdown}});
-            return response(id, Json::object({{"contents", contents}, {"range", range}}));
         }
     }
-    return response(id, nullptr);
+    return std::nullopt;
+}
+
+Json Server::hover(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    if (!request) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, nullptr);
+    }
+    const LineIndex index{located->file->text()};
+    const auto info = lsp::hover(*located->snapshot->program, located->file->id(),
+                                 index.offset(request->position, encoding_));
+    if (!info) {
+        return response(id, nullptr);
+    }
+    const Json contents = Json::object({{"kind", "markdown"}, {"value", info->markdown}});
+    return response(id, Json::object({
+                            {"contents", contents},
+                            {"range", range_json(index, info->span, encoding_)},
+                        }));
+}
+
+Json Server::definition(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    if (!request) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, nullptr);
+    }
+    const LineIndex line_index{located->file->text()};
+    const SymbolIndex index{*located->snapshot->program};
+    const Occurrence* hit =
+        index.at(located->file->id(), line_index.offset(request->position, encoding_));
+    if (hit == nullptr) {
+        return response(id, nullptr);
+    }
+    Locations locations{*located->snapshot->sources, encoding_};
+    return response(id, locations.location(declaration_span(hit->target)));
+}
+
+Json Server::references(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    if (!request) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, Json::array());
+    }
+    bool include_declaration = true;
+    if (const Json* context = member(params, "context")) {
+        if (const Json* flag = member(*context, "includeDeclaration");
+            flag != nullptr && flag->is_boolean()) {
+            include_declaration = flag->get<bool>();
+        }
+    }
+    const LineIndex line_index{located->file->text()};
+    const SymbolIndex index{*located->snapshot->program};
+    const Occurrence* hit =
+        index.at(located->file->id(), line_index.offset(request->position, encoding_));
+    Json result = Json::array();
+    if (hit == nullptr) {
+        return response(id, std::move(result));
+    }
+    Locations locations{*located->snapshot->sources, encoding_};
+    for (const Occurrence* o : index.references(hit->target)) {
+        if (include_declaration || !o->is_declaration) {
+            result.push_back(locations.location(o->span));
+        }
+    }
+    return response(id, std::move(result));
+}
+
+Json Server::document_highlight(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    if (!request) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, Json::array());
+    }
+    const LineIndex line_index{located->file->text()};
+    const SymbolIndex index{*located->snapshot->program};
+    const Occurrence* hit =
+        index.at(located->file->id(), line_index.offset(request->position, encoding_));
+    Json result = Json::array();
+    if (hit == nullptr) {
+        return response(id, std::move(result));
+    }
+    for (const Occurrence* o : index.references(hit->target)) {
+        if (o->span.file == located->file->id()) {
+            result.push_back(Json::object({
+                {"range", range_json(line_index, o->span, encoding_)},
+                // 1: Text（読み書きの区別はまだしない）
+                {"kind", 1},
+            }));
+        }
+    }
+    return response(id, std::move(result));
+}
+
+Json Server::document_symbol(const Json& id, const Json& params) {
+    const Json* doc = member(params, "textDocument");
+    const auto uri = doc != nullptr ? string_member(*doc, "uri") : std::nullopt;
+    if (!uri) {
+        return error_response(id, ErrorCode::InvalidParams, i18n::tr("textDocument.uri がない"));
+    }
+    const auto located = locate(*uri);
+    if (!located) {
+        return response(id, Json::array());
+    }
+    Json result = Json::array();
+    Locations locations{*located->snapshot->sources, encoding_};
+    for (const auto& module : located->snapshot->program->modules) {
+        if (module.file == nullptr || module.file->file != located->file->id()) {
+            continue;
+        }
+        for (const DocumentSymbol& symbol : document_symbols(*module.file, located->file->text())) {
+            result.push_back(document_symbol_json(symbol, locations));
+        }
+        break;
+    }
+    return response(id, std::move(result));
+}
+
+namespace {
+
+// 名前を変えられるか確かめる。変えられなければ、その理由。
+std::optional<std::string> rename_problem(const driver::ProgramAnalysis& program,
+                                          const SymbolIndex& index, const Occurrence& hit) {
+    if (is_extern_target(hit.target)) {
+        return std::string{i18n::tr("`extern cpp` で宣言したものは名前を変えられない")};
+    }
+    // 入口のパッケージ（自分のプロジェクト）のファイルだけを書き換える
+    std::set<source::FileId> own_files;
+    for (std::size_t i = 0; i < program.modules.size(); ++i) {
+        const auto& module = program.modules.at(i);
+        if (module.file != nullptr && i < program.module_package.size() &&
+            program.module_package.at(i) == 0) {
+            own_files.insert(module.file->file);
+        }
+    }
+    for (const Occurrence* o : index.references(hit.target)) {
+        if (!own_files.contains(o->span.file)) {
+            return std::string{i18n::tr("ほかのパッケージで宣言したものは名前を変えられない")};
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+Json Server::prepare_rename(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    if (!request) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, nullptr);
+    }
+    const LineIndex line_index{located->file->text()};
+    const SymbolIndex index{*located->snapshot->program};
+    const Occurrence* hit =
+        index.at(located->file->id(), line_index.offset(request->position, encoding_));
+    if (hit == nullptr) {
+        return response(id, nullptr);
+    }
+    if (const auto problem = rename_problem(*located->snapshot->program, index, *hit)) {
+        return error_response(id, ErrorCode::RequestFailed, *problem);
+    }
+    return response(id, Json::object({
+                            {"range", range_json(line_index, hit->span, encoding_)},
+                            {"placeholder", std::string{target_name(hit->target)}},
+                        }));
+}
+
+Json Server::rename(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    const auto new_name = string_member(params, "newName");
+    if (!request || !new_name) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position か newName がない"));
+    }
+    if (!is_valid_name(*new_name)) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("名前として使えない: ") + std::string{*new_name});
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, nullptr);
+    }
+    const LineIndex line_index{located->file->text()};
+    const SymbolIndex index{*located->snapshot->program};
+    const Occurrence* hit =
+        index.at(located->file->id(), line_index.offset(request->position, encoding_));
+    if (hit == nullptr) {
+        return response(id, nullptr);
+    }
+    if (const auto problem = rename_problem(*located->snapshot->program, index, *hit)) {
+        return error_response(id, ErrorCode::RequestFailed, *problem);
+    }
+    Locations locations{*located->snapshot->sources, encoding_};
+    Json changes = Json::object();
+    for (const Occurrence* o : index.references(hit->target)) {
+        const std::string uri = locations.uri(o->span.file);
+        auto edits = changes.find(uri);
+        if (edits == changes.end()) {
+            edits = changes.emplace(uri, Json::array()).first;
+        }
+        edits->push_back(
+            Json::object({{"range", locations.range(o->span)}, {"newText", *new_name}}));
+    }
+    return response(id, Json::object({{"changes", std::move(changes)}}));
+}
+
+Json Server::completion(const Json& id, const Json& params) {
+    const auto request = position_params(params);
+    if (!request) {
+        return error_response(id, ErrorCode::InvalidParams,
+                              i18n::tr("textDocument.uri か position がない"));
+    }
+    const auto located = locate(request->uri);
+    if (!located) {
+        return response(id, Json::array());
+    }
+    const LineIndex line_index{located->file->text()};
+    Json result = Json::array();
+    for (const CompletionItem& item :
+         complete(*located->snapshot->program, located->file->id(), located->file->text(),
+                  line_index.offset(request->position, encoding_))) {
+        Json json = Json::object({{"label", item.label}, {"kind", static_cast<int>(item.kind)}});
+        if (!item.detail.empty()) {
+            json.emplace("detail", item.detail);
+        }
+        result.push_back(std::move(json));
+    }
+    return response(id, std::move(result));
 }
 
 int run(std::istream& in, std::ostream& out) {

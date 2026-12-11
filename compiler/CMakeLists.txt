@@ -251,10 +251,13 @@ target_compile_definitions(kirsch_driver PRIVATE
 find_package(nlohmann_json CONFIG REQUIRED)
 add_library(kirsch_lsp STATIC
     lsp/analysis.cpp
+    lsp/completion.cpp
     lsp/hover.cpp
+    lsp/index.cpp
     lsp/json_rpc.cpp
     lsp/position.cpp
     lsp/server.cpp
+    lsp/symbols.cpp
     lsp/uri.cpp
 )
 add_library(kirsch::lsp ALIAS kirsch_lsp)

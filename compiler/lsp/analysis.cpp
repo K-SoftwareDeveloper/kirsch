@@ -80,6 +80,10 @@ Json lsp_range(const LineIndex& index, source::Span span, PositionEncoding encod
 
 } // namespace
 
+std::string file_uri(const source::SourceFile& file) {
+    return path_to_uri(normal_absolute(file.path()).string());
+}
+
 void add_lsp_diagnostics(const std::vector<diag::Diagnostic>& diagnostics,
                          const source::SourceManager& sources, PositionEncoding encoding,
                          const std::string& fallback_uri, std::map<std::string, Json>& out) {
@@ -92,9 +96,7 @@ void add_lsp_diagnostics(const std::vector<diag::Diagnostic>& diagnostics,
         }
         return it->second;
     };
-    const auto uri_of = [&](source::FileId id) {
-        return path_to_uri(normal_absolute(sources.file(id).path()).string());
-    };
+    const auto uri_of = [&](source::FileId id) { return file_uri(sources.file(id)); };
 
     for (const diag::Diagnostic& d : diagnostics) {
         const diag::Label* primary = d.primary_label();

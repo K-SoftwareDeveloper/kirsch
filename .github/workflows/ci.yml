@@ -134,3 +134,26 @@ jobs:
       # 依存ライブラリに高い深刻度の脆弱性があれば失敗する
       - run: npm audit --audit-level=high
       - run: npm run package
+
+  # tree-sitter 文法（editors/tree-sitter-kirsch）。コミットした生成物（src/）が grammar.js と
+  # 合っているかを確かめ、コーパス（test/corpus）のテストを回す
+  tree-sitter-grammar:
+    name: tree-sitter-grammar
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: editors/tree-sitter-kirsch
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # 後のステップに GitHub のトークンを残さない
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: editors/tree-sitter-kirsch/package-lock.json
+      - run: npm ci
+      - run: npx tree-sitter generate
+      - run: git diff --exit-code -- src
+      - run: npx tree-sitter test
