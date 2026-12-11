@@ -13,9 +13,15 @@ set(VCPKG_CMAKE_SYSTEM_NAME MinGW)
 
 # vcpkg の MinGW のツールチェーン（scripts/toolchains/mingw.cmake）は x86_64-w64-mingw32-gcc を
 # 探すが、先にコンパイラを決めておけばそれを使う（CMake 以外でビルドするポートも、vcpkg はこの
-# 設定から読んだコンパイラを使う）
+# 設定から読んだコンパイラを使う）。名前だけだとビルドディレクトリからの相対パスと見なされるので、
+# PATH から探したフルパスで渡す
+find_program(Z_KIRSCH_CLANG NAMES clang)
+find_program(Z_KIRSCH_CLANGXX NAMES clang++)
+if(NOT Z_KIRSCH_CLANG OR NOT Z_KIRSCH_CLANGXX)
+    message(FATAL_ERROR "x64-mingw-clang-static: clang / clang++ not found in PATH")
+endif()
 set(VCPKG_CMAKE_CONFIGURE_OPTIONS
-    -DCMAKE_C_COMPILER=clang
-    -DCMAKE_CXX_COMPILER=clang++
+    "-DCMAKE_C_COMPILER=${Z_KIRSCH_CLANG}"
+    "-DCMAKE_CXX_COMPILER=${Z_KIRSCH_CLANGXX}"
 )
 set(VCPKG_LINKER_FLAGS -fuse-ld=lld)
