@@ -220,11 +220,13 @@ jobs:
           temp=$(cygpath -m "$RUNNER_TEMP")
           echo "VCPKG_ROOT=$temp/vcpkg" >> "$GITHUB_ENV"
           echo "VCPKG_DEFAULT_BINARY_CACHE=$temp/vcpkg-cache" >> "$GITHUB_ENV"
-          # gfx のテストの Vulkan は、mesa のソフトウェアの lavapipe で描く
-          icd=$(cygpath -m /ucrt64/share/vulkan/icd.d/lvp_icd.x86_64.json)
-          test -f "$icd"
-          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
-          echo "VK_ICD_FILENAMES=$icd" >> "$GITHUB_ENV"
+          # gfx のテストの Vulkan は、mesa のソフトウェアの lavapipe で描く。ランナーは管理者の
+          # 権限で動き、そのときの Vulkan のローダーは VK_DRIVER_FILES などの環境変数を使わない
+          # ので、ドライバをレジストリに登録する
+          test -f /ucrt64/share/vulkan/icd.d/lvp_icd.x86_64.json
+          icd=$(cygpath -w /ucrt64/share/vulkan/icd.d/lvp_icd.x86_64.json)
+          MSYS2_ARG_CONV_EXCL='*' reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' \
+            /v "$icd" /t REG_DWORD /d 0 /f
           # Vulkan のローダーのエラー（テストが落ちたときに標準エラー出力に出る）
           echo "VK_LOADER_DEBUG=error,warn" >> "$GITHUB_ENV"
           gcc --version
