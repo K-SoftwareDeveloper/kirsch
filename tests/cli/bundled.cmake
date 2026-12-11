@@ -116,14 +116,15 @@ file(WRITE "${WORK}/system/include/fakesys.h" [=[
 #endif
 static inline int fakesys_answer(void) { return 42; }
 ]=])
-file(WRITE "${WORK}/system/pkgconfig/fakesys.pc" "\
+# .pc は <prefix>/lib/pkgconfig に置く（Windows の pkgconf は .pc の場所から prefix を決め直す）
+file(WRITE "${WORK}/system/lib/pkgconfig/fakesys.pc" "\
 prefix=${WORK}/system
 Name: fakesys
 Description: kirsch のテスト用
 Version: 1.2.0
 Cflags: -I\${prefix}/include -DFAKESYS_ENABLED=1
 ")
-set(ENV{PKG_CONFIG_PATH} "${WORK}/system/pkgconfig")
+set(ENV{PKG_CONFIG_PATH} "${WORK}/system/lib/pkgconfig")
 
 file(WRITE "${libs}/sys/kirsch.toml" [=[
 [package]

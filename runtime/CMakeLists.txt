@@ -16,6 +16,7 @@ set(KIRSCH_RT_HEADERS
     kirsch/list.hpp
     kirsch/map.hpp
     kirsch/panic.hpp
+    kirsch/parse_float.hpp
     kirsch/rc.hpp
     kirsch/result.hpp
     kirsch/runtime.hpp

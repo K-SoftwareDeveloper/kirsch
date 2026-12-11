@@ -4,6 +4,8 @@
 #include "lexer/char_class.hpp"
 #include "lexer/literal.hpp"
 
+#include <kirsch/parse_float.hpp>
+
 #include <charconv>
 #include <cstddef>
 #include <format>
@@ -408,7 +410,8 @@ Token Lexer::lex_number() {
             }
         }
         double value = 0.0;
-        const auto result = std::from_chars(cleaned.data(), cleaned.data() + cleaned.size(), value);
+        const auto result = kirsch::rt::detail::from_chars_double(
+            cleaned.data(), cleaned.data() + cleaned.size(), value);
         if (result.ec != std::errc{}) {
             diagnostics_.report(
                 Diagnostic::error(Code::NumberTooLarge,

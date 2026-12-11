@@ -292,7 +292,9 @@ public int norm2(point.Point p) => p.x * p.x + p.y * p.y;
         REQUIRE(d2.diagnostics().size() == 1);
         CHECK(d2.diagnostics().front().code == Code::ModuleNotFound);
         REQUIRE_FALSE(d2.diagnostics().front().children.empty());
-        CHECK(
-            d2.diagnostics().front().children.front().text.contains("mathlib/src/missing.kirsch"));
+        // パスの区切りは OS のもの（Windows では \）
+        const std::string missing =
+            std::filesystem::path{"mathlib/src/missing.kirsch"}.make_preferred().string();
+        CHECK(d2.diagnostics().front().children.front().text.contains(missing));
     }
 }

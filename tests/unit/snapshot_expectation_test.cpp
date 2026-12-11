@@ -21,7 +21,7 @@ TEST_CASE("split_lines は末尾の改行の有無を区別しない", "[snapsho
     CHECK(split_lines("a\n\nb") == std::vector<std::string>{"a", "", "b"});
 }
 
-TEST_CASE("// expect: を上から順に読み取る", "[snapshot]") {
+TEST_CASE("期待値: // expect: を上から順に読み取る", "[snapshot]") {
     const auto result = parse_expectations("println(1); // expect: 1\n"
                                            "// expect: hello world  \n"
                                            "//expect:   indented\n"
@@ -31,7 +31,7 @@ TEST_CASE("// expect: を上から順に読み取る", "[snapshot]") {
     CHECK(result->error_codes.empty());
 }
 
-TEST_CASE("// expect-error: を読み取る", "[snapshot]") {
+TEST_CASE("期待値: // expect-error: を読み取る", "[snapshot]") {
     const auto result = parse_expectations("i64 b = a; // expect-error: E0123\n"
                                            "// expect-error:E0456\n");
     REQUIRE(result.has_value());
@@ -39,7 +39,7 @@ TEST_CASE("// expect-error: を読み取る", "[snapshot]") {
     CHECK(result->output.empty());
 }
 
-TEST_CASE("// expect-warning: を読み取る", "[snapshot]") {
+TEST_CASE("期待値: // expect-warning: を読み取る", "[snapshot]") {
     const auto result = parse_expectations("println(1); // expect: 1\n"
                                            "// expect-warning: W0001\n");
     REQUIRE(result.has_value());

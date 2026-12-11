@@ -8,15 +8,18 @@ kirsch は、C++ の速さと表現力を残しつつ、C++ の面倒なとこ�
 
 ## 1. インストール
 
-Linux なら、次の 1 行で kirsch と、kirsch に要るものがすべて入ります。
+Linux・macOS・Windows で動きます。次の 1 行で kirsch と、kirsch に要るものがすべて入ります。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
 ```
 
+- **macOS**: [Homebrew](https://brew.sh) を先に入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang を使います（`xcode-select --install` で入ります。古ければ Homebrew の LLVM を入れます）。
+- **Windows**: [MSYS2](https://www.msys2.org) を入れ、スタートメニューの「MSYS2 UCRT64」のシェルで上の 1 行を実行します（`curl` がなければ `pacman -S curl`）。kirsch も MSYS2 のシェルから使います。Visual Studio（MSVC）にはまだ対応していません。
+
 このスクリプト（install.sh）は次のことをします。パッケージを入れる前に、何を入れるかを表示して確かめます。
 
-1. C++23 のコンパイラ（Clang 19 以上か GCC 14 以上）、CMake 3.25 以上、Ninja、git、pkg-config などを、パッケージマネージャー（pacman・apt・dnf・zypper）で入れる。あると便利なもの（窓を開く `gfx` に使う GLFW と Vulkan のドライバ、`kirsch bindgen` に使う libclang）も入れる（`--minimal` を付けると入れない）
+1. C++23 のコンパイラ（Clang 19 以上か GCC 14 以上。macOS は Apple Clang 17 以上でもよい）、CMake 3.25 以上、Ninja、git、pkg-config などを、パッケージマネージャー（pacman・apt・dnf・zypper、macOS は Homebrew、Windows は MSYS2 の pacman）で入れる。あると便利なもの（窓を開く `gfx` に使う GLFW と Vulkan のドライバ、`kirsch bindgen` に使う libclang）も入れる（`--minimal` を付けると入れない）
 2. vcpkg（C/C++ のライブラリの管理）を `~/.kirsch/vcpkg` に入れる（環境変数 `VCPKG_ROOT` があればそちらを使う）
 3. kirsch の最新のリリースをソースからビルドして、`~/.local/bin/kirsch` に入れる（`--prefix` で場所を変えられる）
 4. `~/.local/bin` が `PATH` にないときなどは、`~/.bashrc` などに設定を足す
@@ -62,6 +65,8 @@ void main() {
 kirsch run hello.kirsch        # ビルドして実行する
 kirsch build hello.kirsch      # 実行ファイル ./hello を作る
 ```
+
+（Windows では、実行ファイルは `hello.exe` になります。）
 
 kirsch の見た目は C++ に近く、文は `;` で終わります。`main` は `void main()` か、終了コードを返す `int main()` です。
 

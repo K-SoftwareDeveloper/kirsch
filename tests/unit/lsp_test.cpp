@@ -151,14 +151,31 @@ TEST_CASE("lsp: マルチバイト文字の位置（UTF-8 と UTF-16）", "[lsp]
 // --- URI ----------------------------------------------------------------------------------
 
 TEST_CASE("lsp: URI とパス", "[lsp]") {
-    CHECK(kirsch::lsp::uri_to_path("file:///home/me/a%20b/%E3%81%82.kirsch") ==
+    using kirsch::lsp::PathStyle;
+    constexpr PathStyle kPosix = PathStyle::Posix;
+    CHECK(kirsch::lsp::uri_to_path("file:///home/me/a%20b/%E3%81%82.kirsch", kPosix) ==
           "/home/me/a b/あ.kirsch");
-    CHECK(kirsch::lsp::uri_to_path("file://localhost/tmp/x.kirsch") == "/tmp/x.kirsch");
+    CHECK(kirsch::lsp::uri_to_path("file://localhost/tmp/x.kirsch", kPosix) == "/tmp/x.kirsch");
     CHECK_FALSE(kirsch::lsp::uri_to_path("untitled:Untitled-1"));
     CHECK_FALSE(kirsch::lsp::uri_to_path("file://server/share/x.kirsch"));
     CHECK_FALSE(kirsch::lsp::uri_to_path("file:///bad%zz"));
-    CHECK(kirsch::lsp::path_to_uri("/home/me/a b/あ.kirsch") ==
+    CHECK(kirsch::lsp::path_to_uri("/home/me/a b/あ.kirsch", kPosix) ==
           "file:///home/me/a%20b/%E3%81%82.kirsch");
+}
+
+TEST_CASE("lsp: Windows の URI とパス", "[lsp]") {
+    using kirsch::lsp::PathStyle;
+    constexpr PathStyle kWindows = PathStyle::Windows;
+    // VS Code はドライブを小文字にし、`:` を %3A にして送ってくる
+    CHECK(kirsch::lsp::uri_to_path("file:///c%3A/Users/me/a%20b/main.kirsch", kWindows) ==
+          R"(c:\Users\me\a b\main.kirsch)");
+    CHECK(kirsch::lsp::uri_to_path("file:///C:/me/main.kirsch", kWindows) ==
+          R"(C:\me\main.kirsch)");
+    CHECK(kirsch::lsp::path_to_uri(R"(C:\Users\me\a b\main.kirsch)", kWindows) ==
+          "file:///C:/Users/me/a%20b/main.kirsch");
+    // 行き来しても同じパスに戻る
+    const std::string path = R"(D:\work\あ.kirsch)";
+    CHECK(kirsch::lsp::uri_to_path(kirsch::lsp::path_to_uri(path, kWindows), kWindows) == path);
 }
 
 // --- メッセージの処理 -----------------------------------------------------------------------

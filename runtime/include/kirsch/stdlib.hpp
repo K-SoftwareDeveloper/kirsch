@@ -12,6 +12,7 @@
 #include "kirsch/lang.hpp"
 #include "kirsch/list.hpp"
 #include "kirsch/panic.hpp"
+#include "kirsch/parse_float.hpp"
 #include "kirsch/string.hpp"
 
 #include <array>
@@ -22,6 +23,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <expected>
 #include <limits>
 #include <numbers>
@@ -108,10 +110,66 @@ inline bool is_valid_utf8(std::string_view text) noexcept {
     return true;
 }
 
+// ファイルを開く（mode は fopen と同じ。ASCII だけ）。パスは UTF-8。開けなければ nullptr で、
+// errno に理由がある。Windows の fopen はパスを ANSI のコードページで読むので、UTF-16 に変えて
+// _wfopen で開く（ASCII でない文字を含むパスも開けるように）。
+inline std::FILE* open_file(std::string_view path, const char* mode) noexcept {
+#if defined(_WIN32)
+    std::wstring wide;
+    wide.reserve(path.size());
+    for (std::size_t i = 0; i < path.size();) {
+        const auto lead = static_cast<unsigned char>(path[i]);
+        std::size_t n = 0;
+        char32_t cp = 0;
+        if (lead < 0x80U) {
+            cp = lead;
+        } else if ((lead & 0xE0U) == 0xC0U) {
+            n = 1;
+            cp = lead & 0x1FU;
+        } else if ((lead & 0xF0U) == 0xE0U) {
+            n = 2;
+            cp = lead & 0x0FU;
+        } else if ((lead & 0xF8U) == 0xF0U) {
+            n = 3;
+            cp = lead & 0x07U;
+        } else {
+            errno = EILSEQ;
+            return nullptr;
+        }
+        if (i + n >= path.size()) { // 途中で切れている
+            errno = EILSEQ;
+            return nullptr;
+        }
+        for (std::size_t k = 1; k <= n; ++k) {
+            const auto d = static_cast<unsigned char>(path[i + k]);
+            if ((d & 0xC0U) != 0x80U) {
+                errno = EILSEQ;
+                return nullptr;
+            }
+            cp = (cp << 6U) | (d & 0x3FU);
+        }
+        if (cp >= 0x10000) {
+            cp -= 0x10000;
+            wide.push_back(static_cast<wchar_t>(0xD800 + (cp >> 10U)));
+            wide.push_back(static_cast<wchar_t>(0xDC00 + (cp & 0x3FFU)));
+        } else {
+            wide.push_back(static_cast<wchar_t>(cp));
+        }
+        i += n + 1;
+    }
+    std::wstring wide_mode;
+    for (const char* m = mode; *m != '\0'; ++m) {
+        wide_mode.push_back(static_cast<wchar_t>(*m));
+    }
+    return _wfopen(wide.c_str(), wide_mode.c_str());
+#else
+    const std::string name{path};
+    return std::fopen(name.c_str(), mode);
+#endif
+}
+
 inline std::expected<void, String> write(const String& path, const String& text, const char* mode) {
-    // パスに NUL を含められないよう、std::string にしてから開く
-    const std::string name{path.view()};
-    std::FILE* file = std::fopen(name.c_str(), mode);
+    std::FILE* file = open_file(path.view(), mode);
     if (file == nullptr) {
         return std::unexpected(
             error_text(KIRSCH_MSG("ファイルを開けない", "cannot open file"), path, errno));
@@ -333,7 +391,7 @@ str_slice(const String& s, std::int32_t start, std::int32_t end,
     const char* end = text.data() + text.size();
     // from_chars は終わりの位置を受け取るので、NUL で終わっていなくてよい
     // NOLINTNEXTLINE(bugprone-suspicious-stringview-data-usage)
-    const auto [ptr, ec] = std::from_chars(text.data(), end, value);
+    const auto [ptr, ec] = detail::from_chars_double(text.data(), end, value);
     if (text.empty() || ec != std::errc{} || ptr != end) {
         return std::nullopt;
     }
@@ -473,8 +531,7 @@ template <Integer T>
 
 // ファイルの中身。開けないか読めなければ Err（説明）。
 [[nodiscard]] inline std::expected<String, String> io_read_file(const String& path) {
-    const std::string name{path.view()};
-    std::FILE* file = std::fopen(name.c_str(), "rb");
+    std::FILE* file = stdlib_detail::open_file(path.view(), "rb");
     if (file == nullptr) {
         return std::unexpected(stdlib_detail::error_text(
             KIRSCH_MSG("ファイルを開けない", "cannot open file"), path, errno));
@@ -512,8 +569,7 @@ template <Integer T>
 
 // ファイルの中身をバイトの並びとして読む。
 [[nodiscard]] inline std::expected<List<std::uint8_t>, String> io_read_bytes(const String& path) {
-    const std::string name{path.view()};
-    std::FILE* file = std::fopen(name.c_str(), "rb");
+    std::FILE* file = stdlib_detail::open_file(path.view(), "rb");
     if (file == nullptr) {
         return std::unexpected(stdlib_detail::error_text(
             KIRSCH_MSG("ファイルを開けない", "cannot open file"), path, errno));
@@ -547,8 +603,7 @@ template <Integer T>
 
 // ファイルが開けるなら true。
 [[nodiscard]] inline bool io_file_exists(const String& path) noexcept {
-    const std::string name{path.view()};
-    std::FILE* file = std::fopen(name.c_str(), "rb");
+    std::FILE* file = stdlib_detail::open_file(path.view(), "rb");
     if (file == nullptr) {
         return false;
     }

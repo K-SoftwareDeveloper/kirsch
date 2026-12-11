@@ -21,10 +21,15 @@ execute_process(
 if(NOT code EQUAL 0)
     message(FATAL_ERROR "cmake --install に失敗した: ${err}")
 endif()
-foreach(file bin/kirsch share/kirsch/runtime/include/kirsch/runtime.hpp
+set(exe "")
+if(CMAKE_HOST_WIN32)
+    set(exe ".exe")
+endif()
+foreach(file bin/kirsch${exe} share/kirsch/runtime/include/kirsch/runtime.hpp
              share/kirsch/lib/gfx/kirsch.toml share/kirsch/lib/gfx/src/glfw.kirsch
              share/kirsch/lib/gfx/src/vulkan.kirsch share/kirsch/lib/gfx/src/raw/vk.kirsch
-             share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/install.sh)
+             share/kirsch/lib/gfx/src/gfx_glfw.h share/kirsch/lib/gfx/src/gfx_vulkan_loader.h
+             share/kirsch/triplets/x64-mingw-clang-static.cmake share/kirsch/install.sh)
     if(NOT EXISTS "${prefix}/${file}")
         message(FATAL_ERROR "${file} が入っていない")
     endif()

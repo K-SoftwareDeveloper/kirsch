@@ -2,7 +2,8 @@
 // 吸収する（kirsch の側では unsafe な関数ポインタを扱わなくてよいように）。
 #pragma once
 
-#include <GLFW/glfw3.h>
+// volk と GLFW（と、macOS で libvulkan を探す kirsch_gfx_glfw_prepare_vulkan）
+#include "gfx_vulkan_loader.h"
 
 // 窓のシステムを選ぶ（0: GLFW に任せる、1: X11、2: Wayland）。glfwInit の前に呼ぶ。選べた
 // （か、任せる）なら 1、この GLFW では選べないなら 0。GLFW_PLATFORM は GLFW 3.4 から。

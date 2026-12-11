@@ -13,7 +13,7 @@
 // 終了コード:
 //   build  成功なら 0、コンパイルエラーなどで失敗したら 1
 //   run    ビルドに失敗したら 1。成功したら、実行したプログラムの終了コード
-//          （シグナルで止まったときは 128 + シグナル番号）
+//          （Linux・macOS でシグナルで止まったときは 128 + シグナル番号）
 //   test   すべてのテストが通れば 0、失敗したテストがあるかビルドに失敗したら 1
 //   fmt    成功なら 0。エラーのあるファイルがあるか、--check で整形されていないファイルが
 //          あれば 1
@@ -33,6 +33,7 @@
 #include "format/format.hpp"
 #include "i18n/i18n.hpp"
 #include "lsp/server.hpp"
+#include "platform/platform.hpp"
 #include "source/source_manager.hpp"
 
 #include <kirsch/version.hpp>
@@ -42,7 +43,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <expected>
@@ -67,9 +67,6 @@ namespace i18n = kirsch::i18n;
 
 constexpr int kFailure = 1;
 
-// reproc は、シグナルで止まったプロセスの終了状態を 255 + シグナル番号で返す
-constexpr int kReprocSignalOffset = 255;
-
 void print_diagnostic(const Diagnostic& diagnostic, const SourceManager& sources) {
     const kirsch::diag::RenderOptions options{
         .color = kirsch::diag::should_use_color(stderr),
@@ -88,16 +85,11 @@ void print_diagnostics(const DiagnosticEngine& diagnostics, const SourceManager&
 class TempDir {
 public:
     static std::expected<TempDir, std::string> create() {
-        std::error_code ec;
-        const std::filesystem::path base = std::filesystem::temp_directory_path(ec);
-        if (ec) {
-            return std::unexpected{ec.message()};
+        auto dir = kirsch::platform::make_temp_dir("kirsch-");
+        if (!dir) {
+            return std::unexpected{std::move(dir.error())};
         }
-        std::string pattern = (base / "kirsch-XXXXXX").string();
-        if (::mkdtemp(pattern.data()) == nullptr) {
-            return std::unexpected{std::error_code{errno, std::generic_category()}.message()};
-        }
-        return TempDir{std::filesystem::path{pattern}};
+        return TempDir{std::move(*dir)};
     }
 
     TempDir(TempDir&& other) noexcept : path_(std::exchange(other.path_, {})) {}
@@ -210,9 +202,12 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
 }
 
 // `kirsch build` の出力先を決めていないときの既定値: ソースの拡張子を取ったもの
-// （拡張子がなければ .out を付ける。ソースを上書きしないため）。
+// （拡張子がなければ .out を付ける。ソースを上書きしないため）。Windows では .exe を付ける。
 std::filesystem::path default_output(const std::string& source) {
     std::filesystem::path path{source};
+    if constexpr (!kirsch::platform::kExecutableSuffix.empty()) {
+        return path.replace_extension(kirsch::platform::kExecutableSuffix);
+    }
     if (path.has_extension()) {
         return path.replace_extension();
     }
@@ -453,11 +448,10 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
                          none);
         return kFailure;
     }
-    if (status > kReprocSignalOffset) {
-        const int signal = status - kReprocSignalOffset;
-        const std::string message = i18n::format("プログラムがシグナル {} で止まった\n", signal);
+    if (const std::optional<int> signal = kirsch::platform::terminating_signal(status)) {
+        const std::string message = i18n::format("プログラムがシグナル {} で止まった\n", *signal);
         std::fputs(message.c_str(), stderr);
-        return 128 + signal;
+        return 128 + *signal;
     }
     return status;
 }
@@ -483,7 +477,8 @@ int run_run(std::string source, bool release, std::vector<std::string> args) {
     if (!work_dir) {
         return work_dir.error();
     }
-    const std::filesystem::path binary = work_dir->path() / "program";
+    const std::filesystem::path binary =
+        work_dir->path() / ("program" + std::string{kirsch::platform::kExecutableSuffix});
     const BuildRequest request{
         .source = source,
         .output = binary,
@@ -542,9 +537,9 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
         }
         std::println("{}", i18n::format("test {} ... 失敗", name));
         std::string output = result->output;
-        if (result->status > kReprocSignalOffset) {
-            output +=
-                i18n::format("（シグナル {} で止まった）", result->status - kReprocSignalOffset);
+        if (const std::optional<int> signal =
+                kirsch::platform::terminating_signal(result->status)) {
+            output += i18n::format("（シグナル {} で止まった）", *signal);
         }
         while (output.ends_with('\n')) {
             output.pop_back();
@@ -581,7 +576,8 @@ int run_test(std::string source, std::string filter, bool release) {
     if (!work_dir) {
         return work_dir.error();
     }
-    const std::filesystem::path binary = work_dir->path() / "tests";
+    const std::filesystem::path binary =
+        work_dir->path() / ("tests" + std::string{kirsch::platform::kExecutableSuffix});
     const BuildRequest request{
         .source = source,
         .output = binary,
@@ -755,6 +751,7 @@ int run_update_command(const kirsch::driver::UpdateRequest& request) {
 // 例外を受け止めない方針なので、そのときはプログラムが終了してよい。
 // NOLINTNEXTLINE(misc-const-correctness,bugprone-exception-escape)
 int main(int argc, char** argv) {
+    kirsch::platform::init_console();
     // メッセージの言語を決める（KIRSCH_LANG、今いるディレクトリのプロジェクトの kirsch.toml の
     // lang、なければ英語）。kirsch.toml の誤りもその言語で報告するよう、最初に決める
     {

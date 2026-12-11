@@ -24,6 +24,10 @@ class Arena {
 public:
     // 1 つのブロックの大きさ。これより大きい確保は専用のブロックを作る。
     static constexpr std::size_t kBlockSize = std::size_t{64} * 1024;
+    // 揃えられる境界の最大。std::max_align_t の境界は OS で違う（arm64 の macOS は 8）ので、
+    // 16 バイト（SIMD の型など）は必ず揃えられるようにする。
+    static constexpr std::size_t kMaxAlign =
+        alignof(std::max_align_t) > 16 ? alignof(std::max_align_t) : 16;
 
     Arena() = default;
     ~Arena() = default;
@@ -35,7 +39,7 @@ public:
     Arena& operator=(Arena&&) = delete;
 
     // size バイトを align の境界に揃えて確保する。align は 2 のべき乗で、
-    // alignof(std::max_align_t) 以下であること（満たさなければプログラムを異常終了する）。
+    // kMaxAlign 以下であること（満たさなければプログラムを異常終了する）。
     // size が 0 でも有効な（他と重複しうる）ポインタを返す。中身は初期化しない。
     [[nodiscard]] void* allocate(std::size_t size, std::size_t align);
 
@@ -81,7 +85,7 @@ private:
     void add_block(std::size_t size);
 
     struct BlockDeleter {
-        void operator()(std::byte* p) const { ::operator delete(p); }
+        void operator()(std::byte* p) const { ::operator delete(p, std::align_val_t{kMaxAlign}); }
     };
 
     using Block = std::unique_ptr<std::byte, BlockDeleter>;

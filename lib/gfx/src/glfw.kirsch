@@ -26,6 +26,7 @@ import cpp "gfx_glfw.h";
 import gfx.raw.glfw;
 
 extern cpp {
+    void kirsch_gfx_glfw_prepare_vulkan();
     i32 kirsch_gfx_glfw_select_platform(i32 platform);
     i32 kirsch_gfx_glfw_platform();
     void kirsch_gfx_gl_clear(f32 r, f32 g, f32 b, f32 a);
@@ -218,6 +219,8 @@ public class Glfw {
         }
         i32 ok = 0;
         unsafe {
+            // macOS では、GLFW が Vulkan のローダーを見つけられるようにする（src/gfx_vulkan_loader.h）
+            kirsch_gfx_glfw_prepare_vulkan();
             ok = glfw.glfwInit();
         }
         if (ok != glfw.GLFW_TRUE) {

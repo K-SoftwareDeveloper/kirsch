@@ -3,6 +3,7 @@
 #include "driver/deps.hpp"
 #include "driver/toolchain.hpp"
 #include "i18n/i18n.hpp"
+#include "platform/platform.hpp"
 
 #include <cstdio>
 #include <filesystem>
@@ -102,8 +103,8 @@ std::optional<std::filesystem::path> vcpkg_root() {
     if (const std::optional<std::string> root = env_value("VCPKG_ROOT")) {
         return std::filesystem::path{*root};
     }
-    if (const std::optional<std::string> home = env_value("HOME")) {
-        return std::filesystem::path{*home} / ".kirsch" / "vcpkg";
+    if (const std::optional<std::filesystem::path> home = platform::home_dir()) {
+        return *home / ".kirsch" / "vcpkg";
     }
     return std::nullopt;
 }
@@ -186,11 +187,18 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
             return std::unexpected{std::move(cloned.error())};
         }
     }
-    if (!std::filesystem::is_regular_file(root / "vcpkg", ec)) {
+    if (!std::filesystem::is_regular_file(
+            root / ("vcpkg" + std::string{platform::kExecutableSuffix}), ec)) {
         progress(i18n::tr("vcpkg を準備している（bootstrap-vcpkg.sh）"));
+        // Windows では bootstrap-vcpkg.bat を cmd で走らせる
+        const std::vector<std::string> bootstrap =
+            platform::kOs == platform::Os::Windows
+                ? std::vector<std::string>{"cmd", "/c", (root / "bootstrap-vcpkg.bat").string(),
+                                           "-disableMetrics"}
+                : std::vector<std::string>{(root / "bootstrap-vcpkg.sh").string(),
+                                           "-disableMetrics"};
         if (auto bootstrapped =
-                run({(root / "bootstrap-vcpkg.sh").string(), "-disableMetrics"},
-                    i18n::tr("vcpkg を準備できない（bootstrap-vcpkg.sh が失敗した）"));
+                run(bootstrap, i18n::tr("vcpkg を準備できない（bootstrap-vcpkg.sh が失敗した）"));
             !bootstrapped) {
             return std::unexpected{std::move(bootstrapped.error())};
         }
@@ -215,7 +223,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
     } else {
         const auto has_commit = [&] {
             const auto result = run_command(
-                {git->string(), "-C", root.string(), "cat-file", "-e", baseline + "^{commit}"});
+                {git->string(), "-C", root.string(), "cat-file", "-e", baseline + "^0"});
             return result && result->status == 0;
         };
         if (!has_commit()) {

@@ -325,15 +325,16 @@ private:
             } else if (!dep.branch.empty()) {
                 ref = "refs/remotes/origin/" + dep.branch;
             }
+            // `^0` はコミットを指す（`^{commit}` と同じ。Windows の MSYS2 の git は引数の `{...}`
+            // を 展開してしまうので使わない）
             std::optional<std::string> resolved =
-                git(dep, {"-C", dir.string(), "rev-parse", "--verify", ref + "^{commit}"},
+                git(dep, {"-C", dir.string(), "rev-parse", "--verify", ref + "^0"},
                     i18n::format("{} を探すの", describe_ref(dep)));
             if (!resolved) {
                 return std::nullopt;
             }
             commit = std::move(*resolved);
-        } else if (!run_quiet({"-C", dir.string(), "cat-file", "-e", commit + "^{commit}"}) &&
-                   !fetch()) {
+        } else if (!run_quiet({"-C", dir.string(), "cat-file", "-e", commit + "^0"}) && !fetch()) {
             // kirsch.lock のコミットが手元になく、取得もできなかった
             return std::nullopt;
         }

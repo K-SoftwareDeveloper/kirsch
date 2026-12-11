@@ -3,6 +3,7 @@
 #include "ast/arena.hpp"
 #include "driver/toolchain.hpp"
 #include "parser/parser.hpp"
+#include "platform/platform.hpp"
 #include "source/source_manager.hpp"
 
 #include <algorithm>
@@ -18,12 +19,11 @@ namespace kirsch::driver {
 namespace {
 
 std::optional<std::filesystem::path> executable_dir() {
-    std::error_code ec;
-    const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe", ec);
-    if (ec) {
+    const std::optional<std::filesystem::path> self = platform::executable_path();
+    if (!self) {
         return std::nullopt;
     }
-    return self.parent_path();
+    return self->parent_path();
 }
 
 // dir の .kirsch ファイル（ディレクトリの中も）。
