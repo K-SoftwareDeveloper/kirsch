@@ -215,17 +215,21 @@ Linux（x86_64 / aarch64）・macOS（Apple Silicon）・Windows（x86_64）に�
   - 生成したプログラムには埋め込まない（ビルドに windres が要らないように）。ランタイムの `std.io` が、
     パスを UTF-16 に変えて `_wfopen` で開く。プログラムに書いた C++ のコードが ANSI の API を使うなら、
     そこでは ASCII でない文字を含むパスを扱えない。
-  - 子プロセスは reproc が UTF-16 で起動する（`CreateProcessW`）。コンパイラ・CMake・Ninja がそのパスを
-    読めるかは、それぞれ次第（MSYS2 の GCC・CMake・Ninja で確かめている）。
-  - MSYS2 の GNU ld（binutils）はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む
-    パスに実行ファイルを書けない。そこで Windows では、1 つのファイルのビルドは kirsch の作業ディレクトリ
-    （一時ディレクトリ）にリンクしてから移し、プロジェクトは CMake のビルドディレクトリの中
-    （`target/<debug|release>/cmake/out/`。Ninja が相対パスで渡す）にリンクしてから `target/<debug|release>/`
-    にコピーする。ASCII でない文字を含むパスにある、リンクするライブラリ（そういうパスのプロジェクトの
-    `target/vcpkg_installed` など）は、まだ GNU ld が開けない。
+  - 子プロセスは reproc が UTF-16 で起動する（`CreateProcessW`）。MSYS2 の GCC・CMake・Ninja・lld は
+    Unicode のパスを扱える。
+  - MSYS2 の binutils（as・GNU ld）はファイル名を ANSI のコードページで開く。そこで:
+    - リンクは lld（`ld.lld`。install.sh が入れる）があれば `-fuse-ld=lld` で使う。lld がなければ GNU ld
+      で、実行ファイルは ASCII のパスに書かせてから kirsch が移す（1 つのファイルのビルドは作業
+      ディレクトリ、プロジェクトは `target/<debug|release>/cmake/out/` から）。GNU ld のときは、ASCII で
+      ない文字を含むパスのライブラリ（そういうパスのプロジェクトの `target/vcpkg_installed` など）は
+      リンクできない。
+    - コンパイルには `-pipe` を付け、アセンブリを一時ファイル（`%TEMP%`）に書かせない。as が書く
+      オブジェクトは相対パス（ASCII）で渡す（1 つのファイルのビルドは作業ディレクトリでコンパイル
+      し、プロジェクトは Ninja がビルドディレクトリからの相対パスで渡す）。`%TEMP%` に ASCII でない
+      文字があっても（Windows のユーザー名が日本語など）ビルドできる。
 - Windows にシグナルはないので、`kirsch run` はプログラムの終了コードをそのまま返す（Linux・macOS
   ではシグナルで止まったときに 128 + シグナル番号）。
-- 速いリンカ（mold・lld）は Linux だけで使う（macOS と Windows はシステムのリンカ）。
+- リンカ: Linux は速いリンカ（mold・lld）があれば使う。Windows は lld があれば使う（上の ASCII でない文字を含むパスのため）。macOS はシステムのリンカ。
 - `kirsch bindgen` の libclang は、macOS では `libclang.dylib`（Homebrew の llvm、Xcode）、Windows では
   `libclang.dll`（MSYS2、LLVM の公式のインストーラ）を探す。
 - LSP の URI: Windows のパス `C:\me\a.kirsch` は `file:///C:/me/a.kirsch` にする。VS Code が送る

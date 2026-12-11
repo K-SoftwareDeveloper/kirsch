@@ -168,6 +168,78 @@ std::expected<Toolchain, diag::Diagnostic> find_toolchain() {
     return Toolchain{.cxx = std::move(*cxx), .runtime_include = std::move(*runtime)};
 }
 
+namespace {
+
+// Windows（MinGW）でのコンパイルとリンク。ASCII でない文字を含むパス（kirsch の作業ディレクトリ・
+// output・インクルードパス）でも動くようにする（docs/tech-stack.md §6.1）:
+// - MSYS2 の binutils（as・GNU ld）はファイル名を ANSI のコードページで開く。そこで、作業
+//   ディレクトリで起動して、as が書くオブジェクトは相対パス（ASCII）で渡し、-pipe でアセンブリを
+//   一時ファイル（%TEMP%）に書かせない
+// - リンクは、lld（ld.lld）があればそれを使う（Unicode のパスを開ける）。なければ GNU ld で作業
+//   ディレクトリに書いてから output に移す
+template <typename Common, typename Run>
+std::expected<void, diag::Diagnostic>
+compile_windows(const std::filesystem::path& source, const std::filesystem::path& output,
+                const CompileOptions& options, const Common& common, const Run& run,
+                std::string& work_dir) {
+    work_dir = source.parent_path().string();
+    const auto compile = [&](const std::filesystem::path& cpp, std::string_view exceptions,
+                             const std::string& object) {
+        std::vector<std::string> args = common(exceptions);
+        args.emplace_back("-pipe");
+        args.emplace_back("-c");
+        args.push_back(cpp.filename().string());
+        args.emplace_back("-o");
+        args.push_back(object);
+        return run(args);
+    };
+    if (auto compiled =
+            compile(source, options.exceptions ? "-fexceptions" : "-fno-exceptions", "main.o");
+        !compiled) {
+        return compiled;
+    }
+    std::vector<std::string> link = common(options.exceptions ? "-fexceptions" : "-fno-exceptions");
+    link.emplace_back("main.o");
+    if (!options.bridge.empty()) {
+        // C++ の関数を呼ぶラッパーだけは例外を有効にしてコンパイルする
+        if (auto compiled = compile(options.bridge, "-fexceptions", "main.bridge.o"); !compiled) {
+            return compiled;
+        }
+        link.emplace_back("main.bridge.o");
+    }
+    // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
+    link.emplace_back("-static");
+    const bool lld = find_in_path("ld.lld").has_value();
+    if (lld) {
+        link.emplace_back("-fuse-ld=lld");
+    }
+    const std::string linked = std::format("kirsch-program{}", platform::kExecutableSuffix);
+    link.emplace_back("-o");
+    link.push_back(lld ? output.string() : linked);
+    if (auto compiled = run(link); !compiled || lld) {
+        return compiled;
+    }
+    const std::filesystem::path from = source.parent_path() / linked;
+    std::error_code ec;
+    std::filesystem::rename(from, output, ec);
+    if (ec) {
+        // 別のドライブなら、コピーしてから消す
+        ec.clear();
+        std::filesystem::copy_file(from, output, std::filesystem::copy_options::overwrite_existing,
+                                   ec);
+        if (ec) {
+            return std::expected<void, diag::Diagnostic>{std::unexpected{
+                diag::Diagnostic::error(diag::Code::CannotWriteFile,
+                                        i18n::format("{} を書き込めない", output.string()))
+                    .note(ec.message())}};
+        }
+        std::filesystem::remove(from, ec);
+    }
+    return {};
+}
+
+} // namespace
+
 std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                                                   const std::filesystem::path& source,
                                                   const std::filesystem::path& output,
@@ -210,10 +282,15 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
                     i18n::tr("kirsch のバグなので、元の .kirsch ファイルを添えて報告してほしい"))};
     };
 
+    // コンパイラを起動するディレクトリ（空なら kirsch と同じ）
+    std::string work_dir;
     const auto run =
         [&](const std::vector<std::string>& args) -> std::expected<void, diag::Diagnostic> {
         reproc::process process;
         reproc::options process_options;
+        if (!work_dir.empty()) {
+            process_options.working_directory = work_dir.c_str();
+        }
         process_options.redirect.in.type = reproc::redirect::discard;
         process_options.redirect.out.type = reproc::redirect::pipe;
         process_options.redirect.err.type = reproc::redirect::pipe;
@@ -242,57 +319,32 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         return {};
     };
 
-    std::vector<std::string> args = common(options.exceptions ? "-fexceptions" : "-fno-exceptions");
-    args.push_back(source.string());
-    if (!options.bridge.empty()) {
-        // C++ の関数を呼ぶラッパーだけは例外を有効にしてコンパイルする
-        std::filesystem::path object = options.bridge;
-        object.replace_extension(".o");
-        std::vector<std::string> bridge_args = common("-fexceptions");
-        bridge_args.emplace_back("-c");
-        bridge_args.push_back(options.bridge.string());
-        bridge_args.emplace_back("-o");
-        bridge_args.push_back(object.string());
-        if (auto compiled = run(bridge_args); !compiled) {
-            return compiled;
-        }
-        args.push_back(object.string());
-    }
     if constexpr (platform::kOs == platform::Os::Windows) {
-        // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
-        args.emplace_back("-static");
-    }
-    // Windows では、リンクは source の隣（kirsch の作業ディレクトリ）に出力してから output に移す。
-    // MSYS2 の GNU ld はファイル名を ANSI のコードページで開くので、ASCII でない文字を含む output
-    // を直接書けないため（docs/tech-stack.md §6.1）。ほかの OS では output に直接書く（macOS の
-    // デバッグ情報 <output>.dSYM も output の隣にできるように）
-    std::filesystem::path linked = output;
-    if constexpr (platform::kOs == platform::Os::Windows) {
-        linked = source;
-        linked.replace_filename(std::format("kirsch-program{}", platform::kExecutableSuffix));
-    }
-    args.emplace_back("-o");
-    args.push_back(linked.string());
-    if (auto compiled = run(args); !compiled) {
-        return compiled;
-    }
-    if (linked == output) {
-        return {};
-    }
-    std::error_code ec;
-    std::filesystem::rename(linked, output, ec);
-    if (ec) {
-        // 別のドライブなら、コピーしてから消す
-        ec.clear();
-        std::filesystem::copy_file(linked, output,
-                                   std::filesystem::copy_options::overwrite_existing, ec);
-        if (ec) {
-            return failed(i18n::format("{} を {} にコピーできない: {}", linked.string(),
-                                       output.string(), ec.message()));
+        return compile_windows(source, output, options, common, run, work_dir);
+    } else {
+        std::vector<std::string> args =
+            common(options.exceptions ? "-fexceptions" : "-fno-exceptions");
+        args.push_back(source.string());
+        if (!options.bridge.empty()) {
+            // C++ の関数を呼ぶラッパーだけは例外を有効にしてコンパイルする
+            std::filesystem::path object = options.bridge;
+            object.replace_extension(".o");
+            std::vector<std::string> bridge_args = common("-fexceptions");
+            bridge_args.emplace_back("-c");
+            bridge_args.push_back(options.bridge.string());
+            bridge_args.emplace_back("-o");
+            bridge_args.push_back(object.string());
+            if (auto compiled = run(bridge_args); !compiled) {
+                return compiled;
+            }
+            args.push_back(object.string());
         }
-        std::filesystem::remove(linked, ec);
+        // コンパイルとリンクを一度にする（macOS では、デバッグ情報 <output>.dSYM が output の隣に
+        // できる）
+        args.emplace_back("-o");
+        args.push_back(output.string());
+        return run(args);
     }
-    return {};
 }
 
 } // namespace kirsch::driver

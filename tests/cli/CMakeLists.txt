@@ -210,8 +210,16 @@ add_test(NAME cli/unicode-path
         -DWORK=${CMAKE_CURRENT_BINARY_DIR}/unicode-path-work
         -P ${CMAKE_CURRENT_SOURCE_DIR}/unicode_path.cmake
 )
+set(kirsch_unicode_env
+    "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror")
+set(kirsch_unicode_labels cli)
+# vcpkg があれば、vcpkg のライブラリを使うプロジェクトも確かめる
+if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
+    list(APPEND kirsch_unicode_env "VCPKG_ROOT=${kirsch_test_vcpkg_root}")
+    list(APPEND kirsch_unicode_labels vcpkg)
+endif()
 set_tests_properties(cli/unicode-path PROPERTIES
-    LABELS cli
-    TIMEOUT 300
-    ENVIRONMENT "KIRSCH_CXXFLAGS=-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror"
+    LABELS "${kirsch_unicode_labels}"
+    TIMEOUT 900
+    ENVIRONMENT "${kirsch_unicode_env}"
 )

@@ -209,14 +209,16 @@ std::string compiler_launcher(const CompilerCommand& compiler) {
     return {};
 }
 
-// 速いリンカ。mold → lld の順に探し、見つかったものの -fuse-ld= の名前を返す。どちらも
-// なければ空（システムのリンカ）。
+// 使うリンカの -fuse-ld= の名前。空ならシステムのリンカ。
+// - Linux: 速いリンカ。mold → lld の順に探す
+// - Windows: lld（Unicode のパスを開ける。MSYS2 の GNU ld は ANSI のコードページで開くので、
+//   ASCII でない文字を含むパスのライブラリ・出力を扱えない。docs/tech-stack.md §6.1）
+// - macOS: システムのリンカ
 std::string_view fast_linker() {
-    // macOS（Mach-O）と Windows（PE）は、システムのリンカを使う
-    if constexpr (platform::kOs != platform::Os::Linux) {
+    if constexpr (platform::kOs == platform::Os::MacOs) {
         return {};
     }
-    if (find_in_path("mold")) {
+    if (platform::kOs == platform::Os::Linux && find_in_path("mold")) {
         return "mold";
     }
     if (find_in_path("ld.lld")) {
@@ -553,12 +555,13 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     // ビルドのときに CMake が自分で構成し直す）
     const std::filesystem::path out_dir = project_output(build).parent_path();
     const std::filesystem::path cmake_dir = out_dir / "cmake";
-    // Windows では、実行ファイルを CMake のビルドディレクトリの中に作ってから out_dir
-    // にコピーする。 MSYS2 の GNU ld はファイル名を ANSI のコードページで開くので、ASCII
-    // でない文字を含むパスに 書けない。ビルドディレクトリの中なら、Ninja
-    // が相対パス（ASCII）で渡す（docs/tech-stack.md §6.1）
+    // Windows で lld がなければ（GNU ld）、実行ファイルを CMake のビルドディレクトリの中に
+    // 作ってから out_dir にコピーする。GNU ld はファイル名を ANSI のコードページで開くので、
+    // ASCII でない文字を含むパスに書けない。ビルドディレクトリの中なら、Ninja が相対パス
+    // （ASCII）で渡す（docs/tech-stack.md §6.1）
     const std::filesystem::path link_dir =
-        platform::kOs == platform::Os::Windows ? cmake_dir / "out" : out_dir;
+        platform::kOs == platform::Os::Windows && fast_linker().empty() ? cmake_dir / "out"
+                                                                        : out_dir;
     const CompilerCommand compiler = split_compiler(toolchain.cxx);
     std::vector<std::string> flags = compiler.flags;
     // ランタイムのメッセージ（panic など）の言語（runtime/include/kirsch/lang.hpp）
@@ -588,11 +591,21 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     if (const std::string launcher = compiler_launcher(compiler); !launcher.empty()) {
         configure.push_back("-DCMAKE_CXX_COMPILER_LAUNCHER=" + launcher);
     }
-    if (const std::string_view linker = fast_linker(); !linker.empty()) {
-        configure.push_back(std::format("-DKIRSCH_LINK_OPTIONS=-fuse-ld={}", linker));
-    } else if constexpr (platform::kOs == platform::Os::Windows) {
+    const std::string_view linker = fast_linker();
+    std::vector<std::string> link_options;
+    if (!linker.empty()) {
+        link_options.push_back(std::format("-fuse-ld={}", linker));
+    }
+    if constexpr (platform::kOs == platform::Os::Windows) {
         // MinGW の libstdc++ などの DLL がなくても（MSYS2 の外でも）動くようにする
-        configure.emplace_back("-DKIRSCH_LINK_OPTIONS=-static");
+        link_options.emplace_back("-static");
+        // アセンブリを一時ファイル（%TEMP%）に書かせない。MSYS2 の as はファイル名を ANSI の
+        // コードページで開くので、%TEMP% に ASCII でない文字があると読めないため。オブジェクトは
+        // Ninja がビルドディレクトリからの相対パスで渡す
+        configure.emplace_back("-DCMAKE_CXX_FLAGS=-pipe");
+    }
+    if (!link_options.empty()) {
+        configure.push_back("-DKIRSCH_LINK_OPTIONS=" + join(link_options, ";"));
     }
     if (build.vcpkg) {
         // vcpkg のツールチェーンが、構成のときに target/vcpkg.json のライブラリをビルドする。

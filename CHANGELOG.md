@@ -8,7 +8,7 @@
 - Windows では、実行ファイルに `.exe` を付け（`kirsch build a.kirsch` は `a.exe`、プロジェクトは `target/debug/<name>.exe`）、MinGW の DLL なしで動くよう静的にリンクする。標準出力は `\n` を `\r\n` に変えずに書き、コンソールは UTF-8 にする
 - install.sh: macOS では Homebrew、Windows では MSYS2 の pacman で、要る道具を入れる
 - `kirsch bindgen`: macOS の `libclang.dylib` と Windows の `libclang.dll` を探す
-- Windows で、ASCII でない文字を含むパス（日本語のディレクトリ・ファイル名など）を扱えるようにした（kirsch.exe はアクティブなコードページを UTF-8 にするマニフェストを埋め込む。Windows 10 1903 以上）
+- Windows で、ASCII でない文字を含むパス（日本語のディレクトリ・ファイル名など）を扱えるようにした（kirsch.exe はアクティブなコードページを UTF-8 にするマニフェストを埋め込む。Windows 10 1903 以上）。リンクは lld があれば使い（install.sh が入れる）、コンパイルは `-pipe` で一時ファイルを使わない（`%TEMP%` が ASCII でなくてもよい）
 - `kirsch lsp`: Windows のパス（`file:///c%3A/...`）を扱う
 - CI に macOS と Windows のジョブを加えた
 - 同梱の gfx（GLFW・Vulkan）を macOS（MoltenVK）と Windows でも使えるようにした。macOS では Homebrew の libvulkan / MoltenVK を探して読み込み、portability の拡張（`VK_KHR_portability_enumeration`・`VK_KHR_portability_subset`）があれば有効にする
