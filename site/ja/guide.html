@@ -98,7 +98,7 @@
 <p>ターミナル（Windows は「MSYS2 UCRT64」）で、次の 1 行を実行します。</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
 <ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。kirx もこのシェルから使います。</li></ul>
-<p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirx/vcpkg</code> に入れ、kirx の最新版をビルドして <code>~/.local/bin/kirx</code> に入れます。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
+<p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirx/vcpkg</code> に入れ、kirx をソースからビルドし、<code>~/.local/bin/kirx</code> に入れます。改名後のリリースが出るまでは <code>main</code> からビルドします。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
 <pre><code class="sh">kirx --version</code></pre>
 <h3>更新する</h3>
 <pre><code class="sh">kirx update              # 新しい版があれば入れ直す

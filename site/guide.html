@@ -98,7 +98,7 @@
 <p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
 <ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirx from this shell too.</li></ul>
-<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds the latest kirx into <code>~/.local/bin/kirx</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
+<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds kirx from source and installs it to <code>~/.local/bin/kirx</code>. It uses the latest kirx release, or <code>main</code> until the first release under the new name. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
 <pre><code class="sh">kirx --version</code></pre>
 <h3>Updating</h3>
 <pre><code class="sh">kirx update              # reinstall if a new version exists

@@ -22,7 +22,10 @@ set -eu
 
 main() {
 
-REPO_URL=${KIRX_REPO:-https://github.com/K-SoftwareDeveloper/kirx.git}
+OFFICIAL_REPO=https://github.com/K-SoftwareDeveloper/kirx.git
+REPO_URL=${KIRX_REPO:-$OFFICIAL_REPO}
+# v0.3.2 以前のタグは改名前で、kirsch をインストールする。
+LAST_KIRSCH_TAG=v0.3.2
 VCPKG_URL=https://github.com/microsoft/vcpkg.git
 KIRX_HOME=${KIRX_HOME:-$HOME/.kirx}
 
@@ -56,7 +59,8 @@ Set up (first time) and update kirx
 Usage: install.sh [options]
 
   --prefix <dir>      Where to install kirx (default: ~/.local)
-  --version <ver>     Version to install (e.g. v0.3.2, main. default: the latest release)
+  --version <ver>     Version to install (a kirx release tag or main)
+                      Default: latest kirx release, or main before the first release
   --source <dir>      Build kirx from this directory instead of downloading the source
   --minimal           Skip optional packages (GLFW, Vulkan drivers, libclang)
   --no-modify-path    Do not edit ~/.bashrc and similar files
@@ -510,17 +514,21 @@ ensure_vcpkg() {
 # ---- kirx の版 ----
 
 latest_release() {
-    git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null |
+    tags=$(git ls-remote --tags --refs "$REPO_URL" 'v*') || return 1
+    latest=$(printf '%s\n' "$tags" |
         sed 's#.*refs/tags/##' |
         grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
         sort -V |
-        tail -n 1
+        tail -n 1)
+    if [ "$REPO_URL" = "$OFFICIAL_REPO" ] && [ -n "$latest" ] &&
+        version_ge "$LAST_KIRSCH_TAG" "$latest"; then
+        return 0
+    fi
+    printf '%s\n' "$latest"
 }
 
 installed_version() {
-    if [ -x "$prefix/bin/kirx" ]; then
-        "$prefix/bin/kirx" --version 2>/dev/null | sed -n 's/^kirx //p'
-    fi
+    "$prefix/bin/kirx" --version 2>/dev/null | sed -n 's/^kirx //p'
 }
 
 # このスクリプトがソースツリーの中にあれば、そのディレクトリ
@@ -541,9 +549,10 @@ script_source_tree() {
 
 if [ "$check_only" -eq 1 ]; then
     [ -n "$current" ] || current=$(installed_version)
-    latest=$(latest_release) || true
-    if [ -z "$latest" ]; then
+    if ! latest=$(latest_release); then
         warn "could not look up the latest release ($REPO_URL)"
+    elif [ -z "$latest" ]; then
+        say "no kirx release tags are available yet ($REPO_URL)"
     elif [ -z "$current" ]; then
         say "kirx is not installed yet (latest: ${latest#v})"
     elif version_ge "v${current#v}" "$latest"; then
@@ -584,8 +593,12 @@ if [ -n "$source_dir" ]; then
     [ -n "$target" ] || target=unknown
 else
     if [ -z "$version" ]; then
-        version=$(latest_release) || true
-        [ -n "$version" ] || die "could not look up the latest release ($REPO_URL)"
+        version=$(latest_release) || die "could not look up the latest release ($REPO_URL)"
+        if [ -z "$version" ]; then
+            [ "$REPO_URL" = "$OFFICIAL_REPO" ] || die "no kirx release tags found ($REPO_URL)"
+            version=main
+            say "no kirx releases yet; using the main branch"
+        fi
     fi
     target=${version#v}
 fi
@@ -612,6 +625,9 @@ if [ "$build_kirx" -eq 1 ] && [ -z "$source_dir" ]; then
     else
         git -C "$source_dir" checkout --quiet --detach "refs/tags/$version"
     fi
+
+    [ -f "$source_dir/runtime/include/kirx/runtime.hpp" ] ||
+        die "$version does not contain kirx; use --version main or a kirx release tag"
 
     # 新しい版のスクリプトで続ける（新しい版で要るものが変わったときのため）
     if [ "$mode" = update ] && [ -z "${KIRX_INSTALL_REEXEC:-}" ] &&
@@ -642,6 +658,8 @@ if [ "$build_kirx" -eq 1 ]; then
     "$cmake" --build "$build_dir"
     say "installing kirx ($prefix)"
     "$cmake" --install "$build_dir" --prefix "$prefix" >/dev/null
+    actual=$(installed_version)
+    [ -n "$actual" ] || die "installation did not produce a working kirx in $prefix/bin"
 fi
 
 # ---- 環境変数 ----
@@ -687,7 +705,7 @@ elif [ -f "$KIRX_HOME/env" ]; then
 fi
 
 if [ "$build_kirx" -eq 1 ]; then
-    say "installed kirx $target ($prefix/bin/kirx)"
+    say "installed kirx $actual ($prefix/bin/kirx)"
 fi
 say "done"
 }

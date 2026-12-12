@@ -21,7 +21,7 @@ curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/insta
 
 1. C++23 のコンパイラ（Clang 19 以上か GCC 14 以上。macOS は Apple Clang 17 以上でもよい）、CMake 3.25 以上、Ninja、git、pkg-config などを、パッケージマネージャー（pacman・apt・dnf・zypper、macOS は Homebrew、Windows は MSYS2 の pacman）で入れる。あると便利なもの（窓を開く `gfx` に使う GLFW と Vulkan のドライバ、`kirx bindgen` に使う libclang）も入れる（`--minimal` を付けると入れない）
 2. vcpkg（C/C++ のライブラリの管理）を `~/.kirx/vcpkg` に入れる（環境変数 `VCPKG_ROOT` があればそちらを使う）
-3. kirx の最新のリリースをソースからビルドして、`~/.local/bin/kirx` に入れる（`--prefix` で場所を変えられる）
+3. kirx の最新リリースをソースからビルドして、`~/.local/bin/kirx` に入れる（`--prefix` で場所を変えられる）。改名後のリリースが出るまでは `main` からビルドする
 4. `~/.local/bin` が `PATH` にないときなどは、`~/.bashrc` などに設定を足す
 
 終わったら、新しいシェルを開いて確かめます。

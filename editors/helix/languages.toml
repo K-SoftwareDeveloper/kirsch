@@ -16,7 +16,7 @@ auto-format = true
 command = "kirx"
 args = ["lsp"]
 
-# rev は kirx のリリースのタグ（v0.3.2 など）かコミット
+# rev は kirx のリリースのタグ（v0.3.3 など）かコミット
 [[grammar]]
 name = "kirx"
 source = { git = "https://github.com/K-SoftwareDeveloper/kirx", rev = "main", subpath = "editors/tree-sitter-kirx" }
