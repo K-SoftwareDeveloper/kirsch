@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirx getting started</title>
 <meta name="description" content="Getting started with kirx: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0d19">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
@@ -24,10 +23,9 @@
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx programming language. A cat watches the moon under a cherry tree.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<script src="site.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -36,38 +34,39 @@
 <header class="site-head">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="36" height="36">
+<span>kirx</span>
 </a>
-<nav class="site-nav" aria-label="Main">
+<nav class="site-nav" id="navigation" aria-label="Main">
 <a href="guide.html" aria-current="page">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
-<a class="lang-switch" href="ja/guide.html" hreflang="ja" lang="ja">日本語</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="ja/guide.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
 <button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-</nav>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
 </div>
 </header>
 
 <main id="main">
-<section class="doc-hero">
-<div class="wrap">
-<span class="eyebrow">Documentation · v0.3</span>
-<h1>Getting started</h1>
-<p class="lead">Install kirx, run your first program, split it into a project, test it, and draw in a window, step by step. Written so that even first-time programmers can follow along.</p>
-</div>
-</section>
-
 <div class="wrap doc">
 <nav class="toc" aria-label="Contents">
 <details open>
-<summary>Open contents</summary>
+<summary>Contents</summary>
 <b>Contents</b>
 <ol>
 <li><a href="#about">What is kirx?</a></li><li><a href="#need">What you need</a></li><li><a href="#install">Installing</a></li><li><a href="#editor">Setting up an editor</a></li><li><a href="#hello">Your first program</a></li><li><a href="#values">Values and variables</a></li><li><a href="#control">Conditions and loops</a></li><li><a href="#functions">Functions</a></li><li><a href="#collections">Lists and maps</a></li><li><a href="#struct-class">Your own types: struct and class</a></li><li><a href="#null">Maybe-missing values (T?)</a></li><li><a href="#enum">Cases: enum and match</a></li><li><a href="#errors">Handling failure</a></li><li><a href="#std">Input, files and math</a></li><li><a href="#project">Splitting into a project</a></li><li><a href="#packages">Using other packages</a></li><li><a href="#test">Writing tests</a></li><li><a href="#fmt-debug">Formatting and debugging</a></li><li><a href="#cpp">Using C++ libraries</a></li><li><a href="#parallel">Running in parallel</a></li><li><a href="#window">Opening a window and drawing</a></li><li><a href="#next">Where to go next</a></li>
@@ -76,22 +75,26 @@
 </nav>
 
 <article class="prose">
+<header class="doc-title">
+<h1>Getting started</h1>
+<p class="lead">Install kirx, write your first program, then build a project, run tests and draw in a window.</p>
+</header>
 <section id="about">
-<h2><span class="n">01</span>What is kirx?</h2>
+<h2>What is kirx?</h2>
 <p>kirx is a programming language that <b>keeps the speed of C++ and removes its hassles</b>. Your program is translated to C++23 and compiled into a native executable by a C++ compiler, so it runs as fast as C++.</p>
 <div class="table"><table><thead><tr><th>C++ hassle</th><th>In kirx</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirx</code> command and <code>kirx.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
 <p>This guide takes you step by step from installing kirx to writing programs, splitting them into projects, testing, and drawing in a window. It is written so that even first-time programmers can follow it. Every example was actually run to check its output.</p>
 </section>
 
 <section id="need">
-<h2><span class="n">02</span>What you need</h2>
+<h2>What you need</h2>
 <p>kirx uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
 <div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that kirx generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>OS</th><th>Support</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64 with apt, pacman, dnf or zypper</td></tr><tr><td>macOS</td><td>Apple Silicon, using Homebrew</td></tr><tr><td>Windows</td><td>Inside the MSYS2 UCRT64 shell (Visual Studio / MSVC is not supported yet)</td></tr></tbody></table></div>
 </section>
 
 <section id="install">
-<h2><span class="n">03</span>Installing</h2>
+<h2>Installing</h2>
 <p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
 <ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirx from this shell too.</li></ul>
@@ -114,12 +117,12 @@ cmake --install build/release --prefix ~/.local    # install into ~/.local</code
 </section>
 
 <section id="editor">
-<h2><span class="n">04</span>Setting up an editor</h2>
+<h2>Setting up an editor</h2>
 <p>With VS Code, the kirx extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
 </section>
 
 <section id="hello">
-<h2><span class="n">05</span>Your first program</h2>
+<h2>Your first program</h2>
 <p>Create a file named <code>hello.kirx</code> anywhere and write:</p>
 <div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
     println("Hello, kirx!");
@@ -142,7 +145,7 @@ kirx build hello.kirx        # just make the executable ./hello (hello.exe on Wi
 </section>
 
 <section id="values">
-<h2><span class="n">06</span>Values and variables</h2>
+<h2>Values and variables</h2>
 <p>A variable is a box that holds a value. Make one with “type name = value;”. The type is the kind of value.</p>
 <pre><code class="ks">int age = 12;
 f64 height = 145.5;
@@ -195,7 +198,7 @@ println(jp.chars().len);</code></pre><div class="run-out"><b>Output</b><samp>9
 </section>
 
 <section id="control">
-<h2><span class="n">07</span>Conditions and loops</h2>
+<h2>Conditions and loops</h2>
 <h3>if: choosing</h3>
 <pre><code class="ks">int score = 75;
 if (score &gt;= 80) {
@@ -233,7 +236,7 @@ println("steps: {steps}");</code></pre><div class="run-out"><b>Output</b><samp>s
 </section>
 
 <section id="functions">
-<h2><span class="n">08</span>Functions</h2>
+<h2>Functions</h2>
 <p>A function names a piece of work so you can reuse it. Write “return-type name(parameters) { … }”.</p>
 <pre><code class="ks">println(area(3, 4));
 println(is_even(7));
@@ -247,7 +250,7 @@ hi, Momo</samp></div>
 </section>
 
 <section id="collections">
-<h2><span class="n">09</span>Lists and maps</h2>
+<h2>Lists and maps</h2>
 <h3>List: values in order</h3>
 <pre><code class="ks">List&lt;int&gt; scores = [70, 85, 90];
 scores.push(60);
@@ -293,9 +296,9 @@ melon: 1</samp></div>
 </section>
 
 <section id="struct-class">
-<h2><span class="n">10</span>Your own types: struct and class</h2>
+<h2>Your own types: struct and class</h2>
 <p>You can group values into your own types. kirx has two kinds.</p>
-<div class="table"><table><thead><tr><th></th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>What</td><td>Data (points, colors, settings)</td><td>Things with identity (characters, windows, files)</td></tr><tr><td>On assignment</td><td>Copied</td><td>Shared</td></tr><tr><td>Creating</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Feature</th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>What</td><td>Data (points, colors, settings)</td><td>Things with identity (characters, windows, files)</td></tr><tr><td>On assignment</td><td>Copied</td><td>Shared</td></tr><tr><td>Creating</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
 b.x = 10;
@@ -313,7 +316,7 @@ true</samp></div>
 </section>
 
 <section id="null">
-<h2><span class="n">11</span>Maybe-missing values (T?)</h2>
+<h2>Maybe-missing values (T?)</h2>
 <p>A value that might not exist has <code>?</code> after its type. <code>int?</code> means “an int, or nothing (null)”. Ordinary types can never be null, so you cannot forget to check.</p>
 <pre><code class="ks">int? n = "42".parse_int();
 int? bad = "abc".parse_int();
@@ -328,7 +331,7 @@ got 42</samp></div>
 </section>
 
 <section id="enum">
-<h2><span class="n">12</span>Cases: enum and match</h2>
+<h2>Cases: enum and match</h2>
 <p>An <code>enum</code> is one of a fixed set of cases, which can carry values. <code>match</code> handles each case.</p>
 <pre><code class="ks">List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
 for (auto s in shapes) {
@@ -346,7 +349,7 @@ println(kind);</code></pre><div class="run-out"><b>Output</b><samp>weekend</samp
 </section>
 
 <section id="errors">
-<h2><span class="n">13</span>Handling failure</h2>
+<h2>Handling failure</h2>
 <p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. kirx has no exceptions (try / catch).</p>
 <pre><code class="ks">match (parse_age("12")) {
     Ok(a) =&gt; println("age {a}"),
@@ -367,7 +370,7 @@ not a number: x</samp></div>
 </section>
 
 <section id="std">
-<h2><span class="n">14</span>Input, files and math</h2>
+<h2>Input, files and math</h2>
 <p>Bring in the standard library with <code>import</code>. Every function is on the <a href="stdlib.html">standard library page</a>. Here is a small program that reads numbers from the keyboard and adds them up.</p>
 <pre><code class="ks">import std.io;
 import std.math;
@@ -406,7 +409,7 @@ void main() {
 </section>
 
 <section id="project">
-<h2><span class="n">15</span>Splitting into a project</h2>
+<h2>Splitting into a project</h2>
 <p>As your program grows, make it a project. <code>kirx new</code> creates the skeleton.</p>
 <pre><code class="sh">kirx new myapp
 cd myapp
@@ -434,7 +437,7 @@ void main() {
 </section>
 
 <section id="packages">
-<h2><span class="n">16</span>Using other packages</h2>
+<h2>Using other packages</h2>
 <p>Add other kirx packages and C/C++ libraries with <code>kirx add</code>, which appends a line to <code>kirx.toml</code>.</p>
 <pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
 kirx add mathlib --path ../mathlib
@@ -453,7 +456,7 @@ fmt = "12.2.1"</code></pre>
 </section>
 
 <section id="test">
-<h2><span class="n">17</span>Writing tests</h2>
+<h2>Writing tests</h2>
 <p>Functions whose names start with <code>test_</code> are tests. <code>kirx test</code> runs them all.</p>
 <pre><code class="ks">import std.test;
 
@@ -472,14 +475,14 @@ kirx test add          # only tests with "add" in the name</code></pre>
 </section>
 
 <section id="fmt-debug">
-<h2><span class="n">18</span>Formatting and debugging</h2>
+<h2>Formatting and debugging</h2>
 <pre><code class="sh">kirx fmt              # tidy the files in src/
 kirx fmt --check      # fail if anything is untidy (for CI)</code></pre>
 <p>Executables from normal builds can be stepped through line by line in gdb or lldb, showing <code>.kirx</code> lines. See the <a href="tools.html#debug">tools page</a>.</p>
 </section>
 
 <section id="cpp">
-<h2><span class="n">19</span>Using C++ libraries</h2>
+<h2>Using C++ libraries</h2>
 <p>Since kirx becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
@@ -494,7 +497,7 @@ void main() {
 </section>
 
 <section id="parallel">
-<h2><span class="n">20</span>Running in parallel</h2>
+<h2>Running in parallel</h2>
 <p>Heavy work runs on every CPU core just by using <code>par_map</code>.</p>
 <pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4, 5, 6];
 List&lt;int&gt; squares = xs.par_map((int x) =&gt; x * x);
@@ -509,7 +512,7 @@ println(total);</code></pre><div class="run-out"><b>Output</b><samp>42</samp></d
 </section>
 
 <section id="window">
-<h2><span class="n">21</span>Opening a window and drawing</h2>
+<h2>Opening a window and drawing</h2>
 <p>kirx ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirx.toml entry needed. Install GLFW first (install.sh already did).</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
@@ -532,7 +535,7 @@ void main() {
 </section>
 
 <section id="next">
-<h2><span class="n">22</span>Where to go next</h2>
+<h2>Where to go next</h2>
 <p>Well done! You can now write everyday kirx programs.</p>
 <div class="next"><a href="reference.html">Language reference<span>Every part of the language in detail</span></a><a href="stdlib.html">Standard library<span>Every function and method</span></a><a href="tools.html">Tools<span>Commands, settings, error codes</span></a><a href="roadmap.html">Roadmap<span>What exists and what is next</span></a></div>
 </section>
@@ -543,8 +546,8 @@ void main() {
 <footer class="site-foot">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="24" height="24">
+<span>kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -559,6 +562,5 @@ void main() {
 </div>
 </footer>
 
-<script src="site.js"></script>
 </body>
 </html>

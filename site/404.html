@@ -2,70 +2,77 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<base href="/kirx/">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Page not found — kirx</title>
 <meta name="description" content="The page you are looking for was not found.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta name="theme-color" content="#0c0d19">
+<link rel="icon" href="/kirx/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/kirx/apple-touch-icon.png">
+<script src="/kirx/site.js"></script>
+<link rel="stylesheet" href="/kirx/style.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
-<span>Kirx</span>
+<a class="brand" href="/kirx/index.html" aria-label="kirx home">
+<img class="logo" alt="" src="/kirx/favicon.svg" width="36" height="36">
+<span>kirx</span>
 </a>
-<nav class="site-nav" aria-label="Main">
-<a href="guide.html">Guide</a>
-<a href="reference.html">Reference</a>
-<a href="stdlib.html">Library</a>
-<a href="tools.html">Tools</a>
-<a href="roadmap.html">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
-<a class="lang-switch" href="ja/index.html" hreflang="ja" lang="ja">日本語</a>
+<nav class="site-nav" id="navigation" aria-label="Main">
+<a href="/kirx/guide.html">Guide</a>
+<a href="/kirx/reference.html">Reference</a>
+<a href="/kirx/stdlib.html">Library</a>
+<a href="/kirx/tools.html">Tools</a>
+<a href="/kirx/roadmap.html">Roadmap</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="/kirx/ja/index.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
 <button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-</nav>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
 </div>
 </header>
 
 <main id="main">
 <section class="band closing">
 <div class="wrap">
-<svg width="72" height="72" aria-hidden="true"><use href="#kirx" width="72" height="72"></use></svg>
-<h1>Page not found</h1>
+<h1>404 — Page not found</h1>
 <p class="lead">The page you are looking for seems to have moved or no longer exists.</p>
-<a class="btn btn-main" href="index.html">Back to home</a>
-<a class="btn btn-ghost" href="ja/index.html" lang="ja">日本語のトップページへ</a>
+<div class="actions">
+<a class="btn btn-main" href="/kirx/index.html">Back to home</a>
+<a class="btn btn-ghost" href="/kirx/ja/index.html" lang="ja">日本語のトップページへ</a>
+</div>
 </div>
 </section>
 </main>
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
-<span>Kirx</span>
+<a class="brand" href="/kirx/index.html" aria-label="kirx home">
+<img class="logo" alt="" src="/kirx/favicon.svg" width="24" height="24">
+<span>kirx</span>
 </a>
 <nav aria-label="Footer">
-<a href="guide.html">Guide</a>
-<a href="reference.html">Reference</a>
-<a href="stdlib.html">Library</a>
-<a href="tools.html">Tools</a>
-<a href="roadmap.html">Roadmap</a>
+<a href="/kirx/guide.html">Guide</a>
+<a href="/kirx/reference.html">Reference</a>
+<a href="/kirx/stdlib.html">Library</a>
+<a href="/kirx/tools.html">Tools</a>
+<a href="/kirx/roadmap.html">Roadmap</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">Security</a>
 </nav>
@@ -73,6 +80,5 @@
 </div>
 </footer>
 
-<script src="site.js"></script>
 </body>
 </html>

@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirx language reference</title>
 <meta name="description" content="The kirx language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0d19">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/reference.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/reference.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/reference.html">
@@ -24,10 +23,9 @@
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx programming language. A cat watches the moon under a cherry tree.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<script src="site.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -36,38 +34,39 @@
 <header class="site-head">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="36" height="36">
+<span>kirx</span>
 </a>
-<nav class="site-nav" aria-label="Main">
+<nav class="site-nav" id="navigation" aria-label="Main">
 <a href="guide.html">Guide</a>
 <a href="reference.html" aria-current="page">Reference</a>
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
-<a class="lang-switch" href="ja/reference.html" hreflang="ja" lang="ja">日本語</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="ja/reference.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
 <button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-</nav>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
 </div>
 </header>
 
 <main id="main">
-<section class="doc-hero">
-<div class="wrap">
-<span class="eyebrow">Documentation · v0.3</span>
-<h1>Language reference</h1>
-<p class="lead">Every part of the kirx language, explained one by one. Every example has been run to check it. New to kirx? Start with the <a href="guide.html">guide</a>. For individual functions, see the <a href="stdlib.html">standard library</a>.</p>
-</div>
-</section>
-
 <div class="wrap doc">
 <nav class="toc" aria-label="Contents">
 <details open>
-<summary>Open contents</summary>
+<summary>Contents</summary>
 <b>Contents</b>
 <ol>
 <li><a href="#lexical">Lexical structure</a></li><li><a href="#strings">String literals, interpolation and formatting</a></li><li><a href="#types">Types</a></li><li><a href="#conversions">Conversions and arithmetic</a></li><li><a href="#variables">Variables and constants</a></li><li><a href="#operators">Operators</a></li><li><a href="#control">Control flow</a></li><li><a href="#functions">Functions</a></li><li><a href="#struct">struct</a></li><li><a href="#class">class</a></li><li><a href="#unique">unique struct</a></li><li><a href="#interface">interface</a></li><li><a href="#enum">enum</a></li><li><a href="#match">match</a></li><li><a href="#optional">Null safety (T?)</a></li><li><a href="#errors">Error handling</a></li><li><a href="#generics">Generics</a></li><li><a href="#lambda">Lambdas and function types</a></li><li><a href="#tuples">Tuples</a></li><li><a href="#modules">Modules and import</a></li><li><a href="#memory">Memory and lifetimes</a></li><li><a href="#threads">Concurrency and parallelism</a></li><li><a href="#cpp">Using C++ libraries</a></li><li><a href="#c-libs">Using C libraries</a></li><li><a href="#unsafe">unsafe and raw pointers</a></li><li><a href="#panics">When programs panic</a></li><li><a href="#not-yet">Not available yet</a></li>
@@ -76,8 +75,12 @@
 </nav>
 
 <article class="prose">
+<header class="doc-title">
+<h1>Language reference</h1>
+<p class="lead">Syntax and semantics of kirx. For a walkthrough, start with the <a href="guide.html">guide</a>. For individual functions, see the <a href="stdlib.html">standard library</a>.</p>
+</header>
 <section id="lexical">
-<h2><span class="n">01</span>Lexical structure</h2>
+<h2>Lexical structure</h2>
 <p>The smallest rules for writing code. kirx is designed to look very much like C++.</p>
 <h3>Files and statements</h3>
 <ul><li>Source files are UTF-8 and end in <code>.kirx</code>.</li><li>Statements end with <code>;</code>. Statements grouped in <code>{ }</code> form a block.</li><li>A program starts running at <code>void main() { ... }</code>.</li><li>Spaces, line breaks and indentation carry no meaning (they only help readability). <code>kirx fmt</code> tidies them.</li></ul>
@@ -106,7 +109,7 @@ println(2.5e3);</code></pre><div class="run-out"><b>Output</b><samp>1258
 </section>
 
 <section id="strings">
-<h2><span class="n">02</span>String literals, interpolation and formatting</h2>
+<h2>String literals, interpolation and formatting</h2>
 <p>Text in <code>"..."</code> is a string. For string methods, see the <a href="stdlib.html#string">standard library</a>.</p>
 <h3>Escapes</h3>
 <p>Inside strings and characters, <code>\</code> followed by a letter makes a special character.</p>
@@ -155,7 +158,7 @@ println(poem.lines().len);</code></pre><div class="run-out"><b>Output</b><samp>C
 </section>
 
 <section id="types">
-<h2><span class="n">03</span>Types</h2>
+<h2>Types</h2>
 <p>Every value has a type. kirx checks types when compiling, so type mistakes are found before the program runs.</p>
 <h3>Built-in types</h3>
 <div class="table"><table><thead><tr><th>Type</th><th>Holds</th><th>Range / notes</th></tr></thead><tbody><tr><td><code>i8 i16 i32 i64</code></td><td>Signed integers (8/16/32/64-bit)</td><td><code>i32</code>: about ±2.1 billion; <code>i64</code>: about ±9.2×10<sup>18</sup></td></tr><tr><td><code>u8 u16 u32 u64</code></td><td>Unsigned integers (0 and up)</td><td><code>u8</code> is 0–255 (used for bytes)</td></tr><tr><td><code>int</code> / <code>uint</code></td><td>Aliases for <code>i32</code> / <code>u32</code></td><td>When unsure, use <code>int</code></td></tr><tr><td><code>isize</code> / <code>usize</code></td><td>Pointer-sized integers</td><td>For C interop</td></tr><tr><td><code>f32</code> / <code>f64</code></td><td>Floating-point numbers</td><td><code>float</code> = f32, <code>double</code> = f64. Use <code>f64</code> normally</td></tr><tr><td><code>bool</code></td><td><code>true</code> or <code>false</code></td><td></td></tr><tr><td><code>char</code></td><td>One Unicode character</td><td></td></tr><tr><td><code>string</code></td><td>Text (UTF-8, immutable)</td><td></td></tr><tr><td><code>void</code></td><td>“Nothing”</td><td>Return type of functions that return nothing</td></tr></tbody></table></div>
@@ -163,7 +166,7 @@ println(poem.lines().len);</code></pre><div class="run-out"><b>Output</b><samp>C
 <div class="table"><table><thead><tr><th>Type</th><th>Meaning</th><th>More</th></tr></thead><tbody><tr><td><code>List&lt;T&gt;</code></td><td>A growable sequence of T</td><td><a href="stdlib.html#list">List</a></td></tr><tr><td><code>Map&lt;K, V&gt;</code></td><td>Key → value</td><td><a href="stdlib.html#map">Map</a></td></tr><tr><td><code>Set&lt;T&gt;</code></td><td>Unique values</td><td><a href="stdlib.html#set">Set</a></td></tr><tr><td><code>T[N]</code></td><td>Fixed-size array of N</td><td><a href="stdlib.html#array">T[N]</a></td></tr><tr><td><code>(A, B, …)</code></td><td>A tuple</td><td><a href="#tuples">§</a></td></tr><tr><td><code>T?</code></td><td>T or null</td><td><a href="#optional">§</a></td></tr><tr><td><code>Result&lt;T, E&gt;</code></td><td>Success (T) or failure (E)</td><td><a href="#errors">§</a></td></tr><tr><td><code>fn(A, B) -&gt; R</code></td><td>Function type</td><td><a href="#lambda">§</a></td></tr><tr><td><code>*T</code> / <code>*const T</code></td><td>Raw pointers</td><td><a href="#unsafe">§</a></td></tr></tbody></table></div>
 <h3>Value types and reference types</h3>
 <p>Types fall into two kinds. Knowing which is which tells you what assignment does.</p>
-<div class="table"><table><thead><tr><th></th><th>Value types</th><th>Reference types</th></tr></thead><tbody><tr><td>Which</td><td>Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, collections, <code>struct</code>, <code>enum</code>, tuples</td><td><code>class</code></td></tr><tr><td>Assignment</td><td>Copies (they become independent)</td><td>Shares the same object</td></tr><tr><td>Freed</td><td>At the end of the variable’s scope</td><td>The moment the last reference is gone</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Feature</th><th>Value types</th><th>Reference types</th></tr></thead><tbody><tr><td>Which</td><td>Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, collections, <code>struct</code>, <code>enum</code>, tuples</td><td><code>class</code></td></tr><tr><td>Assignment</td><td>Copies (they become independent)</td><td>Shares the same object</td></tr><tr><td>Freed</td><td>At the end of the variable’s scope</td><td>The moment the last reference is gone</td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
 b.x = 100;
@@ -176,7 +179,7 @@ println(c.v);</code></pre><div class="run-out"><b>Output</b><samp>1
 </section>
 
 <section id="conversions">
-<h2><span class="n">04</span>Conversions and arithmetic</h2>
+<h2>Conversions and arithmetic</h2>
 <p>kirx <b>never converts types silently</b>. Even putting an <code>int</code> into an <code>i64</code> needs <code>i64(x)</code>. This stops small oversights from becoming big bugs.</p>
 <pre><code class="ks">int a = 7;
 int b = 2;
@@ -193,7 +196,7 @@ x += 1;</code></pre><div class="run-out"><b>Output</b><samp>panic: integer addit
 </section>
 
 <section id="variables">
-<h2><span class="n">05</span>Variables and constants</h2>
+<h2>Variables and constants</h2>
 <p>Declare a variable with “type name = value;”. With <code>auto</code>, the type comes from the value.</p>
 <pre><code class="ks">int count = 10;
 auto ratio = 0.5;
@@ -213,7 +216,7 @@ println(grade);</code></pre><div class="run-out"><b>Output</b><samp>2</samp></di
 </section>
 
 <section id="operators">
-<h2><span class="n">06</span>Operators</h2>
+<h2>Operators</h2>
 <div class="table"><table><thead><tr><th>Kind</th><th>Operators</th><th>Notes</th></tr></thead><tbody><tr><td>Arithmetic</td><td><code>+ - * / %</code></td><td><code>+</code> also joins strings</td></tr><tr><td>Comparison</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Result is <code>bool</code></td></tr><tr><td>Logical</td><td><code>&amp;&amp; || !</code></td><td><code>&amp;&amp;</code> and <code>||</code> skip the right side when the left decides</td></tr><tr><td>Bitwise</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td><td>Integers only</td></tr><tr><td>Assignment</td><td><code>= += -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code></td><td><code>a += b</code> means <code>a = a + b</code></td></tr><tr><td>Increment</td><td><code>++ --</code></td><td><code>i++</code> / <code>++i</code></td></tr><tr><td>null</td><td><code>?? ?.</code></td><td><a href="#optional">T?</a></td></tr><tr><td>Range</td><td><code>a..b</code></td><td>From a up to (not including) b. Only inside <code>for</code></td></tr><tr><td>Error</td><td><code>expr?</code></td><td><a href="#errors">Error handling</a></td></tr></tbody></table></div>
 <h3>Precedence</h3>
 <p>Higher rows bind tighter (same as C++). When in doubt, use <code>( )</code>. Assignment and <code>??</code> group from the right; the rest from the left.</p>
@@ -238,7 +241,7 @@ true</samp></div>
 </section>
 
 <section id="control">
-<h2><span class="n">07</span>Control flow</h2>
+<h2>Control flow</h2>
 <h3>if / else</h3>
 <pre><code class="ks">int t = 18;
 if (t &gt;= 25) {
@@ -301,7 +304,7 @@ close</samp></div>
 </section>
 
 <section id="functions">
-<h2><span class="n">08</span>Functions</h2>
+<h2>Functions</h2>
 <p>Write “return-type name(parameters) { body }”. If the body is one expression, use the short <code>=&gt;</code> form. Functions can be called before or after their declaration.</p>
 <pre><code class="ks">println(add(2, 3));
 println(square(7));
@@ -330,7 +333,7 @@ println(nums.len);</code></pre><div class="run-out"><b>Output</b><samp>2</samp><
 </section>
 
 <section id="struct">
-<h2><span class="n">09</span>struct</h2>
+<h2>struct</h2>
 <p>A <code>struct</code> is a <b>value type</b> that groups several values. Use it for data like coordinates or colors. Assigning copies it.</p>
 <pre><code class="ks">Vec2 v = Vec2{3.0, 4.0};
 Vec2 w = Vec2{y: 1.0};
@@ -346,7 +349,7 @@ println(Vec2.count_axes());</code></pre><div class="run-out"><b>Output</b><samp>
 </section>
 
 <section id="class">
-<h2><span class="n">10</span>class</h2>
+<h2>class</h2>
 <p>A <code>class</code> is a <b>reference type</b>: assignment shares the same object. Use it for things with an identity (a window, a file, a game character) or that need cleanup. Create objects with <code>TypeName(args)</code>; there is no <code>new</code>.</p>
 <pre><code class="ks">Shape s = Circle(2.0);
 println(s.area());
@@ -388,7 +391,7 @@ println(child.parent?.name ?? "none");</code></pre><div class="run-out"><b>Outpu
 </section>
 
 <section id="unique">
-<h2><span class="n">11</span>unique struct</h2>
+<h2>unique struct</h2>
 <p>A <code>unique struct</code> is a value type that <b>cannot be copied</b>. It can have a destructor, so it represents things that must be cleaned up exactly once (file handles, GPU resources) without reference counting.</p>
 <pre><code class="ks">Token a = Token{1};
 Token b = a;
@@ -400,7 +403,7 @@ end</samp></div>
 </section>
 
 <section id="interface">
-<h2><span class="n">12</span>interface</h2>
+<h2>interface</h2>
 <p>An <code>interface</code> is a promise that certain methods exist. Classes and structs can implement it. Interface-typed variables and lists accept anything implementing it, and calls go to the real type’s method.</p>
 <pre><code class="ks">List&lt;Drawable&gt; items = [Sprite("cat"), Text{"hi"}];
 for (auto d in items) {
@@ -411,7 +414,7 @@ text hi</samp></div>
 </section>
 
 <section id="enum">
-<h2><span class="n">13</span>enum</h2>
+<h2>enum</h2>
 <p>An <code>enum</code> is a value type that is exactly one of a fixed set of cases. Cases can carry values.</p>
 <pre><code class="ks">Color c = Color.Green;
 println(c == Color.Green);
@@ -424,7 +427,7 @@ println(area(Shape.Dot));</code></pre><div class="run-out"><b>Output</b><samp>tr
 </section>
 
 <section id="match">
-<h2><span class="n">14</span>match</h2>
+<h2>match</h2>
 <p><code>match</code> compares a value with patterns from top to bottom and runs the first arm that fits. It works as an expression or a statement.</p>
 <pre><code class="ks">int code = 2;
 string word = match (code) {
@@ -447,7 +450,7 @@ two!</samp></div>
 </section>
 
 <section id="optional">
-<h2><span class="n">15</span>Null safety (T?)</h2>
+<h2>Null safety (T?)</h2>
 <p>Variables in kirx are never null by default. Add <code>?</code> to the type only when a value may be missing (<code>string?</code>). A <code>T?</code> cannot be used directly as a T, so forgetting about null is caught at compile time.</p>
 <pre><code class="ks">string? found = find_user(2);
 println(found ?? "nobody");
@@ -464,7 +467,7 @@ println(first_even_doubled([1, 3]) ?? -1);</code></pre><div class="run-out"><b>O
 </section>
 
 <section id="errors">
-<h2><span class="n">16</span>Error handling</h2>
+<h2>Error handling</h2>
 <p>kirx has no exceptions (throw / try / catch). Failures come in two kinds.</p>
 <div class="table"><table><thead><tr><th>Kind</th><th>Examples</th><th>How</th></tr></thead><tbody><tr><td>Expected failures</td><td>A missing file, input that is not a number</td><td>Return a <code>Result&lt;T, E&gt;</code> or <code>T?</code>; the caller handles it</td></tr><tr><td>Bugs</td><td>Out-of-range index, division by zero, overflow, a failed <code>unwrap()</code></td><td>Panic and stop (shows the reason and line; exit code 101)</td></tr></tbody></table></div>
 <pre><code class="ks">import std.io;
@@ -487,7 +490,7 @@ void main() {
 </section>
 
 <section id="generics">
-<h2><span class="n">17</span>Generics</h2>
+<h2>Generics</h2>
 <p>You can write functions and types whose types are decided later. The T in <code>&lt;T&gt;</code> is a type parameter, filled in at each use. Specialized code is generated for each type, so there is no runtime cost.</p>
 <pre><code class="ks">println(largest([3, 9, 2]));
 println(largest(["pear", "apple"]));
@@ -506,7 +509,7 @@ one
 </section>
 
 <section id="lambda">
-<h2><span class="n">18</span>Lambdas and function types</h2>
+<h2>Lambdas and function types</h2>
 <p>A lambda is an unnamed function written in place. You can pass it to list methods or store it in a variable.</p>
 <div class="table"><table><thead><tr><th>Form</th><th>Example</th></tr></thead><tbody><tr><td>Expression body</td><td><code>(int x) =&gt; x * 2</code></td></tr><tr><td>Types inferred</td><td><code>(x) =&gt; x * 2</code></td></tr><tr><td>Block body</td><td><code>(string m) { println(m); }</code></td></tr><tr><td>No parameters</td><td><code>() =&gt; 42</code></td></tr></tbody></table></div>
 <pre><code class="ks">fn(int) -&gt; int twice = (x) =&gt; x * 2;
@@ -530,7 +533,7 @@ b.click();</code></pre><div class="run-out"><b>Output</b><samp>clicked</samp></d
 </section>
 
 <section id="tuples">
-<h2><span class="n">19</span>Tuples</h2>
+<h2>Tuples</h2>
 <p>A tuple bundles several values of possibly different types. Handy for returning more than one value. The type is <code>(int, string)</code>, the value <code>(1, "a")</code>, and elements are read as <code>t.0</code>, <code>t.1</code>.</p>
 <pre><code class="ks">(int, int) q = div_mod(17, 5);
 println("{q.0} {q.1}");
@@ -544,7 +547,7 @@ bob=75</samp></div>
 </section>
 
 <section id="modules">
-<h2><span class="n">20</span>Modules and import</h2>
+<h2>Modules and import</h2>
 <p>Each file is a module; there are no header files. <code>src/geometry/vec.kirx</code> in a project is the module <code>geometry.vec</code>.</p>
 <div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
@@ -567,14 +570,14 @@ void main() {
 </section>
 
 <section id="memory">
-<h2><span class="n">21</span>Memory and lifetimes</h2>
+<h2>Memory and lifetimes</h2>
 <p>In kirx you never write code to allocate or free memory (there is no <code>new</code> or <code>delete</code>). Yet unlike a garbage collector, you always know when things are freed.</p>
 <dl class="term"><dt>Value types</dt><dd>Freed at the end of the variable’s scope. <code>string</code>, <code>List</code>, <code>Map</code> and others copy only when written to (copy-on-write), so assignment is cheap.</dd><dt>class</dt><dd>Managed with reference counting (ARC). The destructor runs the moment the last reference disappears.</dd><dt>unique struct</dt><dd>A non-copyable value type. Ownership moves; it is cleaned up once at the end of the final owner’s scope.</dd><dt>weak</dt><dd>A reference that is not counted. Use it to break cycles; it becomes null when the target is gone.</dd><dt>Copy vs. move</dt><dd>There is no <code>std::move</code> and no copy constructors. The compiler moves out of variables that are not used afterward.</dd></dl>
 <p>Debug builds report, by type, class objects left unfreed by cycles when the program ends (disable with <code>KIRX_LEAK_CHECK=0</code>; not counted in <code>--release</code>).</p>
 </section>
 
 <section id="threads">
-<h2><span class="n">22</span>Concurrency and parallelism</h2>
+<h2>Concurrency and parallelism</h2>
 <p>Threads are started inside <code>thread.scope</code>, which waits for all of them when it ends (structured concurrency). The compiler checks what may cross threads, so data races cannot happen. Per-function details are in <a href="stdlib.html#thread">std.thread in the standard library</a>.</p>
 <div class="table"><table><thead><tr><th>Type</th><th>Can go to another thread</th></tr></thead><tbody><tr><td>Numbers, bool, char, string, structs, enums, tuples, collections</td><td>Yes, if their contents can (they are copied)</td></tr><tr><td>unique struct</td><td>Yes (ownership moves)</td></tr><tr><td>Ordinary class</td><td><b>No</b> (E0362)</td></tr><tr><td>shared class</td><td>Yes</td></tr><tr><td>Mutex&lt;T&gt; / Atomic&lt;T&gt; / Channel&lt;T&gt;</td><td>Yes</td></tr><tr><td>Interfaces, function values, raw pointers, C++ types</td><td>No</td></tr></tbody></table></div>
 <h3>shared class</h3>
@@ -602,7 +605,7 @@ void main() {
 </section>
 
 <section id="cpp">
-<h2><span class="n">23</span>Using C++ libraries</h2>
+<h2>Using C++ libraries</h2>
 <p>kirx compiles to C++, so it can call C++ libraries directly. Include the header with <code>import cpp</code> and declare what you use in <code>extern cpp</code> (kirx trusts these declarations when checking types).</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
@@ -629,14 +632,14 @@ void main() {
 </section>
 
 <section id="c-libs">
-<h2><span class="n">24</span>Using C libraries</h2>
+<h2>Using C libraries</h2>
 <p>For C libraries such as GLFW and Vulkan, <code>extern cpp</code> also accepts the items below. Instead of writing them by hand, generate them from a C header with <code>kirx bindgen</code> (see <a href="tools.html#bindgen">tools</a>).</p>
 <div class="table"><table><thead><tr><th>Item</th><th>Example</th><th>Meaning</th></tr></thead><tbody><tr><td>Constant</td><td><code>const i32 GLFW_KEY_ESCAPE;</code></td><td>A C macro or enum value</td></tr><tr><td>C struct</td><td><code>struct Event { u32 mode; f32[2] pos; }</code></td><td>Create with <code>Event{mode: 1}</code> (omitted fields are 0)</td></tr><tr><td>Function pointer</td><td><code>extern fn(i32) -&gt; i32</code></td><td>Pass a top-level function as a C callback (no lambdas)</td></tr><tr><td>C enum</td><td><code>u32</code></td><td>Treated as an integer</td></tr></tbody></table></div>
 <p>Exchange bytes and pointers with <a href="stdlib.html#pointers"><code>as_ptr()</code>, <code>c_bytes()</code> and <code>read_c_string()</code></a>.</p>
 </section>
 
 <section id="unsafe">
-<h2><span class="n">25</span>unsafe and raw pointers</h2>
+<h2>unsafe and raw pointers</h2>
 <p>Inside <code>unsafe { }</code> some safety checks are lifted and raw pointers can be used directly. It is for low-level work like C interop, not everyday code. Searching for <code>unsafe</code> finds every risky spot.</p>
 <pre><code class="ks">unsafe {
     i32 x = 10;
@@ -652,14 +655,14 @@ true</samp></div>
 </section>
 
 <section id="panics">
-<h2><span class="n">26</span>When programs panic</h2>
+<h2>When programs panic</h2>
 <p>In these cases the program prints the reason and line, then stops (exit code 101). Panics cannot be caught.</p>
 <ul><li>List or array index out of range / <code>pop()</code> on an empty list</li><li>Reading a missing key with <code>m[k]</code></li><li>Integer division by zero (always) / integer overflow (not in <code>--release</code>)</li><li>Converting a number that does not fit (<code>u8(300)</code>) / <code>char(x)</code> with an invalid code point</li><li>A failed <code>unwrap()</code>, <code>expect()</code> or <code>unwrap_err()</code></li><li>Invalid arguments to <code>slice</code>, <code>repeat</code>, <code>split</code> or <code>replace</code></li><li>Sending on a closed Channel / joining a thread twice</li><li>A C++ function threw an exception</li><li>A <code>std.test</code> check failed</li></ul>
 <p>A panic on any thread stops the whole program.</p>
 </section>
 
 <section id="not-yet">
-<h2><span class="n">27</span>Not available yet</h2>
+<h2>Not available yet</h2>
 <p>These are part of the design but not available yet. See the <a href="roadmap.html">roadmap</a> for plans.</p>
 <ul><li>Reading declarations from C++ headers automatically (using <code>import cpp</code> alone) and using C++ templates directly</li><li>match <code>|</code> patterns (<code>1 | 2 =&gt;</code>) and float patterns</li><li>A <code>panic("...")</code> statement / calling a parent method with <code>super.method()</code></li><li>String indexing (<code>s[i]</code>) and <code>==</code> on lists and tuples</li><li>Reading command-line arguments</li><li>async / await</li></ul>
 </section>
@@ -670,8 +673,8 @@ true</samp></div>
 <footer class="site-foot">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="24" height="24">
+<span>kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -686,6 +689,5 @@ true</samp></div>
 </div>
 </footer>
 
-<script src="site.js"></script>
 </body>
 </html>

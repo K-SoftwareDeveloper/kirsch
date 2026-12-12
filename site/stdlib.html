@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirx standard library</title>
 <meta name="description" content="Every function and method in the kirx standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0d19">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/stdlib.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/stdlib.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/stdlib.html">
@@ -24,10 +23,9 @@
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx programming language. A cat watches the moon under a cherry tree.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<script src="site.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -36,38 +34,39 @@
 <header class="site-head">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="36" height="36">
+<span>kirx</span>
 </a>
-<nav class="site-nav" aria-label="Main">
+<nav class="site-nav" id="navigation" aria-label="Main">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html" aria-current="page">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
-<a class="lang-switch" href="ja/stdlib.html" hreflang="ja" lang="ja">日本語</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="ja/stdlib.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
 <button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-</nav>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
 </div>
 </header>
 
 <main id="main">
-<section class="doc-hero">
-<div class="wrap">
-<span class="eyebrow">Documentation · v0.3</span>
-<h1>Standard library</h1>
-<p class="lead">Every function and method that comes with kirx, each with its signature, parameters, return value, failure cases and a runnable example. For the language itself, see the <a href="reference.html">reference</a>.</p>
-</div>
-</section>
-
 <div class="wrap doc">
 <nav class="toc" aria-label="Contents">
 <details open>
-<summary>Open contents</summary>
+<summary>Contents</summary>
 <b>Contents</b>
 <ol>
 <li><a href="#overview">How to read this page</a></li><li><a href="#builtins">Built-in functions (print, println, conversions)</a></li><li><a href="#string">string</a></li><li><a href="#char">char</a></li><li><a href="#list">List&lt;T&gt;</a></li><li><a href="#array">Fixed-size arrays T[N]</a></li><li><a href="#map">Map&lt;K, V&gt;</a></li><li><a href="#set">Set&lt;T&gt;</a></li><li><a href="#optional">Maybe-missing values: T?</a></li><li><a href="#result">Success or failure: Result&lt;T, E&gt;</a></li><li><a href="#math">Math: std.math</a></li><li><a href="#io">Files and I/O: std.io</a></li><li><a href="#time">Time: std.time</a></li><li><a href="#test">Testing: std.test</a></li><li><a href="#thread">Threads: std.thread</a></li><li><a href="#parallel">Parallel list methods</a></li><li><a href="#pointers">Pointers and bytes (talking to C)</a></li><li><a href="#gfx-glfw">Windows and input: gfx.glfw (bundled)</a></li><li><a href="#gfx-vulkan">Drawing on the GPU: gfx.vulkan (bundled)</a></li>
@@ -76,8 +75,12 @@
 </nav>
 
 <article class="prose">
+<header class="doc-title">
+<h1>Standard library</h1>
+<p class="lead">Function signatures, parameters, return values and runnable examples. For syntax, see the <a href="reference.html">language reference</a>.</p>
+</header>
 <section id="overview">
-<h2><span class="n">01</span>How to read this page</h2>
+<h2>How to read this page</h2>
 <p>This page lists <b>every</b> function and method that comes with kirx. Each one has its shape (signature), parameters, return value, when it stops the program, and a runnable example with its output. Every example on this page was compiled and run with kirx to check that it prints what is shown.</p>
 <h3>Reading a signature</h3>
 <p>Signatures are written the same way you would declare the function in kirx.</p>
@@ -86,7 +89,7 @@
 <ul><li>Things you call as <code>value.name(...)</code>, like <code>s.split(",")</code>, are <b>methods</b>. Things you call with a module name, like <code>math.sqrt(2.0)</code>, are <b>functions</b>.</li><li>Things you read without <code>()</code>, like <code>len</code>, are <b>properties</b> (<code>s.len</code>). See <a href="#properties">below</a>.</li><li><code>T</code> and <code>U</code> are type parameters meaning “any type”. For a <code>List&lt;int&gt;</code>, <code>T</code> is <code>int</code>.</li><li>The <code>?</code> in <code>int?</code> means “there may be no value (<code>null</code>)” (see <a href="#optional">T?</a>).</li><li><code>fn(T) -&gt; bool</code> is the type “a function that takes a T and returns a bool”. You pass a lambda such as <code>(x) =&gt; x &gt; 0</code> there.</li></ul>
 <h3 id="properties">Methods and properties</h3>
 <p>There are two kinds of things you use after a value and a <code>.</code> (members).</p>
-<div class="table"><table><thead><tr><th></th><th>Method</th><th>Property</th></tr></thead><tbody><tr><td>How to write it</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>Required (arguments go inside)</td><td>Not written</td></tr><tr><td>What it does</td><td>Does some work and returns a result</td><td>Reads a piece of information the value already has</td></tr><tr><td>Assigning</td><td>—</td><td>Not allowed (read-only)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Feature</th><th>Method</th><th>Property</th></tr></thead><tbody><tr><td>How to write it</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>Required (arguments go inside)</td><td>Not written</td></tr><tr><td>What it does</td><td>Does some work and returns a result</td><td>Reads a piece of information the value already has</td></tr><tr><td>Assigning</td><td>—</td><td>Not allowed (read-only)</td></tr></tbody></table></div>
 <p>A property is a member you read like a variable. Reading it costs nothing, so you can read it as often as you like. The only property in kirx’s standard library is <code>len</code>, the number of elements.</p>
 <div class="table"><table><thead><tr><th>Type</th><th>Property</th><th>Meaning</th></tr></thead><tbody><tr><td><a href="#string-len"><code>string</code></a></td><td><code>int len</code></td><td>Number of bytes (not characters)</td></tr><tr><td><a href="#list-len"><code>List&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr><tr><td><a href="#array"><code>T[N]</code></a></td><td><code>int len</code></td><td>Number of elements (always N)</td></tr><tr><td><a href="#map-len"><code>Map&lt;K, V&gt;</code></a></td><td><code>int len</code></td><td>Number of pairs</td></tr><tr><td><a href="#set-len"><code>Set&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr></tbody></table></div>
 <pre><code class="ks">string word = "kirx";
@@ -133,7 +136,7 @@ println(xs[5]);</code></pre><div class="run-out"><b>Output</b><samp>panic: list 
 </section>
 
 <section id="builtins">
-<h2><span class="n">02</span>Built-in functions (print, println, conversions)</h2>
+<h2>Built-in functions (print, println, conversions)</h2>
 <p>These work everywhere without any import.</p>
 <div class="api" id="fn-println">
 <div class="sigs"><code class="sig">void println(T value)</code></div>
@@ -192,9 +195,9 @@ a</samp></div>
 </section>
 
 <section id="string">
-<h2><span class="n">03</span>string</h2>
+<h2>string</h2>
 <p>A <code>string</code> is a sequence of characters stored as UTF-8. <b>Strings never change once made</b>: methods like <code>trim()</code> leave the original alone and return a new string. No import is needed.</p>
-<nav class="api-index" aria-label="API"><a href="#string-len">len</a><a href="#string-is_empty">is_empty</a><a href="#string-chars">chars</a><a href="#string-contains">contains</a><a href="#string-starts_with">starts_with</a><a href="#string-ends_with">ends_with</a><a href="#string-find">find</a><a href="#string-replace">replace</a><a href="#string-split">split</a><a href="#string-lines">lines</a><a href="#string-trim">trim</a><a href="#string-to_upper">to_upper</a><a href="#string-repeat">repeat</a><a href="#string-slice">slice</a><a href="#string-parse_int">parse_int</a><a href="#string-parse_float">parse_float</a><a href="#string-bytes">bytes</a><a href="#string-join">join</a><a href="#string-utf8">utf8</a></nav>
+<nav class="api-index" aria-label="string API"><a href="#string-len">len</a><a href="#string-is_empty">is_empty</a><a href="#string-chars">chars</a><a href="#string-contains">contains</a><a href="#string-starts_with">starts_with</a><a href="#string-ends_with">ends_with</a><a href="#string-find">find</a><a href="#string-replace">replace</a><a href="#string-split">split</a><a href="#string-lines">lines</a><a href="#string-trim">trim</a><a href="#string-to_upper">to_upper</a><a href="#string-repeat">repeat</a><a href="#string-slice">slice</a><a href="#string-parse_int">parse_int</a><a href="#string-parse_float">parse_float</a><a href="#string-bytes">bytes</a><a href="#string-join">join</a><a href="#string-utf8">utf8</a></nav>
 <div class="note"><b>Positions and lengths count bytes</b><p>The positions used by <code>len</code>, <code>find</code> and <code>slice</code> are counted in UTF-8 <b>bytes</b>, not characters. ASCII letters are 1 byte each, but a Japanese character is 3 bytes. To work character by character, turn the string into a list with <a href="#string-chars"><code>chars()</code></a>.</p></div>
 <h3>Operators</h3>
 <div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a + b</code></td><td>A new string joining a and b</td></tr><tr><td><code>s += t</code></td><td>Same as <code>s = s + t</code></td></tr><tr><td><code>a == b</code>, <code>a != b</code></td><td>Whether the contents are equal</td></tr><tr><td><code>a &lt; b</code> …</td><td>Compare in dictionary (byte) order</td></tr><tr><td><code>"x = {x}"</code></td><td>Interpolation (see the <a href="reference.html#strings">reference</a>)</td></tr></tbody></table></div>
@@ -422,9 +425,9 @@ bad</samp></div>
 </section>
 
 <section id="char">
-<h2><span class="n">04</span>char</h2>
+<h2>char</h2>
 <p>A <code>char</code> is a single character (one Unicode character: <code>'a'</code>, <code>'あ'</code>). You get them from strings with <code>s.chars()</code>. You can compare them (<code>==</code>, <code>&lt;</code>) but not do arithmetic; convert with <code>u32(c)</code> first if you need to.</p>
-<nav class="api-index" aria-label="API"><a href="#char-is_digit">is_digit</a><a href="#char-is_alpha">is_alpha</a><a href="#char-is_whitespace">is_whitespace</a><a href="#char-to_upper">to_upper</a><a href="#char-to_string">to_string</a></nav>
+<nav class="api-index" aria-label="char API"><a href="#char-is_digit">is_digit</a><a href="#char-is_alpha">is_alpha</a><a href="#char-is_whitespace">is_whitespace</a><a href="#char-to_upper">to_upper</a><a href="#char-to_string">to_string</a></nav>
 <div class="api" id="char-is_digit">
 <div class="sigs"><code class="sig">bool is_digit()</code></div>
 <p>true for <code>0</code>–<code>9</code>.</p>
@@ -474,9 +477,9 @@ println(s);</code></pre><div class="run-out"><b>Output</b><samp>kirx</samp></div
 </section>
 
 <section id="list">
-<h2><span class="n">05</span>List&lt;T&gt;</h2>
+<h2>List&lt;T&gt;</h2>
 <p>A <code>List&lt;T&gt;</code> holds values of one type in order, and can grow or shrink. Write <code>[1, 2, 3]</code> to make one; <code>[]</code> is an empty list.</p>
-<nav class="api-index" aria-label="API"><a href="#list-len">len</a><a href="#list-push">push</a><a href="#list-pop">pop</a><a href="#list-clear">clear</a><a href="#list-contains">contains</a><a href="#list-find">find</a><a href="#list-any">any</a><a href="#list-all">all</a><a href="#list-map">map</a><a href="#list-filter">filter</a><a href="#list-reduce">reduce</a><a href="#list-sort">sort</a><a href="#list-zip">zip</a><a href="#list-enumerate">enumerate</a><a href="#list-for_each">for_each</a></nav>
+<nav class="api-index" aria-label="list API"><a href="#list-len">len</a><a href="#list-push">push</a><a href="#list-pop">pop</a><a href="#list-clear">clear</a><a href="#list-contains">contains</a><a href="#list-find">find</a><a href="#list-any">any</a><a href="#list-all">all</a><a href="#list-map">map</a><a href="#list-filter">filter</a><a href="#list-reduce">reduce</a><a href="#list-sort">sort</a><a href="#list-zip">zip</a><a href="#list-enumerate">enumerate</a><a href="#list-for_each">for_each</a></nav>
 <p>Lists behave as <b>values</b>: after assigning one to another variable, each variable seems to have its own list. (Internally the copy is delayed until one of them is changed, so this is cheap.)</p>
 <pre><code class="ks">List&lt;int&gt; a = [1, 2, 3];
 List&lt;int&gt; b = a;
@@ -674,7 +677,7 @@ println(total);</code></pre><div class="run-out"><b>Output</b><samp>6</samp></di
 </section>
 
 <section id="array">
-<h2><span class="n">06</span>Fixed-size arrays T[N]</h2>
+<h2>Fixed-size arrays T[N]</h2>
 <p><code>f32[3]</code> is an array of exactly three <code>f32</code> values. The length is part of the type and cannot change (there is no <code>push</code>). It exists mainly for array fields of C structs; for everyday code a <code>List</code> is enough.</p>
 <div class="table"><table><thead><tr><th>Available</th><th>Meaning</th></tr></thead><tbody><tr><td><code>T[N] v = [a, b, …];</code></td><td>Create one (exactly N values)</td></tr><tr><td><code>v[i]</code> / <code>v[i] = x</code></td><td>Read / write (panics when out of range)</td></tr><tr><td><code>v.len</code></td><td>The number of elements, N</td></tr><tr><td><code>for (auto x in v)</code></td><td>Read in order</td></tr><tr><td><code>v.as_ptr()</code> / <code>v.as_mut_ptr()</code></td><td>A pointer to the first element (see <a href="#pointers">pointers</a>)</td></tr></tbody></table></div>
 <p>Arrays are value types: assigning one copies it.</p>
@@ -692,9 +695,9 @@ println(w[1]);</code></pre><div class="run-out"><b>Output</b><samp>3
 </section>
 
 <section id="map">
-<h2><span class="n">07</span>Map&lt;K, V&gt;</h2>
+<h2>Map&lt;K, V&gt;</h2>
 <p>A <code>Map&lt;K, V&gt;</code> stores key → value pairs, so you can quickly look up a value by its key. Write <code>["apple": 3, "pear": 5]</code> to make one; <code>[]</code> is an empty map.</p>
-<nav class="api-index" aria-label="API"><a href="#map-len">len</a><a href="#map-get">get</a><a href="#map-contains">contains</a><a href="#map-remove">remove</a><a href="#map-clear">clear</a><a href="#map-keys">keys</a><a href="#map-values">values</a></nav>
+<nav class="api-index" aria-label="map API"><a href="#map-len">len</a><a href="#map-get">get</a><a href="#map-contains">contains</a><a href="#map-remove">remove</a><a href="#map-clear">clear</a><a href="#map-keys">keys</a><a href="#map-values">values</a></nav>
 <ul><li>Key types: integers, <code>char</code>, <code>bool</code>, <code>string</code>, and enums without payloads (anything else is E0345).</li><li>Iteration and <code>keys()</code> go in <b>ascending key order</b> (not insertion order), the same every run.</li><li>If a literal repeats a key, the later value wins.</li><li>Like lists, maps are value types.</li></ul>
 <h3>Reading and writing ([k])</h3>
 <div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>m[k]</code></td><td>Read the value for k. <b>Panics if k is missing</b></td></tr><tr><td><code>m[k] = v</code></td><td>Add k, or replace its value</td></tr><tr><td><code>m[k] += 1</code></td><td>Update the current value (panics if k is missing)</td></tr><tr><td><code>for (auto (k, v) in m)</code></td><td>Read each key and value</td></tr></tbody></table></div>
@@ -776,9 +779,9 @@ println(m.values().reduce(0, (s, v) =&gt; s + v));</code></pre><div class="run-o
 </section>
 
 <section id="set">
-<h2><span class="n">08</span>Set&lt;T&gt;</h2>
+<h2>Set&lt;T&gt;</h2>
 <p>A <code>Set&lt;T&gt;</code> is a collection that <b>never holds the same value twice</b>, handy for remembering what you have already seen. Write <code>Set&lt;int&gt; s = [3, 1, 2];</code>. Element types are the same as map keys, and iteration and <code>items()</code> go in ascending order.</p>
-<nav class="api-index" aria-label="API"><a href="#set-len">len</a><a href="#set-insert">insert</a><a href="#set-contains">contains</a><a href="#set-remove">remove</a><a href="#set-clear">clear</a><a href="#set-items">items</a></nav>
+<nav class="api-index" aria-label="set API"><a href="#set-len">len</a><a href="#set-insert">insert</a><a href="#set-contains">contains</a><a href="#set-remove">remove</a><a href="#set-clear">clear</a><a href="#set-items">items</a></nav>
 <pre><code class="ks">Set&lt;string&gt; seen = [];
 for (auto w in "to be or not to be".split(" ")) {
     seen.insert(w);
@@ -842,9 +845,9 @@ println(s.items()[0]);</code></pre><div class="run-out"><b>Output</b><samp>10</s
 </section>
 
 <section id="optional">
-<h2><span class="n">09</span>Maybe-missing values: T?</h2>
+<h2>Maybe-missing values: T?</h2>
 <p>Adding <code>?</code> to a type, as in <code>T?</code>, means “a T, or no value (<code>null</code>)”. Ordinary types in kirx cannot hold <code>null</code>; only places that may lack a value use <code>T?</code>, so you cannot accidentally use a missing value.</p>
-<nav class="api-index" aria-label="API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
+<nav class="api-index" aria-label="optional API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
 <h3>Getting the value out</h3>
 <div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a ?? b</code></td><td>The value inside a, or b if a is null</td></tr><tr><td><code>a?.name</code></td><td>null if a is null, otherwise <code>a.name</code> (the result is optional too)</td></tr><tr><td><code>if (T x = a) { … }</code></td><td>If a is not null, put its value in x and run the block</td></tr><tr><td><code>a?</code></td><td>If a is null, return null from the function right away (only in functions returning <code>U?</code>)</td></tr><tr><td><code>a == null</code></td><td>Whether it is null</td></tr></tbody></table></div>
 <pre><code class="ks">string? nickname = null;
@@ -878,9 +881,9 @@ int p = port.expect("port must be a number");</code></pre><div class="run-out"><
 </section>
 
 <section id="result">
-<h2><span class="n">10</span>Success or failure: Result&lt;T, E&gt;</h2>
+<h2>Success or failure: Result&lt;T, E&gt;</h2>
 <p>A <code>Result&lt;T, E&gt;</code> is the outcome of something that might fail. It holds either <code>Ok(value)</code> (a T) on success or <code>Err(error)</code> (an E) on failure. kirx has no exceptions (throw / try / catch), so failures are returned as Results.</p>
-<nav class="api-index" aria-label="API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
+<nav class="api-index" aria-label="result API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
 <pre><code class="ks">Result&lt;int, string&gt; r = parse_age("42");
 match (r) {
     Ok(age) =&gt; println("age {age}"),
@@ -942,9 +945,9 @@ println(r.unwrap_or(-1));</code></pre><div class="run-out"><b>Output</b><samp>-1
 </section>
 
 <section id="math">
-<h2><span class="n">11</span>Math: std.math</h2>
+<h2>Math: std.math</h2>
 <p>After <code>import std.math;</code>, call these as <code>math.sqrt(2.0)</code>.</p>
-<nav class="api-index" aria-label="API"><a href="#math-sqrt">sqrt</a><a href="#math-pow">pow</a><a href="#math-exp">exp</a><a href="#math-log">log</a><a href="#math-sin">sin</a><a href="#math-atan2">atan2</a><a href="#math-floor">floor</a><a href="#math-abs">abs</a><a href="#math-min">min</a><a href="#math-pi">pi</a></nav>
+<nav class="api-index" aria-label="math API"><a href="#math-sqrt">sqrt</a><a href="#math-pow">pow</a><a href="#math-exp">exp</a><a href="#math-log">log</a><a href="#math-sin">sin</a><a href="#math-atan2">atan2</a><a href="#math-floor">floor</a><a href="#math-abs">abs</a><a href="#math-min">min</a><a href="#math-pi">pi</a></nav>
 <div class="note"><b>Arguments are not converted</b><p>You cannot pass an integer to a floating-point function (<code>math.sqrt(2)</code> is an error). Write <code>math.sqrt(2.0)</code>, or convert with <code>math.sqrt(f64(n))</code>.</p></div>
 <div class="api" id="math-sqrt">
 <div class="sigs"><code class="sig">f64 sqrt(f64 x)</code></div>
@@ -1048,9 +1051,9 @@ println(math.pi() * r * r);</code></pre><div class="run-out"><b>Output</b><samp>
 </section>
 
 <section id="io">
-<h2><span class="n">12</span>Files and I/O: std.io</h2>
+<h2>Files and I/O: std.io</h2>
 <p>After <code>import std.io;</code>, call these as <code>io.read_file(path)</code>. File operations can fail, so they return a <code>Result</code>. The <code>Err</code> holds a message with the file name and the reason (such as “No such file or directory”).</p>
-<nav class="api-index" aria-label="API"><a href="#io-read_file">read_file</a><a href="#io-write_file">write_file</a><a href="#io-append_file">append_file</a><a href="#io-file_exists">file_exists</a><a href="#io-read_bytes">read_bytes</a><a href="#io-write_bytes">write_bytes</a><a href="#io-read_line">read_line</a><a href="#io-eprintln">eprintln</a></nav>
+<nav class="api-index" aria-label="io API"><a href="#io-read_file">read_file</a><a href="#io-write_file">write_file</a><a href="#io-append_file">append_file</a><a href="#io-file_exists">file_exists</a><a href="#io-read_bytes">read_bytes</a><a href="#io-write_bytes">write_bytes</a><a href="#io-read_line">read_line</a><a href="#io-eprintln">eprintln</a></nav>
 <p>Paths are relative to the directory the program runs in (or absolute if they start with <code>/</code>).</p>
 <div class="api" id="io-read_file">
 <div class="sigs"><code class="sig">Result&lt;string, string&gt; read_file(string path)</code></div>
@@ -1143,9 +1146,9 @@ void main() {
 </section>
 
 <section id="time">
-<h2><span class="n">13</span>Time: std.time</h2>
+<h2>Time: std.time</h2>
 <p>Available after <code>import std.time;</code>. The clock is monotonic: it never jumps or goes backward when the system time changes. It is for measuring elapsed time, not for reading the date or time of day.</p>
-<nav class="api-index" aria-label="API"><a href="#time-monotonic">monotonic</a><a href="#time-millis">millis</a><a href="#time-sleep">sleep</a></nav>
+<nav class="api-index" aria-label="time API"><a href="#time-monotonic">monotonic</a><a href="#time-millis">millis</a><a href="#time-sleep">sleep</a></nav>
 <div class="api" id="time-monotonic">
 <div class="sigs"><code class="sig">f64 monotonic()</code></div>
 <p>Seconds (as a float) since some fixed point. The difference between two calls is the elapsed time.</p>
@@ -1178,9 +1181,9 @@ println(time.millis() - t0 &gt;= 20);</code></pre><div class="run-out"><b>Output
 </section>
 
 <section id="test">
-<h2><span class="n">14</span>Testing: std.test</h2>
+<h2>Testing: std.test</h2>
 <p>Use these after <code>import std.test;</code>. Any argument-less function whose name starts with <code>test_</code> is a test, run with <code>kirx test</code> (see <a href="tools.html#test">tools</a>). A failed check panics right there, and that test is marked as failed.</p>
-<nav class="api-index" aria-label="API"><a href="#test-assert">assert</a><a href="#test-assert_eq">assert_eq</a><a href="#test-assert_ne">assert_ne</a><a href="#test-fail">fail</a></nav>
+<nav class="api-index" aria-label="test API"><a href="#test-assert">assert</a><a href="#test-assert_eq">assert_eq</a><a href="#test-assert_ne">assert_ne</a><a href="#test-fail">fail</a></nav>
 <pre><code class="ks">import std.test;
 
 int add(int a, int b) =&gt; a + b;
@@ -1236,9 +1239,9 @@ println("passed");</code></pre><div class="run-out"><b>Output</b><samp>passed</s
 </section>
 
 <section id="thread">
-<h2><span class="n">15</span>Threads: std.thread</h2>
+<h2>Threads: std.thread</h2>
 <p>With <code>import std.thread;</code> you can run several pieces of work at the same time, on separate threads. In kirx, threads are always started inside <code>thread.scope</code>. Leaving the scope waits for every thread started in it, so no thread is ever left running and forgotten.</p>
-<nav class="api-index" aria-label="API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
+<nav class="api-index" aria-label="thread API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
 <p>Only values that are safe to share can go to another thread (numbers, strings, lists, structs, <code>shared class</code>, and the <code>Mutex</code> / <code>Atomic</code> / <code>Channel</code> types below). Trying to pass an ordinary <code>class</code> is a compile error (E0362), so data races cannot happen. See the <a href="reference.html#threads">reference</a> for details.</p>
 <div class="api" id="thread-scope">
 <div class="sigs"><code class="sig">R thread.scope(fn(thread.Scope) -&gt; R body)</code></div>
@@ -1397,9 +1400,9 @@ got 9</samp></div>
 </section>
 
 <section id="parallel">
-<h2><span class="n">16</span>Parallel list methods</h2>
+<h2>Parallel list methods</h2>
 <p>These spread per-element work across all CPU cores. No import is needed. They are used like <code>map</code> and friends, but the function is called on several threads at once. Elements must be types that can go to another thread.</p>
-<nav class="api-index" aria-label="API"><a href="#par-par_map">par_map</a><a href="#par-par_filter">par_filter</a><a href="#par-par_for_each">par_for_each</a><a href="#par-par_reduce">par_reduce</a></nav>
+<nav class="api-index" aria-label="parallel API"><a href="#par-par_map">par_map</a><a href="#par-par_filter">par_filter</a><a href="#par-par_for_each">par_for_each</a><a href="#par-par_reduce">par_reduce</a></nav>
 <ul><li>Pass a lambda or the name of a top-level function directly; <code>[ref x]</code> captures are not allowed.</li><li>With few elements or very light work they can be slower than the plain versions; use them for heavy work.</li></ul>
 <div class="api" id="par-par_map">
 <div class="sigs"><code class="sig">List&lt;U&gt; par_map(fn(T) -&gt; U f)</code></div>
@@ -1442,9 +1445,9 @@ println(xs.par_reduce(0, (int a, int b) =&gt; a + b));</code></pre><div class="r
 </section>
 
 <section id="pointers">
-<h2><span class="n">17</span>Pointers and bytes (talking to C)</h2>
+<h2>Pointers and bytes (talking to C)</h2>
 <p>Methods for handing arrays and strings to C libraries. Everyday programs do not need them. For the pointer rules see <a href="reference.html#unsafe">unsafe in the reference</a>.</p>
-<nav class="api-index" aria-label="API"><a href="#ptr-as_ptr">as_ptr</a><a href="#ptr-read_c_string">read_c_string</a></nav>
+<nav class="api-index" aria-label="pointers API"><a href="#ptr-as_ptr">as_ptr</a><a href="#ptr-read_c_string">read_c_string</a></nav>
 <div class="api" id="ptr-as_ptr">
 <div class="sigs"><code class="sig">*const T as_ptr()</code><code class="sig">*T as_mut_ptr()</code></div>
 <p>Returns a pointer to the first element of a list or fixed-size array. <code>as_mut_ptr</code> gives a pointer you can write through.</p>
@@ -1470,9 +1473,9 @@ unsafe {
 </section>
 
 <section id="gfx-glfw">
-<h2><span class="n">18</span>Windows and input: gfx.glfw (bundled)</h2>
+<h2>Windows and input: gfx.glfw (bundled)</h2>
 <p>A library bundled with kirx for opening windows and reading the keyboard and mouse (a wrapper around GLFW). Just write <code>import gfx.glfw;</code>; no kirx.toml entry or unsafe code is needed.</p>
-<nav class="api-index" aria-label="API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
+<nav class="api-index" aria-label="gfx.glfw API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
 <div class="note warn"><b>Use it inside a project</b><p>Bundled libraries work inside a project made with <code>kirx new</code> (a directory with <code>kirx.toml</code>). They are not available when you run a single file directly with <code>kirx run a.kirx</code> (E0013).</p></div>
 <div class="note"><b>Setup</b><p>You need the system GLFW and pkg-config (Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>, Arch: <code>sudo pacman -S glfw pkgconf</code>, macOS: <code>brew install glfw pkgconf</code>). <code>install.sh</code> installs them for you.</p></div>
 <pre><code class="ks">import gfx.glfw;
@@ -1532,9 +1535,9 @@ void main() {
 </section>
 
 <section id="gfx-vulkan">
-<h2><span class="n">19</span>Drawing on the GPU: gfx.vulkan (bundled)</h2>
+<h2>Drawing on the GPU: gfx.vulkan (bundled)</h2>
 <p>A bundled library for drawing with the GPU through Vulkan. You can load shaders and draw triangles without unsafe code. The Vulkan SDK is not needed, but running requires a Vulkan GPU driver. Vulkan objects are wrapped in classes and cleaned up automatically (after the GPU finishes) when no longer used.</p>
-<nav class="api-index" aria-label="API"><a href="#vk-create_for_window">create_for_window</a><a href="#vk-create_headless">create_headless</a></nav>
+<nav class="api-index" aria-label="gfx.vulkan API"><a href="#vk-create_for_window">create_for_window</a><a href="#vk-create_headless">create_headless</a></nav>
 <pre><code class="ks">import gfx.glfw;
 import gfx.vulkan;
 import std.io;
@@ -1580,8 +1583,8 @@ void main() {
 <footer class="site-foot">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="24" height="24">
+<span>kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -1596,6 +1599,5 @@ void main() {
 </div>
 </footer>
 
-<script src="site.js"></script>
 </body>
 </html>

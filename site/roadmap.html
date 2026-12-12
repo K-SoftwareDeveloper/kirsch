@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirx roadmap</title>
 <meta name="description" content="The roadmap and changelog of the kirx programming language: what landed in v0.1, v0.2 and v0.3, and what is planned next.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0d19">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/roadmap.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/roadmap.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/roadmap.html">
@@ -24,10 +23,9 @@
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx programming language. A cat watches the moon under a cherry tree.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<script src="site.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -36,38 +34,39 @@
 <header class="site-head">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="36" height="36">
+<span>kirx</span>
 </a>
-<nav class="site-nav" aria-label="Main">
+<nav class="site-nav" id="navigation" aria-label="Main">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html" aria-current="page">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
-<a class="lang-switch" href="ja/roadmap.html" hreflang="ja" lang="ja">日本語</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="ja/roadmap.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
 <button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-</nav>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
 </div>
 </header>
 
 <main id="main">
-<section class="doc-hero">
-<div class="wrap">
-<span class="eyebrow">Project</span>
-<h1>Roadmap</h1>
-<p class="lead">Where kirx stands today and what comes next. The current version is v0.3: on top of the core language and everyday tools, it offers C++ interop, concurrency and parallelism, and libraries for game development.</p>
-</div>
-</section>
-
 <div class="wrap doc">
 <nav class="toc" aria-label="Contents">
 <details open>
-<summary>Open contents</summary>
+<summary>Contents</summary>
 <b>Contents</b>
 <ol>
 <li><a href="#now">Status</a></li>
@@ -80,9 +79,13 @@
 </nav>
 
 <article class="prose">
+<header class="doc-title">
+<h1>Roadmap</h1>
+<p class="lead">What’s shipped in kirx and what’s planned for future releases.</p>
+</header>
 
 <section id="now">
-<h2><span class="n">01</span>Status</h2>
+<h2>Status</h2>
 <ul class="track">
 <li><span class="tag">v0.1.0</span><div><h3>First public release <span class="pill ok">Released</span></h3><p>The core language, the standard library, testing, formatting, debugger support and the VS Code extension. Tested on Linux.</p></div></li>
 <li><span class="tag">v0.2.0</span><div><h3>C++ interop, parallelism and game development libraries <span class="pill ok">Released</span></h3><p>Calling C++ and C libraries, safe concurrency and parallelism, and bundled libraries for opening windows and drawing with Vulkan.</p></div></li>
@@ -95,7 +98,7 @@
 </section>
 
 <section id="v01">
-<h2><span class="n">02</span>What v0.1 can do</h2>
+<h2>What v0.1 can do</h2>
 <p>kirx translates your <code>.kirx</code> files to C++23 and builds a native executable with a C++ compiler.</p>
 <h3>Language</h3>
 <ul>
@@ -134,7 +137,7 @@
 </section>
 
 <section id="v02">
-<h2><span class="n">03</span>What v0.2 added</h2>
+<h2>What v0.2 added</h2>
 <h3>C++ interop</h3>
 <ul>
 <li><code>import cpp "..."</code> to include C++ headers, and <code>extern cpp</code> to declare C++ functions and types</li>
@@ -160,7 +163,7 @@
 </section>
 
 <section id="later">
-<h2><span class="n">04</span>Coming later</h2>
+<h2>Coming later</h2>
 <p>The following are part of the language design but not implemented yet. All of them are planned.</p>
 
 <h3>More C++ interop</h3>
@@ -186,7 +189,7 @@
 </section>
 
 <section id="changelog">
-<h2><span class="n">05</span>Changelog</h2>
+<h2>Changelog</h2>
 <h3>v0.3.2 (2026-12-12) <span class="pill ok">Released</span></h3>
 <p>macOS (Apple Silicon) and Windows (MSYS2 UCRT64 / CLANG64) support. install.sh also sets up tools with Homebrew and MSYS2’s pacman. On Windows, paths with non-ASCII characters work. The bundled gfx (GLFW and Vulkan) runs on macOS (MoltenVK) and Windows too. This site gained a Library page, and the reference, guide and tools pages were rewritten in detail.</p>
 <h3>v0.3.1 (2026-12-11) <span class="pill ok">Released</span></h3>
@@ -206,8 +209,8 @@
 <footer class="site-foot">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="favicon.svg" width="24" height="24">
+<span>kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -222,6 +225,5 @@
 </div>
 </footer>
 
-<script src="site.js"></script>
 </body>
 </html>
