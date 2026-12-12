@@ -20,7 +20,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::sema {
+namespace kirx::sema {
 
 class Enum;
 class Struct;
@@ -331,4 +331,4 @@ inline const Enum* Type::as_enum() const {
 // 整数リテラルの値 value（negated なら -value）が整数型 type に収まれば true。
 [[nodiscard]] bool integer_fits(std::uint64_t value, bool negated, Type type);
 
-} // namespace kirsch::sema
+} // namespace kirx::sema

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch のツール</title>
-<meta name="description" content="kirsch のツールの説明。new・build・run・test・fmt・add・bindgen・lsp・update のすべてのオプション、kirsch.toml、環境変数、エラーと警告の番号の一覧、デバッガ、エディタ。">
+<title>kirx のツール</title>
+<meta name="description" content="kirx のツールの説明。new・build・run・test・fmt・add・bindgen・lsp・update のすべてのオプション、kirx.toml、環境変数、エラーと警告の番号の一覧、デバッガ、エディタ。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="kirsch のツール">
-<meta property="og:description" content="kirsch のツールの説明。new・build・run・test・fmt・add・bindgen・lsp・update のすべてのオプション、kirsch.toml、環境変数、エラーと警告の番号の一覧、デバッガ、エディタ。">
+<meta property="og:title" content="kirx のツール">
+<meta property="og:description" content="kirx のツールの説明。new・build・run・test・fmt・add・bindgen・lsp・update のすべてのオプション、kirx.toml、環境変数、エラーと警告の番号の一覧、デバッガ、エディタ。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/tools.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="kirsch のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta property="og:image:alt" content="kirx のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="メイン">
 <a href="guide.html">入門ガイド</a>
@@ -60,7 +60,7 @@
 <div class="wrap">
 <span class="eyebrow">ドキュメント · v0.3</span>
 <h1>ツール</h1>
-<p class="lead"><code>kirsch</code> コマンドのすべてのサブコマンドとオプション、<code>kirsch.toml</code>、環境変数、エラーの番号の一覧、デバッガ、エディタの使い方です。</p>
+<p class="lead"><code>kirx</code> コマンドのすべてのサブコマンドとオプション、<code>kirx.toml</code>、環境変数、エラーの番号の一覧、デバッガ、エディタの使い方です。</p>
 </div>
 </section>
 
@@ -70,7 +70,7 @@
 <summary>目次を開く</summary>
 <b>目次</b>
 <ol>
-<li><a href="#overview">コマンドの一覧</a></li><li><a href="#new">kirsch new</a></li><li><a href="#build-run">kirsch build / kirsch run</a></li><li><a href="#test">kirsch test</a></li><li><a href="#fmt">kirsch fmt</a></li><li><a href="#toml">kirsch.toml</a></li><li><a href="#add">kirsch add</a></li><li><a href="#bindgen">kirsch bindgen</a></li><li><a href="#update">kirsch update とインストールのスクリプト</a></li><li><a href="#env">環境変数</a></li><li><a href="#messages">エラーと警告の読み方</a></li><li><a href="#errors">エラーと警告の番号の一覧</a></li><li><a href="#debug">デバッガで調べる</a></li><li><a href="#leak">解放されないオブジェクトの報告</a></li><li><a href="#editor">エディタと言語サーバー</a></li>
+<li><a href="#overview">コマンドの一覧</a></li><li><a href="#new">kirx new</a></li><li><a href="#build-run">kirx build / kirx run</a></li><li><a href="#test">kirx test</a></li><li><a href="#fmt">kirx fmt</a></li><li><a href="#toml">kirx.toml</a></li><li><a href="#add">kirx add</a></li><li><a href="#bindgen">kirx bindgen</a></li><li><a href="#update">kirx update とインストールのスクリプト</a></li><li><a href="#env">環境変数</a></li><li><a href="#messages">エラーと警告の読み方</a></li><li><a href="#errors">エラーと警告の番号の一覧</a></li><li><a href="#debug">デバッガで調べる</a></li><li><a href="#leak">解放されないオブジェクトの報告</a></li><li><a href="#editor">エディタと言語サーバー</a></li>
 </ol>
 </details>
 </nav>
@@ -78,53 +78,53 @@
 <article class="prose">
 <section id="overview">
 <h2><span class="n">01</span>コマンドの一覧</h2>
-<p>kirsch のことは、すべて <code>kirsch</code> というコマンド 1 つで行います。CMake の設定やヘッダの管理は要りません。どのコマンドも <code>--help</code> で使い方を表示します。</p>
-<div class="table"><table><thead><tr><th>コマンド</th><th>すること</th></tr></thead><tbody><tr><td><a href="#new"><code>kirsch new</code></a></td><td>プロジェクトを作る</td></tr><tr><td><a href="#build-run"><code>kirsch build</code></a></td><td>ビルドする</td></tr><tr><td><a href="#build-run"><code>kirsch run</code></a></td><td>ビルドして実行する</td></tr><tr><td><a href="#test"><code>kirsch test</code></a></td><td>テストを走らせる</td></tr><tr><td><a href="#fmt"><code>kirsch fmt</code></a></td><td>コードを整形する</td></tr><tr><td><a href="#add"><code>kirsch add</code></a></td><td>依存（パッケージ・C/C++ ライブラリ）を加える</td></tr><tr><td><a href="#bindgen"><code>kirsch bindgen</code></a></td><td>C のヘッダから宣言を作る</td></tr><tr><td><a href="#editor"><code>kirsch lsp</code></a></td><td>エディタのための言語サーバー</td></tr><tr><td><a href="#update"><code>kirsch update</code></a></td><td>kirsch を新しくする</td></tr><tr><td><code>kirsch --version</code></td><td>版を表示する</td></tr></tbody></table></div>
+<p>kirx のことは、すべて <code>kirx</code> というコマンド 1 つで行います。CMake の設定やヘッダの管理は要りません。どのコマンドも <code>--help</code> で使い方を表示します。</p>
+<div class="table"><table><thead><tr><th>コマンド</th><th>すること</th></tr></thead><tbody><tr><td><a href="#new"><code>kirx new</code></a></td><td>プロジェクトを作る</td></tr><tr><td><a href="#build-run"><code>kirx build</code></a></td><td>ビルドする</td></tr><tr><td><a href="#build-run"><code>kirx run</code></a></td><td>ビルドして実行する</td></tr><tr><td><a href="#test"><code>kirx test</code></a></td><td>テストを走らせる</td></tr><tr><td><a href="#fmt"><code>kirx fmt</code></a></td><td>コードを整形する</td></tr><tr><td><a href="#add"><code>kirx add</code></a></td><td>依存（パッケージ・C/C++ ライブラリ）を加える</td></tr><tr><td><a href="#bindgen"><code>kirx bindgen</code></a></td><td>C のヘッダから宣言を作る</td></tr><tr><td><a href="#editor"><code>kirx lsp</code></a></td><td>エディタのための言語サーバー</td></tr><tr><td><a href="#update"><code>kirx update</code></a></td><td>kirx を新しくする</td></tr><tr><td><code>kirx --version</code></td><td>版を表示する</td></tr></tbody></table></div>
 </section>
 
 <section id="new">
-<h2><span class="n">02</span>kirsch new</h2>
-<pre><code class="sh">kirsch new myapp</code></pre>
+<h2><span class="n">02</span>kirx new</h2>
+<pre><code class="sh">kirx new myapp</code></pre>
 <div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>name</code></td><td>プロジェクト（パッケージ）の名前。英小文字・数字・<code>_</code> で、英小文字で始める。予約語は使えない</td></tr></tbody></table></div>
-<p><code>myapp/kirsch.toml</code>、Hello, world! の <code>myapp/src/main.kirsch</code>、<code>/target/</code> を書いた <code>myapp/.gitignore</code> を作ります。ディレクトリが空でなければ作りません（E0012）。git リポジトリにはしません。</p>
+<p><code>myapp/kirx.toml</code>、Hello, world! の <code>myapp/src/main.kirx</code>、<code>/target/</code> を書いた <code>myapp/.gitignore</code> を作ります。ディレクトリが空でなければ作りません（E0012）。git リポジトリにはしません。</p>
 </section>
 
 <section id="build-run">
-<h2><span class="n">03</span>kirsch build / kirsch run</h2>
-<pre><code class="sh">kirsch build                      # 今いるディレクトリのプロジェクト
-kirsch build --release            # 最適化してビルド
-kirsch build hello.kirsch         # ファイル 1 つ → ./hello
-kirsch run                        # ビルドして実行
-kirsch run hello.kirsch -- a b    # -- の後ろはプログラムに渡す</code></pre>
-<h3>kirsch build</h3>
-<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>file</code></td><td>ビルドする <code>.kirsch</code> ファイル。書かなければ、今いるディレクトリから親へ <code>kirsch.toml</code> を探してプロジェクトをビルドする</td></tr><tr><td><code>-o, --output PATH</code></td><td>実行ファイルの名前（ファイル 1 つのときだけ。既定はファイル名から <code>.kirsch</code> を除いたもの）</td></tr><tr><td><code>--release</code></td><td>最適化する。整数のオーバーフローは panic せずラップアラウンドし、循環参照の報告もしない</td></tr><tr><td><code>--emit-cpp PATH</code></td><td>生成した C++ もそのパスに書く（ファイル 1 つのときだけ）</td></tr></tbody></table></div>
-<h3>kirsch run</h3>
-<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>file</code></td><td>実行する <code>.kirsch</code> ファイル（書かなければプロジェクト）</td></tr><tr><td><code>args...</code></td><td><code>--</code> の後ろに書いた引数はプログラムに渡す</td></tr><tr><td><code>--release</code></td><td>最適化してビルドしてから実行する</td></tr></tbody></table></div>
+<h2><span class="n">03</span>kirx build / kirx run</h2>
+<pre><code class="sh">kirx build                        # 今いるディレクトリのプロジェクト
+kirx build --release              # 最適化してビルド
+kirx build hello.kirx             # ファイル 1 つ → ./hello
+kirx run                          # ビルドして実行
+kirx run hello.kirx -- a b        # -- の後ろはプログラムに渡す</code></pre>
+<h3>kirx build</h3>
+<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>file</code></td><td>ビルドする <code>.kirx</code> ファイル。書かなければ、今いるディレクトリから親へ <code>kirx.toml</code> を探してプロジェクトをビルドする</td></tr><tr><td><code>-o, --output PATH</code></td><td>実行ファイルの名前（ファイル 1 つのときだけ。既定はファイル名から <code>.kirx</code> を除いたもの）</td></tr><tr><td><code>--release</code></td><td>最適化する。整数のオーバーフローは panic せずラップアラウンドし、循環参照の報告もしない</td></tr><tr><td><code>--emit-cpp PATH</code></td><td>生成した C++ もそのパスに書く（ファイル 1 つのときだけ）</td></tr></tbody></table></div>
+<h3>kirx run</h3>
+<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>file</code></td><td>実行する <code>.kirx</code> ファイル（書かなければプロジェクト）</td></tr><tr><td><code>args...</code></td><td><code>--</code> の後ろに書いた引数はプログラムに渡す</td></tr><tr><td><code>--release</code></td><td>最適化してビルドしてから実行する</td></tr></tbody></table></div>
 <h3>できるもの</h3>
 <div class="table"><table><thead><tr><th>場合</th><th>実行ファイル</th></tr></thead><tbody><tr><td>ファイル 1 つ</td><td><code>./hello</code>（Windows は <code>hello.exe</code>）</td></tr><tr><td>プロジェクト</td><td><code>target/debug/&lt;name&gt;</code></td></tr><tr><td>プロジェクト <code>--release</code></td><td><code>target/release/&lt;name&gt;</code></td></tr></tbody></table></div>
-<ul><li>プロジェクトのビルドは、生成した C++ を <code>target/gen/</code> に置き、CMake と Ninja でビルドします。変わったモジュールだけをコンパイルし直します。</li><li><code>kirsch build</code> は、成功すると実行ファイルのパスを 1 行表示します。<code>kirsch run</code> は何も表示せずに実行し、終了コードはプログラムのものになります。</li><li>C++ コンパイラは環境変数 <code>CXX</code> で選べます（なければ <code>clang++</code> → <code>g++</code> → <code>c++</code>）。</li></ul>
+<ul><li>プロジェクトのビルドは、生成した C++ を <code>target/gen/</code> に置き、CMake と Ninja でビルドします。変わったモジュールだけをコンパイルし直します。</li><li><code>kirx build</code> は、成功すると実行ファイルのパスを 1 行表示します。<code>kirx run</code> は何も表示せずに実行し、終了コードはプログラムのものになります。</li><li>C++ コンパイラは環境変数 <code>CXX</code> で選べます（なければ <code>clang++</code> → <code>g++</code> → <code>c++</code>）。</li></ul>
 </section>
 
 <section id="test">
-<h2><span class="n">04</span>kirsch test</h2>
-<pre><code class="sh">kirsch test               # プロジェクトのすべてのテスト
-kirsch test add           # 名前に add を含むものだけ
-kirsch test calc.kirsch   # そのファイル（と import したもの）のテスト</code></pre>
-<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>file</code></td><td>テストする <code>.kirsch</code> ファイル（書かなければプロジェクトの <code>src/</code> のすべて）</td></tr><tr><td><code>filter</code></td><td>名前にこの文字列を含むテストだけ走らせる。名前は入口のモジュールなら <code>test_add</code>、ほかなら <code>geo.vec.test_dot</code></td></tr><tr><td><code>--release</code></td><td>最適化してテストする</td></tr></tbody></table></div>
+<h2><span class="n">04</span>kirx test</h2>
+<pre><code class="sh">kirx test                 # プロジェクトのすべてのテスト
+kirx test add             # 名前に add を含むものだけ
+kirx test calc.kirx       # そのファイル（と import したもの）のテスト</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>file</code></td><td>テストする <code>.kirx</code> ファイル（書かなければプロジェクトの <code>src/</code> のすべて）</td></tr><tr><td><code>filter</code></td><td>名前にこの文字列を含むテストだけ走らせる。名前は入口のモジュールなら <code>test_add</code>、ほかなら <code>geo.vec.test_dot</code></td></tr><tr><td><code>--release</code></td><td>最適化してテストする</td></tr></tbody></table></div>
 <ul><li><code>void test_名前()</code>（引数なし・トップレベル）がテストです。main は要りません。確かめる関数は <a href="stdlib.html#test">std.test</a> にあります。</li><li>テストは 1 つずつ別のプロセスで走るので、panic したテストだけが失敗になり、残りは続けます。失敗があれば終了コードは 1 です。</li><li>生成物は <code>target/test/</code> に置きます。</li></ul>
 </section>
 
 <section id="fmt">
-<h2><span class="n">05</span>kirsch fmt</h2>
-<pre><code class="sh">kirsch fmt                 # プロジェクトの src/ をすべて整形
-kirsch fmt a.kirsch        # 渡したファイルだけ
-kirsch fmt --check         # 書き換えず、整っていなければ失敗（CI 向け）</code></pre>
+<h2><span class="n">05</span>kirx fmt</h2>
+<pre><code class="sh">kirx fmt                   # プロジェクトの src/ をすべて整形
+kirx fmt a.kirx            # 渡したファイルだけ
+kirx fmt --check           # 書き換えず、整っていなければ失敗（CI 向け）</code></pre>
 <div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>files...</code></td><td>整形するファイル（書かなければプロジェクトの <code>src/</code>）</td></tr><tr><td><code>--check</code></td><td>書き換えない。整っていないファイルがあれば表示して終了コード 1（E0019）</td></tr></tbody></table></div>
 <ul><li>整形は空白だけを整えます。トークンやコメントの並び、行の分け方は変えません（長い行を折り返すこともしません）。</li><li>インデントは空白 4 つ。空行は続けて 1 行まで。行末の空白を消し、最後に改行を 1 つ置きます。</li><li>文法のエラーがあるファイルは書き換えません。設定で変える仕組みはありません。</li></ul>
 </section>
 
 <section id="toml">
-<h2><span class="n">06</span>kirsch.toml</h2>
+<h2><span class="n">06</span>kirx.toml</h2>
 <p>プロジェクトの設定ファイルです。知らないキーを書くとエラー（E0010）になるので、書き間違いにすぐ気づけます。</p>
 <pre><code class="toml">[package]
 name = "myapp"
@@ -141,16 +141,16 @@ sdl3 = { version = "3.4.22", features = ["vulkan"] }
 
 [system.dependencies]
 glfw3 = "3.3"</code></pre>
-<div class="table"><table><thead><tr><th>キー</th><th>意味</th></tr></thead><tbody><tr><td><code>[package] name</code></td><td>（必須）名前。実行ファイルの名前にもなる。英小文字・数字・<code>_</code></td></tr><tr><td><code>[package] version</code></td><td>（必須）版</td></tr><tr><td><code>[package] lang</code></td><td>メッセージの言語 <code>"en"</code>（既定）か <code>"ja"</code>。エラー・警告・言語サーバー・panic のメッセージが変わる。環境変数 <code>KIRSCH_LANG</code> が優先</td></tr><tr><td><code>[dependencies]</code></td><td>kirsch のパッケージ。<code>{ path = "dir" }</code> か <code>{ git = "URL" }</code>（<code>rev</code>・<code>tag</code>・<code>branch</code> のどれか 1 つを付けられる）。パッケージの <code>[package] name</code> は付けた名前と同じにする</td></tr><tr><td><code>[cpp.dependencies]</code></td><td>vcpkg の C/C++ ライブラリ。<code>"版"</code>（その版以上）、<code>"*"</code>（ベースラインの版）、<code>{ version, features }</code></td></tr><tr><td><code>[system.dependencies]</code></td><td>システムのライブラリ（pkg-config の名前 = 最低の版か <code>"*"</code>）。OS のパッケージで入れておく</td></tr></tbody></table></div>
-<h3>kirsch.lock</h3>
-<p>git の依存のコミットと、vcpkg のベースライン（どの版のライブラリを使うか）を記録するファイルで、自動で作られます。<b>git に入れておく</b>と、ほかの人も同じものでビルドできます。決め直すときは、kirsch.lock の該当する行を消します。</p>
+<div class="table"><table><thead><tr><th>キー</th><th>意味</th></tr></thead><tbody><tr><td><code>[package] name</code></td><td>（必須）名前。実行ファイルの名前にもなる。英小文字・数字・<code>_</code></td></tr><tr><td><code>[package] version</code></td><td>（必須）版</td></tr><tr><td><code>[package] lang</code></td><td>メッセージの言語 <code>"en"</code>（既定）か <code>"ja"</code>。エラー・警告・言語サーバー・panic のメッセージが変わる。環境変数 <code>KIRX_LANG</code> が優先</td></tr><tr><td><code>[dependencies]</code></td><td>kirx のパッケージ。<code>{ path = "dir" }</code> か <code>{ git = "URL" }</code>（<code>rev</code>・<code>tag</code>・<code>branch</code> のどれか 1 つを付けられる）。パッケージの <code>[package] name</code> は付けた名前と同じにする</td></tr><tr><td><code>[cpp.dependencies]</code></td><td>vcpkg の C/C++ ライブラリ。<code>"版"</code>（その版以上）、<code>"*"</code>（ベースラインの版）、<code>{ version, features }</code></td></tr><tr><td><code>[system.dependencies]</code></td><td>システムのライブラリ（pkg-config の名前 = 最低の版か <code>"*"</code>）。OS のパッケージで入れておく</td></tr></tbody></table></div>
+<h3>kirx.lock</h3>
+<p>git の依存のコミットと、vcpkg のベースライン（どの版のライブラリを使うか）を記録するファイルで、自動で作られます。<b>git に入れておく</b>と、ほかの人も同じものでビルドできます。決め直すときは、kirx.lock の該当する行を消します。</p>
 <h3>ディレクトリの構成</h3>
 <pre><code>myapp/
-  kirsch.toml
-  kirsch.lock          自動でできる
+  kirx.toml
+  kirx.lock            自動でできる
   src/
-    main.kirsch        入口（ライブラリなら lib.kirsch）
-    geo/vec.kirsch     モジュール geo.vec
+    main.kirx          入口（ライブラリなら lib.kirx）
+    geo/vec.kirx       モジュール geo.vec
     helper.cpp         一緒にコンパイルする C++（あれば）
   target/
     debug/myapp        ふだんのビルド
@@ -161,43 +161,43 @@ glfw3 = "3.3"</code></pre>
 </section>
 
 <section id="add">
-<h2><span class="n">07</span>kirsch add</h2>
-<pre><code class="sh">kirsch add utils --git https://github.com/example/utils.git --tag v1.0.0
-kirsch add mathlib --path ../mathlib
-kirsch add --cpp fmt
-kirsch add --cpp sdl3 --version 3.4.22 --features vulkan</code></pre>
+<h2><span class="n">07</span>kirx add</h2>
+<pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
+kirx add mathlib --path ../mathlib
+kirx add --cpp fmt
+kirx add --cpp sdl3 --version 3.4.22 --features vulkan</code></pre>
 <div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>name</code></td><td>パッケージ（ライブラリ）の名前</td></tr><tr><td><code>--git URL</code></td><td>git のリポジトリから取る</td></tr><tr><td><code>--rev / --tag / --branch</code></td><td>（--git と）使うコミット・タグ・ブランチ</td></tr><tr><td><code>--path DIR</code></td><td>手元のディレクトリのパッケージ</td></tr><tr><td><code>--cpp</code></td><td>vcpkg の C/C++ ライブラリとして加える</td></tr><tr><td><code>--version V</code></td><td>（--cpp と）最低の版。書かなければ vcpkg のベースラインの版（vcpkg がまだなければ <code>"*"</code>）</td></tr><tr><td><code>--features A B</code></td><td>（--cpp と）vcpkg の機能（いくつでも並べられる）</td></tr></tbody></table></div>
-<p><code>kirsch.toml</code> に 1 行足すだけで、ほかの行やコメントはそのままです。名前だけ（<code>kirsch add json</code>）の指定は、パッケージの置き場所ができるまで使えません。</p>
-<p>vcpkg は環境変数 <code>VCPKG_ROOT</code> があればそれを、なければ <code>~/.kirsch/vcpkg</code> を使います（なければ初めてのビルドで取ってきます）。</p>
+<p><code>kirx.toml</code> に 1 行足すだけで、ほかの行やコメントはそのままです。名前だけ（<code>kirx add json</code>）の指定は、パッケージの置き場所ができるまで使えません。</p>
+<p>vcpkg は環境変数 <code>VCPKG_ROOT</code> があればそれを、なければ <code>~/.kirx/vcpkg</code> を使います（なければ初めてのビルドで取ってきます）。</p>
 </section>
 
 <section id="bindgen">
-<h2><span class="n">08</span>kirsch bindgen</h2>
-<p>C のヘッダを読んで、<a href="reference.html#c-libs"><code>extern cpp</code> の宣言</a> を並べた <code>.kirsch</code> を作ります。libclang が要ります（場所は環境変数 <code>KIRSCH_LIBCLANG</code> で指定できます）。</p>
-<pre><code class="sh">kirsch bindgen "&lt;GLFW/glfw3.h&gt;" --prefix glfw -o src/raw_glfw.kirsch</code></pre>
-<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>header</code></td><td>読むヘッダ（<code>"&lt;GLFW/glfw3.h&gt;"</code> かファイルのパス）</td></tr><tr><td><code>--prefix P</code></td><td>名前が P で始まるものだけ（大文字・小文字は区別しない。何度でも書ける）</td></tr><tr><td><code>--allow FILE</code></td><td>作る関数の一覧のファイル（1 行に 1 つ。<code>#</code> の後はコメント）</td></tr><tr><td><code>--clang-arg ARG</code></td><td>libclang に渡す引数（<code>-I</code> など。何度でも）</td></tr><tr><td><code>--import H</code></td><td>出力の <code>import cpp</code> に書くヘッダ（既定は header）</td></tr><tr><td><code>--vk-xml FILE</code></td><td>Vulkan の仕様（vk.xml）。sType のデフォルト値、省略できる引数、List を受け取る・返す関数も作る</td></tr><tr><td><code>-o, --output FILE</code></td><td>書く <code>.kirsch</code>（既定は標準出力）</td></tr></tbody></table></div>
+<h2><span class="n">08</span>kirx bindgen</h2>
+<p>C のヘッダを読んで、<a href="reference.html#c-libs"><code>extern cpp</code> の宣言</a> を並べた <code>.kirx</code> を作ります。libclang が要ります（場所は環境変数 <code>KIRX_LIBCLANG</code> で指定できます）。</p>
+<pre><code class="sh">kirx bindgen "&lt;GLFW/glfw3.h&gt;" --prefix glfw -o src/raw_glfw.kirx</code></pre>
+<div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>header</code></td><td>読むヘッダ（<code>"&lt;GLFW/glfw3.h&gt;"</code> かファイルのパス）</td></tr><tr><td><code>--prefix P</code></td><td>名前が P で始まるものだけ（大文字・小文字は区別しない。何度でも書ける）</td></tr><tr><td><code>--allow FILE</code></td><td>作る関数の一覧のファイル（1 行に 1 つ。<code>#</code> の後はコメント）</td></tr><tr><td><code>--clang-arg ARG</code></td><td>libclang に渡す引数（<code>-I</code> など。何度でも）</td></tr><tr><td><code>--import H</code></td><td>出力の <code>import cpp</code> に書くヘッダ（既定は header）</td></tr><tr><td><code>--vk-xml FILE</code></td><td>Vulkan の仕様（vk.xml）。sType のデフォルト値、省略できる引数、List を受け取る・返す関数も作る</td></tr><tr><td><code>-o, --output FILE</code></td><td>書く <code>.kirx</code>（既定は標準出力）</td></tr></tbody></table></div>
 </section>
 
 <section id="update">
-<h2><span class="n">09</span>kirsch update とインストールのスクリプト</h2>
-<pre><code class="sh">kirsch update                # 最新のリリースにする
-kirsch update --check        # 調べるだけ
-kirsch update --version v0.3.1</code></pre>
+<h2><span class="n">09</span>kirx update とインストールのスクリプト</h2>
+<pre><code class="sh">kirx update                  # 最新のリリースにする
+kirx update --check          # 調べるだけ
+kirx update --version v0.3.1</code></pre>
 <div class="table wrap-code"><table><thead><tr><th>オプション・引数</th><th>意味</th></tr></thead><tbody><tr><td><code>--check</code></td><td>何も入れず、新しい版と足りない道具を表示するだけ</td></tr><tr><td><code>-y, --yes</code></td><td>パッケージを入れる前に確かめない</td></tr><tr><td><code>--force</code></td><td>同じ版でもビルドし直す</td></tr><tr><td><code>--version V</code></td><td>入れる版（<code>v0.3.0</code>、<code>main</code> など）</td></tr></tbody></table></div>
-<p><code>kirsch update</code> は、インストールした <code>install.sh</code> を呼びます。新しい版のソースを <code>~/.kirsch/src</code> に取ってきてビルドし、同じ場所に入れ直します。足りない道具や古い道具も入れ、vcpkg も新しくします。</p>
+<p><code>kirx update</code> は、インストールした <code>install.sh</code> を呼びます。新しい版のソースを <code>~/.kirx/src</code> に取ってきてビルドし、同じ場所に入れ直します。足りない道具や古い道具も入れ、vcpkg も新しくします。</p>
 <p><code>install.sh</code> のオプション: <code>--prefix DIR</code>（入れる場所。既定は <code>~/.local</code>）、<code>--minimal</code>（GLFW・Vulkan・libclang など、なくてもよいものを入れない）、<code>--no-modify-path</code>（シェルの設定を書き換えない）。</p>
 </section>
 
 <section id="env">
 <h2><span class="n">10</span>環境変数</h2>
-<div class="table"><table><thead><tr><th>変数</th><th>意味</th></tr></thead><tbody><tr><td><code>CXX</code></td><td>使う C++ コンパイラ</td></tr><tr><td><code>KIRSCH_LANG</code></td><td>メッセージの言語（<code>en</code> / <code>ja</code>）。kirsch.toml の lang より優先</td></tr><tr><td><code>KIRSCH_CXXFLAGS</code></td><td>C++ のコンパイルに足すフラグ</td></tr><tr><td><code>KIRSCH_LEAK_CHECK=0</code></td><td>（実行時）解放されなかったオブジェクトの報告を止める</td></tr><tr><td><code>KIRSCH_PANIC=abort</code></td><td>（実行時）panic したときに abort する（デバッガで止めるため）</td></tr><tr><td><code>VCPKG_ROOT</code></td><td>使う vcpkg の場所</td></tr><tr><td><code>KIRSCH_LIB_DIR</code></td><td>同梱のライブラリ（gfx）の置き場所</td></tr><tr><td><code>KIRSCH_LIBCLANG</code></td><td>bindgen が使う libclang の場所</td></tr><tr><td><code>KIRSCH_RUNTIME_INCLUDE</code></td><td>kirsch のランタイムのヘッダの場所（ふつうは自動で見つかる）</td></tr><tr><td><code>KIRSCH_HOME</code></td><td>install.sh がソース・vcpkg・道具を置く場所（既定 <code>~/.kirsch</code>）</td></tr><tr><td><code>NO_COLOR</code></td><td>メッセージに色を付けない</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>変数</th><th>意味</th></tr></thead><tbody><tr><td><code>CXX</code></td><td>使う C++ コンパイラ</td></tr><tr><td><code>KIRX_LANG</code></td><td>メッセージの言語（<code>en</code> / <code>ja</code>）。kirx.toml の lang より優先</td></tr><tr><td><code>KIRX_CXXFLAGS</code></td><td>C++ のコンパイルに足すフラグ</td></tr><tr><td><code>KIRX_LEAK_CHECK=0</code></td><td>（実行時）解放されなかったオブジェクトの報告を止める</td></tr><tr><td><code>KIRX_PANIC=abort</code></td><td>（実行時）panic したときに abort する（デバッガで止めるため）</td></tr><tr><td><code>VCPKG_ROOT</code></td><td>使う vcpkg の場所</td></tr><tr><td><code>KIRX_LIB_DIR</code></td><td>同梱のライブラリ（gfx）の置き場所</td></tr><tr><td><code>KIRX_LIBCLANG</code></td><td>bindgen が使う libclang の場所</td></tr><tr><td><code>KIRX_RUNTIME_INCLUDE</code></td><td>kirx のランタイムのヘッダの場所（ふつうは自動で見つかる）</td></tr><tr><td><code>KIRX_HOME</code></td><td>install.sh がソース・vcpkg・道具を置く場所（既定 <code>~/.kirx</code>）</td></tr><tr><td><code>NO_COLOR</code></td><td>メッセージに色を付けない</td></tr></tbody></table></div>
 </section>
 
 <section id="messages">
 <h2><span class="n">11</span>エラーと警告の読み方</h2>
-<p>エラーは、自分の書いた <code>.kirsch</code> の言葉で出ます。生成された C++ のエラーを読む必要はありません。</p>
+<p>エラーは、自分の書いた <code>.kirx</code> の言葉で出ます。生成された C++ のエラーを読む必要はありません。</p>
 <pre><code>error[E0303]: 型が一致しない
- --&gt; err.kirsch:3:15
+ --&gt; err.kirx:3:15
   |
 3 |     i64 big = count;
   |     ---       ^^^^^ `i64` が必要だが、この式の型は `i32`
@@ -206,10 +206,10 @@ kirsch update --version v0.3.1</code></pre>
   |
   = note: 数値型どうしでも暗黙の型変換はしない
   = help: 変換するなら `i64(...)` と書く</code></pre>
-<dl class="term"><dt><code>error[E0303]</code></dt><dd>種類と番号。番号の意味は <a href="#errors">下の一覧</a></dd><dt><code>--&gt; err.kirsch:3:15</code></dt><dd>ファイル・行・列</dd><dt><code>^^^^^</code> / <code>---</code></dt><dd>問題の場所 / 関係のある場所</dd><dt><code>note</code></dt><dd>なぜエラーなのか</dd><dt><code>help</code></dt><dd>直し方のヒント</dd></dl>
+<dl class="term"><dt><code>error[E0303]</code></dt><dd>種類と番号。番号の意味は <a href="#errors">下の一覧</a></dd><dt><code>--&gt; err.kirx:3:15</code></dt><dd>ファイル・行・列</dd><dt><code>^^^^^</code> / <code>---</code></dt><dd>問題の場所 / 関係のある場所</dd><dt><code>note</code></dt><dd>なぜエラーなのか</dd><dt><code>help</code></dt><dd>直し方のヒント</dd></dl>
 <p><code>warning</code>（警告）はビルドを止めませんが、たいていはバグの芽です。</p>
 <pre><code>warning[W0003]: `sort` の結果を使っていない
- --&gt; w.kirsch:3:5
+ --&gt; w.kirx:3:5
   |
 3 |     xs.sort();
   |     ^^^^^^^^^ 元のリストは変わらない
@@ -220,29 +220,29 @@ kirsch update --version v0.3.1</code></pre>
 <section id="errors">
 <h2><span class="n">12</span>エラーと警告の番号の一覧</h2>
 <p>E00xx はツール、E01xx は字句、E02xx は構文、E03xx は意味（型など）のエラー、W は警告です。</p>
-<div class="table"><table><thead><tr><th>番号</th><th>意味</th></tr></thead><tbody><tr><td><code id="E0001">E0001</code></td><td>ソースファイルを読み込めない</td></tr><tr><td><code id="E0002">E0002</code></td><td>ソースファイルが UTF-8 として正しくない</td></tr><tr><td><code id="E0003">E0003</code></td><td>入口の main 関数がない</td></tr><tr><td><code id="E0004">E0004</code></td><td>main 関数の形が入口として正しくない</td></tr><tr><td><code id="E0005">E0005</code></td><td>C++ コンパイラが見つからない</td></tr><tr><td><code id="E0006">E0006</code></td><td>生成した C++ のコンパイルに失敗した（kirsch の内部エラー）</td></tr><tr><td><code id="E0007">E0007</code></td><td>kirsch のランタイムライブラリが見つからない</td></tr><tr><td><code id="E0008">E0008</code></td><td>ファイルを書き込めない</td></tr><tr><td><code id="E0009">E0009</code></td><td>ビルドしたプログラムを起動できない</td></tr><tr><td><code id="E0010">E0010</code></td><td>kirsch.toml の書き方が正しくない</td></tr><tr><td><code id="E0011">E0011</code></td><td>kirsch.toml が見つからない</td></tr><tr><td><code id="E0012">E0012</code></td><td>プロジェクトを作れない</td></tr><tr><td><code id="E0013">E0013</code></td><td>import したモジュールが見つからない</td></tr><tr><td><code id="E0014">E0014</code></td><td>モジュールの import が循環している</td></tr><tr><td><code id="E0015">E0015</code></td><td>ビルドに使う道具（CMake・Ninja など）が見つからない</td></tr><tr><td><code id="E0016">E0016</code></td><td>生成した C++ のビルドに失敗した（kirsch の内部エラー）</td></tr><tr><td><code id="E0017">E0017</code></td><td>依存パッケージを取得できない</td></tr><tr><td><code id="E0018">E0018</code></td><td>整形するとトークンが変わってしまう（kirsch の内部エラー）</td></tr><tr><td><code id="E0019">E0019</code></td><td>整形されていないファイルがある（<code>kirsch fmt --check</code>）</td></tr><tr><td><code id="E0020">E0020</code></td><td>C/C++ ライブラリ（vcpkg）を用意できない</td></tr><tr><td><code id="E0021">E0021</code></td><td><code>kirsch bindgen</code> が C のヘッダを読めない</td></tr><tr><td><code id="E0022">E0022</code></td><td><code>kirsch update</code> を始められない</td></tr><tr><td><code id="E0100">E0100</code></td><td>ソースコードに使えない文字がある</td></tr><tr><td><code id="E0101">E0101</code></td><td>ブロックコメント <code>/* */</code> が閉じていない</td></tr><tr><td><code id="E0102">E0102</code></td><td>文字列リテラルが閉じていない</td></tr><tr><td><code id="E0103">E0103</code></td><td>文字列リテラルのエスケープが正しくない</td></tr><tr><td><code id="E0104">E0104</code></td><td>数値リテラルの書き方が正しくない</td></tr><tr><td><code id="E0105">E0105</code></td><td>数値リテラルの型サフィックスが正しくない</td></tr><tr><td><code id="E0106">E0106</code></td><td>数値リテラルの値が大きすぎる</td></tr><tr><td><code id="E0107">E0107</code></td><td>まだ対応していないリテラル</td></tr><tr><td><code id="E0108">E0108</code></td><td>文字リテラルの中身が 1 文字ではない</td></tr><tr><td><code id="E0109">E0109</code></td><td>文字列補間の書式指定が正しくない</td></tr><tr><td><code id="E0200">E0200</code></td><td>必要な記号・識別子がない（<code>;</code> や <code>)</code> の書き忘れなど）</td></tr><tr><td><code id="E0201">E0201</code></td><td>式が必要なところに式がない</td></tr><tr><td><code id="E0202">E0202</code></td><td>型が必要なところに型がない</td></tr><tr><td><code id="E0203">E0203</code></td><td>ファイルのトップレベルに宣言以外のものがある</td></tr><tr><td><code id="E0204">E0204</code></td><td>まだ対応していない構文</td></tr><tr><td><code id="E0300">E0300</code></td><td>名前が見つからない（宣言していない変数・関数）</td></tr><tr><td><code id="E0301">E0301</code></td><td>同じスコープで同じ名前を 2 回宣言している</td></tr><tr><td><code id="E0302">E0302</code></td><td>型の名前が見つからない</td></tr><tr><td><code id="E0303">E0303</code></td><td>型が一致しない（暗黙の型変換はしない）</td></tr><tr><td><code id="E0304">E0304</code></td><td>演算子や組み込み関数に使えない型の値を渡している</td></tr><tr><td><code id="E0305">E0305</code></td><td>整数リテラルの値が型の範囲に収まらない</td></tr><tr><td><code id="E0306">E0306</code></td><td>関数でないものを呼び出している</td></tr><tr><td><code id="E0307">E0307</code></td><td>関数呼び出しの引数の数が合わない</td></tr><tr><td><code id="E0308">E0308</code></td><td>代入できない式に代入している</td></tr><tr><td><code id="E0309">E0309</code></td><td>読み取り専用の変数（引数など）を書き換えている</td></tr><tr><td><code id="E0310">E0310</code></td><td>初期化されていない変数を読んでいる</td></tr><tr><td><code id="E0311">E0311</code></td><td>値を返さずに関数の終わりに達することがある</td></tr><tr><td><code id="E0312">E0312</code></td><td><code>return</code> の値の有無が関数の戻り値の型と合わない</td></tr><tr><td><code id="E0313">E0313</code></td><td>ループの外で <code>break</code> / <code>continue</code> を使っている</td></tr><tr><td><code id="E0314">E0314</code></td><td><code>void</code> 型の変数・引数を宣言している</td></tr><tr><td><code id="E0315">E0315</code></td><td>関数を値として使っている</td></tr><tr><td><code id="E0316">E0316</code></td><td>まだ対応していない型・機能（浮動小数など）</td></tr><tr><td><code id="E0317">E0317</code></td><td>その型どうしは変換できない</td></tr><tr><td><code id="E0318">E0318</code></td><td>浮動小数リテラルの値が型の範囲に収まらない</td></tr><tr><td><code id="E0319">E0319</code></td><td>const 変数に初期値がない</td></tr><tr><td><code id="E0320">E0320</code></td><td>static フィールドに初期値がない</td></tr><tr><td><code id="E0321">E0321</code></td><td>型を値として使っている</td></tr><tr><td><code id="E0322">E0322</code></td><td>その名前のメンバがない</td></tr><tr><td><code id="E0323">E0323</code></td><td>メソッドの外で this やフィールドを使っている</td></tr><tr><td><code id="E0324">E0324</code></td><td>struct のリテラルが正しくない</td></tr><tr><td><code id="E0325">E0325</code></td><td>その宣言には付けられない修飾子がある</td></tr><tr><td><code id="E0326">E0326</code></td><td>struct が自分自身を値として含んでいる</td></tr><tr><td><code id="E0327">E0327</code></td><td>static メンバとインスタンスのメンバの使い方を取り違えている</td></tr><tr><td><code id="E0328">E0328</code></td><td>演算子オーバーロードの宣言が正しくない</td></tr><tr><td><code id="E0329">E0329</code></td><td>デフォルト引数の書き方が正しくない</td></tr><tr><td><code id="E0330">E0330</code></td><td>名前付き引数の使い方が正しくない</td></tr><tr><td><code id="E0331">E0331</code></td><td>引数に合うオーバーロードがない</td></tr><tr><td><code id="E0332">E0332</code></td><td>どのオーバーロードを呼ぶか決められない</td></tr><tr><td><code id="E0333">E0333</code></td><td>ref 引数の渡し方が正しくない</td></tr><tr><td><code id="E0334">E0334</code></td><td>文字列補間に使えない型の値</td></tr><tr><td><code id="E0335">E0335</code></td><td>型を決められない</td></tr><tr><td><code id="E0336">E0336</code></td><td>defer の書き方が正しくない</td></tr><tr><td><code id="E0337">E0337</code></td><td>private / protected のメンバを外から使っている</td></tr><tr><td><code id="E0338">E0338</code></td><td>コンストラクタ・デストラクタの書き方や使い方が正しくない</td></tr><tr><td><code id="E0339">E0339</code></td><td>参照型のフィールドを初期化していない</td></tr><tr><td><code id="E0340">E0340</code></td><td>weak の使い方が正しくない</td></tr><tr><td><code id="E0341">E0341</code></td><td>継承の仕方が正しくない</td></tr><tr><td><code id="E0342">E0342</code></td><td>virtual / override の使い方が正しくない</td></tr><tr><td><code id="E0343">E0343</code></td><td>interface の書き方や使い方が正しくない</td></tr><tr><td><code id="E0344">E0344</code></td><td>interface のメソッドを実装していない</td></tr><tr><td><code id="E0345">E0345</code></td><td>辞書のキー・集合の要素にできない型</td></tr><tr><td><code id="E0346">E0346</code></td><td>enum の書き方が正しくない</td></tr><tr><td><code id="E0347">E0347</code></td><td>パターンが照合する値の型に合わない</td></tr><tr><td><code id="E0348">E0348</code></td><td>match がすべての場合を網羅していない</td></tr><tr><td><code id="E0349">E0349</code></td><td>match の腕の書き方が正しくない</td></tr><tr><td><code id="E0350">E0350</code></td><td><code>?</code> をここでは使えない</td></tr><tr><td><code id="E0351">E0351</code></td><td>ジェネリクスの型引数の書き方・使い方が正しくない</td></tr><tr><td><code id="E0352">E0352</code></td><td>型引数の値が制約を満たさない</td></tr><tr><td><code id="E0353">E0353</code></td><td>ラムダ・関数型の値の使い方が正しくない</td></tr><tr><td><code id="E0354">E0354</code></td><td>ラムダの <code>[ref x]</code> のキャプチャが正しくない</td></tr><tr><td><code id="E0355">E0355</code></td><td>関数の外に持ち出せないラムダ・関数型の引数を持ち出している</td></tr><tr><td><code id="E0356">E0356</code></td><td>所有権を移した後の変数を使っている</td></tr><tr><td><code id="E0357">E0357</code></td><td>コピーできない値（<code>unique struct</code> など）をコピーしている</td></tr><tr><td><code id="E0358">E0358</code></td><td>ほかのモジュールの、<code>public</code> を付けていない宣言を使っている</td></tr><tr><td><code id="E0359">E0359</code></td><td><code>unsafe</code> の中でしか使えない操作を、<code>unsafe</code> の外で使っている</td></tr><tr><td><code id="E0360">E0360</code></td><td>生ポインタの使い方が正しくない</td></tr><tr><td><code id="E0361">E0361</code></td><td><code>extern cpp</code> の宣言が正しくない</td></tr><tr><td><code id="E0362">E0362</code></td><td>別のスレッドに渡せない値を、別のスレッドに渡している</td></tr><tr><td><code id="E0363">E0363</code></td><td><code>shared class</code> の宣言が正しくない（スレッドの間で安全でないフィールドなど）</td></tr><tr><td><code id="W0001">W0001</code></td><td>前の腕がすべて受け取るので、到達しない match の腕</td></tr><tr><td><code id="W0002">W0002</code></td><td><code>Result</code> の値を使っていない</td></tr><tr><td><code id="W0003">W0003</code></td><td>新しい値を返すだけのメソッド（<code>map</code> など）の結果を使っていない</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>番号</th><th>意味</th></tr></thead><tbody><tr><td><code id="E0001">E0001</code></td><td>ソースファイルを読み込めない</td></tr><tr><td><code id="E0002">E0002</code></td><td>ソースファイルが UTF-8 として正しくない</td></tr><tr><td><code id="E0003">E0003</code></td><td>入口の main 関数がない</td></tr><tr><td><code id="E0004">E0004</code></td><td>main 関数の形が入口として正しくない</td></tr><tr><td><code id="E0005">E0005</code></td><td>C++ コンパイラが見つからない</td></tr><tr><td><code id="E0006">E0006</code></td><td>生成した C++ のコンパイルに失敗した（kirx の内部エラー）</td></tr><tr><td><code id="E0007">E0007</code></td><td>kirx のランタイムライブラリが見つからない</td></tr><tr><td><code id="E0008">E0008</code></td><td>ファイルを書き込めない</td></tr><tr><td><code id="E0009">E0009</code></td><td>ビルドしたプログラムを起動できない</td></tr><tr><td><code id="E0010">E0010</code></td><td>kirx.toml の書き方が正しくない</td></tr><tr><td><code id="E0011">E0011</code></td><td>kirx.toml が見つからない</td></tr><tr><td><code id="E0012">E0012</code></td><td>プロジェクトを作れない</td></tr><tr><td><code id="E0013">E0013</code></td><td>import したモジュールが見つからない</td></tr><tr><td><code id="E0014">E0014</code></td><td>モジュールの import が循環している</td></tr><tr><td><code id="E0015">E0015</code></td><td>ビルドに使う道具（CMake・Ninja など）が見つからない</td></tr><tr><td><code id="E0016">E0016</code></td><td>生成した C++ のビルドに失敗した（kirx の内部エラー）</td></tr><tr><td><code id="E0017">E0017</code></td><td>依存パッケージを取得できない</td></tr><tr><td><code id="E0018">E0018</code></td><td>整形するとトークンが変わってしまう（kirx の内部エラー）</td></tr><tr><td><code id="E0019">E0019</code></td><td>整形されていないファイルがある（<code>kirx fmt --check</code>）</td></tr><tr><td><code id="E0020">E0020</code></td><td>C/C++ ライブラリ（vcpkg）を用意できない</td></tr><tr><td><code id="E0021">E0021</code></td><td><code>kirx bindgen</code> が C のヘッダを読めない</td></tr><tr><td><code id="E0022">E0022</code></td><td><code>kirx update</code> を始められない</td></tr><tr><td><code id="E0100">E0100</code></td><td>ソースコードに使えない文字がある</td></tr><tr><td><code id="E0101">E0101</code></td><td>ブロックコメント <code>/* */</code> が閉じていない</td></tr><tr><td><code id="E0102">E0102</code></td><td>文字列リテラルが閉じていない</td></tr><tr><td><code id="E0103">E0103</code></td><td>文字列リテラルのエスケープが正しくない</td></tr><tr><td><code id="E0104">E0104</code></td><td>数値リテラルの書き方が正しくない</td></tr><tr><td><code id="E0105">E0105</code></td><td>数値リテラルの型サフィックスが正しくない</td></tr><tr><td><code id="E0106">E0106</code></td><td>数値リテラルの値が大きすぎる</td></tr><tr><td><code id="E0107">E0107</code></td><td>まだ対応していないリテラル</td></tr><tr><td><code id="E0108">E0108</code></td><td>文字リテラルの中身が 1 文字ではない</td></tr><tr><td><code id="E0109">E0109</code></td><td>文字列補間の書式指定が正しくない</td></tr><tr><td><code id="E0200">E0200</code></td><td>必要な記号・識別子がない（<code>;</code> や <code>)</code> の書き忘れなど）</td></tr><tr><td><code id="E0201">E0201</code></td><td>式が必要なところに式がない</td></tr><tr><td><code id="E0202">E0202</code></td><td>型が必要なところに型がない</td></tr><tr><td><code id="E0203">E0203</code></td><td>ファイルのトップレベルに宣言以外のものがある</td></tr><tr><td><code id="E0204">E0204</code></td><td>まだ対応していない構文</td></tr><tr><td><code id="E0300">E0300</code></td><td>名前が見つからない（宣言していない変数・関数）</td></tr><tr><td><code id="E0301">E0301</code></td><td>同じスコープで同じ名前を 2 回宣言している</td></tr><tr><td><code id="E0302">E0302</code></td><td>型の名前が見つからない</td></tr><tr><td><code id="E0303">E0303</code></td><td>型が一致しない（暗黙の型変換はしない）</td></tr><tr><td><code id="E0304">E0304</code></td><td>演算子や組み込み関数に使えない型の値を渡している</td></tr><tr><td><code id="E0305">E0305</code></td><td>整数リテラルの値が型の範囲に収まらない</td></tr><tr><td><code id="E0306">E0306</code></td><td>関数でないものを呼び出している</td></tr><tr><td><code id="E0307">E0307</code></td><td>関数呼び出しの引数の数が合わない</td></tr><tr><td><code id="E0308">E0308</code></td><td>代入できない式に代入している</td></tr><tr><td><code id="E0309">E0309</code></td><td>読み取り専用の変数（引数など）を書き換えている</td></tr><tr><td><code id="E0310">E0310</code></td><td>初期化されていない変数を読んでいる</td></tr><tr><td><code id="E0311">E0311</code></td><td>値を返さずに関数の終わりに達することがある</td></tr><tr><td><code id="E0312">E0312</code></td><td><code>return</code> の値の有無が関数の戻り値の型と合わない</td></tr><tr><td><code id="E0313">E0313</code></td><td>ループの外で <code>break</code> / <code>continue</code> を使っている</td></tr><tr><td><code id="E0314">E0314</code></td><td><code>void</code> 型の変数・引数を宣言している</td></tr><tr><td><code id="E0315">E0315</code></td><td>関数を値として使っている</td></tr><tr><td><code id="E0316">E0316</code></td><td>まだ対応していない型・機能（浮動小数など）</td></tr><tr><td><code id="E0317">E0317</code></td><td>その型どうしは変換できない</td></tr><tr><td><code id="E0318">E0318</code></td><td>浮動小数リテラルの値が型の範囲に収まらない</td></tr><tr><td><code id="E0319">E0319</code></td><td>const 変数に初期値がない</td></tr><tr><td><code id="E0320">E0320</code></td><td>static フィールドに初期値がない</td></tr><tr><td><code id="E0321">E0321</code></td><td>型を値として使っている</td></tr><tr><td><code id="E0322">E0322</code></td><td>その名前のメンバがない</td></tr><tr><td><code id="E0323">E0323</code></td><td>メソッドの外で this やフィールドを使っている</td></tr><tr><td><code id="E0324">E0324</code></td><td>struct のリテラルが正しくない</td></tr><tr><td><code id="E0325">E0325</code></td><td>その宣言には付けられない修飾子がある</td></tr><tr><td><code id="E0326">E0326</code></td><td>struct が自分自身を値として含んでいる</td></tr><tr><td><code id="E0327">E0327</code></td><td>static メンバとインスタンスのメンバの使い方を取り違えている</td></tr><tr><td><code id="E0328">E0328</code></td><td>演算子オーバーロードの宣言が正しくない</td></tr><tr><td><code id="E0329">E0329</code></td><td>デフォルト引数の書き方が正しくない</td></tr><tr><td><code id="E0330">E0330</code></td><td>名前付き引数の使い方が正しくない</td></tr><tr><td><code id="E0331">E0331</code></td><td>引数に合うオーバーロードがない</td></tr><tr><td><code id="E0332">E0332</code></td><td>どのオーバーロードを呼ぶか決められない</td></tr><tr><td><code id="E0333">E0333</code></td><td>ref 引数の渡し方が正しくない</td></tr><tr><td><code id="E0334">E0334</code></td><td>文字列補間に使えない型の値</td></tr><tr><td><code id="E0335">E0335</code></td><td>型を決められない</td></tr><tr><td><code id="E0336">E0336</code></td><td>defer の書き方が正しくない</td></tr><tr><td><code id="E0337">E0337</code></td><td>private / protected のメンバを外から使っている</td></tr><tr><td><code id="E0338">E0338</code></td><td>コンストラクタ・デストラクタの書き方や使い方が正しくない</td></tr><tr><td><code id="E0339">E0339</code></td><td>参照型のフィールドを初期化していない</td></tr><tr><td><code id="E0340">E0340</code></td><td>weak の使い方が正しくない</td></tr><tr><td><code id="E0341">E0341</code></td><td>継承の仕方が正しくない</td></tr><tr><td><code id="E0342">E0342</code></td><td>virtual / override の使い方が正しくない</td></tr><tr><td><code id="E0343">E0343</code></td><td>interface の書き方や使い方が正しくない</td></tr><tr><td><code id="E0344">E0344</code></td><td>interface のメソッドを実装していない</td></tr><tr><td><code id="E0345">E0345</code></td><td>辞書のキー・集合の要素にできない型</td></tr><tr><td><code id="E0346">E0346</code></td><td>enum の書き方が正しくない</td></tr><tr><td><code id="E0347">E0347</code></td><td>パターンが照合する値の型に合わない</td></tr><tr><td><code id="E0348">E0348</code></td><td>match がすべての場合を網羅していない</td></tr><tr><td><code id="E0349">E0349</code></td><td>match の腕の書き方が正しくない</td></tr><tr><td><code id="E0350">E0350</code></td><td><code>?</code> をここでは使えない</td></tr><tr><td><code id="E0351">E0351</code></td><td>ジェネリクスの型引数の書き方・使い方が正しくない</td></tr><tr><td><code id="E0352">E0352</code></td><td>型引数の値が制約を満たさない</td></tr><tr><td><code id="E0353">E0353</code></td><td>ラムダ・関数型の値の使い方が正しくない</td></tr><tr><td><code id="E0354">E0354</code></td><td>ラムダの <code>[ref x]</code> のキャプチャが正しくない</td></tr><tr><td><code id="E0355">E0355</code></td><td>関数の外に持ち出せないラムダ・関数型の引数を持ち出している</td></tr><tr><td><code id="E0356">E0356</code></td><td>所有権を移した後の変数を使っている</td></tr><tr><td><code id="E0357">E0357</code></td><td>コピーできない値（<code>unique struct</code> など）をコピーしている</td></tr><tr><td><code id="E0358">E0358</code></td><td>ほかのモジュールの、<code>public</code> を付けていない宣言を使っている</td></tr><tr><td><code id="E0359">E0359</code></td><td><code>unsafe</code> の中でしか使えない操作を、<code>unsafe</code> の外で使っている</td></tr><tr><td><code id="E0360">E0360</code></td><td>生ポインタの使い方が正しくない</td></tr><tr><td><code id="E0361">E0361</code></td><td><code>extern cpp</code> の宣言が正しくない</td></tr><tr><td><code id="E0362">E0362</code></td><td>別のスレッドに渡せない値を、別のスレッドに渡している</td></tr><tr><td><code id="E0363">E0363</code></td><td><code>shared class</code> の宣言が正しくない（スレッドの間で安全でないフィールドなど）</td></tr><tr><td><code id="W0001">W0001</code></td><td>前の腕がすべて受け取るので、到達しない match の腕</td></tr><tr><td><code id="W0002">W0002</code></td><td><code>Result</code> の値を使っていない</td></tr><tr><td><code id="W0003">W0003</code></td><td>新しい値を返すだけのメソッド（<code>map</code> など）の結果を使っていない</td></tr></tbody></table></div>
 </section>
 
 <section id="debug">
 <h2><span class="n">13</span>デバッガで調べる</h2>
-<p>kirsch は生成する C++ に元の <code>.kirsch</code> の行を書き込んでいるので、gdb や lldb で <code>.kirsch</code> の行に止める場所を置き、1 行ずつ動かせます。ふだんのビルド（<code>--release</code> なし）の実行ファイルを使います。</p>
-<pre><code class="sh">kirsch build prog.kirsch
+<p>kirx は生成する C++ に元の <code>.kirx</code> の行を書き込んでいるので、gdb や lldb で <code>.kirx</code> の行に止める場所を置き、1 行ずつ動かせます。ふだんのビルド（<code>--release</code> なし）の実行ファイルを使います。</p>
+<pre><code class="sh">kirx build prog.kirx
 gdb ./prog
-(gdb) break prog.kirsch:3     # 3 行目で止める
+(gdb) break prog.kirx:3       # 3 行目で止める
 (gdb) run
-(gdb) bt                      # 呼び出しの流れ（.kirsch の行で出る）
+(gdb) bt                      # 呼び出しの流れ（.kirx の行で出る）
 (gdb) next                    # 1 行進める
 (gdb) info locals             # 変数を見る</code></pre>
 <pre><code class="sh">lldb ./prog
-(lldb) breakpoint set --file prog.kirsch --line 3
+(lldb) breakpoint set --file prog.kirx --line 3
 (lldb) run
 (lldb) bt
 (lldb) frame variable</code></pre>
 <h3>デバッガに出る名前</h3>
-<div class="table"><table><thead><tr><th>kirsch</th><th>C++ の名前</th><th>例</th></tr></thead><tbody><tr><td>関数</td><td><code>ks::f_&lt;name&gt;</code></td><td><code>ks::f_square</code></td></tr><tr><td>引数・変数</td><td><code>v&lt;n&gt;_&lt;name&gt;</code></td><td><code>v0_total</code></td></tr><tr><td>フィールド</td><td><code>m_&lt;name&gt;</code></td><td><code>p.m_x</code></td></tr><tr><td>型</td><td><code>t_&lt;name&gt;</code></td><td><code>t_Point</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>kirx</th><th>C++ の名前</th><th>例</th></tr></thead><tbody><tr><td>関数</td><td><code>ks::f_&lt;name&gt;</code></td><td><code>ks::f_square</code></td></tr><tr><td>引数・変数</td><td><code>v&lt;n&gt;_&lt;name&gt;</code></td><td><code>v0_total</code></td></tr><tr><td>フィールド</td><td><code>m_&lt;name&gt;</code></td><td><code>p.m_x</code></td></tr><tr><td>型</td><td><code>t_&lt;name&gt;</code></td><td><code>t_Point</code></td></tr></tbody></table></div>
 <h3>panic した場所で止める</h3>
-<pre><code class="sh">KIRSCH_PANIC=abort gdb -ex run -ex bt ./prog</code></pre>
-<p><code>break kirsch::rt::panic</code> でも止められます。</p>
+<pre><code class="sh">KIRX_PANIC=abort gdb -ex run -ex bt ./prog</code></pre>
+<p><code>break kirx::rt::panic</code> でも止められます。</p>
 </section>
 
 <section id="leak">
@@ -262,22 +262,22 @@ void main() {
 <pre><code>done
 警告: プログラムの終了時に、解放されていないオブジェクトが 2 個ある（循環参照の可能性）
   Node: 2 個
-  = help: 循環する参照の片方を `weak` にする（環境変数 KIRSCH_LEAK_CHECK=0 でこの報告を止める）</code></pre>
+  = help: 循環する参照の片方を `weak` にする（環境変数 KIRX_LEAK_CHECK=0 でこの報告を止める）</code></pre>
 <p>直すには、片方を <code>weak</code> にします（<a href="reference.html#class">リファレンス</a>）。報告は終了コードを変えません。<code>--release</code> では数えません。</p>
 </section>
 
 <section id="editor">
 <h2><span class="n">15</span>エディタと言語サーバー</h2>
-<p><code>kirsch lsp</code> は kirsch に組み込まれた言語サーバー（LSP）です。LSP に対応したエディタなら、起動するコマンドを <code>kirsch lsp</code> にするだけで使えます。</p>
-<div class="table"><table><thead><tr><th>機能</th><th>内容</th></tr></thead><tbody><tr><td>診断</td><td>書き間違いに波線。保存しなくても打つたびに調べる</td></tr><tr><td>整形</td><td><code>kirsch fmt</code> と同じ</td></tr><tr><td>ホバー</td><td>式の型、宣言の形、ドキュメントコメント</td></tr><tr><td>定義へ移動・参照</td><td>モジュールをまたいで働く</td></tr><tr><td>名前の変更</td><td>自分のプロジェクトのファイルを書き換える（extern cpp とほかのパッケージは変えない）</td></tr><tr><td>補完</td><td><code>.</code> の後のメンバ、使える名前、キーワード</td></tr><tr><td>ハイライト・アウトライン</td><td>同じ名前のハイライト、ドキュメントシンボル</td></tr></tbody></table></div>
+<p><code>kirx lsp</code> は kirx に組み込まれた言語サーバー（LSP）です。LSP に対応したエディタなら、起動するコマンドを <code>kirx lsp</code> にするだけで使えます。</p>
+<div class="table"><table><thead><tr><th>機能</th><th>内容</th></tr></thead><tbody><tr><td>診断</td><td>書き間違いに波線。保存しなくても打つたびに調べる</td></tr><tr><td>整形</td><td><code>kirx fmt</code> と同じ</td></tr><tr><td>ホバー</td><td>式の型、宣言の形、ドキュメントコメント</td></tr><tr><td>定義へ移動・参照</td><td>モジュールをまたいで働く</td></tr><tr><td>名前の変更</td><td>自分のプロジェクトのファイルを書き換える（extern cpp とほかのパッケージは変えない）</td></tr><tr><td>補完</td><td><code>.</code> の後のメンバ、使える名前、キーワード</td></tr><tr><td>ハイライト・アウトライン</td><td>同じ名前のハイライト、ドキュメントシンボル</td></tr></tbody></table></div>
 <h3>VS Code</h3>
-<p>GitHub のリリースのページから <code>kirsch.vsix</code> をダウンロードして入れます。先に <code>kirsch --version</code> が動くことを確かめておきます。</p>
-<pre><code class="sh">code --install-extension kirsch.vsix</code></pre>
-<dl class="term"><dt><code>kirsch.path</code></dt><dd>kirsch コマンドの場所（空なら PATH から探す）。ユーザー設定でだけ変えられる</dd><dt><code>kirsch.trace.server</code></dt><dd>言語サーバーとのやりとりを出力パネルに記録する</dd></dl>
-<p>信頼していないフォルダでは言語サーバーを起動しません。kirsch を入れ直したら、コマンドパレットの「kirsch: Restart Language Server」で読み込み直します。</p>
+<p>GitHub のリリースのページから <code>kirx.vsix</code> をダウンロードして入れます。先に <code>kirx --version</code> が動くことを確かめておきます。</p>
+<pre><code class="sh">code --install-extension kirx.vsix</code></pre>
+<dl class="term"><dt><code>kirx.path</code></dt><dd>kirx コマンドの場所（空なら PATH から探す）。ユーザー設定でだけ変えられる</dd><dt><code>kirx.trace.server</code></dt><dd>言語サーバーとのやりとりを出力パネルに記録する</dd></dl>
+<p>信頼していないフォルダでは言語サーバーを起動しません。kirx を入れ直したら、コマンドパレットの「kirx: Restart Language Server」で読み込み直します。</p>
 <h3>ほかのエディタ</h3>
 <div class="table"><table><thead><tr><th>エディタ</th><th>色付け</th><th>設定</th></tr></thead><tbody><tr><td>Neovim 0.11+</td><td>tree-sitter</td><td><code>editors/neovim</code></td></tr><tr><td>Helix</td><td>tree-sitter</td><td><code>editors/helix</code></td></tr><tr><td>Emacs 29+</td><td>正規表現（Eglot で LSP）</td><td><code>editors/emacs</code></td></tr></tbody></table></div>
-<p>設定はリポジトリの <code>editors/README.md</code> にあります。tree-sitter の文法は <code>editors/tree-sitter-kirsch</code> です。</p>
+<p>設定はリポジトリの <code>editors/README.md</code> にあります。tree-sitter の文法は <code>editors/tree-sitter-kirx</code> です。</p>
 </section>
 </article>
 </div>
@@ -285,9 +285,9 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
@@ -298,7 +298,7 @@ void main() {
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
-<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>kirx は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
 </div>
 </footer>
 

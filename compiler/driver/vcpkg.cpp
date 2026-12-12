@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -104,7 +104,7 @@ std::optional<std::filesystem::path> vcpkg_root() {
         return std::filesystem::path{*root};
     }
     if (const std::optional<std::filesystem::path> home = platform::home_dir()) {
-        return *home / ".kirsch" / "vcpkg";
+        return *home / ".kirx" / "vcpkg";
     }
     return std::nullopt;
 }
@@ -204,7 +204,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
         }
     }
 
-    // ベースライン: kirsch.lock にあればそれを、なければ vcpkg の先頭のコミットを使って書く
+    // ベースライン: kirx.lock にあればそれを、なければ vcpkg の先頭のコミットを使って書く
     auto locked = locked_vcpkg_baseline(project_root);
     if (!locked) {
         return std::unexpected{std::move(locked.error())};
@@ -227,7 +227,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
             return result && result->status == 0;
         };
         if (!has_commit()) {
-            progress(i18n::tr("vcpkg を更新している（kirsch.lock のベースラインを取得する）"));
+            progress(i18n::tr("vcpkg を更新している（kirx.lock のベースラインを取得する）"));
             const auto fetched = run_command({
                 git->string(),
                 "-C",
@@ -238,11 +238,11 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
             });
             if (!fetched || fetched->status != 0 || !has_commit()) {
                 return std::unexpected{
-                    vcpkg_failed(i18n::format("kirsch.lock の vcpkg のベースライン {} が、vcpkg"
+                    vcpkg_failed(i18n::format("kirx.lock の vcpkg のベースライン {} が、vcpkg"
                                               "（{}）にない",
                                               baseline, root.string()))
                         .help(i18n::tr(
-                            "kirsch.lock の [cpp] を消すと、手元の vcpkg のコミットで決め直す"))};
+                            "kirx.lock の [cpp] を消すと、手元の vcpkg のコミットで決め直す"))};
             }
         }
     }
@@ -254,7 +254,7 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
         if (!std::filesystem::is_directory(root / "ports" / dep.name, ec)) {
             return std::unexpected{
                 vcpkg_failed(i18n::format("vcpkg にライブラリ `{}` がない", dep.name))
-                    .note(i18n::tr("kirsch.toml の [cpp.dependencies] に書いた名前"))
+                    .note(i18n::tr("kirx.toml の [cpp.dependencies] に書いた名前"))
                     .help(i18n::tr("ライブラリの名前は https://vcpkg.io/en/packages で探せる"))};
         }
         setup.ports.push_back(dep.name);
@@ -302,4 +302,4 @@ std::optional<std::string> vcpkg_port_version(const std::filesystem::path& root,
     return text->substr(begin, end - begin);
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

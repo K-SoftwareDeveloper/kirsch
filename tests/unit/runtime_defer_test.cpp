@@ -1,11 +1,11 @@
-// ランタイムの kirsch::rt::Defer のテスト。
-#include "kirsch/defer.hpp"
+// ランタイムの kirx::rt::Defer のテスト。
+#include "kirx/defer.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <string>
 
-using kirsch::rt::Defer;
+using kirx::rt::Defer;
 
 TEST_CASE("Defer はスコープを抜けるときに実行する", "[runtime][defer]") {
     std::string log;

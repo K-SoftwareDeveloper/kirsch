@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch language reference</title>
-<meta name="description" content="The kirsch language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
+<title>kirx language reference</title>
+<meta name="description" content="The kirx language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="kirsch language reference">
-<meta property="og:description" content="The kirsch language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
+<meta property="og:title" content="kirx language reference">
+<meta property="og:description" content="The kirx language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/reference.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx home">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="Main">
 <a href="guide.html">Guide</a>
@@ -60,7 +60,7 @@
 <div class="wrap">
 <span class="eyebrow">Documentation · v0.3</span>
 <h1>Language reference</h1>
-<p class="lead">Every part of the kirsch language, explained one by one. Every example has been run to check it. New to kirsch? Start with the <a href="guide.html">guide</a>. For individual functions, see the <a href="stdlib.html">standard library</a>.</p>
+<p class="lead">Every part of the kirx language, explained one by one. Every example has been run to check it. New to kirx? Start with the <a href="guide.html">guide</a>. For individual functions, see the <a href="stdlib.html">standard library</a>.</p>
 </div>
 </section>
 
@@ -78,9 +78,9 @@
 <article class="prose">
 <section id="lexical">
 <h2><span class="n">01</span>Lexical structure</h2>
-<p>The smallest rules for writing code. kirsch is designed to look very much like C++.</p>
+<p>The smallest rules for writing code. kirx is designed to look very much like C++.</p>
 <h3>Files and statements</h3>
-<ul><li>Source files are UTF-8 and end in <code>.kirsch</code>.</li><li>Statements end with <code>;</code>. Statements grouped in <code>{ }</code> form a block.</li><li>A program starts running at <code>void main() { ... }</code>.</li><li>Spaces, line breaks and indentation carry no meaning (they only help readability). <code>kirsch fmt</code> tidies them.</li></ul>
+<ul><li>Source files are UTF-8 and end in <code>.kirx</code>.</li><li>Statements end with <code>;</code>. Statements grouped in <code>{ }</code> form a block.</li><li>A program starts running at <code>void main() { ... }</code>.</li><li>Spaces, line breaks and indentation carry no meaning (they only help readability). <code>kirx fmt</code> tidies them.</li></ul>
 <h3>Comments</h3>
 <pre><code class="ks">// a comment to the end of the line
 /* a comment between the markers.
@@ -156,7 +156,7 @@ println(poem.lines().len);</code></pre><div class="run-out"><b>Output</b><samp>C
 
 <section id="types">
 <h2><span class="n">03</span>Types</h2>
-<p>Every value has a type. kirsch checks types when compiling, so type mistakes are found before the program runs.</p>
+<p>Every value has a type. kirx checks types when compiling, so type mistakes are found before the program runs.</p>
 <h3>Built-in types</h3>
 <div class="table"><table><thead><tr><th>Type</th><th>Holds</th><th>Range / notes</th></tr></thead><tbody><tr><td><code>i8 i16 i32 i64</code></td><td>Signed integers (8/16/32/64-bit)</td><td><code>i32</code>: about ±2.1 billion; <code>i64</code>: about ±9.2×10<sup>18</sup></td></tr><tr><td><code>u8 u16 u32 u64</code></td><td>Unsigned integers (0 and up)</td><td><code>u8</code> is 0–255 (used for bytes)</td></tr><tr><td><code>int</code> / <code>uint</code></td><td>Aliases for <code>i32</code> / <code>u32</code></td><td>When unsure, use <code>int</code></td></tr><tr><td><code>isize</code> / <code>usize</code></td><td>Pointer-sized integers</td><td>For C interop</td></tr><tr><td><code>f32</code> / <code>f64</code></td><td>Floating-point numbers</td><td><code>float</code> = f32, <code>double</code> = f64. Use <code>f64</code> normally</td></tr><tr><td><code>bool</code></td><td><code>true</code> or <code>false</code></td><td></td></tr><tr><td><code>char</code></td><td>One Unicode character</td><td></td></tr><tr><td><code>string</code></td><td>Text (UTF-8, immutable)</td><td></td></tr><tr><td><code>void</code></td><td>“Nothing”</td><td>Return type of functions that return nothing</td></tr></tbody></table></div>
 <h3>Compound types</h3>
@@ -177,7 +177,7 @@ println(c.v);</code></pre><div class="run-out"><b>Output</b><samp>1
 
 <section id="conversions">
 <h2><span class="n">04</span>Conversions and arithmetic</h2>
-<p>kirsch <b>never converts types silently</b>. Even putting an <code>int</code> into an <code>i64</code> needs <code>i64(x)</code>. This stops small oversights from becoming big bugs.</p>
+<p>kirx <b>never converts types silently</b>. Even putting an <code>int</code> into an <code>i64</code> needs <code>i64(x)</code>. This stops small oversights from becoming big bugs.</p>
 <pre><code class="ks">int a = 7;
 int b = 2;
 println(a / b);
@@ -189,7 +189,7 @@ println(total);</code></pre><div class="run-out"><b>Output</b><samp>3
 <ul><li>Conversion rules (truncation, when it panics) are in <a href="stdlib.html#fn-convert">type conversions in the standard library</a>.</li><li>Integer division cuts toward zero (<code>-7 / 2</code> is -3). The result of <code>%</code> has the sign of the left number (<code>-7 % 3</code> is -1).</li><li><b>Dividing by zero</b> always panics for integers; floats give <code>inf</code> or <code>nan</code>.</li><li><b>Overflow</b> (a result too big for the type) panics in normal builds so you notice. <code>--release</code> builds skip the check and wrap around.</li></ul>
 <pre><code class="ks">int x = 2147483647;
 x += 1;</code></pre><div class="run-out"><b>Output</b><samp>panic: integer addition overflowed
-  --&gt; main.kirsch:2</samp></div>
+  --&gt; main.kirx:2</samp></div>
 </section>
 
 <section id="variables">
@@ -198,9 +198,9 @@ x += 1;</code></pre><div class="run-out"><b>Output</b><samp>panic: integer addit
 <pre><code class="ks">int count = 10;
 auto ratio = 0.5;
 auto names = ["a", "b"];
-const string app = "kirsch";
+const string app = "kirx";
 count = count + 1;
-println("{count} {ratio} {names.len} {app}");</code></pre><div class="run-out"><b>Output</b><samp>11 0.5 2 kirsch</samp></div>
+println("{count} {ratio} {names.len} {app}");</code></pre><div class="run-out"><b>Output</b><samp>11 0.5 2 kirx</samp></div>
 <ul><li>With <code>auto</code>: integer literals become <code>int</code>, floats <code>f64</code>, <code>[1, 2]</code> a <code>List&lt;int&gt;</code>.</li><li><code>const</code> variables cannot be reassigned (they need an initial value). For value types, methods that modify (like <code>push</code>) cannot be called either.</li><li>A <code>const</code> class variable cannot point to another object, but the object’s contents can still change.</li><li>You may declare without a value, but it must be assigned before it is read; the compiler checks every path (E0310).</li><li>Variables exist only inside their block <code>{ }</code> (scope). There are no global variables (use <code>static</code> members of a class / struct instead).</li></ul>
 <pre><code class="ks">int grade;
 int score = 72;
@@ -448,7 +448,7 @@ two!</samp></div>
 
 <section id="optional">
 <h2><span class="n">15</span>Null safety (T?)</h2>
-<p>Variables in kirsch are never null by default. Add <code>?</code> to the type only when a value may be missing (<code>string?</code>). A <code>T?</code> cannot be used directly as a T, so forgetting about null is caught at compile time.</p>
+<p>Variables in kirx are never null by default. Add <code>?</code> to the type only when a value may be missing (<code>string?</code>). A <code>T?</code> cannot be used directly as a T, so forgetting about null is caught at compile time.</p>
 <pre><code class="ks">string? found = find_user(2);
 println(found ?? "nobody");
 println(find_user(1)?.len ?? 0);
@@ -465,7 +465,7 @@ println(first_even_doubled([1, 3]) ?? -1);</code></pre><div class="run-out"><b>O
 
 <section id="errors">
 <h2><span class="n">16</span>Error handling</h2>
-<p>kirsch has no exceptions (throw / try / catch). Failures come in two kinds.</p>
+<p>kirx has no exceptions (throw / try / catch). Failures come in two kinds.</p>
 <div class="table"><table><thead><tr><th>Kind</th><th>Examples</th><th>How</th></tr></thead><tbody><tr><td>Expected failures</td><td>A missing file, input that is not a number</td><td>Return a <code>Result&lt;T, E&gt;</code> or <code>T?</code>; the caller handles it</td></tr><tr><td>Bugs</td><td>Out-of-range index, division by zero, overflow, a failed <code>unwrap()</code></td><td>Panic and stop (shows the reason and line; exit code 101)</td></tr></tbody></table></div>
 <pre><code class="ks">import std.io;
 
@@ -545,8 +545,8 @@ bob=75</samp></div>
 
 <section id="modules">
 <h2><span class="n">20</span>Modules and import</h2>
-<p>Each file is a module; there are no header files. <code>src/geometry/vec.kirsch</code> in a project is the module <code>geometry.vec</code>.</p>
-<div class="code-title">src/geometry/vec.kirsch</div><pre><code class="ks">public struct Vec2 {
+<p>Each file is a module; there are no header files. <code>src/geometry/vec.kirx</code> in a project is the module <code>geometry.vec</code>.</p>
+<div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
 }
@@ -554,7 +554,7 @@ bob=75</samp></div>
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;
 
 f64 helper() =&gt; 1.0;      // no public: usable only in this file</code></pre>
-<div class="code-title">src/main.kirsch</div><pre><code class="ks">import geometry.vec;                 // use as vec.Vec2, vec.dot(...)
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import geometry.vec;                 // use as vec.Vec2, vec.dot(...)
 import geometry.vec { Vec2, dot };   // use as Vec2, dot(...)
 
 void main() {
@@ -563,14 +563,14 @@ void main() {
     println(dot(a, a));
 }</code></pre><div class="run-out"><b>Output</b><samp>5.0
 5.0</samp></div>
-<ul><li>After <code>import a.b;</code>, use <code>b.name</code>. Picking names with <code>{ }</code> lets you use them directly.</li><li>Only declarations marked <code>public</code> are visible to other modules (E0358).</li><li>Imports go at the top. Cycles (a imports b, b imports a) are an error (E0014); move shared parts to another module.</li><li>Imports starting with <code>std.</code> are the standard library; those starting with a dependency’s name refer to that package (<code>import mathlib;</code> loads its <code>src/lib.kirsch</code>); <code>gfx.</code> is the bundled library.</li></ul>
+<ul><li>After <code>import a.b;</code>, use <code>b.name</code>. Picking names with <code>{ }</code> lets you use them directly.</li><li>Only declarations marked <code>public</code> are visible to other modules (E0358).</li><li>Imports go at the top. Cycles (a imports b, b imports a) are an error (E0014); move shared parts to another module.</li><li>Imports starting with <code>std.</code> are the standard library; those starting with a dependency’s name refer to that package (<code>import mathlib;</code> loads its <code>src/lib.kirx</code>); <code>gfx.</code> is the bundled library.</li></ul>
 </section>
 
 <section id="memory">
 <h2><span class="n">21</span>Memory and lifetimes</h2>
-<p>In kirsch you never write code to allocate or free memory (there is no <code>new</code> or <code>delete</code>). Yet unlike a garbage collector, you always know when things are freed.</p>
+<p>In kirx you never write code to allocate or free memory (there is no <code>new</code> or <code>delete</code>). Yet unlike a garbage collector, you always know when things are freed.</p>
 <dl class="term"><dt>Value types</dt><dd>Freed at the end of the variable’s scope. <code>string</code>, <code>List</code>, <code>Map</code> and others copy only when written to (copy-on-write), so assignment is cheap.</dd><dt>class</dt><dd>Managed with reference counting (ARC). The destructor runs the moment the last reference disappears.</dd><dt>unique struct</dt><dd>A non-copyable value type. Ownership moves; it is cleaned up once at the end of the final owner’s scope.</dd><dt>weak</dt><dd>A reference that is not counted. Use it to break cycles; it becomes null when the target is gone.</dd><dt>Copy vs. move</dt><dd>There is no <code>std::move</code> and no copy constructors. The compiler moves out of variables that are not used afterward.</dd></dl>
-<p>Debug builds report, by type, class objects left unfreed by cycles when the program ends (disable with <code>KIRSCH_LEAK_CHECK=0</code>; not counted in <code>--release</code>).</p>
+<p>Debug builds report, by type, class objects left unfreed by cycles when the program ends (disable with <code>KIRX_LEAK_CHECK=0</code>; not counted in <code>--release</code>).</p>
 </section>
 
 <section id="threads">
@@ -603,7 +603,7 @@ void main() {
 
 <section id="cpp">
 <h2><span class="n">23</span>Using C++ libraries</h2>
-<p>kirsch compiles to C++, so it can call C++ libraries directly. Include the header with <code>import cpp</code> and declare what you use in <code>extern cpp</code> (kirsch trusts these declarations when checking types).</p>
+<p>kirx compiles to C++, so it can call C++ libraries directly. Include the header with <code>import cpp</code> and declare what you use in <code>extern cpp</code> (kirx trusts these declarations when checking types).</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -613,7 +613,7 @@ extern cpp "std" {
 void main() {
     println(hypot(3.0, 4.0));
 }</code></pre><div class="run-out"><b>Output</b><samp>5.0</samp></div>
-<ul><li><code>import cpp "&lt;…&gt;"</code> is a system header; <code>import cpp "a.hpp"</code> is a header in the project’s <code>src/</code>.</li><li>Inside <code>extern cpp "namespace"</code>, write functions without bodies and structs representing C++ types (fields, constructors, methods, statics).</li><li>Types that can cross: numbers, <code>bool</code>, <code>char</code>, <code>string</code> (works with <code>std::string</code>, <code>std::string_view</code>, <code>const char*</code>), raw pointers, and <code>extern cpp</code> structs.</li><li>Exceptions thrown by C++ are caught at the boundary and turned into a panic (kirsch has no exceptions).</li><li><code>.cpp</code> files in the project’s <code>src/</code> are compiled along. For template-heavy libraries, write thin concrete wrappers there.</li><li>Add vcpkg libraries with <code>kirsch add --cpp fmt</code> (see <a href="tools.html#add">tools</a>).</li></ul>
+<ul><li><code>import cpp "&lt;…&gt;"</code> is a system header; <code>import cpp "a.hpp"</code> is a header in the project’s <code>src/</code>.</li><li>Inside <code>extern cpp "namespace"</code>, write functions without bodies and structs representing C++ types (fields, constructors, methods, statics).</li><li>Types that can cross: numbers, <code>bool</code>, <code>char</code>, <code>string</code> (works with <code>std::string</code>, <code>std::string_view</code>, <code>const char*</code>), raw pointers, and <code>extern cpp</code> structs.</li><li>Exceptions thrown by C++ are caught at the boundary and turned into a panic (kirx has no exceptions).</li><li><code>.cpp</code> files in the project’s <code>src/</code> are compiled along. For template-heavy libraries, write thin concrete wrappers there.</li><li>Add vcpkg libraries with <code>kirx add --cpp fmt</code> (see <a href="tools.html#add">tools</a>).</li></ul>
 <pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";
 
 extern cpp "fmt" {
@@ -630,7 +630,7 @@ void main() {
 
 <section id="c-libs">
 <h2><span class="n">24</span>Using C libraries</h2>
-<p>For C libraries such as GLFW and Vulkan, <code>extern cpp</code> also accepts the items below. Instead of writing them by hand, generate them from a C header with <code>kirsch bindgen</code> (see <a href="tools.html#bindgen">tools</a>).</p>
+<p>For C libraries such as GLFW and Vulkan, <code>extern cpp</code> also accepts the items below. Instead of writing them by hand, generate them from a C header with <code>kirx bindgen</code> (see <a href="tools.html#bindgen">tools</a>).</p>
 <div class="table"><table><thead><tr><th>Item</th><th>Example</th><th>Meaning</th></tr></thead><tbody><tr><td>Constant</td><td><code>const i32 GLFW_KEY_ESCAPE;</code></td><td>A C macro or enum value</td></tr><tr><td>C struct</td><td><code>struct Event { u32 mode; f32[2] pos; }</code></td><td>Create with <code>Event{mode: 1}</code> (omitted fields are 0)</td></tr><tr><td>Function pointer</td><td><code>extern fn(i32) -&gt; i32</code></td><td>Pass a top-level function as a C callback (no lambdas)</td></tr><tr><td>C enum</td><td><code>u32</code></td><td>Treated as an integer</td></tr></tbody></table></div>
 <p>Exchange bytes and pointers with <a href="stdlib.html#pointers"><code>as_ptr()</code>, <code>c_bytes()</code> and <code>read_c_string()</code></a>.</p>
 </section>
@@ -669,9 +669,9 @@ true</samp></div>
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx home">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -682,7 +682,7 @@ true</samp></div>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirsch is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+<small>kirx is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

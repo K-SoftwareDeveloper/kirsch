@@ -7,22 +7,22 @@ include(Catch)
 # ランタイムの panic / println を別のプロセスで確かめるためのプログラム
 # （runtime_panic_test.cpp から起動する）。ビルドの種類にかかわらず、オーバーフローを
 # 検出する設定でコンパイルする。
-add_executable(kirsch_rt_probe
+add_executable(kirx_rt_probe
     ${PROJECT_SOURCE_DIR}/tests/runtime/probe.cpp
 )
-target_link_libraries(kirsch_rt_probe PRIVATE
-    kirsch::rt
-    kirsch::warnings
+target_link_libraries(kirx_rt_probe PRIVATE
+    kirx::rt
+    kirx::warnings
 )
-target_compile_definitions(kirsch_rt_probe PRIVATE
-    KIRSCH_OVERFLOW_CHECKS=1
-    # panic のメッセージを日本語で確かめる（runtime/include/kirsch/lang.hpp）
-    KIRSCH_LANG_JA
+target_compile_definitions(kirx_rt_probe PRIVATE
+    KIRX_OVERFLOW_CHECKS=1
+    # panic のメッセージを日本語で確かめる（runtime/include/kirx/lang.hpp）
+    KIRX_LANG_JA
 )
-target_compile_options(kirsch_rt_probe PRIVATE -fno-exceptions)
+target_compile_options(kirx_rt_probe PRIVATE -fno-exceptions)
 
 # テストのソースを追加したらここに書き足す
-add_executable(kirsch_unit_tests
+add_executable(kirx_unit_tests
     arena_test.cpp
     ast_test.cpp
     bindgen_test.cpp
@@ -56,46 +56,46 @@ add_executable(kirsch_unit_tests
     source_manager_test.cpp
     version_test.cpp
 )
-kirsch_add_utf8_manifest(kirsch_unit_tests)
+kirx_add_utf8_manifest(kirx_unit_tests)
 
-target_link_libraries(kirsch_unit_tests PRIVATE
+target_link_libraries(kirx_unit_tests PRIVATE
     Catch2::Catch2
     # main.cpp の CommandLineToArgvW
     $<$<PLATFORM_ID:Windows>:shell32>
-    kirsch::ast
-    kirsch::bindgen
-    kirsch::codegen
-    kirsch::diag
-    kirsch::driver
-    kirsch::format
-    kirsch::kir
-    kirsch::lexer
-    kirsch::lsp
-    kirsch::parser
-    kirsch::platform
-    kirsch::rt
-    kirsch::sema
-    kirsch::snapshot
-    kirsch::source
-    kirsch::version
-    kirsch::warnings
+    kirx::ast
+    kirx::bindgen
+    kirx::codegen
+    kirx::diag
+    kirx::driver
+    kirx::format
+    kirx::kir
+    kirx::lexer
+    kirx::lsp
+    kirx::parser
+    kirx::platform
+    kirx::rt
+    kirx::sema
+    kirx::snapshot
+    kirx::source
+    kirx::version
+    kirx::warnings
     reproc++
 )
 
 # 生成された version.hpp の値と比べるため、CMake 側のバージョンを渡す
-target_compile_definitions(kirsch_unit_tests PRIVATE
-    KIRSCH_EXPECTED_VERSION="${PROJECT_VERSION}"
-    KIRSCH_RT_PROBE_PATH="$<TARGET_FILE:kirsch_rt_probe>"
+target_compile_definitions(kirx_unit_tests PRIVATE
+    KIRX_EXPECTED_VERSION="${PROJECT_VERSION}"
+    KIRX_RT_PROBE_PATH="$<TARGET_FILE:kirx_rt_probe>"
     # codegen_test.cpp が生成したコードをコンパイルするのに使う
-    KIRSCH_TEST_CXX="${CMAKE_CXX_COMPILER}"
-    KIRSCH_RT_INCLUDE_DIR="${PROJECT_SOURCE_DIR}/runtime/include"
+    KIRX_TEST_CXX="${CMAKE_CXX_COMPILER}"
+    KIRX_RT_INCLUDE_DIR="${PROJECT_SOURCE_DIR}/runtime/include"
     # driver_test.cpp が tests/projects/ のプロジェクトを使う
-    KIRSCH_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
+    KIRX_SOURCE_DIR="${PROJECT_SOURCE_DIR}"
 )
-add_dependencies(kirsch_unit_tests kirsch_rt_probe)
+add_dependencies(kirx_unit_tests kirx_rt_probe)
 
 # TEST_CASE ごとに CTest のテストとして登録する。メッセージを確かめるテストが日本語なので、
 # 日本語で走らせる（英語のメッセージは i18n_test.cpp で言語を切り替えて確かめる）
-catch_discover_tests(kirsch_unit_tests
-    PROPERTIES ENVIRONMENT_MODIFICATION "KIRSCH_LANG=set:ja"
+catch_discover_tests(kirx_unit_tests
+    PROPERTIES ENVIRONMENT_MODIFICATION "KIRX_LANG=set:ja"
 )

@@ -10,14 +10,14 @@
 // ## vcpkg の置き場所
 //
 //   1. 環境変数 VCPKG_ROOT（自分で入れた vcpkg。そのまま使う）
-//   2. ~/.kirsch/vcpkg（なければ https://github.com/microsoft/vcpkg を clone して
+//   2. ~/.kirx/vcpkg（なければ https://github.com/microsoft/vcpkg を clone して
 //      bootstrap-vcpkg.sh で用意する。ユーザーが vcpkg を入れなくてもよい）
 //
 // ## ベースライン
 //
 // ライブラリの版は、vcpkg のコミット（ベースライン）で決まる。最初にビルドしたときの vcpkg の
-// 先頭のコミットを kirsch.lock の `[cpp] vcpkg-baseline` に書き、次からはそのコミットを使う
-// （vcpkg を更新しても版は変わらない。kirsch.lock から消すと決め直す）。手元の vcpkg にその
+// 先頭のコミットを kirx.lock の `[cpp] vcpkg-baseline` に書き、次からはそのコミットを使う
+// （vcpkg を更新しても版は変わらない。kirx.lock から消すと決め直す）。手元の vcpkg にその
 // コミットがなければ `git fetch` する。
 //
 // ## ビルド
@@ -39,7 +39,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 // プロジェクトのビルドに使う vcpkg。
 struct VcpkgSetup {
@@ -58,7 +58,7 @@ struct VcpkgSetup {
     }
 };
 
-// vcpkg の置き場所（VCPKG_ROOT か ~/.kirsch/vcpkg）。どちらの環境変数（VCPKG_ROOT・HOME）も
+// vcpkg の置き場所（VCPKG_ROOT か ~/.kirx/vcpkg）。どちらの環境変数（VCPKG_ROOT・HOME）も
 // なければ nullopt。
 [[nodiscard]] std::optional<std::filesystem::path> vcpkg_root();
 
@@ -67,7 +67,7 @@ struct VcpkgSetup {
                                               std::string_view baseline);
 
 // project_root のプロジェクトの [cpp.dependencies] のために vcpkg を用意する（なければ取得して
-// bootstrap する。ベースラインを決めて kirsch.lock に書く）。[cpp.dependencies] がなければ
+// bootstrap する。ベースラインを決めて kirx.lock に書く）。[cpp.dependencies] がなければ
 // nullopt。用意できなければ E0020 の診断を返す。時間のかかる処理の前には、標準エラー出力に
 // 1 行書く。
 [[nodiscard]] std::expected<std::optional<VcpkgSetup>, diag::Diagnostic>
@@ -79,4 +79,4 @@ prepare_vcpkg(const std::filesystem::path& project_root, const Manifest& manifes
                                                             std::string_view revision,
                                                             std::string_view port);
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

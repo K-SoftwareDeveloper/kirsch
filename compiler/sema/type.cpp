@@ -8,7 +8,7 @@
 #include <optional>
 #include <string_view>
 
-namespace kirsch::sema {
+namespace kirx::sema {
 
 namespace {
 
@@ -261,4 +261,4 @@ bool integer_fits(std::uint64_t value, bool negated, Type type) {
     return value <= type.max_value();
 }
 
-} // namespace kirsch::sema
+} // namespace kirx::sema

@@ -1,3 +1,3 @@
-# .kirsch のファイルは、どの OS でも改行を LF のままで取り出す（Windows の git の
-# core.autocrlf で CRLF にならないように。kirsch fmt と、整形済みかを確かめるテストのため）
-*.kirsch text eol=lf
+# .kirx のファイルは、どの OS でも改行を LF のままで取り出す（Windows の git の
+# core.autocrlf で CRLF にならないように。kirx fmt と、整形済みかを確かめるテストのため）
+*.kirx text eol=lf

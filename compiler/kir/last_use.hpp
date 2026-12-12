@@ -17,7 +17,7 @@
 
 #include "kir/kir.hpp"
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 // module のすべての関数で、最後の使用に印を付ける。flatten() の後に呼ぶこと。
 void mark_last_uses(Module& module);
@@ -29,4 +29,4 @@ void mark_last_uses(Module& module);
 // 型 type の値をコピーできるなら true（unique struct と、その List はコピーできない）。
 [[nodiscard]] bool is_copyable(Type type);
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

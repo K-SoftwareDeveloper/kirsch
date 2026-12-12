@@ -32,7 +32,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace kirsch::ast {
+namespace kirx::ast {
 
 class BlockStmt;
 
@@ -469,7 +469,7 @@ private:
     std::span<TypeExpr* const> type_args_;
 };
 
-// 括弧で囲んだ式 `(x)`。エラーメッセージの範囲と、将来の `kirsch fmt` のために残しておく。
+// 括弧で囲んだ式 `(x)`。エラーメッセージの範囲と、将来の `kirx fmt` のために残しておく。
 class ParenExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Paren;
@@ -1527,4 +1527,4 @@ struct File {
     std::span<Decl*> decls;
 };
 
-} // namespace kirsch::ast
+} // namespace kirx::ast

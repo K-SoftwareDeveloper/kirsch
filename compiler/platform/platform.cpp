@@ -36,7 +36,7 @@ extern char** environ; // NOLINT(readability-redundant-declaration)
 #include <cstdint>
 #endif
 
-namespace kirsch::platform {
+namespace kirx::platform {
 
 namespace {
 
@@ -452,4 +452,4 @@ std::optional<std::filesystem::path> SharedLibrary::path(const char* any_symbol)
 #endif
 }
 
-} // namespace kirsch::platform
+} // namespace kirx::platform

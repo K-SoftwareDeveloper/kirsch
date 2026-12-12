@@ -1,5 +1,21 @@
 # 変更履歴
 
+v0.3.2 までは kirsch という名前だった。以下の古い版の項目は、当時の名前のまま残している。
+
+## 未リリース
+
+### 名前
+
+- 言語の名前を kirsch から **kirx**（キルクス）に変えた。由来は、ドイツ語でさくらんぼを表す Kirsch
+  - コマンド: `kirsch` → `kirx`
+  - ソースファイルの拡張子: `.kirsch` → `.kirx`
+  - パッケージの設定ファイル: `kirsch.toml` → `kirx.toml`、`kirsch.lock` → `kirx.lock`
+  - 生成する C++ の名前空間: `::kirsch` → `::kirx`、ランタイムのヘッダ: `kirsch/*.hpp` → `kirx/*.hpp`
+  - 環境変数: `KIRSCH_*` → `KIRX_*`（`KIRSCH_HOME` → `KIRX_HOME` など）
+  - 入れる場所: `~/.kirsch` → `~/.kirx`
+  - エディタの対応: VS Code 拡張（`kirx.vsix`）、tree-sitter の文法（`tree-sitter-kirx`）、Neovim・Helix・Emacs（`kirx-mode`）
+- 前の版から移るとき: install.sh を実行し直して kirx を入れる。そのあと、`.kirsch` のファイルの拡張子を `.kirx` に、`kirsch.toml` の名前を `kirx.toml` に変える。古い `~/.kirsch` と、`<prefix>/bin/kirsch` は消してよい
+
 ## v0.3.2（2026-12-12）
 
 ### プラットフォーム

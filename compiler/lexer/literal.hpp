@@ -12,7 +12,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::lexer {
+namespace kirx::lexer {
 
 // 数値リテラルの末尾に付ける型（`10u8` の `u8`）。
 enum class NumericSuffix : std::uint8_t {
@@ -90,4 +90,4 @@ strip_multiline_indent(const std::vector<std::string_view>& bodies);
 // TokenKind::CharLiteral の綴り（前後の `'` を含む）から、文字の Unicode スカラ値。
 [[nodiscard]] char32_t decode_char_literal(std::string_view text);
 
-} // namespace kirsch::lexer
+} // namespace kirx::lexer

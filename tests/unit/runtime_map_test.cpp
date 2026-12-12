@@ -1,15 +1,15 @@
-// ランタイムの辞書 kirsch::rt::Map と集合 kirsch::rt::Set のテスト。
-#include "kirsch/map.hpp"
+// ランタイムの辞書 kirx::rt::Map と集合 kirx::rt::Set のテスト。
+#include "kirx/map.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <optional>
 #include <vector>
 
-using kirsch::rt::List;
-using kirsch::rt::Map;
-using kirsch::rt::Set;
-using kirsch::rt::String;
+using kirx::rt::List;
+using kirx::rt::Map;
+using kirx::rt::Set;
+using kirx::rt::String;
 
 namespace {
 
@@ -33,7 +33,7 @@ TEST_CASE("辞書を読み書きする", "[runtime][map]") {
     CHECK(m.remove(String{"b"}));
     CHECK_FALSE(m.remove(String{"b"}));
     CHECK_FALSE(m.contains(String{"b"}));
-    CHECK(kirsch::rt::len(m) == 2);
+    CHECK(kirx::rt::len(m) == 2);
     m.clear();
     CHECK(m.empty());
 }
@@ -64,5 +64,5 @@ TEST_CASE("集合", "[runtime][set]") {
     CHECK_FALSE(t.remove(1));
     CHECK(s.contains(1));
     CHECK_FALSE(t.contains(1));
-    CHECK(kirsch::rt::len(t) == 2);
+    CHECK(kirx::rt::len(t) == 2);
 }

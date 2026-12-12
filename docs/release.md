@@ -14,20 +14,20 @@
 cmake --preset release && cmake --build --preset release && ctest --preset release
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug
 CXX=g++ ctest --preset debug -L snapshot      # 別のコンパイラでもスナップショットを通す
-kirsch fmt --check $(git ls-files 'tests/cases/*.kirsch' | grep -v error_)
+kirx fmt --check $(git ls-files 'tests/cases/*.kirx' | grep -v error_)
 ```
 
 - [ ] CI（GitHub Actions）がすべて通っている
-- [ ] `cmake --install build/release --prefix /tmp/kirsch-x.y.z` で入れた kirsch で、入門ガイドの例が動く
-- [ ] `editors/vscode/package.json` の `version` を上げ、`npm ci && npm run package` で `kirsch.vsix` を作る。VS Code に入れて、色付け・波線・整形・ホバー・定義へ移動・参照・リネーム・補完・アウトラインを手で確かめる
-- [ ] `editors/tree-sitter-kirsch/package.json` と `tree-sitter.json` の `version` を上げる。構文を変えたなら、文法と `queries/`・`editors/helix/queries` を合わせてある
+- [ ] `cmake --install build/release --prefix /tmp/kirx-x.y.z` で入れた kirx で、入門ガイドの例が動く
+- [ ] `editors/vscode/package.json` の `version` を上げ、`npm ci && npm run package` で `kirx.vsix` を作る。VS Code に入れて、色付け・波線・整形・ホバー・定義へ移動・参照・リネーム・補完・アウトラインを手で確かめる
+- [ ] `editors/tree-sitter-kirx/package.json` と `tree-sitter.json` の `version` を上げる。構文を変えたなら、文法と `queries/`・`editors/helix/queries` を合わせてある
 
 ## 3. 公開
 
 ```sh
-git tag -a vx.y.z -m "kirsch vx.y.z"
+git tag -a vx.y.z -m "kirx vx.y.z"
 git push origin vx.y.z
-gh release create vx.y.z --title "kirsch vx.y.z" --notes-file <CHANGELOG の該当部分> editors/vscode/kirsch.vsix
+gh release create vx.y.z --title "kirx vx.y.z" --notes-file <CHANGELOG の該当部分> editors/vscode/kirx.vsix
 ```
 
 - [ ] VS Code 拡張を Marketplace に公開する: Actions の「Publish VS Code extension」を、今のタグを選んで動かす（Secrets の `VSCE_PAT` が要る）

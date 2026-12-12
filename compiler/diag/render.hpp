@@ -3,7 +3,7 @@
 // 診断を rustc 風の文字列にする（docs/tech-stack.md §2.3）。
 //
 //   error[E0301]: 型が一致しない
-//    --> main.kirsch:3:13
+//    --> main.kirx:3:13
 //     |
 //   2 |     i32 a = 10;
 //     |     --- ここで i32 と宣言している
@@ -22,7 +22,7 @@
 #include <string>
 #include <string_view>
 
-namespace kirsch::diag {
+namespace kirx::diag {
 
 struct RenderOptions {
     // ANSI エスケープシーケンスで色を付けるか。
@@ -44,4 +44,4 @@ struct RenderOptions {
 // East Asian Width の厳密な実装ではなく、よく使う範囲だけを見た近似。
 [[nodiscard]] std::uint32_t display_width(std::string_view text);
 
-} // namespace kirsch::diag
+} // namespace kirx::diag

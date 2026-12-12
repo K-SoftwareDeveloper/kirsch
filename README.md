@@ -1,8 +1,8 @@
-# kirsch
+# kirx
 
-C++ の良いところを残し、悪いところを解消することを目指すプログラミング言語。kirsch のソースは C++23 に変換してからネイティブコンパイルする。
+C++ の良いところを残し、悪いところを解消することを目指すプログラミング言語。kirx のソースは C++23 に変換してからネイティブコンパイルする。
 
-> v0.3。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタ・LSP に加えて、C++ ライブラリの呼び出し（vcpkg）、並行・並列処理、C のライブラリの取り込み（`kirsch bindgen`）、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）が使える。
+> v0.3。値型・参照型（参照カウント）・enum とパターンマッチ・`Result` によるエラー処理・ジェネリクス・ラムダ・モジュールとパッケージ・標準ライブラリ・テスト・フォーマッタ・LSP に加えて、C++ ライブラリの呼び出し（vcpkg）、並行・並列処理、C のライブラリの取り込み（`kirx bindgen`）、ゲーム開発向けの同梱ライブラリ（GLFW・Vulkan）が使える。
 
 ```cpp
 import std.math;
@@ -27,34 +27,34 @@ void main() {
 
 ## インストール
 
-Linux・macOS（Homebrew）・Windows（MSYS2 の UCRT64 のシェル）で、kirsch と、kirsch に要るもの（C++ コンパイラ・CMake・Ninja・git・vcpkg など）をまとめて入れられる。
+Linux・macOS（Homebrew）・Windows（MSYS2 の UCRT64 のシェル）で、kirx と、kirx に要るもの（C++ コンパイラ・CMake・Ninja・git・vcpkg など）をまとめて入れられる。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
 ```
 
-新しい版が出たら `kirsch update`（要る道具も必要なら新しくする。`--check` で調べるだけ）。詳しくは[入門ガイド](docs/guide/getting-started.md)の 1 節。
+新しい版が出たら `kirx update`（要る道具も必要なら新しくする。`--check` で調べるだけ）。詳しくは[入門ガイド](docs/guide/getting-started.md)の 1 節。
 
 ## 使い方
 
 ```sh
-kirsch new myapp          # プロジェクトを作る
+kirx new myapp            # プロジェクトを作る
 cd myapp
-kirsch run                # ビルドして実行する（target/debug/myapp）
-kirsch build --release    # 最適化してビルドする（target/release/myapp）
-kirsch test               # テストを走らせる
-kirsch fmt                # 整形する
-kirsch add --cpp fmt      # vcpkg の C/C++ ライブラリを依存に加える
-kirsch bindgen glfw3.h --prefix glfw -o src/glfw.kirsch   # C のヘッダから宣言を生成する
-kirsch lsp                # 言語サーバー（エディタが起動する）
-kirsch update             # kirsch を最新のリリースに更新する
+kirx run                  # ビルドして実行する（target/debug/myapp）
+kirx build --release      # 最適化してビルドする（target/release/myapp）
+kirx test                 # テストを走らせる
+kirx fmt                  # 整形する
+kirx add --cpp fmt        # vcpkg の C/C++ ライブラリを依存に加える
+kirx bindgen glfw3.h --prefix glfw -o src/glfw.kirx       # C のヘッダから宣言を生成する
+kirx lsp                  # 言語サーバー（エディタが起動する）
+kirx update               # kirx を最新のリリースに更新する
 
-kirsch run hello.kirsch       # ファイル 1 つでもビルド・実行できる
+kirx run hello.kirx           # ファイル 1 つでもビルド・実行できる
 ```
 
 C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `g++` → `c++`）で、生成した C++ をコンパイルする。プロジェクトのビルドには CMake と Ninja を使う。
 
-エラーなどのメッセージは既定で英語。日本語にするには、kirsch.toml の `[package]` に `lang = "ja"` と書くか、環境変数 `KIRSCH_LANG=ja` を設定する（環境変数が優先）。
+エラーなどのメッセージは既定で英語。日本語にするには、kirx.toml の `[package]` に `lang = "ja"` と書くか、環境変数 `KIRX_LANG=ja` を設定する（環境変数が優先）。
 
 ## ドキュメント
 
@@ -75,7 +75,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 
 macOS は Xcode 16.3 以上の Apple Clang でもよい。Windows は MSYS2 の UCRT64 のシェルで、Clang（既定。`CXX=clang++`）か GCC でビルドする（MSVC には対応しない。vcpkg の triplet は CMakeLists.txt が、Clang なら `x64-mingw-clang-static`（triplets/。ライブラリも Clang でビルドする）、GCC なら `x64-mingw-static` にする。vcpkg の準備は `bootstrap-vcpkg.bat`）。OS ごとの方針は [技術スタック §6](docs/tech-stack.md#6-対象プラットフォーム)。
 
-あるとよいもの: libclang のヘッダ（`kirsch bindgen`。Ubuntu: `libclang-19-dev`、Arch: `clang`）、pkg-config と GLFW（同梱の gfx ライブラリのテスト。Ubuntu: `pkg-config libglfw3-dev`、Arch: `pkgconf glfw`）、Vulkan のドライバ（gfx のテストで描画する。画面のない環境では mesa の lavapipe）。なければ、それを使うテストは登録しない。
+あるとよいもの: libclang のヘッダ（`kirx bindgen`。Ubuntu: `libclang-19-dev`、Arch: `clang`）、pkg-config と GLFW（同梱の gfx ライブラリのテスト。Ubuntu: `pkg-config libglfw3-dev`、Arch: `pkgconf glfw`）、Vulkan のドライバ（gfx のテストで描画する。画面のない環境では mesa の lavapipe）。なければ、それを使うテストは登録しない。
 
 vcpkg は manifest モードで使う。未導入なら次のように入れて、`VCPKG_ROOT` を設定する（場所は任意）。
 
@@ -100,18 +100,18 @@ ctest --preset debug
 
 コンパイラを指定するときは `CXX=clang++ cmake --preset debug` のようにする。
 
-ビルドした kirsch は `build/debug/compiler/kirsch` にある。開発中はソースツリーの `runtime/include` をランタイムとして使う。
+ビルドした kirx は `build/debug/compiler/kirx` にある。開発中はソースツリーの `runtime/include` をランタイムとして使う。
 
 ### CI
 
-GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、push（`main`）と PR のたびに次の7通りでビルド・テストする。どれも警告をエラーとして扱う（`KIRSCH_WARNINGS_AS_ERRORS=ON`）。
+GitHub Actions（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)）で、push（`main`）と PR のたびに次の7通りでビルド・テストする。どれも警告をエラーとして扱う（`KIRX_WARNINGS_AS_ERRORS=ON`）。
 
 | OS | コンパイラ | プリセット |
 |---|---|---|
 | Linux | GCC 14 / Clang 19（対応する最低バージョン） | `debug` / `asan` |
 | Linux | Clang 19 | `tsan` |
 | macOS | Apple Clang（Xcode） | `debug` |
-| Windows | MSYS2 の UCRT64 の Clang（kirsch のコマンドのテストは GCC でも） | `debug` |
+| Windows | MSYS2 の UCRT64 の Clang（kirx のコマンドのテストは GCC でも） | `debug` |
 
 ## ライセンス
 

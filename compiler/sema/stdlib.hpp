@@ -5,19 +5,19 @@
 //   std.string  文字列・文字のメソッド（`s.trim()` など）。import しなくても使える
 //   std.math    `import std.math;` して `math.sqrt(2.0)`
 //   std.io      `import std.io;` して `io.read_file("a.txt")`
-//   std.test    `import std.test;` して `test.assert_eq(a, b)`（`kirsch test`）
+//   std.test    `import std.test;` して `test.assert_eq(a, b)`（`kirx test`）
 //   std.time    `import std.time;` して `time.monotonic()`
 //   std.thread  `import std.thread;` して `thread.scope(...)`（ジェネリックなので、この表ではなく
 //               意味解析が直接扱う。sema.cpp の check_thread_scope）
 //
 // 1 行が 1 つの関数かメソッド。型は文字列で書き（`"f64(f64)"`、`"Result<string, string>"`）、
-// 意味解析が読む。ランタイムの関数は kirsch::rt の中にあり（runtime/include/kirsch/stdlib.hpp）、
+// 意味解析が読む。ランタイムの関数は kirx::rt の中にあり（runtime/include/kirx/stdlib.hpp）、
 // メソッドなら受け手を最初の引数に受け取る。同じ名前の行が複数あれば、引数の型で選ぶ。
 
 #include <span>
 #include <string_view>
 
-namespace kirsch::sema {
+namespace kirx::sema {
 
 struct NativeFunction {
     // モジュールの名前（`std.math` なら "math"）。メソッドなら空。
@@ -27,7 +27,7 @@ struct NativeFunction {
     std::string_view name;
     // `戻り値の型(引数の型, ...)`。
     std::string_view signature;
-    // kirsch::rt の C++ 関数の名前。
+    // kirx::rt の C++ 関数の名前。
     std::string_view runtime;
 };
 
@@ -37,4 +37,4 @@ struct NativeFunction {
 // `std.<name>` が標準ライブラリのモジュールなら true（string も含む。import しても何も増えない）。
 [[nodiscard]] bool is_native_module(std::string_view name);
 
-} // namespace kirsch::sema
+} // namespace kirx::sema

@@ -1,4 +1,4 @@
-// LSP サーバー（kirsch lsp）のテスト: 通信路、位置の変換、URI、メッセージの処理。
+// LSP サーバー（kirx lsp）のテスト: 通信路、位置の変換、URI、メッセージの処理。
 #include "lsp/json_rpc.hpp"
 #include "lsp/position.hpp"
 #include "lsp/server.hpp"
@@ -15,12 +15,12 @@
 #include <utility>
 #include <vector>
 
-using kirsch::lsp::Json;
-using kirsch::lsp::LineIndex;
-using kirsch::lsp::Position;
-using kirsch::lsp::PositionEncoding;
-using kirsch::lsp::ReadError;
-using kirsch::lsp::Server;
+using kirx::lsp::Json;
+using kirx::lsp::LineIndex;
+using kirx::lsp::Position;
+using kirx::lsp::PositionEncoding;
+using kirx::lsp::ReadError;
+using kirx::lsp::Server;
 
 namespace {
 
@@ -50,7 +50,7 @@ void initialize(Server& server, bool utf8 = false) {
 
 Json open_params(const std::string& uri, const std::string& text) {
     const Json doc =
-        Json::object({{"uri", uri}, {"languageId", "kirsch"}, {"version", 1}, {"text", text}});
+        Json::object({{"uri", uri}, {"languageId", "kirx"}, {"version", 1}, {"text", text}});
     return Json::object({{"textDocument", doc}});
 }
 
@@ -65,20 +65,20 @@ std::int64_t error_code(const Json& message) {
 
 TEST_CASE("lsp: Content-Length のヘッダでメッセージを読む", "[lsp]") {
     std::istringstream in{frame(R"({"a":1})") + "content-length: 2\r\nContent-Type: x\r\n\r\n{}"};
-    auto first = kirsch::lsp::read_message(in);
+    auto first = kirx::lsp::read_message(in);
     REQUIRE(first);
     CHECK(*first == R"({"a":1})");
-    auto second = kirsch::lsp::read_message(in);
+    auto second = kirx::lsp::read_message(in);
     REQUIRE(second);
     CHECK(*second == "{}");
-    auto end = kirsch::lsp::read_message(in);
+    auto end = kirx::lsp::read_message(in);
     REQUIRE_FALSE(end);
     CHECK(end.error() == ReadError::EndOfInput);
 }
 
 TEST_CASE("lsp: 改行が \\n だけのヘッダも読む", "[lsp]") {
     std::istringstream in{"Content-Length: 2\n\n{}"};
-    auto body = kirsch::lsp::read_message(in);
+    auto body = kirx::lsp::read_message(in);
     REQUIRE(body);
     CHECK(*body == "{}");
 }
@@ -92,7 +92,7 @@ TEST_CASE("lsp: 壊れたヘッダ", "[lsp]") {
              "Content-Length: 999999999999\r\n\r\n",
          }) {
         std::istringstream in{text};
-        auto body = kirsch::lsp::read_message(in);
+        auto body = kirx::lsp::read_message(in);
         REQUIRE_FALSE(body);
         CHECK(body.error() == ReadError::BadHeader);
     }
@@ -100,7 +100,7 @@ TEST_CASE("lsp: 壊れたヘッダ", "[lsp]") {
 
 TEST_CASE("lsp: メッセージを書く", "[lsp]") {
     std::ostringstream out;
-    kirsch::lsp::write_message(out, R"({"id":1})");
+    kirx::lsp::write_message(out, R"({"id":1})");
     CHECK(out.str() == "Content-Length: 8\r\n\r\n{\"id\":1}");
 }
 
@@ -151,31 +151,30 @@ TEST_CASE("lsp: マルチバイト文字の位置（UTF-8 と UTF-16）", "[lsp]
 // --- URI ----------------------------------------------------------------------------------
 
 TEST_CASE("lsp: URI とパス", "[lsp]") {
-    using kirsch::lsp::PathStyle;
+    using kirx::lsp::PathStyle;
     constexpr PathStyle kPosix = PathStyle::Posix;
-    CHECK(kirsch::lsp::uri_to_path("file:///home/me/a%20b/%E3%81%82.kirsch", kPosix) ==
-          "/home/me/a b/あ.kirsch");
-    CHECK(kirsch::lsp::uri_to_path("file://localhost/tmp/x.kirsch", kPosix) == "/tmp/x.kirsch");
-    CHECK_FALSE(kirsch::lsp::uri_to_path("untitled:Untitled-1"));
-    CHECK_FALSE(kirsch::lsp::uri_to_path("file://server/share/x.kirsch"));
-    CHECK_FALSE(kirsch::lsp::uri_to_path("file:///bad%zz"));
-    CHECK(kirsch::lsp::path_to_uri("/home/me/a b/あ.kirsch", kPosix) ==
-          "file:///home/me/a%20b/%E3%81%82.kirsch");
+    CHECK(kirx::lsp::uri_to_path("file:///home/me/a%20b/%E3%81%82.kirx", kPosix) ==
+          "/home/me/a b/あ.kirx");
+    CHECK(kirx::lsp::uri_to_path("file://localhost/tmp/x.kirx", kPosix) == "/tmp/x.kirx");
+    CHECK_FALSE(kirx::lsp::uri_to_path("untitled:Untitled-1"));
+    CHECK_FALSE(kirx::lsp::uri_to_path("file://server/share/x.kirx"));
+    CHECK_FALSE(kirx::lsp::uri_to_path("file:///bad%zz"));
+    CHECK(kirx::lsp::path_to_uri("/home/me/a b/あ.kirx", kPosix) ==
+          "file:///home/me/a%20b/%E3%81%82.kirx");
 }
 
 TEST_CASE("lsp: Windows の URI とパス", "[lsp]") {
-    using kirsch::lsp::PathStyle;
+    using kirx::lsp::PathStyle;
     constexpr PathStyle kWindows = PathStyle::Windows;
     // VS Code はドライブを小文字にし、`:` を %3A にして送ってくる
-    CHECK(kirsch::lsp::uri_to_path("file:///c%3A/Users/me/a%20b/main.kirsch", kWindows) ==
-          R"(c:\Users\me\a b\main.kirsch)");
-    CHECK(kirsch::lsp::uri_to_path("file:///C:/me/main.kirsch", kWindows) ==
-          R"(C:\me\main.kirsch)");
-    CHECK(kirsch::lsp::path_to_uri(R"(C:\Users\me\a b\main.kirsch)", kWindows) ==
-          "file:///C:/Users/me/a%20b/main.kirsch");
+    CHECK(kirx::lsp::uri_to_path("file:///c%3A/Users/me/a%20b/main.kirx", kWindows) ==
+          R"(c:\Users\me\a b\main.kirx)");
+    CHECK(kirx::lsp::uri_to_path("file:///C:/me/main.kirx", kWindows) == R"(C:\me\main.kirx)");
+    CHECK(kirx::lsp::path_to_uri(R"(C:\Users\me\a b\main.kirx)", kWindows) ==
+          "file:///C:/Users/me/a%20b/main.kirx");
     // 行き来しても同じパスに戻る
-    const std::string path = R"(D:\work\あ.kirsch)";
-    CHECK(kirsch::lsp::uri_to_path(kirsch::lsp::path_to_uri(path, kWindows), kWindows) == path);
+    const std::string path = R"(D:\work\あ.kirx)";
+    CHECK(kirx::lsp::uri_to_path(kirx::lsp::path_to_uri(path, kWindows), kWindows) == path);
 }
 
 // --- メッセージの処理 -----------------------------------------------------------------------
@@ -189,7 +188,7 @@ TEST_CASE("lsp: initialize で機能を伝える", "[lsp]") {
     CHECK(caps.at("positionEncoding") == "utf-16");
     CHECK(caps.at("textDocumentSync").at("change") == 1);
     CHECK(caps.at("textDocumentSync").at("openClose") == true);
-    CHECK(out.front().at("result").at("serverInfo").at("name") == "kirsch");
+    CHECK(out.front().at("result").at("serverInfo").at("name") == "kirx");
     CHECK(server.encoding() == PositionEncoding::Utf16);
 }
 
@@ -265,7 +264,7 @@ TEST_CASE("lsp: 壊れたメッセージと知らない要求", "[lsp]") {
 TEST_CASE("lsp: ドキュメントを開く・変える・閉じる", "[lsp]") {
     Server server;
     initialize(server);
-    const std::string uri = "file:///tmp/a.kirsch";
+    const std::string uri = "file:///tmp/a.kirx";
     (void)server.handle(notification("textDocument/didOpen", open_params(uri, "void main() {}\n")));
     REQUIRE(server.document(uri) != nullptr);
     CHECK(server.document(uri)->text == "void main() {}\n");
@@ -273,22 +272,21 @@ TEST_CASE("lsp: ドキュメントを開く・変える・閉じる", "[lsp]") {
 
     // 全文の置き換え
     (void)server.handle(notification("textDocument/didChange", Json::parse(R"({
-        "textDocument": {"uri": "file:///tmp/a.kirsch", "version": 2},
+        "textDocument": {"uri": "file:///tmp/a.kirx", "version": 2},
         "contentChanges": [{"text": "int x = 1;\n"}]})")));
     CHECK(server.document(uri)->text == "int x = 1;\n");
     CHECK(server.document(uri)->version == 2);
 
     // 範囲の置き換え（UTF-16 の位置）
     (void)server.handle(notification("textDocument/didChange", Json::parse(R"({
-        "textDocument": {"uri": "file:///tmp/a.kirsch", "version": 3},
+        "textDocument": {"uri": "file:///tmp/a.kirx", "version": 3},
         "contentChanges": [{"range": {"start": {"line": 0, "character": 8},
                                       "end": {"line": 0, "character": 9}},
                             "text": "42"}]})")));
     CHECK(server.document(uri)->text == "int x = 42;\n");
 
-    (void)server.handle(
-        notification("textDocument/didClose",
-                     Json::parse(R"({"textDocument":{"uri":"file:///tmp/a.kirsch"}})")));
+    (void)server.handle(notification(
+        "textDocument/didClose", Json::parse(R"({"textDocument":{"uri":"file:///tmp/a.kirx"}})")));
     CHECK(server.document(uri) == nullptr);
 }
 
@@ -300,23 +298,23 @@ TEST_CASE("lsp: run は exit まで読み、応答を書く", "[lsp]") {
     input += frame(notification("exit").dump());
     std::istringstream in{input};
     std::ostringstream out;
-    CHECK(kirsch::lsp::run(in, out) == 0);
+    CHECK(kirx::lsp::run(in, out) == 0);
 
     std::istringstream replies{out.str()};
-    auto first = kirsch::lsp::read_message(replies);
+    auto first = kirx::lsp::read_message(replies);
     REQUIRE(first);
     CHECK(Json::parse(*first).at("id") == 1);
-    auto second = kirsch::lsp::read_message(replies);
+    auto second = kirx::lsp::read_message(replies);
     REQUIRE(second);
     CHECK(Json::parse(*second).at("id") == 2);
-    CHECK_FALSE(kirsch::lsp::read_message(replies));
+    CHECK_FALSE(kirx::lsp::read_message(replies));
 }
 
 TEST_CASE("lsp: exit の前に入力が終わったら終了コード 1", "[lsp]") {
     std::istringstream in{
         frame(request(1, "initialize", Json::parse(R"({"capabilities":{}})")).dump())};
     std::ostringstream out;
-    CHECK(kirsch::lsp::run(in, out) == 1);
+    CHECK(kirx::lsp::run(in, out) == 1);
 }
 
 // --- 診断 -----------------------------------------------------------------------------------
@@ -328,7 +326,7 @@ struct TempDir {
     std::filesystem::path path;
 
     explicit TempDir(const std::string& name)
-        : path(std::filesystem::temp_directory_path() / ("kirsch-lsp-test-" + name)) {
+        : path(std::filesystem::temp_directory_path() / ("kirx-lsp-test-" + name)) {
         std::filesystem::remove_all(path);
         std::filesystem::create_directories(path);
     }
@@ -350,7 +348,7 @@ struct TempDir {
     }
 
     [[nodiscard]] std::string uri(const std::string& relative) const {
-        return kirsch::lsp::path_to_uri((path / relative).string());
+        return kirx::lsp::path_to_uri((path / relative).string());
     }
 };
 
@@ -381,7 +379,7 @@ Json close_params(const std::string& uri) {
 
 TEST_CASE("lsp: 単独のファイルの診断を送り、直したら消す", "[lsp]") {
     const TempDir dir{"single"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
 
@@ -394,7 +392,7 @@ TEST_CASE("lsp: 単独のファイルの診断を送り、直したら消す", "
     const Json& d = diagnostics.at(0);
     CHECK(d.at("code") == "E0303");
     CHECK(d.at("severity") == 1);
-    CHECK(d.at("source") == "kirsch");
+    CHECK(d.at("source") == "kirx");
     CHECK(d.at("message").get<std::string>().starts_with("型が一致しない"));
     CHECK(d.at("message").get<std::string>().find("help: ") != std::string::npos);
     // `count` の位置（3 行目、15 文字目から 5 文字）
@@ -424,7 +422,7 @@ TEST_CASE("lsp: 単独のファイルの診断を送り、直したら消す", "
 
 TEST_CASE("lsp: 診断の位置は UTF-16 で数える", "[lsp]") {
     const TempDir dir{"utf16"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     // 「😀」は UTF-16 で 2 単位、「あ」は 1 単位
@@ -440,11 +438,11 @@ TEST_CASE("lsp: 診断の位置は UTF-16 で数える", "[lsp]") {
 
 TEST_CASE("lsp: プロジェクトでは import したモジュールの診断も送る", "[lsp]") {
     const TempDir dir{"project"};
-    dir.write("kirsch.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\n");
-    dir.write("src/main.kirsch", "import geo;\n\nvoid main() {\n    println(geo.twice(2));\n}\n");
-    dir.write("src/geo.kirsch", "public int twice(int x) => x * true;\n");
-    const std::string main_uri = dir.uri("src/main.kirsch");
-    const std::string geo_uri = dir.uri("src/geo.kirsch");
+    dir.write("kirx.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\n");
+    dir.write("src/main.kirx", "import geo;\n\nvoid main() {\n    println(geo.twice(2));\n}\n");
+    dir.write("src/geo.kirx", "public int twice(int x) => x * true;\n");
+    const std::string main_uri = dir.uri("src/main.kirx");
+    const std::string geo_uri = dir.uri("src/geo.kirx");
     Server server;
     initialize(server);
 
@@ -457,14 +455,14 @@ TEST_CASE("lsp: プロジェクトでは import したモジュールの診断�
     REQUIRE(geo.is_array());
     CHECK_FALSE(geo.empty());
 
-    // geo.kirsch を開いて（保存せずに）直すと、geo.kirsch の診断が消える
+    // geo.kirx を開いて（保存せずに）直すと、geo.kirx の診断が消える
     out = server.handle(notification("textDocument/didOpen",
                                      open_params(geo_uri, "public int twice(int x) => x * 2;\n")));
     REQUIRE(published(out, geo_uri).is_array());
     CHECK(published(out, geo_uri).empty());
 
     // まだ保存していないモジュールを import しても見つかる
-    const std::string new_uri = dir.uri("src/util.kirsch");
+    const std::string new_uri = dir.uri("src/util.kirx");
     (void)server.handle(
         notification("textDocument/didOpen", open_params(new_uri, "public int one() => 1;\n")));
     out = server.handle(notification(
@@ -476,15 +474,15 @@ TEST_CASE("lsp: プロジェクトでは import したモジュールの診断�
     CHECK(published(out, main_uri).empty());
 }
 
-TEST_CASE("lsp: kirsch.toml の誤りも診断として送る", "[lsp]") {
+TEST_CASE("lsp: kirx.toml の誤りも診断として送る", "[lsp]") {
     const TempDir dir{"bad-manifest"};
-    dir.write("kirsch.toml", "[package]\nversion = \"0.1.0\"\n");
-    dir.write("src/main.kirsch", "void main() {}\n");
+    dir.write("kirx.toml", "[package]\nversion = \"0.1.0\"\n");
+    dir.write("src/main.kirx", "void main() {}\n");
     Server server;
     initialize(server);
     const auto out = server.handle(notification(
-        "textDocument/didOpen", open_params(dir.uri("src/main.kirsch"), "void main() {}\n")));
-    const Json manifest = published(out, dir.uri("kirsch.toml"));
+        "textDocument/didOpen", open_params(dir.uri("src/main.kirx"), "void main() {}\n")));
+    const Json manifest = published(out, dir.uri("kirx.toml"));
     REQUIRE(manifest.is_array());
     CHECK_FALSE(manifest.empty());
 }
@@ -505,7 +503,7 @@ Json format_request(std::int64_t id, const std::string& uri) {
 
 TEST_CASE("lsp: 整形はファイル全体を置き換える編集を返す", "[lsp]") {
     const TempDir dir{"format"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(
@@ -538,7 +536,7 @@ TEST_CASE("lsp: 整形はファイル全体を置き換える編集を返す", "
 TEST_CASE("lsp: 開いていないファイルの整形はエラー", "[lsp]") {
     Server server;
     initialize(server);
-    const auto out = server.handle(format_request(3, "file:///nowhere/a.kirsch"));
+    const auto out = server.handle(format_request(3, "file:///nowhere/a.kirx"));
     REQUIRE(out.size() == 1);
     CHECK(error_code(out.front()) == -32602);
 }
@@ -598,14 +596,14 @@ std::string hover_text(Server& server, const std::string& uri, int line, int cha
 }
 
 std::string code(const std::string& signature, const std::string& kind) {
-    return "```kirsch\n" + signature + "\n```\n\n" + kind;
+    return "```kirx\n" + signature + "\n```\n\n" + kind;
 }
 
 } // namespace
 
 TEST_CASE("lsp: ホバーで名前の型や宣言を見せる", "[lsp]") {
     const TempDir dir{"hover"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen", open_params(uri, kHoverSource)));
@@ -620,7 +618,7 @@ TEST_CASE("lsp: ホバーで名前の型や宣言を見せる", "[lsp]") {
     CHECK(hover_text(server, uri, 12, 15) == code("f64 Vec2.length() const", "メソッド"));
     CHECK(hover_text(server, uri, 15, 22) == code("Shape.Circle(f64 radius)", "enum のケース"));
     CHECK(hover_text(server, uri, 7, 14) == code("Shape.Circle(f64 radius)", "enum のケース"));
-    CHECK(hover_text(server, uri, 0, 8).starts_with("```kirsch\nstruct Vec2"));
+    CHECK(hover_text(server, uri, 0, 8).starts_with("```kirx\nstruct Vec2"));
     CHECK(hover_text(server, uri, 12, 5).contains("println"));
 
     // 範囲は名前そのもの
@@ -629,7 +627,7 @@ TEST_CASE("lsp: ホバーで名前の型や宣言を見せる", "[lsp]") {
     CHECK(count.at("range").at("end") == Json::object({{"line", 10}, {"character", 13}}));
 
     // 名前のない式は型を見せる
-    CHECK(hover_text(server, uri, 16, 18) == "```kirsch\ni32\n```");
+    CHECK(hover_text(server, uri, 16, 18) == "```kirx\ni32\n```");
 
     // 空白やキーワードの上では何も出さない
     CHECK(hover_at(server, uri, 3, 0).is_null());
@@ -639,7 +637,7 @@ TEST_CASE("lsp: ホバーで名前の型や宣言を見せる", "[lsp]") {
 TEST_CASE("lsp: 開いていないファイルのホバーは null", "[lsp]") {
     Server server;
     initialize(server);
-    CHECK(hover_at(server, "file:///nowhere/a.kirsch", 0, 0).is_null());
+    CHECK(hover_at(server, "file:///nowhere/a.kirx", 0, 0).is_null());
     const auto out = server.handle(request(8, "textDocument/hover", Json::object()));
     REQUIRE(out.size() == 1);
     CHECK(error_code(out.front()) == -32602);
@@ -746,7 +744,7 @@ TEST_CASE("lsp: initialize で定義へ移動などができることを伝え�
 
 TEST_CASE("lsp: 定義へ移動", "[lsp]") {
     const TempDir dir{"definition"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
@@ -773,7 +771,7 @@ TEST_CASE("lsp: 定義へ移動", "[lsp]") {
 
 TEST_CASE("lsp: 参照の一覧とハイライト", "[lsp]") {
     const TempDir dir{"references"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
@@ -800,7 +798,7 @@ TEST_CASE("lsp: 参照の一覧とハイライト", "[lsp]") {
 
 TEST_CASE("lsp: リネーム", "[lsp]") {
     const TempDir dir{"rename"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
@@ -832,7 +830,7 @@ TEST_CASE("lsp: リネーム", "[lsp]") {
 
 TEST_CASE("lsp: extern cpp の宣言は名前を変えられない", "[lsp]") {
     const TempDir dir{"rename-extern"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen",
@@ -846,13 +844,13 @@ TEST_CASE("lsp: extern cpp の宣言は名前を変えられない", "[lsp]") {
 
 TEST_CASE("lsp: プロジェクトではモジュールをまたいで参照・リネームする", "[lsp]") {
     const TempDir dir{"cross-module"};
-    dir.write("kirsch.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
-    dir.write("src/geo.kirsch", "public int twice(int x) => x * 2;\n");
+    dir.write("kirx.toml", "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n");
+    dir.write("src/geo.kirx", "public int twice(int x) => x * 2;\n");
     const std::string main_text = "import geo;\nimport geo { twice };\n\n"
                                   "void main() { println(geo.twice(1) + twice(2)); }\n";
-    dir.write("src/main.kirsch", main_text);
-    const std::string main_uri = dir.uri("src/main.kirsch");
-    const std::string geo_uri = dir.uri("src/geo.kirsch");
+    dir.write("src/main.kirx", main_text);
+    const std::string main_uri = dir.uri("src/main.kirx");
+    const std::string geo_uri = dir.uri("src/geo.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen", open_params(main_uri, main_text)));
@@ -871,7 +869,7 @@ TEST_CASE("lsp: プロジェクトではモジュールをまたいで参照・�
 
 TEST_CASE("lsp: ドキュメントシンボル", "[lsp]") {
     const TempDir dir{"symbols"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     Server server;
     initialize(server);
     (void)server.handle(notification("textDocument/didOpen", open_params(uri, kNavSource)));
@@ -901,7 +899,7 @@ TEST_CASE("lsp: ドキュメントシンボル", "[lsp]") {
 
 TEST_CASE("lsp: 補完", "[lsp]") {
     const TempDir dir{"completion"};
-    const std::string uri = dir.uri("a.kirsch");
+    const std::string uri = dir.uri("a.kirx");
     // 書きかけの行 line を main の中に置いたソース（行 9 が書きかけの行）
     const auto source = [](const std::string& line) {
         return "import std.math;\n"

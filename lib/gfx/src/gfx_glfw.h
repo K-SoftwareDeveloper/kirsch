@@ -1,13 +1,13 @@
 // gfx.glfw が使う C の小さな関数。GLFW のバージョンの違いと、OpenGL の関数の読み込みをここで
-// 吸収する（kirsch の側では unsafe な関数ポインタを扱わなくてよいように）。
+// 吸収する（kirx の側では unsafe な関数ポインタを扱わなくてよいように）。
 #pragma once
 
-// volk と GLFW（と、macOS で libvulkan を探す kirsch_gfx_glfw_prepare_vulkan）
+// volk と GLFW（と、macOS で libvulkan を探す kirx_gfx_glfw_prepare_vulkan）
 #include "gfx_vulkan_loader.h"
 
 // 窓のシステムを選ぶ（0: GLFW に任せる、1: X11、2: Wayland）。glfwInit の前に呼ぶ。選べた
 // （か、任せる）なら 1、この GLFW では選べないなら 0。GLFW_PLATFORM は GLFW 3.4 から。
-static inline int kirsch_gfx_glfw_select_platform(int platform) {
+static inline int kirx_gfx_glfw_select_platform(int platform) {
 #ifdef GLFW_PLATFORM
     switch (platform) {
     case 1:
@@ -32,7 +32,7 @@ static inline int kirsch_gfx_glfw_select_platform(int platform) {
 }
 
 // いま使っている窓のシステム（0: わからない、1: X11、2: Wayland、3: その他）。
-static inline int kirsch_gfx_glfw_platform(void) {
+static inline int kirx_gfx_glfw_platform(void) {
 #ifdef GLFW_PLATFORM
     switch (glfwGetPlatform()) {
     case GLFW_PLATFORM_X11:
@@ -49,7 +49,7 @@ static inline int kirsch_gfx_glfw_platform(void) {
 
 // 今の OpenGL（ES）の文脈の描く面を 1 色で塗る。glClearColor と glClear は glfwGetProcAddress で
 // 読み込む（libGL をリンクしなくてよいように）。文脈がなければ何もしない。
-static inline void kirsch_gfx_gl_clear(float r, float g, float b, float a) {
+static inline void kirx_gfx_gl_clear(float r, float g, float b, float a) {
     typedef void (*ClearColorFn)(float, float, float, float);
     typedef void (*ClearFn)(unsigned int);
     if (glfwGetCurrentContext() == NULL) {

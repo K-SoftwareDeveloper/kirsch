@@ -1,10 +1,10 @@
-// ランタイムの整数演算（kirsch/int.hpp）。オーバーフローを検出する設定。
+// ランタイムの整数演算（kirx/int.hpp）。オーバーフローを検出する設定。
 // panic する場合は別のプロセスで確かめる（runtime_panic_test.cpp）。
 
-#define KIRSCH_OVERFLOW_CHECKS 1 // NOLINT(cppcoreguidelines-macro-usage)
+#define KIRX_OVERFLOW_CHECKS 1 // NOLINT(cppcoreguidelines-macro-usage)
 
-#include <kirsch/convert.hpp>
-#include <kirsch/int.hpp>
+#include <kirx/convert.hpp>
+#include <kirx/int.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,7 +12,7 @@
 #include <limits>
 #include <type_traits>
 
-namespace rt = kirsch::rt;
+namespace rt = kirx::rt;
 
 namespace {
 

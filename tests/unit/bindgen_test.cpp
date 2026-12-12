@@ -7,10 +7,10 @@
 
 #include <string>
 
-using kirsch::bindgen::parse_vk_registry;
-using kirsch::bindgen::VkCommand;
+using kirx::bindgen::parse_vk_registry;
+using kirx::bindgen::VkCommand;
 
-namespace xml = kirsch::bindgen::xml;
+namespace xml = kirx::bindgen::xml;
 
 TEST_CASE("xml: 要素・属性・文字・実体参照", "[bindgen]") {
     const xml::ParseResult doc = xml::parse(R"(<?xml version='1.0' encoding='UTF-8'?>

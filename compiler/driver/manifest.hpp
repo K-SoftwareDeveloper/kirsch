@@ -1,13 +1,13 @@
 #pragma once
 
-// プロジェクトの設定ファイル kirsch.toml（docs/spec.md §11.1）。
+// プロジェクトの設定ファイル kirx.toml（docs/spec.md §11.1）。
 //
 //   [package]
 //   name = "myapp"              # 必須。英小文字・数字・`_`（先頭は英小文字）
 //   version = "0.1.0"           # 必須
 //   lang = "en"                 # メッセージの言語。"en"（既定）か "ja"（i18n/i18n.hpp）
 //
-//   [dependencies]              # kirsch パッケージ（§11.1）
+//   [dependencies]              # kirx パッケージ（§11.1）
 //   mathlib = { git = "https://github.com/foo/mathlib", tag = "v1.0" }   # rev / tag / branch
 //   util = { path = "../util" }                                         # 手元のディレクトリ
 //   json = "1.2"                # バージョンの指定（パッケージの置き場所ができるまで使えない）
@@ -32,9 +32,9 @@
 #include <string>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
-// kirsch パッケージへの依存 1 つ。
+// kirx パッケージへの依存 1 つ。
 struct Dependency {
     std::string name;
     // `json = "1.2"` のバージョンの指定（git / path がなければ）。
@@ -44,9 +44,9 @@ struct Dependency {
     std::string rev;
     std::string tag;
     std::string branch;
-    // 手元のディレクトリ（kirsch.toml のあるディレクトリからの相対パスでもよい）。
+    // 手元のディレクトリ（kirx.toml のあるディレクトリからの相対パスでもよい）。
     std::string path;
-    // kirsch.toml の中で、この依存を書いた所。
+    // kirx.toml の中で、この依存を書いた所。
     source::Span span;
 };
 
@@ -75,26 +75,26 @@ struct Manifest {
     std::string cpp_compiler = "auto";
 };
 
-// kirsch.toml の中身 file を読む。誤りは diagnostics に報告して nullopt を返す。
+// kirx.toml の中身 file を読む。誤りは diagnostics に報告して nullopt を返す。
 [[nodiscard]] std::optional<Manifest> parse_manifest(const source::SourceFile& file,
                                                      diag::DiagnosticEngine& diagnostics);
 
-// kirsch.toml を読み込んで読む（sources に登録する）。読めなければ diagnostics に報告して nullopt。
+// kirx.toml を読み込んで読む（sources に登録する）。読めなければ diagnostics に報告して nullopt。
 [[nodiscard]] std::optional<Manifest> load_manifest(const std::filesystem::path& path,
                                                     source::SourceManager& sources,
                                                     diag::DiagnosticEngine& diagnostics);
 
-// kirsch.toml（path）の `[package] lang` だけを読む。ファイルがない、読めない、lang がない・
-// 正しくないときは nullopt で、何も報告しない（kirsch.toml の誤りを、その言語で報告できるよう
+// kirx.toml（path）の `[package] lang` だけを読む。ファイルがない、読めない、lang がない・
+// 正しくないときは nullopt で、何も報告しない（kirx.toml の誤りを、その言語で報告できるよう
 // に、読む前に言語を決めるのに使う）。
 [[nodiscard]] std::optional<i18n::Language>
 read_manifest_language(const std::filesystem::path& path);
 
-// プロジェクトの kirsch.toml（project_root にある。なければ nullopt）の lang で、表示する言語を
+// プロジェクトの kirx.toml（project_root にある。なければ nullopt）の lang で、表示する言語を
 // 決める（i18n::choose_language）。
 void use_project_language(const std::optional<std::filesystem::path>& project_root);
 
-// start（ディレクトリ）から親へ順に kirsch.toml を探し、見つかったディレクトリ（プロジェクトの
+// start（ディレクトリ）から親へ順に kirx.toml を探し、見つかったディレクトリ（プロジェクトの
 // ルート）を返す。なければ nullopt。
 [[nodiscard]] std::optional<std::filesystem::path>
 find_project_root(const std::filesystem::path& start);
@@ -102,7 +102,7 @@ find_project_root(const std::filesystem::path& start);
 // パッケージの名前として正しければ true（モジュールのパスの先頭にも使うので識別子の形）。
 [[nodiscard]] bool is_valid_package_name(std::string_view name);
 
-// git のコミットの名前（16 進数の 40 文字か 64 文字）なら true。kirsch.lock から読んだコミットを
+// git のコミットの名前（16 進数の 40 文字か 64 文字）なら true。kirx.lock から読んだコミットを
 // git に渡す前に確かめる。
 [[nodiscard]] bool is_git_commit(std::string_view text);
 
@@ -110,4 +110,4 @@ find_project_root(const std::filesystem::path& start);
 // `--upload-pack=...` でコマンドを実行できてしまう）と、制御文字を含む値は使えない。
 [[nodiscard]] bool is_safe_git_argument(std::string_view text);
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

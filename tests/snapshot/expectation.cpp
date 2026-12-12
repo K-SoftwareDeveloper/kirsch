@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::snapshot {
+namespace kirx::snapshot {
 
 namespace {
 
@@ -274,4 +274,4 @@ std::expected<void, std::string> check(const Expectations& expected, const RunRe
         first_diff, format_lines(expected.output), format_lines(lines))};
 }
 
-} // namespace kirsch::snapshot
+} // namespace kirx::snapshot

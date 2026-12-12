@@ -30,36 +30,36 @@
 #include <utility>
 #include <vector>
 
-#ifndef KIRSCH_TEST_CXX
-#error "KIRSCH_TEST_CXX must be defined"
+#ifndef KIRX_TEST_CXX
+#error "KIRX_TEST_CXX must be defined"
 #endif
-#ifndef KIRSCH_RT_INCLUDE_DIR
-#error "KIRSCH_RT_INCLUDE_DIR must be defined"
+#ifndef KIRX_RT_INCLUDE_DIR
+#error "KIRX_RT_INCLUDE_DIR must be defined"
 #endif
 
-using kirsch::diag::DiagnosticEngine;
-using kirsch::source::SourceManager;
+using kirx::diag::DiagnosticEngine;
+using kirx::source::SourceManager;
 
-namespace ast = kirsch::ast;
-namespace codegen = kirsch::codegen;
-namespace kir = kirsch::kir;
-namespace sema = kirsch::sema;
+namespace ast = kirx::ast;
+namespace codegen = kirx::codegen;
+namespace kir = kirx::kir;
+namespace sema = kirx::sema;
 
 namespace {
 
 // text を構文解析・意味解析（どちらもエラーがないこと）・KIR への変換をして、C++ を生成する。
 std::string generate(std::string text, const codegen::CppOptions& options = {}) {
     SourceManager sm;
-    const auto id = sm.add_file("test.kirsch", std::move(text));
+    const auto id = sm.add_file("test.kirx", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = sm.file(*id);
     ast::Arena arena;
     DiagnosticEngine diags;
-    const ast::File parsed = kirsch::parser::parse_file(file, arena, diags);
+    const ast::File parsed = kirx::parser::parse_file(file, arena, diags);
     const sema::Analysis analysis = sema::analyze(parsed, diags);
     std::string rendered;
     for (const auto& d : diags.diagnostics()) {
-        rendered += kirsch::diag::render(d, sm);
+        rendered += kirx::diag::render(d, sm);
     }
     INFO(file.text());
     INFO(rendered);
@@ -70,7 +70,7 @@ std::string generate(std::string text, const codegen::CppOptions& options = {}) 
 
 // `#line` なしで生成する（文字列で形を確かめるとき用）。
 std::string generate_plain(std::string text, bool entry_point = true) {
-    const kirsch::codegen::CppOptions options{
+    const kirx::codegen::CppOptions options{
         .line_directives = false,
         .entry_point = entry_point,
         .test_entry_point = false,
@@ -97,7 +97,7 @@ RunResult run_process(const std::vector<std::string>& args) {
     options.redirect.err.type = reproc::redirect::pipe;
     options.env.behavior = reproc::env::extend;
     options.env.extra = reproc::env{std::vector<std::pair<std::string, std::string>>{
-        {"KIRSCH_PANIC", ""},
+        {"KIRX_PANIC", ""},
         // テストを ASan 付きでビルドしていても、ここで作るプログラムには関係ない
         {"ASAN_OPTIONS", ""},
     }};
@@ -115,14 +115,14 @@ RunResult run_process(const std::vector<std::string>& args) {
 std::filesystem::path temp_dir() {
     static std::atomic<int> counter{0};
     std::filesystem::path dir = std::filesystem::temp_directory_path() /
-                                ("kirsch-codegen-test-" + std::to_string(::getpid()) + "-" +
+                                ("kirx-codegen-test-" + std::to_string(::getpid()) + "-" +
                                  std::to_string(counter.fetch_add(1)));
     std::filesystem::create_directories(dir);
     return dir;
 }
 
-// kirsch のソースを C++ にしてコンパイルし、実行する。生成したコードは警告をエラーにして
-// コンパイルする（生成コードのコンパイルエラー・警告は kirsch のバグ。docs/spec.md §2）。
+// kirx のソースを C++ にしてコンパイルし、実行する。生成したコードは警告をエラーにして
+// コンパイルする（生成コードのコンパイルエラー・警告は kirx のバグ。docs/spec.md §2）。
 RunResult compile_and_run(std::string text, bool release = false) {
     const std::string cpp = generate(std::move(text));
     const std::filesystem::path dir = temp_dir();
@@ -133,7 +133,7 @@ RunResult compile_and_run(std::string text, bool release = false) {
         out << cpp;
     }
     std::vector<std::string> args{
-        KIRSCH_TEST_CXX,
+        KIRX_TEST_CXX,
         "-std=c++23",
         "-fno-exceptions",
         "-Wall",
@@ -142,10 +142,10 @@ RunResult compile_and_run(std::string text, bool release = false) {
         "-Wconversion",
         "-Wsign-conversion",
         "-Werror",
-        // panic のメッセージを日本語で確かめる（runtime/include/kirsch/lang.hpp）
-        "-DKIRSCH_LANG_JA",
+        // panic のメッセージを日本語で確かめる（runtime/include/kirx/lang.hpp）
+        "-DKIRX_LANG_JA",
         "-I",
-        KIRSCH_RT_INCLUDE_DIR,
+        KIRX_RT_INCLUDE_DIR,
         source.string(),
         "-o",
         binary.string(),
@@ -175,7 +175,7 @@ TEST_CASE("codegen: functions are declared first and named with prefixes", "[cod
 int add(int a, int b) { return a + b; }
 void main() { println(add(1, 2)); }
 )");
-    CHECK(contains(cpp, "#include <kirsch/runtime.hpp>"));
+    CHECK(contains(cpp, "#include <kirx/runtime.hpp>"));
     CHECK(contains(cpp, "namespace ks {"));
     // 宣言
     CHECK(contains(cpp, "std::int32_t f_add(std::int32_t v0_a, std::int32_t v1_b);\n"));
@@ -183,8 +183,8 @@ void main() { println(add(1, 2)); }
     // 定義（引数は読み取り専用）
     CHECK(contains(cpp, "std::int32_t f_add([[maybe_unused]] const std::int32_t v0_a, "
                         "[[maybe_unused]] const std::int32_t v1_b) {"));
-    CHECK(contains(cpp, "return ::kirsch::rt::add(v0_a, v1_b);"));
-    CHECK(contains(cpp, "::kirsch::rt::println(ks::f_add(std::int32_t{1}, std::int32_t{2}));"));
+    CHECK(contains(cpp, "return ::kirx::rt::add(v0_a, v1_b);"));
+    CHECK(contains(cpp, "::kirx::rt::println(ks::f_add(std::int32_t{1}, std::int32_t{2}));"));
     // 入口
     CHECK(contains(cpp, "int main() {\n    ks::f_main();\n    return 0;\n}"));
 }
@@ -202,14 +202,14 @@ void main() { Color c = Color.Green; Expr e = Expr.Add(Expr.Num(1), Expr.Zero); 
     // 値を持つケースのある enum は、ケースごとの struct の variant
     CHECK(contains(cpp, "struct t_Expr {\n    struct c_Num {\n        std::int32_t f0;\n    };\n"));
     // 自分自身を含む値は箱に入れる
-    CHECK(contains(
-        cpp, "        ::kirsch::rt::Box<t_Expr> f0;\n        ::kirsch::rt::Box<t_Expr> f1;\n"));
+    CHECK(contains(cpp,
+                   "        ::kirx::rt::Box<t_Expr> f0;\n        ::kirx::rt::Box<t_Expr> f1;\n"));
     CHECK(
         contains(cpp, "    struct c_Zero {};\n    std::variant<c_Num, c_Add, c_Zero> value;\n};"));
     CHECK(contains(
         cpp,
-        "t_Expr{t_Expr::c_Add{::kirsch::rt::Box<t_Expr>{t_Expr{t_Expr::c_Num{std::int32_t{1}}}}, "
-        "::kirsch::rt::Box<t_Expr>{t_Expr{t_Expr::c_Zero{}}}}}"));
+        "t_Expr{t_Expr::c_Add{::kirx::rt::Box<t_Expr>{t_Expr{t_Expr::c_Num{std::int32_t{1}}}}, "
+        "::kirx::rt::Box<t_Expr>{t_Expr{t_Expr::c_Zero{}}}}}"));
 }
 
 TEST_CASE("codegen: i32 main returns the exit code", "[codegen]") {
@@ -245,8 +245,8 @@ void main() {
 )");
     CHECK(contains(cpp, "std::int32_t v0_x = std::int32_t{1};"));
     CHECK(contains(cpp, "std::int32_t v1_x = std::int32_t{2};"));
-    CHECK(contains(cpp, "::kirsch::rt::println(v1_x);"));
-    CHECK(contains(cpp, "::kirsch::rt::println(v0_x);"));
+    CHECK(contains(cpp, "::kirx::rt::println(v1_x);"));
+    CHECK(contains(cpp, "::kirx::rt::println(v0_x);"));
 }
 
 TEST_CASE("codegen: integer literals carry their type", "[codegen]") {
@@ -290,18 +290,18 @@ void main() {
 }
 )");
     CHECK(contains(cpp, "bool v2_c = (((v0_a < v1_b) && (!(v0_a == v1_b))) || false);"));
-    CHECK(contains(cpp, "std::int32_t v3_d = ::kirsch::rt::add(::kirsch::rt::neg(v0_a), "
-                        "::kirsch::rt::rem(::kirsch::rt::mul(::kirsch::rt::bit_not(v1_b), "
-                        "::kirsch::rt::shl(v0_a, std::int32_t{3})), v1_b));"));
-    CHECK(contains(cpp, "(v0_a = ::kirsch::rt::add(v0_a, v1_b));"));
-    CHECK(contains(cpp, "(v0_a = ::kirsch::rt::shl(v0_a, std::int32_t{2}));"));
-    CHECK(contains(cpp, "::kirsch::rt::post_inc(v0_a);"));
-    CHECK(contains(cpp, "::kirsch::rt::pre_dec(v1_b);"));
+    CHECK(contains(cpp, "std::int32_t v3_d = ::kirx::rt::add(::kirx::rt::neg(v0_a), "
+                        "::kirx::rt::rem(::kirx::rt::mul(::kirx::rt::bit_not(v1_b), "
+                        "::kirx::rt::shl(v0_a, std::int32_t{3})), v1_b));"));
+    CHECK(contains(cpp, "(v0_a = ::kirx::rt::add(v0_a, v1_b));"));
+    CHECK(contains(cpp, "(v0_a = ::kirx::rt::shl(v0_a, std::int32_t{2}));"));
+    CHECK(contains(cpp, "::kirx::rt::post_inc(v0_a);"));
+    CHECK(contains(cpp, "::kirx::rt::pre_dec(v1_b);"));
 }
 
 TEST_CASE("codegen: expression statements discard values explicitly", "[codegen]") {
     const std::string cpp = generate_plain("void main() { int a = 1; a + 1; a == 1; }");
-    CHECK(contains(cpp, "static_cast<void>(::kirsch::rt::add(v0_a, std::int32_t{1}));"));
+    CHECK(contains(cpp, "static_cast<void>(::kirx::rt::add(v0_a, std::int32_t{1}));"));
     CHECK(contains(cpp, "static_cast<void>((v0_a == std::int32_t{1}));"));
 }
 
@@ -339,7 +339,7 @@ void main() {
     // for の初期化部はループを囲むブロックに置かれる
     CHECK(contains(cpp, "    {\n"
                         "        [[maybe_unused]] std::int32_t v1_i = std::int32_t{0};\n"
-                        "        for (; v1_i < std::int32_t{3}; ::kirsch::rt::post_inc(v1_i)) {\n"
+                        "        for (; v1_i < std::int32_t{3}; ::kirx::rt::post_inc(v1_i)) {\n"
                         "        }\n"
                         "    }\n"));
     CHECK(contains(cpp, "for (;;) {"));
@@ -353,8 +353,8 @@ int f(bool c) {
 int g() { return 1; }
 void main() { }
 )");
-    CHECK(contains(cpp,
-                   "        return std::int32_t{2};\n    }\n    ::kirsch::rt::unreachable();\n}"));
+    CHECK(
+        contains(cpp, "        return std::int32_t{2};\n    }\n    ::kirx::rt::unreachable();\n}"));
     CHECK(contains(cpp, "std::int32_t f_g() {\n    return std::int32_t{1};\n}"));
 }
 
@@ -372,16 +372,16 @@ void main() {
 }
 )");
     // 片方だけが関数を呼ぶ・読むだけ → そのまま
-    CHECK(contains(cpp, "std::int32_t v1_a = ::kirsch::rt::mul(v0_n, "
-                        "ks::f_f(::kirsch::rt::sub(v0_n, std::int32_t{1})));"));
+    CHECK(contains(cpp, "std::int32_t v1_a = ::kirx::rt::mul(v0_n, "
+                        "ks::f_f(::kirx::rt::sub(v0_n, std::int32_t{1})));"));
     CHECK(contains(cpp, "std::int32_t v3_c = ks::f_f(ks::f_f(std::int32_t{1}));"));
-    CHECK(contains(cpp, "std::int32_t v5_e = ::kirsch::rt::add(::kirsch::rt::mul(v0_n, "
-                        "std::int32_t{2}), ::kirsch::rt::mul(v0_n, std::int32_t{3}));"));
+    CHECK(contains(cpp, "std::int32_t v5_e = ::kirx::rt::add(::kirx::rt::mul(v0_n, "
+                        "std::int32_t{2}), ::kirx::rt::mul(v0_n, std::int32_t{3}));"));
     // 両辺が関数を呼ぶ・片方が書き換えてもう片方が読む → 左辺を先に評価する
     CHECK(contains(cpp, "std::int32_t v2_b = [&] { const auto lhs = ks::f_f(std::int32_t{1}); "
-                        "return ::kirsch::rt::add(lhs, ks::f_f(std::int32_t{2})); }();"));
+                        "return ::kirx::rt::add(lhs, ks::f_f(std::int32_t{2})); }();"));
     CHECK(contains(cpp, "std::int32_t v4_d = [&] { const auto lhs = (v0_n = std::int32_t{5}); "
-                        "return ::kirsch::rt::add(lhs, v0_n); }();"));
+                        "return ::kirx::rt::add(lhs, v0_n); }();"));
 }
 
 TEST_CASE("codegen: call arguments are evaluated left to right", "[codegen]") {
@@ -400,7 +400,7 @@ void main() {
                         "return ks::f_g(std::move(a0), std::move(a1)); }()"));
 }
 
-TEST_CASE("codegen: #line directives point at the .kirsch lines", "[codegen]") {
+TEST_CASE("codegen: #line directives point at the .kirx lines", "[codegen]") {
     const std::string cpp = generate(R"(int f() {
     return 1;
 }
@@ -410,11 +410,11 @@ void main() {
     println(x);
 }
 )");
-    CHECK(contains(cpp, "#line 1 \"test.kirsch\"\nstd::int32_t f_f() {\n"
-                        "#line 2 \"test.kirsch\"\n    return std::int32_t{1};\n"));
-    CHECK(contains(cpp, "#line 5 \"test.kirsch\"\nvoid f_main() {\n"));
-    CHECK(contains(cpp, "#line 6 \"test.kirsch\"\n    [[maybe_unused]] std::int32_t v0_x"));
-    CHECK(contains(cpp, "#line 7 \"test.kirsch\"\n    ::kirsch::rt::println(v0_x);"));
+    CHECK(contains(cpp, "#line 1 \"test.kirx\"\nstd::int32_t f_f() {\n"
+                        "#line 2 \"test.kirx\"\n    return std::int32_t{1};\n"));
+    CHECK(contains(cpp, "#line 5 \"test.kirx\"\nvoid f_main() {\n"));
+    CHECK(contains(cpp, "#line 6 \"test.kirx\"\n    [[maybe_unused]] std::int32_t v0_x"));
+    CHECK(contains(cpp, "#line 7 \"test.kirx\"\n    ::kirx::rt::println(v0_x);"));
 }
 
 // ---------------------------------------------------------------------------
@@ -518,7 +518,7 @@ TEST_CASE("codegen run: i32 main sets the exit code", "[codegen][run]") {
     CHECK(r.out == "bye\n");
 }
 
-TEST_CASE("codegen run: overflow panics at the .kirsch line", "[codegen][run]") {
+TEST_CASE("codegen run: overflow panics at the .kirx line", "[codegen][run]") {
     const RunResult r = compile_and_run(R"(void main() {
     int x = 2147483647;
     println("before");
@@ -528,7 +528,7 @@ TEST_CASE("codegen run: overflow panics at the .kirsch line", "[codegen][run]") 
 )");
     CHECK(r.exit_code == 101);
     CHECK(r.out == "before\n");
-    CHECK(contains(r.err, "panic: 整数の加算でオーバーフローした\n  --> test.kirsch:4\n"));
+    CHECK(contains(r.err, "panic: 整数の加算でオーバーフローした\n  --> test.kirx:4\n"));
 }
 
 TEST_CASE("codegen run: overflow wraps in release builds", "[codegen][run]") {
@@ -550,7 +550,7 @@ void main() {
 }
 )");
     CHECK(r.exit_code == 101);
-    CHECK(contains(r.err, "panic: 0 で割った\n  --> test.kirsch:3\n"));
+    CHECK(contains(r.err, "panic: 0 で割った\n  --> test.kirx:3\n"));
 }
 
 TEST_CASE("codegen: 最後の使用では値を移す", "[codegen][last-use]") {
@@ -568,8 +568,8 @@ void main() {
 }
 )");
     // 移すとコピーが減る型の引数は const にしない
-    CHECK(contains(cpp, "f_with([[maybe_unused]] ::kirsch::rt::List<::kirsch::rt::String> v0_xs, "
-                        "[[maybe_unused]] ::kirsch::rt::String v1_x) {"));
+    CHECK(contains(cpp, "f_with([[maybe_unused]] ::kirx::rt::List<::kirx::rt::String> v0_xs, "
+                        "[[maybe_unused]] ::kirx::rt::String v1_x) {"));
     CHECK(contains(cpp, "v2_out = std::move(v0_xs);"));
     CHECK(contains(cpp, "v2_out.push(std::move(v1_x));"));
     CHECK(contains(cpp, "(v0_a = ks::f_with(std::move(v0_a), "));
@@ -600,15 +600,15 @@ std::vector<codegen::CppFile> generate_files(const std::vector<ModuleSource>& so
         if (!source.path.empty()) {
             name = source.path.back();
         }
-        const auto id = sm.add_file(name + ".kirsch", source.text);
+        const auto id = sm.add_file(name + ".kirx", source.text);
         REQUIRE(id.has_value());
-        files.push_back(kirsch::parser::parse_file(sm.file(*id), arena, diags));
+        files.push_back(kirx::parser::parse_file(sm.file(*id), arena, diags));
         modules.push_back({.file = &files.back(), .path = source.path, .imports = {}});
     }
     const sema::Analysis analysis = sema::analyze(modules, diags);
     std::string rendered;
     for (const auto& d : diags.diagnostics()) {
-        rendered += kirsch::diag::render(d, sm);
+        rendered += kirx::diag::render(d, sm);
     }
     INFO(rendered);
     REQUIRE_FALSE(diags.has_errors());
@@ -634,7 +634,7 @@ RunResult compile_and_run_files(const std::vector<codegen::CppFile>& files) {
         std::filesystem::path object = path;
         object.replace_extension(".o");
         const RunResult compiled = run_process({
-            KIRSCH_TEST_CXX,
+            KIRX_TEST_CXX,
             "-std=c++23",
             "-fno-exceptions",
             "-Wall",
@@ -644,7 +644,7 @@ RunResult compile_and_run_files(const std::vector<codegen::CppFile>& files) {
             "-Wsign-conversion",
             "-Werror",
             "-I",
-            KIRSCH_RT_INCLUDE_DIR,
+            KIRX_RT_INCLUDE_DIR,
             "-I",
             dir.string(),
             "-c",
@@ -659,7 +659,7 @@ RunResult compile_and_run_files(const std::vector<codegen::CppFile>& files) {
         objects.push_back(object.string());
     }
     const std::filesystem::path binary = dir / "main";
-    std::vector<std::string> link{KIRSCH_TEST_CXX};
+    std::vector<std::string> link{KIRX_TEST_CXX};
     link.insert(link.end(), objects.begin(), objects.end());
     link.emplace_back("-o");
     link.emplace_back(binary.string());

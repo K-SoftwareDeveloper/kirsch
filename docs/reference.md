@@ -1,12 +1,12 @@
-# kirsch 言語リファレンス（v0.3）
+# kirx 言語リファレンス（v0.3）
 
-kirsch の機能を種類ごとにまとめたものです。はじめての人は [入門ガイド](guide/getting-started.md) から読んでください。規則の細部と設計の理由は [言語仕様](spec.md) にあり、各節の末尾に対応する節を書いています。
+kirx の機能を種類ごとにまとめたものです。はじめての人は [入門ガイド](guide/getting-started.md) から読んでください。規則の細部と設計の理由は [言語仕様](spec.md) にあり、各節の末尾に対応する節を書いています。
 
 ---
 
 ## 1. 字句
 
-- ソースは UTF-8、拡張子は `.kirsch`。文は `;` で終わる。
+- ソースは UTF-8、拡張子は `.kirx`。文は `;` で終わる。
 - コメント: `// 行`、`/* ブロック（入れ子にできる） */`、`/// ドキュメント`。
 - 識別子: `[A-Za-z_][A-Za-z0-9_]*`。
 - 数: `42`、`0xFF`、`0b1010`、`1_000_000`、`3.14`、`1e-9`、型を指定するサフィックス `10u8`、`2.0f32`。
@@ -271,7 +271,7 @@ Result<Config, string> load(string path) {
 - `Result<T, E>` は `Ok(v)` / `Err(e)`。`?` で Err をそのまま返す（戻り値が `Result<U, E>` の関数の中だけ）。`T?` の `?` は null を返す。
 - 取り出す: `is_ok()` `is_err()` `unwrap()` `unwrap_err()` `expect(msg)` `unwrap_or(v)`、`T?` は `unwrap()` `expect(msg)` と `??`。
 - `Result` の戻り値を無視すると警告。
-- 回復できない誤り（リストの範囲外、`unwrap()` の失敗、オーバーフローなど）は panic（メッセージと `.kirsch` の行を表示し、終了コード 101 で止まる）。自分で止めるときは `Result` の `expect(msg)` などを使う（`panic("...")` の文はまだ書けない）。
+- 回復できない誤り（リストの範囲外、`unwrap()` の失敗、オーバーフローなど）は panic（メッセージと `.kirx` の行を表示し、終了コード 101 で止まる）。自分で止めるときは `Result` の `expect(msg)` などを使う（`panic("...")` の文はまだ書けない）。
 
 （仕様 §13）
 
@@ -285,7 +285,7 @@ import std.math;
 public struct Vec2 { ... }          // public を付けたものだけがほかのモジュールから見える
 ```
 
-- 1 ファイル = 1 モジュール。`src/geometry/vec.kirsch` が `geometry.vec`。ヘッダファイルはない。
+- 1 ファイル = 1 モジュール。`src/geometry/vec.kirx` が `geometry.vec`。ヘッダファイルはない。
 - import はファイルの先頭に書く。循環する import はエラー。
 
 （仕様 §10）
@@ -302,7 +302,7 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 - `std.io`: `read_file` `write_file` `append_file` `read_bytes` `write_bytes`（`Result<…, string>`）、`file_exists` `read_line` `eprintln`。
 - バイト列: `s.bytes()` / `s.c_bytes()`（`List<u8>`。`c_bytes` は最後に 0）、`List<u8>` の `utf8()`（`string?`）。
 - `std.time`: `monotonic`（秒、`f64`）`millis`（`i64`）`sleep(秒)`。
-- `std.test`: `assert` `assert_eq` `assert_ne` `fail`（`kirsch test`）。
+- `std.test`: `assert` `assert_eq` `assert_ne` `fail`（`kirx test`）。
 
 （仕様 §12）
 
@@ -310,23 +310,23 @@ public struct Vec2 { ... }          // public を付けたものだけがほか�
 
 | コマンド | 内容 |
 |---|---|
-| `kirsch new <name>` | プロジェクトを作る |
-| `kirsch build [file.kirsch] [--release]` | ビルドする |
-| `kirsch run [file.kirsch] [--release] [-- 引数...]` | ビルドして実行する |
-| `kirsch test [file.kirsch] [名前]` | テストを走らせる |
-| `kirsch fmt [files...] [--check]` | 整形する |
-| `kirsch add <name> --git <URL> \| --path <dir>` | kirsch パッケージの依存を加える |
-| `kirsch add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える |
-| `kirsch bindgen <ヘッダ> [--prefix p] [--allow file] [--vk-xml vk.xml] [-o out.kirsch]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る。`--vk-xml` は Vulkan の仕様の XML の情報も使う） |
-| `kirsch update [--check] [-y] [--force] [--version <版>]` | kirsch を最新のリリースに、要る道具（コンパイラ・CMake・vcpkg など）も必要なら新しくする（仕様 §11.5） |
+| `kirx new <name>` | プロジェクトを作る |
+| `kirx build [file.kirx] [--release]` | ビルドする |
+| `kirx run [file.kirx] [--release] [-- 引数...]` | ビルドして実行する |
+| `kirx test [file.kirx] [名前]` | テストを走らせる |
+| `kirx fmt [files...] [--check]` | 整形する |
+| `kirx add <name> --git <URL> \| --path <dir>` | kirx パッケージの依存を加える |
+| `kirx add --cpp <name> [--version <版>]` | C/C++ ライブラリ（vcpkg）の依存を加える |
+| `kirx bindgen <ヘッダ> [--prefix p] [--allow file] [--vk-xml vk.xml] [-o out.kirx]` | C のヘッダから `extern cpp` の宣言を生成する（libclang が要る。`--vk-xml` は Vulkan の仕様の XML の情報も使う） |
+| `kirx update [--check] [-y] [--force] [--version <版>]` | kirx を最新のリリースに、要る道具（コンパイラ・CMake・vcpkg など）も必要なら新しくする（仕様 §11.5） |
 
-`kirsch.toml`:
+`kirx.toml`:
 
 ```toml
 [package]
 name = "myapp"
 version = "0.1.0"
-lang = "ja"                         # メッセージの言語（"en" か "ja"。省略すると英語。環境変数 KIRSCH_LANG が優先）
+lang = "ja"                         # メッセージの言語（"en" か "ja"。省略すると英語。環境変数 KIRX_LANG が優先）
 
 [dependencies]
 mathlib = { path = "../mathlib" }
@@ -354,7 +354,7 @@ extern cpp "std" {
 }
 
 extern cpp "fmt" {
-    struct format_int {             // C++ の型（kirsch では値型）
+    struct format_int {             // C++ の型（kirx では値型）
         format_int(i64 value);
         string str() const;
     }
@@ -368,7 +368,7 @@ void main() {
 
 - 受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct。
 - プロジェクトの `src/` の `.cpp` は一緒にコンパイルする（テンプレートのラッパーを書く所）。
-- vcpkg のライブラリは `[cpp.dependencies]` に書く（`kirsch add --cpp fmt`）。版は `kirsch.lock` の vcpkg のベースラインで固定する。
+- vcpkg のライブラリは `[cpp.dependencies]` に書く（`kirx add --cpp fmt`）。版は `kirx.lock` の vcpkg のベースラインで固定する。
 
 `unsafe` の中では、生ポインタ `*T` / `*const T` を使った低レベルの操作ができる。
 
@@ -384,11 +384,11 @@ unsafe {
 
 生ポインタを受け渡すのと null との比較は unsafe の外でもよい。生ポインタを受け渡す C++ の関数と、`unsafe` を付けた関数は unsafe の中でだけ呼べる。（仕様 §5.8、§9、§11.2）
 
-C のライブラリ向けに、`extern cpp` には定数（`const i32 GLFW_KEY_ESCAPE;`）、C の関数ポインタの型（`extern fn(i32) -> i32`。値はトップレベルの関数）、配列のフィールド（`f32[2] pos;`）を書ける。C の enum は整数として扱う。コンストラクタのない C の構造体は `Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0。デフォルト値を書いたフィールドはその値）。`xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`（unsafe）でバイト列とポインタをやりとりする。`kirsch bindgen` は C のヘッダからこの宣言を生成する。`--vk-xml` で Vulkan の仕様の XML を渡すと、sType のデフォルト値、末尾の省略できる引数のデフォルト引数、List を受け取る・返すラッパー（`vkEnumeratePhysicalDevicesList` など）も生成する。（仕様 §9.4、§9.5）
+C のライブラリ向けに、`extern cpp` には定数（`const i32 GLFW_KEY_ESCAPE;`）、C の関数ポインタの型（`extern fn(i32) -> i32`。値はトップレベルの関数）、配列のフィールド（`f32[2] pos;`）を書ける。C の enum は整数として扱う。コンストラクタのない C の構造体は `Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0。デフォルト値を書いたフィールドはその値）。`xs.as_ptr()` / `as_mut_ptr()`、`s.c_bytes()`、`p.read_c_string()`（unsafe）でバイト列とポインタをやりとりする。`kirx bindgen` は C のヘッダからこの宣言を生成する。`--vk-xml` で Vulkan の仕様の XML を渡すと、sType のデフォルト値、末尾の省略できる引数のデフォルト引数、List を受け取る・返すラッパー（`vkEnumeratePhysicalDevicesList` など）も生成する。（仕様 §9.4、§9.5）
 
 ## 19.1 同梱のライブラリ
 
-kirsch.toml に書かなくても、import すれば使える。`gfx` は窓（GLFW）と Vulkan の描画を unsafe なしで使えるようにする。GLFW はシステムのもの（Ubuntu: `libglfw3-dev`、Arch: `glfw`）と pkg-config が要る。
+kirx.toml に書かなくても、import すれば使える。`gfx` は窓（GLFW）と Vulkan の描画を unsafe なしで使えるようにする。GLFW はシステムのもの（Ubuntu: `libglfw3-dev`、Arch: `glfw`）と pkg-config が要る。
 
 ```cpp
 import gfx.glfw;
@@ -455,7 +455,7 @@ void main() {
 
 次のものは仕様にあるが、まだ実装していない。
 
-- C++ のヘッダの自動の取り込み（`import cpp` だけで宣言を読むこと。仕様 §9.1 の Phase 2。C のヘッダは `kirsch bindgen` で宣言を生成できる）と、C++ のテンプレートをそのまま使うこと（Phase 3）
+- C++ のヘッダの自動の取り込み（`import cpp` だけで宣言を読むこと。仕様 §9.1 の Phase 2。C のヘッダは `kirx bindgen` で宣言を生成できる）と、C++ のテンプレートをそのまま使うこと（Phase 3）
 - match の `|` パターン（`1 | 2 =>`）、浮動小数のパターン
 - `panic("...")` の文（予約語だけある）
 - そのほか、仕様の各節に「今のところできない」と書いたもの

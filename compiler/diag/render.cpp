@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace kirsch::diag {
+namespace kirx::diag {
 
 namespace {
 
@@ -599,4 +599,4 @@ std::uint32_t display_width(std::string_view text) {
     return display_column(text, text.size());
 }
 
-} // namespace kirsch::diag
+} // namespace kirx::diag

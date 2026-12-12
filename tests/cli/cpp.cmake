@@ -1,22 +1,22 @@
 # C++ との連携（docs/spec.md §9、§11.2）。
 #
-#   cmake -DKIRSCH=<kirsch の実行ファイル> -DWORK=<作業ディレクトリ> -P cpp.cmake
+#   cmake -DKIRX=<kirx の実行ファイル> -DWORK=<作業ディレクトリ> -P cpp.cmake
 #
-# C++ の関数が投げた例外は、境界で捕まえて panic する（呼んだ .kirsch の行を表示する）ことを、
-# .kirsch ファイルを直接ビルドするときとプロジェクトのビルドで確かめる。
+# C++ の関数が投げた例外は、境界で捕まえて panic する（呼んだ .kirx の行を表示する）ことを、
+# .kirx ファイルを直接ビルドするときとプロジェクトのビルドで確かめる。
 
 cmake_minimum_required(VERSION 3.25)
 
-if(NOT KIRSCH OR NOT WORK)
-    message(FATAL_ERROR "KIRSCH と WORK を指定する")
+if(NOT KIRX OR NOT WORK)
+    message(FATAL_ERROR "KIRX と WORK を指定する")
 endif()
 
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 
-function(kirsch_run out_code out_stdout out_stderr dir)
+function(kirx_run out_code out_stdout out_stderr dir)
     execute_process(
-        COMMAND "${KIRSCH}" ${ARGN}
+        COMMAND "${KIRX}" ${ARGN}
         WORKING_DIRECTORY "${dir}"
         RESULT_VARIABLE code
         OUTPUT_VARIABLE stdout
@@ -40,7 +40,7 @@ function(expect_contains what text part)
     endif()
 endfunction()
 
-# --- .kirsch ファイルを直接ビルドする -----------------------------------------------
+# --- .kirx ファイルを直接ビルドする -----------------------------------------------
 # C++ の例外は panic になる（終了コード 101）。ヘッダに throw があってもよい
 file(WRITE "${WORK}/single/thrower.hpp" [=[
 #pragma once
@@ -55,7 +55,7 @@ inline int odd() {
     throw 42;
 }
 ]=])
-file(WRITE "${WORK}/single/main.kirsch" [=[
+file(WRITE "${WORK}/single/main.kirx" [=[
 import cpp "thrower.hpp";
 
 extern cpp {
@@ -68,15 +68,15 @@ void main() {
     println(checked(-1));
 }
 ]=])
-kirsch_run(code out err "${WORK}/single" run main.kirsch)
+kirx_run(code out err "${WORK}/single" run main.kirx)
 expect_eq("C++ の例外の終了コード（${err}）" "${code}" "101")
 expect_eq("C++ の例外の前の出力" "${out}" "1\n")
 expect_contains("C++ の例外のメッセージ" "${err}"
                 "panic: C++ の関数 `checked` が例外を投げた: 負の数")
-expect_contains("C++ の例外を投げた関数を呼んだ行" "${err}" "main.kirsch:10")
+expect_contains("C++ の例外を投げた関数を呼んだ行" "${err}" "main.kirx:10")
 
 # std::exception でない例外
-file(WRITE "${WORK}/single/odd.kirsch" [=[
+file(WRITE "${WORK}/single/odd.kirx" [=[
 import cpp "thrower.hpp";
 
 extern cpp {
@@ -87,21 +87,21 @@ void main() {
     println(odd());
 }
 ]=])
-kirsch_run(code out err "${WORK}/single" run odd.kirsch)
+kirx_run(code out err "${WORK}/single" run odd.kirx)
 expect_eq("std::exception でない例外の終了コード（${err}）" "${code}" "101")
 expect_contains("std::exception でない例外のメッセージ" "${err}"
                 "C++ の関数 `odd` が例外を投げた（std::exception ではない例外）")
 
 # --emit-cpp はラッパーを隣の .bridge.cpp に書く
-kirsch_run(code out err "${WORK}/single" build main.kirsch --emit-cpp "${WORK}/single/out.cpp")
-expect_eq("kirsch build --emit-cpp の終了コード（${err}）" "${code}" "0")
+kirx_run(code out err "${WORK}/single" build main.kirx --emit-cpp "${WORK}/single/out.cpp")
+expect_eq("kirx build --emit-cpp の終了コード（${err}）" "${code}" "0")
 if(NOT EXISTS "${WORK}/single/out.bridge.cpp")
     message(FATAL_ERROR "--emit-cpp で out.bridge.cpp を書いていない")
 endif()
 
 # --- プロジェクト ---------------------------------------------------------------
-kirsch_run(code out err "${WORK}" new app)
-expect_eq("kirsch new の終了コード" "${code}" "0")
+kirx_run(code out err "${WORK}" new app)
+expect_eq("kirx new の終了コード" "${code}" "0")
 file(WRITE "${WORK}/app/src/parse.hpp" "#pragma once\n#include <string>\nint parse(const std::string& s);\n")
 file(WRITE "${WORK}/app/src/parse.cpp" [=[
 #include "parse.hpp"
@@ -110,7 +110,7 @@ int parse(const std::string& s) {
     return std::stoi(s);
 }
 ]=])
-file(WRITE "${WORK}/app/src/main.kirsch" [=[
+file(WRITE "${WORK}/app/src/main.kirx" [=[
 import cpp "parse.hpp";
 
 extern cpp {
@@ -122,7 +122,7 @@ void main() {
     println(parse("abc"));
 }
 ]=])
-kirsch_run(code out err "${WORK}/app" run)
+kirx_run(code out err "${WORK}/app" run)
 expect_eq("プロジェクトの C++ の例外の終了コード（${err}）" "${code}" "101")
 expect_eq("プロジェクトの C++ の例外の前の出力" "${out}" "13\n")
 expect_contains("プロジェクトの C++ の例外のメッセージ" "${err}" "C++ の関数 `parse` が例外を投げた")

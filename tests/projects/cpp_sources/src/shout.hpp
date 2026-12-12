@@ -1,4 +1,4 @@
-// プロジェクトの C++ のソース（src/ の .cpp は kirsch のコードと一緒にコンパイルする）
+// プロジェクトの C++ のソース（src/ の .cpp は kirx のコードと一緒にコンパイルする）
 #pragma once
 
 #include <string>

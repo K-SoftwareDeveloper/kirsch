@@ -18,7 +18,7 @@
 #include <optional>
 #include <string>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 struct HoverInfo {
     // 表示する内容（Markdown）。
@@ -31,4 +31,4 @@ struct HoverInfo {
 [[nodiscard]] std::optional<HoverInfo> hover(const driver::ProgramAnalysis& program,
                                              source::FileId file, std::uint32_t offset);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

@@ -6,13 +6,13 @@
 #include <cstdint>
 #include <limits>
 
-using kirsch::lexer::NumericSuffix;
-using kirsch::sema::builtin_type;
-using kirsch::sema::integer_fits;
-using kirsch::sema::integer_type_of_suffix;
-using kirsch::sema::is_unsupported_builtin_type_name;
-using kirsch::sema::Type;
-using kirsch::sema::TypeKind;
+using kirx::lexer::NumericSuffix;
+using kirx::sema::builtin_type;
+using kirx::sema::integer_fits;
+using kirx::sema::integer_type_of_suffix;
+using kirx::sema::is_unsupported_builtin_type_name;
+using kirx::sema::Type;
+using kirx::sema::TypeKind;
 
 TEST_CASE("組み込み型の名前と別名", "[sema][type]") {
     CHECK(builtin_type("int") == Type{TypeKind::I32});

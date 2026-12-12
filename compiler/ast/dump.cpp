@@ -10,7 +10,7 @@
 #include <string_view>
 #include <utility>
 
-namespace kirsch::ast {
+namespace kirx::ast {
 
 namespace {
 
@@ -877,4 +877,4 @@ std::string dump(const TypeExpr& type) {
     return d.take();
 }
 
-} // namespace kirsch::ast
+} // namespace kirx::ast

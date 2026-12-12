@@ -1,6 +1,6 @@
 #pragma once
 
-// LSP サーバー（`kirsch lsp`。docs/tech-stack.md §5.1）。
+// LSP サーバー（`kirx lsp`。docs/tech-stack.md §5.1）。
 //
 // Server はメッセージを 1 つずつ受け取り、送り返すメッセージ（応答と通知）を返す。
 // 入出力から切り離してあるので、単体テストではメッセージを直接渡して確かめる。
@@ -23,7 +23,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 using Json = nlohmann::json;
 
@@ -124,4 +124,4 @@ private:
 // 終了コードを返す（exit の前に入力が終わったら 1）。
 [[nodiscard]] int run(std::istream& in, std::ostream& out);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

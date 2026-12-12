@@ -19,7 +19,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::diag {
+namespace kirx::diag {
 
 enum class Severity : std::uint8_t {
     Error,
@@ -135,4 +135,4 @@ private:
     std::size_t warning_count_ = 0;
 };
 
-} // namespace kirsch::diag
+} // namespace kirx::diag

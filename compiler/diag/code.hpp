@@ -17,7 +17,7 @@
 #include <span>
 #include <string_view>
 
-namespace kirsch::diag {
+namespace kirx::diag {
 
 // コードは数百個まで増えうるので 16 ビットにしておく
 enum class Code : std::uint16_t { // NOLINT(performance-enum-size)
@@ -139,7 +139,7 @@ struct CodeInfo {
     Code code;
     // "E0001" のような、表示と検索に使う文字列。
     std::string_view id;
-    // 何のエラーかの短い説明（一覧や将来の `kirsch explain` 用。メッセージそのものではない）。
+    // 何のエラーかの短い説明（一覧や将来の `kirx explain` 用。メッセージそのものではない）。
     std::string_view summary;
 };
 
@@ -152,4 +152,4 @@ struct CodeInfo {
 // 登録されているすべてのコード（Code の値の順）。
 [[nodiscard]] std::span<const CodeInfo> all_codes();
 
-} // namespace kirsch::diag
+} // namespace kirx::diag

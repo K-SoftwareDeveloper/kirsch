@@ -1,5 +1,5 @@
-// ランタイムの kirsch::rt::Rc / Weak のテスト。
-#include "kirsch/rc.hpp"
+// ランタイムの kirx::rt::Rc / Weak のテスト。
+#include "kirx/rc.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,10 +7,10 @@
 #include <string>
 #include <utility>
 
-using kirsch::rt::make;
-using kirsch::rt::Object;
-using kirsch::rt::Rc;
-using kirsch::rt::Weak;
+using kirx::rt::make;
+using kirx::rt::Object;
+using kirx::rt::Rc;
+using kirx::rt::Weak;
 
 namespace {
 

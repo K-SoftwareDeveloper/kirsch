@@ -7,7 +7,7 @@
 #include <optional>
 #include <utility>
 
-namespace kirsch::bindgen {
+namespace kirx::bindgen {
 
 const VkCommand* VkRegistry::command(std::string_view name) const {
     const auto it = commands.find(name);
@@ -143,4 +143,4 @@ std::expected<VkRegistry, std::string> parse_vk_registry(std::string_view source
     return registry;
 }
 
-} // namespace kirsch::bindgen
+} // namespace kirx::bindgen

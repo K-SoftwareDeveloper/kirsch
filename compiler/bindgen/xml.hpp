@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::bindgen::xml {
+namespace kirx::bindgen::xml {
 
 struct Element;
 
@@ -45,4 +45,4 @@ struct ParseResult {
 
 [[nodiscard]] ParseResult parse(std::string_view source);
 
-} // namespace kirsch::bindgen::xml
+} // namespace kirx::bindgen::xml

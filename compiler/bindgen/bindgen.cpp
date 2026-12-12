@@ -24,13 +24,13 @@
 #include <utility>
 #include <vector>
 
-#if KIRSCH_HAVE_LIBCLANG
+#if KIRX_HAVE_LIBCLANG
 #include "platform/platform.hpp"
 
 #include <clang-c/Index.h>
 #endif
 
-namespace kirsch::bindgen {
+namespace kirx::bindgen {
 
 namespace {
 
@@ -41,11 +41,11 @@ Diagnostic failed(std::string message) {
     return Diagnostic::error(Code::BindgenFailed, std::move(message));
 }
 
-#if KIRSCH_HAVE_LIBCLANG
+#if KIRX_HAVE_LIBCLANG
 
 // 使う libclang の関数（dlopen して dlsym で引く）。関数の名前は libclang のもの。
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,bugprone-macro-parentheses,readability-identifier-naming)
-#define KIRSCH_CLANG_FUNCTIONS(X)                                                                  \
+#define KIRX_CLANG_FUNCTIONS(X)                                                                    \
     X(clang_createIndex)                                                                           \
     X(clang_disposeIndex)                                                                          \
     X(clang_parseTranslationUnit2)                                                                 \
@@ -95,7 +95,7 @@ Diagnostic failed(std::string message) {
     X(clang_Location_isInSystemHeader)                                                             \
     X(clang_getClangVersion)
 
-// libclang を探す名前（KIRSCH_LIBCLANG のあと、この順に試す）。
+// libclang を探す名前（KIRX_LIBCLANG のあと、この順に試す）。
 #if defined(_WIN32)
 // MSYS2 の mingw-w64-*-clang と、LLVM の公式のインストーラ
 constexpr std::array kLibclangNames{
@@ -146,9 +146,9 @@ void close_pipe(FILE* pipe) {
 
 struct Clang {
     std::optional<platform::SharedLibrary> library;
-#define KIRSCH_CLANG_MEMBER(name) decltype(&::name) name = nullptr;
-    KIRSCH_CLANG_FUNCTIONS(KIRSCH_CLANG_MEMBER)
-#undef KIRSCH_CLANG_MEMBER
+#define KIRX_CLANG_MEMBER(name) decltype(&::name) name = nullptr;
+    KIRX_CLANG_FUNCTIONS(KIRX_CLANG_MEMBER)
+#undef KIRX_CLANG_MEMBER
     // NOLINTEND(cppcoreguidelines-macro-usage,bugprone-macro-parentheses,readability-identifier-naming)
 
     Clang() = default;
@@ -162,7 +162,7 @@ struct Clang {
     // libclang を読み込む。失敗したら理由を返す。
     std::optional<std::string> load() {
         std::vector<std::string> names;
-        if (const char* path = std::getenv("KIRSCH_LIBCLANG"); path != nullptr && *path != '\0') {
+        if (const char* path = std::getenv("KIRX_LIBCLANG"); path != nullptr && *path != '\0') {
             names.emplace_back(path);
         }
         for (const char* name : kLibclangNames) {
@@ -175,17 +175,16 @@ struct Clang {
             }
         }
         if (!library) {
-            return i18n::tr(
-                "libclang が見つからない（環境変数 KIRSCH_LIBCLANG で場所を指定できる）");
+            return i18n::tr("libclang が見つからない（環境変数 KIRX_LIBCLANG で場所を指定できる）");
         }
 // NOLINTBEGIN(bugprone-macro-parentheses)
-#define KIRSCH_CLANG_LOAD(name)                                                                    \
+#define KIRX_CLANG_LOAD(name)                                                                      \
     name = reinterpret_cast<decltype(&::name)>(library->symbol(#name));                            \
     if (name == nullptr) {                                                                         \
         return i18n::format("libclang に関数 {} がない（古い libclang かもしれない）", #name);     \
     }
-        KIRSCH_CLANG_FUNCTIONS(KIRSCH_CLANG_LOAD)
-#undef KIRSCH_CLANG_LOAD
+        KIRX_CLANG_FUNCTIONS(KIRX_CLANG_LOAD)
+#undef KIRX_CLANG_LOAD
         // NOLINTEND(bugprone-macro-parentheses)
         return std::nullopt;
     }
@@ -250,7 +249,7 @@ struct Clang {
     }
 };
 
-// kirsch の予約語（フィールドの名前にできない）。
+// kirx の予約語（フィールドの名前にできない）。
 bool is_keyword(std::string_view name) {
     static constexpr std::array<std::string_view, 50> kKeywords{
         "auto",      "break",  "case",      "class",  "const",  "continue", "default", "defer",
@@ -300,14 +299,14 @@ public:
             argv.push_back(a.c_str());
         }
         CXUnsavedFile unsaved{
-            .Filename = "kirsch_bindgen.c",
+            .Filename = "kirx_bindgen.c",
             .Contents = source.c_str(),
             .Length = static_cast<unsigned long>(source.size()),
         };
         CXIndex index = clang_.clang_createIndex(0, 0);
         CXTranslationUnit tu = nullptr;
         const CXErrorCode code = clang_.clang_parseTranslationUnit2(
-            index, "kirsch_bindgen.c", argv.data(), static_cast<int>(argv.size()), &unsaved, 1,
+            index, "kirx_bindgen.c", argv.data(), static_cast<int>(argv.size()), &unsaved, 1,
             CXTranslationUnit_DetailedPreprocessingRecord | CXTranslationUnit_SkipFunctionBodies,
             &tu);
         if (code != CXError_Success || tu == nullptr) {
@@ -516,7 +515,7 @@ private:
         }
     }
 
-    // リテラルの綴りから kirsch の型を決める。読めなければ nullopt。
+    // リテラルの綴りから kirx の型を決める。読めなければ nullopt。
     static std::optional<std::string> literal_type(std::string_view s, bool negative) {
         if (s.size() >= 2 && s.front() == '"' && s.back() == '"') {
             return negative ? std::nullopt : std::optional<std::string>{"string"};
@@ -594,7 +593,7 @@ private:
         bool boundary = false;
     };
 
-    // C の型を kirsch の型にする。書き出せなければ nullopt。使う struct / enum は書き出す
+    // C の型を kirx の型にする。書き出せなければ nullopt。使う struct / enum は書き出す
     // ものに加える。
     std::optional<std::string> map(CXType t, TypeContext ctx) {
         if (t.kind == CXType_Typedef) {
@@ -737,7 +736,7 @@ private:
                 const std::string field = spelling(c);
                 if (field.empty() || is_keyword(field)) {
                     skipped +=
-                        std::format("        // {}: the name cannot be used in kirsch\n", field);
+                        std::format("        // {}: the name cannot be used in kirx\n", field);
                     return;
                 }
                 if (clang_.clang_Cursor_isBitField(c) != 0) {
@@ -854,14 +853,14 @@ private:
         return std::ranges::find(kIntegers, type) != kIntegers.end();
     }
 
-    // デフォルト引数を付けてよい省略できる引数か。ハンドル（`VkFence` など。kirsch ではポインタ）
+    // デフォルト引数を付けてよい省略できる引数か。ハンドル（`VkFence` など。kirx ではポインタ）
     // は付けない（`vkDestroyFence(device)` のように、片付けるものを書き忘れられないように）。
     static bool defaultable(const VkParam& xml, const Param& param) {
         return xml.optional && (xml.pointers > 0 || !param.type.starts_with('*'));
     }
 
     // 末尾から続く省略できる引数に、デフォルト引数を付ける（ポインタは null、整数は 0）。
-    // kirsch のデフォルト引数は末尾にしか書けないので、付けられない引数があればそこで止める。
+    // kirx のデフォルト引数は末尾にしか書けないので、付けられない引数があればそこで止める。
     static void add_defaults(std::vector<Param>& params, const std::vector<bool>& optional) {
         for (std::size_t i = params.size(); i-- > 0;) {
             Param& p = params.at(i);
@@ -1147,7 +1146,7 @@ private:
                                                                 options_.vk_xml.filename().string())
                                                   : options_.header;
         std::string out = std::format(
-            "// Generated by kirsch bindgen from {}. Do not edit.\n"
+            "// Generated by kirx bindgen from {}. Do not edit.\n"
             "//\n"
             "// Raw layer: functions that pass raw pointers can only be called inside unsafe.\n"
             "\n"
@@ -1178,7 +1177,7 @@ private:
 } // namespace
 
 std::expected<std::string, diag::Diagnostic> generate(const Options& options) {
-#if KIRSCH_HAVE_LIBCLANG
+#if KIRX_HAVE_LIBCLANG
     Clang clang;
     if (const std::optional<std::string> error = clang.load()) {
         return std::unexpected{failed(*error).help(
@@ -1204,10 +1203,10 @@ std::expected<std::string, diag::Diagnostic> generate(const Options& options) {
 #else
     static_cast<void>(options);
     return std::unexpected{
-        failed(i18n::tr("この kirsch は bindgen を使えない"))
-            .note(i18n::tr("kirsch をビルドしたときに libclang のヘッダ（clang-c/Index.h）"
+        failed(i18n::tr("この kirx は bindgen を使えない"))
+            .note(i18n::tr("kirx をビルドしたときに libclang のヘッダ（clang-c/Index.h）"
                            "がなかった"))};
 #endif
 }
 
-} // namespace kirsch::bindgen
+} // namespace kirx::bindgen

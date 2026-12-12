@@ -10,7 +10,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 SymbolKind struct_kind(const ast::StructDecl& sd) {
@@ -177,4 +177,4 @@ std::vector<DocumentSymbol> document_symbols(const ast::File& file, std::string_
     return result;
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

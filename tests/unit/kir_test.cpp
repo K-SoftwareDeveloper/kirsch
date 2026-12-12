@@ -20,12 +20,12 @@
 #include <string_view>
 #include <utility>
 
-using kirsch::diag::DiagnosticEngine;
-using kirsch::source::SourceManager;
+using kirx::diag::DiagnosticEngine;
+using kirx::source::SourceManager;
 
-namespace ast = kirsch::ast;
-namespace kir = kirsch::kir;
-namespace sema = kirsch::sema;
+namespace ast = kirx::ast;
+namespace kir = kirx::kir;
+namespace sema = kirx::sema;
 
 namespace {
 
@@ -58,7 +58,7 @@ struct Lowered {
     }
 
     // ソース上の範囲の文字列。
-    [[nodiscard]] std::string_view text_of(kirsch::source::Span span) const {
+    [[nodiscard]] std::string_view text_of(kirx::source::Span span) const {
         return text.substr(span.begin, span.size());
     }
 };
@@ -66,15 +66,15 @@ struct Lowered {
 // 構文解析・意味解析（どちらもエラーがないこと）をして、KIR に変換する。
 std::unique_ptr<Lowered> lower(std::string text) {
     auto l = std::make_unique<Lowered>();
-    const auto id = l->sm.add_file("test.kirsch", std::move(text));
+    const auto id = l->sm.add_file("test.kirx", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = l->sm.file(*id);
     l->text = file.text();
-    l->file = kirsch::parser::parse_file(file, l->arena, l->diags);
+    l->file = kirx::parser::parse_file(file, l->arena, l->diags);
     l->analysis = sema::analyze(l->file, l->diags);
     std::string rendered;
     for (const auto& d : l->diags.diagnostics()) {
-        rendered += kirsch::diag::render(d, l->sm);
+        rendered += kirx::diag::render(d, l->sm);
     }
     INFO(l->text);
     INFO(rendered);

@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::format {
+namespace kirx::format {
 
 namespace {
 
@@ -455,10 +455,10 @@ std::optional<std::string> format_source(const source::SourceFile& file,
             diag::Diagnostic::error(
                 diag::Code::FormatFailed,
                 i18n::format("{} を整形できない（整形するとトークンが変わる）", file.path()))
-                .note(i18n::tr("kirsch のバグ。ファイルは書き換えていない")));
+                .note(i18n::tr("kirx のバグ。ファイルは書き換えていない")));
         return std::nullopt;
     }
     return result;
 }
 
-} // namespace kirsch::format
+} // namespace kirx::format

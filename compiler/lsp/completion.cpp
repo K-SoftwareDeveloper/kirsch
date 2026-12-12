@@ -20,7 +20,7 @@
 #include <variant>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 // 予約語のうち、今書けるもの（`panic`・`self`・`case`・`default` はまだ使えないので出さない）。
@@ -768,4 +768,4 @@ std::vector<CompletionItem> complete(const driver::ProgramAnalysis& program, sou
     return completer.names(offset);
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

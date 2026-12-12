@@ -7,11 +7,11 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using kirsch::snapshot::check;
-using kirsch::snapshot::Expectations;
-using kirsch::snapshot::parse_expectations;
-using kirsch::snapshot::RunResult;
-using kirsch::snapshot::split_lines;
+using kirx::snapshot::check;
+using kirx::snapshot::Expectations;
+using kirx::snapshot::parse_expectations;
+using kirx::snapshot::RunResult;
+using kirx::snapshot::split_lines;
 
 TEST_CASE("split_lines は末尾の改行の有無を区別しない", "[snapshot]") {
     CHECK(split_lines("") == std::vector<std::string>{});

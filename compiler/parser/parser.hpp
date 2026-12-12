@@ -43,7 +43,7 @@
 
 #include <span>
 
-namespace kirsch::parser {
+namespace kirx::parser {
 
 // file のトークン列 tokens（lexer::tokenize(file) の結果。最後は TokenKind::Eof）を構文解析する。
 // ノードは arena に作る。結果は arena と file が生きている間だけ使える。
@@ -56,4 +56,4 @@ namespace kirsch::parser {
 [[nodiscard]] ast::File parse_file(const source::SourceFile& file, ast::Arena& arena,
                                    diag::DiagnosticEngine& diagnostics);
 
-} // namespace kirsch::parser
+} // namespace kirx::parser

@@ -17,27 +17,27 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using kirsch::diag::Code;
-using kirsch::diag::DiagnosticEngine;
-using kirsch::lexer::decode_float_literal;
-using kirsch::lexer::decode_integer_literal;
-using kirsch::lexer::decode_string_literal;
-using kirsch::lexer::NumericSuffix;
-using kirsch::lexer::Token;
-using kirsch::lexer::TokenKind;
-using kirsch::source::SourceManager;
+using kirx::diag::Code;
+using kirx::diag::DiagnosticEngine;
+using kirx::lexer::decode_float_literal;
+using kirx::lexer::decode_integer_literal;
+using kirx::lexer::decode_string_literal;
+using kirx::lexer::NumericSuffix;
+using kirx::lexer::Token;
+using kirx::lexer::TokenKind;
+using kirx::source::SourceManager;
 
 // 失敗したときに TokenKind を読める形で表示する
 template <>
 struct Catch::StringMaker<TokenKind> {
     static std::string convert(TokenKind kind) {
-        return std::string{kirsch::lexer::token_kind_description(kind)};
+        return std::string{kirx::lexer::token_kind_description(kind)};
     }
 };
 
 template <>
 struct Catch::StringMaker<Code> {
-    static std::string convert(Code code) { return std::string{kirsch::diag::code_id(code)}; }
+    static std::string convert(Code code) { return std::string{kirx::diag::code_id(code)}; }
 };
 
 namespace {
@@ -80,11 +80,11 @@ struct Lexed {
 // SourceManager を持つので、コピーせず unique_ptr で返す
 std::unique_ptr<Lexed> lex(std::string text) {
     auto result = std::make_unique<Lexed>();
-    const auto id = result->sm.add_file("test.kirsch", std::move(text));
+    const auto id = result->sm.add_file("test.kirx", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = result->sm.file(*id);
     result->text = file.text();
-    result->tokens = kirsch::lexer::tokenize(file, result->diags);
+    result->tokens = kirx::lexer::tokenize(file, result->diags);
     REQUIRE(!result->tokens.empty());
     REQUIRE(result->tokens.back().is(TokenKind::Eof));
     CHECK(result->tokens.back().span.begin == file.size());
@@ -128,9 +128,9 @@ TEST_CASE("空のファイルは Eof だけ", "[lexer]") {
 TEST_CASE("Eof の後も Eof を返し続ける", "[lexer]") {
     SourceManager sm;
     DiagnosticEngine diags;
-    const auto id = sm.add_file("t.kirsch", "x");
+    const auto id = sm.add_file("t.kirx", "x");
     REQUIRE(id.has_value());
-    kirsch::lexer::Lexer lexer{sm.file(*id), diags};
+    kirx::lexer::Lexer lexer{sm.file(*id), diags};
     CHECK(lexer.next().is(TokenKind::Identifier));
     CHECK(lexer.next().is(TokenKind::Eof));
     CHECK(lexer.next().is(TokenKind::Eof));
@@ -210,22 +210,22 @@ TEST_CASE("すべての予約語が綴りから引ける", "[lexer]") {
     };
     for (const auto s : spellings) {
         INFO(s);
-        const auto kind = kirsch::lexer::keyword_kind(s).value_or(TokenKind::Error);
-        CHECK(kirsch::lexer::is_keyword(kind));
-        CHECK(kirsch::lexer::token_kind_spelling(kind) == s);
+        const auto kind = kirx::lexer::keyword_kind(s).value_or(TokenKind::Error);
+        CHECK(kirx::lexer::is_keyword(kind));
+        CHECK(kirx::lexer::token_kind_spelling(kind) == s);
     }
-    CHECK_FALSE(kirsch::lexer::keyword_kind("int").has_value());
-    CHECK_FALSE(kirsch::lexer::keyword_kind("While").has_value());
-    CHECK_FALSE(kirsch::lexer::is_keyword(TokenKind::Identifier));
-    CHECK_FALSE(kirsch::lexer::is_keyword(TokenKind::Plus));
+    CHECK_FALSE(kirx::lexer::keyword_kind("int").has_value());
+    CHECK_FALSE(kirx::lexer::keyword_kind("While").has_value());
+    CHECK_FALSE(kirx::lexer::is_keyword(TokenKind::Identifier));
+    CHECK_FALSE(kirx::lexer::is_keyword(TokenKind::Plus));
 }
 
 TEST_CASE("トークンの種類の説明", "[lexer]") {
-    CHECK(kirsch::lexer::token_kind_description(TokenKind::KwWhile) == "`while`");
-    CHECK(kirsch::lexer::token_kind_description(TokenKind::GreaterGreaterEqual) == "`>>=`");
-    CHECK(kirsch::lexer::token_kind_description(TokenKind::Identifier) == "識別子");
-    CHECK(kirsch::lexer::token_kind_description(TokenKind::Eof) == "ファイルの終わり");
-    CHECK(kirsch::lexer::token_kind_spelling(TokenKind::Identifier).empty());
+    CHECK(kirx::lexer::token_kind_description(TokenKind::KwWhile) == "`while`");
+    CHECK(kirx::lexer::token_kind_description(TokenKind::GreaterGreaterEqual) == "`>>=`");
+    CHECK(kirx::lexer::token_kind_description(TokenKind::Identifier) == "識別子");
+    CHECK(kirx::lexer::token_kind_description(TokenKind::Eof) == "ファイルの終わり");
+    CHECK(kirx::lexer::token_kind_spelling(TokenKind::Identifier).empty());
 }
 
 // ---------------------------------------------------------------------------
@@ -441,7 +441,7 @@ TEST_CASE("raw 文字列と複数行の文字列", "[lexer][string]") {
 }
 
 TEST_CASE("複数行の文字列のインデントを取り除く", "[lexer][string]") {
-    using kirsch::lexer::strip_multiline_indent;
+    using kirx::lexer::strip_multiline_indent;
     using Bodies = std::vector<std::string_view>;
     using Result = std::vector<std::string>;
     CHECK(strip_multiline_indent(Bodies{"\n    a\n      b\n    "}) == Result{"a\n  b"});
@@ -461,12 +461,12 @@ TEST_CASE("文字リテラル", "[lexer][char]") {
         CHECK(l->codes().empty());
         CHECK(l->kinds() == std::vector{CharLiteral});
     }
-    CHECK(kirsch::lexer::decode_char_literal("'a'") == U'a');
-    CHECK(kirsch::lexer::decode_char_literal(R"('\'')") == U'\'');
-    CHECK(kirsch::lexer::decode_char_literal(R"('\n')") == U'\n');
-    CHECK(kirsch::lexer::decode_char_literal("'あ'") == U'あ');
-    CHECK(kirsch::lexer::decode_char_literal("'é'") == U'é');
-    CHECK(kirsch::lexer::decode_char_literal(R"('\u{1F600}')") == U'\U0001F600');
+    CHECK(kirx::lexer::decode_char_literal("'a'") == U'a');
+    CHECK(kirx::lexer::decode_char_literal(R"('\'')") == U'\'');
+    CHECK(kirx::lexer::decode_char_literal(R"('\n')") == U'\n');
+    CHECK(kirx::lexer::decode_char_literal("'あ'") == U'あ');
+    CHECK(kirx::lexer::decode_char_literal("'é'") == U'é');
+    CHECK(kirx::lexer::decode_char_literal(R"('\u{1F600}')") == U'\U0001F600');
 
     expect_single_error("''", Code::InvalidCharLiteral);
     expect_single_error("'ab'", Code::InvalidCharLiteral);
@@ -534,7 +534,7 @@ TEST_CASE("すべての記号", "[lexer]") {
     };
     for (const auto& [text, kind] : cases) {
         lex_single(std::string{text}, kind);
-        CHECK(kirsch::lexer::token_kind_spelling(kind) == text);
+        CHECK(kirx::lexer::token_kind_spelling(kind) == text);
     }
 }
 

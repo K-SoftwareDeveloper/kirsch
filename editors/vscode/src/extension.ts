@@ -1,5 +1,5 @@
-// kirsch の VS Code 拡張。`kirsch lsp` を起動して、診断・整形・ホバーをつなぐ。
-// 色付けは syntaxes/kirsch.tmLanguage.json（TextMate 文法）が受け持つ。
+// kirx の VS Code 拡張。`kirx lsp` を起動して、診断・整形・ホバーをつなぐ。
+// 色付けは syntaxes/kirx.tmLanguage.json（TextMate 文法）が受け持つ。
 
 import * as vscode from "vscode";
 import {
@@ -10,28 +10,28 @@ import {
 
 let client: LanguageClient | undefined;
 
-// 設定 `kirsch.path` が空なら、PATH の `kirsch` を使う。
-function kirschCommand(): string {
+// 設定 `kirx.path` が空なら、PATH の `kirx` を使う。
+function kirxCommand(): string {
   const configured = vscode.workspace
-    .getConfiguration("kirsch")
+    .getConfiguration("kirx")
     .get<string>("path", "")
     .trim();
-  return configured !== "" ? configured : "kirsch";
+  return configured !== "" ? configured : "kirx";
 }
 
 async function startClient(): Promise<void> {
-  const command = kirschCommand();
+  const command = kirxCommand();
   const serverOptions: ServerOptions = {
     run: { command, args: ["lsp"] },
     debug: { command, args: ["lsp"] },
   };
   const clientOptions: LanguageClientOptions = {
-    documentSelector: [{ scheme: "file", language: "kirsch" }],
-    outputChannelName: "kirsch",
+    documentSelector: [{ scheme: "file", language: "kirx" }],
+    outputChannelName: "kirx",
   };
   client = new LanguageClient(
-    "kirsch",
-    vscode.l10n.t("kirsch language server"),
+    "kirx",
+    vscode.l10n.t("kirx language server"),
     serverOptions,
     clientOptions,
   );
@@ -43,7 +43,7 @@ async function startClient(): Promise<void> {
     const openSettings = vscode.l10n.t("Open Settings");
     const choice = await vscode.window.showErrorMessage(
       vscode.l10n.t(
-        "Could not start the kirsch language server ({0} lsp): {1}. Install kirsch, or set its location in the kirsch.path setting.",
+        "Could not start the kirx language server ({0} lsp): {1}. Install kirx, or set its location in the kirx.path setting.",
         command,
         message,
       ),
@@ -52,7 +52,7 @@ async function startClient(): Promise<void> {
     if (choice === openSettings) {
       await vscode.commands.executeCommand(
         "workbench.action.openSettings",
-        "kirsch.path",
+        "kirx.path",
       );
     }
   }
@@ -68,13 +68,13 @@ async function stopClient(): Promise<void> {
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   context.subscriptions.push(
-    vscode.commands.registerCommand("kirsch.restartServer", async () => {
+    vscode.commands.registerCommand("kirx.restartServer", async () => {
       await stopClient();
       await startClient();
     }),
-    // kirsch.path を変えたら、新しいコマンドで起動し直す
+    // kirx.path を変えたら、新しいコマンドで起動し直す
     vscode.workspace.onDidChangeConfiguration(async (event) => {
-      if (event.affectsConfiguration("kirsch.path")) {
+      if (event.affectsConfiguration("kirx.path")) {
         await stopClient();
         await startClient();
       }

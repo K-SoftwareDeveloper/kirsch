@@ -22,20 +22,20 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using kirsch::diag::Code;
-using kirsch::diag::DiagnosticEngine;
-using kirsch::sema::BuiltinFunction;
-using kirsch::sema::Type;
-using kirsch::sema::TypeKind;
-using kirsch::sema::Variable;
-using kirsch::source::SourceManager;
+using kirx::diag::Code;
+using kirx::diag::DiagnosticEngine;
+using kirx::sema::BuiltinFunction;
+using kirx::sema::Type;
+using kirx::sema::TypeKind;
+using kirx::sema::Variable;
+using kirx::source::SourceManager;
 
-namespace ast = kirsch::ast;
-namespace sema = kirsch::sema;
+namespace ast = kirx::ast;
+namespace sema = kirx::sema;
 
 template <>
 struct Catch::StringMaker<Code> {
-    static std::string convert(Code code) { return std::string{kirsch::diag::code_id(code)}; }
+    static std::string convert(Code code) { return std::string{kirx::diag::code_id(code)}; }
 };
 
 template <>
@@ -71,7 +71,7 @@ struct Analyzed {
     }
 
     [[nodiscard]] std::string rendered(std::size_t i = 0) const {
-        return kirsch::diag::render(diags.diagnostics().at(i), sm);
+        return kirx::diag::render(diags.diagnostics().at(i), sm);
     }
 
     // i 番目の関数の本体の j 番目の文。
@@ -96,11 +96,11 @@ struct Analyzed {
 // 構文解析（エラーがないこと）と意味解析をする。
 std::unique_ptr<Analyzed> analyze(std::string text) {
     auto a = std::make_unique<Analyzed>();
-    const auto id = a->sm.add_file("test.kirsch", std::move(text));
+    const auto id = a->sm.add_file("test.kirx", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = a->sm.file(*id);
     a->text = file.text();
-    a->file = kirsch::parser::parse_file(file, a->arena, a->diags);
+    a->file = kirx::parser::parse_file(file, a->arena, a->diags);
     INFO(a->text);
     REQUIRE_FALSE(a->diags.has_errors());
     a->analysis = sema::analyze(a->file, a->diags);
@@ -711,11 +711,11 @@ void main() {
     // ソースを途中で切ったものすべてを解析してみる（異常終了がないこと）
     for (std::size_t len = 0; len <= text.size(); ++len) {
         SourceManager sm;
-        const auto id = sm.add_file("test.kirsch", text.substr(0, len));
+        const auto id = sm.add_file("test.kirx", text.substr(0, len));
         REQUIRE(id.has_value());
         ast::Arena arena;
         DiagnosticEngine diags;
-        const ast::File file = kirsch::parser::parse_file(sm.file(*id), arena, diags);
+        const ast::File file = kirx::parser::parse_file(sm.file(*id), arena, diags);
         const sema::Analysis analysis = sema::analyze(file, diags);
         CHECK(analysis.functions().size() <= 2);
     }
@@ -1882,16 +1882,16 @@ namespace {
 
 // 複数のモジュール（パスと中身。先頭が入口のモジュール）を意味解析したときのコード。
 Codes module_codes(const std::vector<std::pair<std::string, std::string>>& modules) {
-    kirsch::source::SourceManager sources;
-    kirsch::ast::Arena arena;
+    kirx::source::SourceManager sources;
+    kirx::ast::Arena arena;
     DiagnosticEngine diagnostics;
-    std::vector<kirsch::ast::File> files;
+    std::vector<kirx::ast::File> files;
     files.reserve(modules.size());
-    std::vector<kirsch::sema::ModuleInput> inputs;
+    std::vector<kirx::sema::ModuleInput> inputs;
     for (const auto& [path, text] : modules) {
-        const auto id = sources.add_file(path + ".kirsch", text);
+        const auto id = sources.add_file(path + ".kirx", text);
         REQUIRE(id.has_value());
-        files.push_back(kirsch::parser::parse_file(sources.file(*id), arena, diagnostics));
+        files.push_back(kirx::parser::parse_file(sources.file(*id), arena, diagnostics));
         std::vector<std::string> parts;
         std::string_view rest = path;
         while (!rest.empty()) {
@@ -1901,7 +1901,7 @@ Codes module_codes(const std::vector<std::pair<std::string, std::string>>& modul
         }
         inputs.push_back({.file = &files.back(), .path = std::move(parts), .imports = {}});
     }
-    const auto analysis = kirsch::sema::analyze(inputs, diagnostics);
+    const auto analysis = kirx::sema::analyze(inputs, diagnostics);
     Codes result;
     for (const auto& d : diagnostics.diagnostics()) {
         result.push_back(d.code);

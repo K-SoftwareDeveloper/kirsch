@@ -1,9 +1,9 @@
 {
-  "name": "kirsch",
-  "displayName": "kirsch",
+  "name": "kirx",
+  "displayName": "kirx",
   "description": "%description%",
   "version": "0.3.2",
-  "publisher": "kirsch-lang",
+  "publisher": "kirx-lang",
   "license": "(MIT OR Apache-2.0)",
   "icon": "images/icon.png",
   "homepage": "https://github.com/K-SoftwareDeveloper/kirsch/tree/main/editors/vscode",
@@ -11,7 +11,7 @@
     "url": "https://github.com/K-SoftwareDeveloper/kirsch/issues"
   },
   "keywords": [
-    "kirsch",
+    "kirx",
     "lsp",
     "language server"
   ],
@@ -39,34 +39,34 @@
   "contributes": {
     "languages": [
       {
-        "id": "kirsch",
+        "id": "kirx",
         "aliases": [
-          "kirsch",
-          "Kirsch"
+          "kirx",
+          "Kirx"
         ],
         "extensions": [
-          ".kirsch"
+          ".kirx"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "kirsch",
-        "scopeName": "source.kirsch",
-        "path": "./syntaxes/kirsch.tmLanguage.json"
+        "language": "kirx",
+        "scopeName": "source.kirx",
+        "path": "./syntaxes/kirx.tmLanguage.json"
       }
     ],
     "configuration": {
-      "title": "kirsch",
+      "title": "kirx",
       "properties": {
-        "kirsch.path": {
+        "kirx.path": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "%kirsch.path.description%"
+          "markdownDescription": "%kirx.path.description%"
         },
-        "kirsch.trace.server": {
+        "kirx.trace.server": {
           "type": "string",
           "enum": [
             "off",
@@ -74,14 +74,14 @@
             "verbose"
           ],
           "default": "off",
-          "description": "%kirsch.trace.server.description%"
+          "description": "%kirx.trace.server.description%"
         }
       }
     },
     "commands": [
       {
-        "command": "kirsch.restartServer",
-        "title": "%kirsch.restartServer.title%"
+        "command": "kirx.restartServer",
+        "title": "%kirx.restartServer.title%"
       }
     ]
   },
@@ -90,8 +90,8 @@
     "watch": "npm run build -- --sourcemap --watch",
     "check": "tsc --noEmit",
     "vscode:prepublish": "npm run check && npm run build",
-    "package": "cp ../../LICENSE-MIT ../../LICENSE-APACHE . && vsce package --skip-license --out kirsch.vsix",
-    "publish": "vsce publish --skip-license --packagePath kirsch.vsix"
+    "package": "cp ../../LICENSE-MIT ../../LICENSE-APACHE . && vsce package --skip-license --out kirx.vsix",
+    "publish": "vsce publish --skip-license --packagePath kirx.vsix"
   },
   "dependencies": {
     "vscode-languageclient": "12.0.0"

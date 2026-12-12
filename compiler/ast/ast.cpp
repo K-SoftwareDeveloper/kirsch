@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <type_traits>
 
-namespace kirsch::ast {
+namespace kirx::ast {
 
 // Arena はデストラクタを呼ばないので、すべてのノードが trivially destructible であること。
 static_assert(std::is_trivially_destructible_v<NamedTypeExpr>);
@@ -221,4 +221,4 @@ BinaryOp compound_binary_op(AssignOp op) {
     std::abort(); // 前提条件の違反（AssignOp::Assign を渡した）
 }
 
-} // namespace kirsch::ast
+} // namespace kirx::ast

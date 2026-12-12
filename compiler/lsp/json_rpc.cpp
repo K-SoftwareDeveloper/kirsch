@@ -11,7 +11,7 @@
 #include <string_view>
 #include <system_error>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 // ヘッダ名を大文字・小文字を区別せずに比べる（ASCII だけ）。
@@ -95,4 +95,4 @@ void write_message(std::ostream& out, std::string_view body) {
     out.flush();
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

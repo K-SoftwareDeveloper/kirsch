@@ -1,6 +1,6 @@
 #pragma once
 
-// KIR（kirsch の型付き中間表現。docs/spec.md §2、docs/tech-stack.md §2.3）。
+// KIR（kirx の型付き中間表現。docs/spec.md §2、docs/tech-stack.md §2.3）。
 //
 // 意味解析を通った AST を、バックエンド（今は C++ 生成。将来は LLVM なども）が扱いやすい形に
 // したもの。AST との違いは次のとおり。
@@ -45,7 +45,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 using ast::cast;
 using ast::dyn_cast;
@@ -613,7 +613,7 @@ enum class Builtin : std::uint8_t {
     OptionalUnwrap,
     // `o.expect(msg)`: 中の値。null なら msg を表示して panic。
     OptionalExpect,
-    // 並行・並列処理（docs/spec.md §14、kirsch/thread.hpp）。`Mutex<T>(v)` / `Atomic<T>(v)` /
+    // 並行・並列処理（docs/spec.md §14、kirx/thread.hpp）。`Mutex<T>(v)` / `Atomic<T>(v)` /
     // `Channel<T>()` で作る（型は作る値の型）。メソッドの最初の引数は呼ぶ値。
     MutexNew,
     MutexGet,
@@ -660,7 +660,7 @@ public:
     BuiltinCallExpr(source::Span span, Type type, Builtin builtin, std::span<Expr*> args)
         : Expr(kKind, type, span), builtin_(builtin), args_(args) {}
 
-    // 標準ライブラリの関数（Builtin::Native）。native はランタイムの関数の名前（kirsch::rt の
+    // 標準ライブラリの関数（Builtin::Native）。native はランタイムの関数の名前（kirx::rt の
     // 中。プログラムの終わりまで残る文字列）。
     BuiltinCallExpr(source::Span span, Type type, std::string_view native, std::span<Expr*> args)
         : Expr(kKind, type, span), builtin_(Builtin::Native), native_(native), args_(args) {}
@@ -681,7 +681,7 @@ private:
     std::span<Expr*> args_;
 };
 
-// 明示的な型変換 `T(x)`（kirsch/convert.hpp の規則に従う）。式の型が変換先の型。
+// 明示的な型変換 `T(x)`（kirx/convert.hpp の規則に従う）。式の型が変換先の型。
 class ConvertExpr final : public Expr {
 public:
     static constexpr ExprKind kKind = ExprKind::Convert;
@@ -1721,4 +1721,4 @@ private:
     std::vector<Enum*> enums_;
 };
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

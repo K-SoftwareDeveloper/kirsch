@@ -9,7 +9,7 @@
 #include <string>
 #include <system_error>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -58,14 +58,14 @@ std::expected<void, Diagnostic> create_project(const std::filesystem::path& dir,
     }
     const std::string manifest =
         std::format("[package]\nname = \"{}\"\nversion = \"0.1.0\"\n\n[dependencies]\n", name);
-    if (auto r = write(dir / "kirsch.toml", manifest); !r) {
+    if (auto r = write(dir / "kirx.toml", manifest); !r) {
         return r;
     }
     if (auto r = write(dir / ".gitignore", "/target/\n"); !r) {
         return r;
     }
-    return write(dir / "src" / kirsch::source::kMainFile,
+    return write(dir / "src" / kirx::source::kMainFile,
                  "void main() {\n    println(\"Hello, world!\");\n}\n");
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

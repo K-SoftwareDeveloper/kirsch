@@ -6,7 +6,7 @@
 #include <iterator>
 #include <string_view>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 // UTF-8 の先頭バイトから、その文字のバイト数。続きのバイト（10xxxxxx）なら 0。
@@ -113,4 +113,4 @@ std::uint32_t LineIndex::offset(Position position, PositionEncoding encoding) co
     return line_start(position.line) + i;
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

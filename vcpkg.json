@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "kirsch",
+  "name": "kirx",
   "version-semver": "0.3.2",
   "description": "A programming language that compiles to C++23",
   "license": "MIT OR Apache-2.0",

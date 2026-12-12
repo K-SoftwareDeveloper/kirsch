@@ -1,18 +1,18 @@
 #pragma once
 
-// LSP のドキュメントの URI（`file:///home/me/app/src/main.kirsch`）とファイルのパスの変換。
+// LSP のドキュメントの URI（`file:///home/me/app/src/main.kirx`）とファイルのパスの変換。
 //
-// Windows のパス `C:\me\main.kirsch` は `file:///C:/me/main.kirsch` にする。クライアントから来る
-// `file:///c%3A/me/main.kirsch`（VS Code）も `c:\me\main.kirsch` に戻す。
+// Windows のパス `C:\me\main.kirx` は `file:///C:/me/main.kirx` にする。クライアントから来る
+// `file:///c%3A/me/main.kirx`（VS Code）も `c:\me\main.kirx` に戻す。
 
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
-// パスの書き方。ふつうは kirsch が動いている OS のもの（Native）を使う。単体テストでは、どの OS
+// パスの書き方。ふつうは kirx が動いている OS のもの（Native）を使う。単体テストでは、どの OS
 // でも両方を確かめる。
 enum class PathStyle : std::uint8_t { Native, Posix, Windows };
 
@@ -25,4 +25,4 @@ enum class PathStyle : std::uint8_t { Native, Posix, Windows };
 // の `:` はそのまま）。
 [[nodiscard]] std::string path_to_uri(std::string_view path, PathStyle style = PathStyle::Native);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

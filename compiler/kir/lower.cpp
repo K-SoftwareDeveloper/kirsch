@@ -18,14 +18,14 @@
 #include <variant>
 #include <vector>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 namespace {
 
-// 前提（意味解析がエラーなく終わっていること）が崩れていた。kirsch のバグなので異常終了する。
+// 前提（意味解析がエラーなく終わっていること）が崩れていた。kirx のバグなので異常終了する。
 [[noreturn]] void bug(std::string_view message) {
     const std::string text =
-        i18n::tr("kirsch の内部エラー（AST → KIR の変換）: ") + std::string{message} + "\n";
+        i18n::tr("kirx の内部エラー（AST → KIR の変換）: ") + std::string{message} + "\n";
     std::fputs(text.c_str(), stderr);
     std::abort();
 }
@@ -1651,4 +1651,4 @@ Module lower(const sema::Analysis& analysis) {
     return module;
 }
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

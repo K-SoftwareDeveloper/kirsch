@@ -18,11 +18,11 @@
 #include <utility>
 #include <vector>
 
-#ifndef KIRSCH_SOURCE_RUNTIME_INCLUDE
-#error "KIRSCH_SOURCE_RUNTIME_INCLUDE must be defined"
+#ifndef KIRX_SOURCE_RUNTIME_INCLUDE
+#error "KIRX_SOURCE_RUNTIME_INCLUDE must be defined"
 #endif
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -63,7 +63,7 @@ std::expected<std::vector<std::string>, diag::Diagnostic> find_cxx() {
 
 bool has_runtime(const std::filesystem::path& dir) {
     std::error_code ec;
-    return std::filesystem::is_regular_file(dir / "kirsch" / "runtime.hpp", ec);
+    return std::filesystem::is_regular_file(dir / "kirx" / "runtime.hpp", ec);
 }
 
 std::optional<std::filesystem::path> executable_dir() {
@@ -75,32 +75,32 @@ std::optional<std::filesystem::path> executable_dir() {
 }
 
 std::expected<std::filesystem::path, diag::Diagnostic> find_runtime_include() {
-    if (const std::optional<std::string> dir = env("KIRSCH_RUNTIME_INCLUDE")) {
+    if (const std::optional<std::string> dir = env("KIRX_RUNTIME_INCLUDE")) {
         if (has_runtime(*dir)) {
             return std::filesystem::path{*dir};
         }
         return std::unexpected{
             diag::Diagnostic::error(diag::Code::RuntimeNotFound,
-                                    i18n::tr("kirsch のランタイムライブラリが見つからない"))
-                .note(i18n::format("環境変数 KIRSCH_RUNTIME_INCLUDE に指定された {} に "
-                                   "kirsch/runtime.hpp がない",
+                                    i18n::tr("kirx のランタイムライブラリが見つからない"))
+                .note(i18n::format("環境変数 KIRX_RUNTIME_INCLUDE に指定された {} に "
+                                   "kirx/runtime.hpp がない",
                                    *dir))};
     }
     if (const std::optional<std::filesystem::path> exe = executable_dir()) {
         const std::filesystem::path installed =
-            *exe / ".." / "share" / "kirsch" / "runtime" / "include";
+            *exe / ".." / "share" / "kirx" / "runtime" / "include";
         if (has_runtime(installed)) {
             return installed.lexically_normal();
         }
     }
-    std::filesystem::path source_tree{KIRSCH_SOURCE_RUNTIME_INCLUDE};
+    std::filesystem::path source_tree{KIRX_SOURCE_RUNTIME_INCLUDE};
     if (has_runtime(source_tree)) {
         return source_tree;
     }
     return std::unexpected{
         diag::Diagnostic::error(diag::Code::RuntimeNotFound,
-                                i18n::tr("kirsch のランタイムライブラリが見つからない"))
-            .help(i18n::tr("環境変数 KIRSCH_RUNTIME_INCLUDE に runtime/include のパスを指定する"))};
+                                i18n::tr("kirx のランタイムライブラリが見つからない"))
+            .help(i18n::tr("環境変数 KIRX_RUNTIME_INCLUDE に runtime/include のパスを指定する"))};
 }
 
 } // namespace
@@ -198,11 +198,11 @@ std::expected<Toolchain, diag::Diagnostic> find_toolchain() {
 
 namespace {
 
-// Windows（MinGW）でのコンパイルとリンク。ASCII でない文字を含むパス（kirsch の作業ディレクトリ・
+// Windows（MinGW）でのコンパイルとリンク。ASCII でない文字を含むパス（kirx の作業ディレクトリ・
 // output）でも動くようにする（docs/tech-stack.md §6.1）。MinGW の GCC のドライバ・collect2・
 // binutils（as・GNU ld）は、引数とファイル名を ANSI のコードページで扱うので:
 // - 作業ディレクトリで起動して、オブジェクトと実行ファイルは相対パス（ASCII）で書かせ、実行
-//   ファイルは kirsch が output に移す。-pipe でアセンブリを一時ファイルに書かせない
+//   ファイルは kirx が output に移す。-pipe でアセンブリを一時ファイルに書かせない
 // - リンクは、lld（ld.lld）があればそれを使う（Clang から使えば、Unicode のパスのライブラリも
 //   開ける）
 template <typename Common, typename Run>
@@ -240,7 +240,7 @@ compile_windows(const std::filesystem::path& source, const std::filesystem::path
     if (find_in_path("ld.lld")) {
         link.emplace_back("-fuse-ld=lld");
     }
-    const std::string linked = std::format("kirsch-program{}", platform::kExecutableSuffix);
+    const std::string linked = std::format("kirx-program{}", platform::kExecutableSuffix);
     link.emplace_back("-o");
     link.push_back(linked);
     if (auto compiled = run(link); !compiled) {
@@ -284,14 +284,14 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
             args.emplace_back("-O0");
         }
         args.emplace_back("-I" + toolchain.runtime_include.string());
-        // ランタイムのメッセージ（panic など）の言語（runtime/include/kirsch/lang.hpp）
+        // ランタイムのメッセージ（panic など）の言語（runtime/include/kirx/lang.hpp）
         if (i18n::language() == i18n::Language::Japanese) {
-            args.emplace_back("-DKIRSCH_LANG_JA");
+            args.emplace_back("-DKIRX_LANG_JA");
         }
         for (const std::filesystem::path& dir : options.include_dirs) {
             args.emplace_back("-I" + dir.string());
         }
-        if (const std::optional<std::string> extra = env("KIRSCH_CXXFLAGS")) {
+        if (const std::optional<std::string> extra = env("KIRX_CXXFLAGS")) {
             for (std::string& flag : split_words(*extra)) {
                 args.push_back(std::move(flag));
             }
@@ -303,13 +303,12 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
         return std::unexpected{
             diag::Diagnostic::error(
                 diag::Code::CxxCompileFailed,
-                i18n::tr("生成した C++ のコンパイルに失敗した（kirsch の内部エラー）"))
+                i18n::tr("生成した C++ のコンパイルに失敗した（kirx の内部エラー）"))
                 .note(std::move(detail))
-                .help(
-                    i18n::tr("kirsch のバグなので、元の .kirsch ファイルを添えて報告してほしい"))};
+                .help(i18n::tr("kirx のバグなので、元の .kirx ファイルを添えて報告してほしい"))};
     };
 
-    // コンパイラを起動するディレクトリ（空なら kirsch と同じ）と、足す環境変数
+    // コンパイラを起動するディレクトリ（空なら kirx と同じ）と、足す環境変数
     std::string work_dir;
     const std::vector<std::pair<std::string, std::string>> extra_env = compiler_env();
     const auto run =
@@ -379,4 +378,4 @@ std::expected<void, diag::Diagnostic> compile_cpp(const Toolchain& toolchain,
     }
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

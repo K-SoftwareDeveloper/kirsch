@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch standard library</title>
-<meta name="description" content="Every function and method in the kirsch standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
+<title>kirx standard library</title>
+<meta name="description" content="Every function and method in the kirx standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="kirsch standard library">
-<meta property="og:description" content="Every function and method in the kirsch standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
+<meta property="og:title" content="kirx standard library">
+<meta property="og:description" content="Every function and method in the kirx standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/stdlib.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx home">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="Main">
 <a href="guide.html">Guide</a>
@@ -60,7 +60,7 @@
 <div class="wrap">
 <span class="eyebrow">Documentation · v0.3</span>
 <h1>Standard library</h1>
-<p class="lead">Every function and method that comes with kirsch, each with its signature, parameters, return value, failure cases and a runnable example. For the language itself, see the <a href="reference.html">reference</a>.</p>
+<p class="lead">Every function and method that comes with kirx, each with its signature, parameters, return value, failure cases and a runnable example. For the language itself, see the <a href="reference.html">reference</a>.</p>
 </div>
 </section>
 
@@ -78,18 +78,18 @@
 <article class="prose">
 <section id="overview">
 <h2><span class="n">01</span>How to read this page</h2>
-<p>This page lists <b>every</b> function and method that comes with kirsch. Each one has its shape (signature), parameters, return value, when it stops the program, and a runnable example with its output. Every example on this page was compiled and run with kirsch to check that it prints what is shown.</p>
+<p>This page lists <b>every</b> function and method that comes with kirx. Each one has its shape (signature), parameters, return value, when it stops the program, and a runnable example with its output. Every example on this page was compiled and run with kirx to check that it prints what is shown.</p>
 <h3>Reading a signature</h3>
-<p>Signatures are written the same way you would declare the function in kirsch.</p>
+<p>Signatures are written the same way you would declare the function in kirx.</p>
 <pre><code class="ks">List&lt;string&gt; split(string sep)</code></pre>
 <dl class="term"><dt><code>List&lt;string&gt;</code> (first)</dt><dd>The return type: the type of value the function gives back. <code>void</code> means it returns nothing.</dd><dt><code>split</code></dt><dd>The name</dd><dt><code>(string sep)</code></dt><dd>The parameters: type (<code>string</code>) and name (<code>sep</code>) pairs, in the order you pass them.</dd><dt><code>= value</code></dt><dd>A parameter followed by <code>= value</code> can be left out; it then takes that value.</dd></dl>
 <ul><li>Things you call as <code>value.name(...)</code>, like <code>s.split(",")</code>, are <b>methods</b>. Things you call with a module name, like <code>math.sqrt(2.0)</code>, are <b>functions</b>.</li><li>Things you read without <code>()</code>, like <code>len</code>, are <b>properties</b> (<code>s.len</code>). See <a href="#properties">below</a>.</li><li><code>T</code> and <code>U</code> are type parameters meaning “any type”. For a <code>List&lt;int&gt;</code>, <code>T</code> is <code>int</code>.</li><li>The <code>?</code> in <code>int?</code> means “there may be no value (<code>null</code>)” (see <a href="#optional">T?</a>).</li><li><code>fn(T) -&gt; bool</code> is the type “a function that takes a T and returns a bool”. You pass a lambda such as <code>(x) =&gt; x &gt; 0</code> there.</li></ul>
 <h3 id="properties">Methods and properties</h3>
 <p>There are two kinds of things you use after a value and a <code>.</code> (members).</p>
 <div class="table"><table><thead><tr><th></th><th>Method</th><th>Property</th></tr></thead><tbody><tr><td>How to write it</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>Required (arguments go inside)</td><td>Not written</td></tr><tr><td>What it does</td><td>Does some work and returns a result</td><td>Reads a piece of information the value already has</td></tr><tr><td>Assigning</td><td>—</td><td>Not allowed (read-only)</td></tr></tbody></table></div>
-<p>A property is a member you read like a variable. Reading it costs nothing, so you can read it as often as you like. The only property in kirsch’s standard library is <code>len</code>, the number of elements.</p>
+<p>A property is a member you read like a variable. Reading it costs nothing, so you can read it as often as you like. The only property in kirx’s standard library is <code>len</code>, the number of elements.</p>
 <div class="table"><table><thead><tr><th>Type</th><th>Property</th><th>Meaning</th></tr></thead><tbody><tr><td><a href="#string-len"><code>string</code></a></td><td><code>int len</code></td><td>Number of bytes (not characters)</td></tr><tr><td><a href="#list-len"><code>List&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr><tr><td><a href="#array"><code>T[N]</code></a></td><td><code>int len</code></td><td>Number of elements (always N)</td></tr><tr><td><a href="#map-len"><code>Map&lt;K, V&gt;</code></a></td><td><code>int len</code></td><td>Number of pairs</td></tr><tr><td><a href="#set-len"><code>Set&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr></tbody></table></div>
-<pre><code class="ks">string word = "kirsch";
+<pre><code class="ks">string word = "kirx";
 List&lt;int&gt; xs = [10, 20, 30];
 println(word.len);
 println(xs.len);
@@ -102,30 +102,30 @@ if (xs.len &gt; 2) {
 more than two</samp></div>
 <p>Mixing them up is caught when you compile.</p>
 <pre><code>error[E0306]: `len` cannot be called
- --&gt; main.kirsch:3:15
+ --&gt; main.kirx:3:15
   |
 3 |     println(s.len());
   |               ^^^ not a method
   |
   = help: to read the value, write `.len` without `()`</code></pre>
 <pre><code>error[E0315]: method `is_empty` cannot be used as a value
- --&gt; main.kirsch:3:15
+ --&gt; main.kirx:3:15
   |
 3 |     println(s.is_empty);
   |               ^^^^^^^^ a method is used as a value
   |
   = help: to call it, write `is_empty(...)`</code></pre>
 <pre><code>error[E0309]: `len` cannot be modified
- --&gt; main.kirsch:3:8
+ --&gt; main.kirx:3:8
   |
 3 |     xs.len = 5;
   |        ^^^ read-only member</code></pre>
 <p>To change the number of elements, use methods such as <code>push</code>, <code>pop</code> and <code>clear</code>. Your own structs and classes cannot define properties; use a <code>public</code> field (read as <code>p.x</code>) or a method that returns the value (<code>p.length()</code>). Unlike properties, fields can also be assigned (see the <a href="reference.html#struct">reference</a>).</p>
 <h3>What “panic” means</h3>
-<p>To “panic” means the program stops right there because something went wrong that it cannot continue from. It prints the reason and the line of the <code>.kirsch</code> file, then exits with code 101. Reading outside a list, for example, panics.</p>
+<p>To “panic” means the program stops right there because something went wrong that it cannot continue from. It prints the reason and the line of the <code>.kirx</code> file, then exits with code 101. Reading outside a list, for example, panics.</p>
 <pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3];
 println(xs[5]);</code></pre><div class="run-out"><b>Output</b><samp>panic: list index out of range
-  --&gt; main.kirsch:2</samp></div>
+  --&gt; main.kirx:2</samp></div>
 <p>A panic means “there is a bug”. Failures that <b>can normally happen</b>, such as a missing file or input that is not a number, are returned as a <a href="#result">Result</a> or a <a href="#optional">T?</a> instead, so your program can handle them.</p>
 <h3>What needs an import</h3>
 <div class="table"><table><thead><tr><th>Name</th><th>import</th><th>How to call</th></tr></thead><tbody><tr><td><code>print</code> / <code>println</code>, type conversions</td><td>Not needed</td><td><code>println(x)</code>, <code>i64(x)</code></td></tr><tr><td>Methods of strings, chars, lists, maps, sets, <code>T?</code> and <code>Result</code></td><td>Not needed</td><td><code>s.trim()</code>, <code>xs.map(f)</code></td></tr><tr><td><code>std.math</code></td><td><code>import std.math;</code></td><td><code>math.sqrt(2.0)</code></td></tr><tr><td><code>std.io</code></td><td><code>import std.io;</code></td><td><code>io.read_file("a.txt")</code></td></tr><tr><td><code>std.time</code></td><td><code>import std.time;</code></td><td><code>time.millis()</code></td></tr><tr><td><code>std.test</code></td><td><code>import std.test;</code></td><td><code>test.assert_eq(a, b)</code></td></tr><tr><td><code>std.thread</code></td><td><code>import std.thread;</code></td><td><code>thread.scope(...)</code></td></tr><tr><td><code>gfx.glfw</code> / <code>gfx.vulkan</code> (bundled)</td><td><code>import gfx.glfw;</code></td><td><code>glfw.Glfw.init()</code></td></tr></tbody></table></div>
@@ -169,7 +169,7 @@ println("end");</code></pre><div class="run-out"><b>Output</b><samp>0 1 2 end</s
 </div>
 <div class="api" id="fn-convert">
 <div class="sigs"><code class="sig">i8(x)  i16(x)  i32(x)  i64(x)  int(x)</code><code class="sig">u8(x)  u16(x)  u32(x)  u64(x)  uint(x)  isize(x)  usize(x)</code><code class="sig">f32(x)  f64(x)  float(x)  double(x)</code><code class="sig">char(x)</code></div>
-<p>Using a type name like a function converts a value to that type. kirsch <b>never converts types on its own</b>, so even putting an <code>int</code> into an <code>i64</code> variable needs one of these conversions.</p>
+<p>Using a type name like a function converts a value to that type. kirx <b>never converts types on its own</b>, so even putting an <code>int</code> into an <code>i64</code> variable needs one of these conversions.</p>
 <div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>a number or char</code></td><td>The value to convert.</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">Returns</span><p>The converted value</p></div>
 <div class="meta-row"><span class="meta-k">Panics when</span><p>When the value does not fit the target type (e.g. <code>u8(300)</code>, <code>int(1e20)</code>). In a <code>--release</code> build there is no panic: integers keep only their low bits, and float-to-integer conversions clamp to the nearest end of the range. <code>char(x)</code> always panics if x is not a Unicode code point.</p></div>
@@ -203,7 +203,7 @@ string b = a + "sch";
 b += "!";
 println(b);
 println(a == "kir");
-println("apple" &lt; "banana");</code></pre><div class="run-out"><b>Output</b><samp>kirsch!
+println("apple" &lt; "banana");</code></pre><div class="run-out"><b>Output</b><samp>kirx!
 true
 true</samp></div>
 <div class="api" id="string-len">
@@ -245,8 +245,8 @@ ABC</samp></div>
 <div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>The text to look for</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">Returns</span><p>true if found</p></div>
 <div class="meta-row"><span class="meta-k">Notes</span><ul><li>The empty string is contained in every string (<code>true</code>).</li></ul></div>
-<pre><code class="ks">println("kirsch".contains("rs"));
-println("kirsch".contains("x"));</code></pre><div class="run-out"><b>Output</b><samp>true
+<pre><code class="ks">println("kirx".contains("rs"));
+println("kirx".contains("x"));</code></pre><div class="run-out"><b>Output</b><samp>true
 false</samp></div>
 </div>
 <div class="api" id="string-starts_with">
@@ -254,8 +254,8 @@ false</samp></div>
 <p>Returns <code>true</code> if the string begins with <code>prefix</code>.</p>
 <div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>prefix</code></td><td><code>string</code></td><td>The text to check for at the start</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">Returns</span><p>true if it starts with prefix</p></div>
-<pre><code class="ks">println("main.kirsch".starts_with("main"));
-println("main.kirsch".starts_with("kirsch"));</code></pre><div class="run-out"><b>Output</b><samp>true
+<pre><code class="ks">println("main.kirx".starts_with("main"));
+println("main.kirx".starts_with("kirx"));</code></pre><div class="run-out"><b>Output</b><samp>true
 false</samp></div>
 </div>
 <div class="api" id="string-ends_with">
@@ -263,7 +263,7 @@ false</samp></div>
 <p>Returns <code>true</code> if the string ends with <code>suffix</code>.</p>
 <div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>suffix</code></td><td><code>string</code></td><td>The text to check for at the end</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">Returns</span><p>true if it ends with suffix</p></div>
-<pre><code class="ks">println("main.kirsch".ends_with(".kirsch"));</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
+<pre><code class="ks">println("main.kirx".ends_with(".kirx"));</code></pre><div class="run-out"><b>Output</b><samp>true</samp></div>
 </div>
 <div class="api" id="string-find">
 <div class="sigs"><code class="sig">int? find(string part)</code></div>
@@ -335,9 +335,9 @@ println("[{s.trim_end()}]");</code></pre><div class="run-out"><b>Output</b><samp
 <p>Returns the string with letters made upper case (<code>to_upper</code>) or lower case (<code>to_lower</code>).</p>
 <div class="meta-row"><span class="meta-k">Returns</span><p>The converted string</p></div>
 <div class="meta-row"><span class="meta-k">Notes</span><ul><li>Only ASCII letters (a–z, A–Z) change. Every other character stays as it is.</li></ul></div>
-<pre><code class="ks">println("Kirsch 1.0".to_upper());
-println("Kirsch 1.0".to_lower());</code></pre><div class="run-out"><b>Output</b><samp>KIRSCH 1.0
-kirsch 1.0</samp></div>
+<pre><code class="ks">println("Kirx 1.0".to_upper());
+println("Kirx 1.0".to_lower());</code></pre><div class="run-out"><b>Output</b><samp>KIRX 1.0
+kirx 1.0</samp></div>
 </div>
 <div class="api" id="string-repeat">
 <div class="sigs"><code class="sig">string repeat(int count)</code></div>
@@ -469,7 +469,7 @@ q
 <p>Returns a string containing just this character.</p>
 <div class="meta-row"><span class="meta-k">Returns</span><p>A one-character string</p></div>
 <pre><code class="ks">string s = 'k'.to_string() + "irsch";
-println(s);</code></pre><div class="run-out"><b>Output</b><samp>kirsch</samp></div>
+println(s);</code></pre><div class="run-out"><b>Output</b><samp>kirx</samp></div>
 </div>
 </section>
 
@@ -843,7 +843,7 @@ println(s.items()[0]);</code></pre><div class="run-out"><b>Output</b><samp>10</s
 
 <section id="optional">
 <h2><span class="n">09</span>Maybe-missing values: T?</h2>
-<p>Adding <code>?</code> to a type, as in <code>T?</code>, means “a T, or no value (<code>null</code>)”. Ordinary types in kirsch cannot hold <code>null</code>; only places that may lack a value use <code>T?</code>, so you cannot accidentally use a missing value.</p>
+<p>Adding <code>?</code> to a type, as in <code>T?</code>, means “a T, or no value (<code>null</code>)”. Ordinary types in kirx cannot hold <code>null</code>; only places that may lack a value use <code>T?</code>, so you cannot accidentally use a missing value.</p>
 <nav class="api-index" aria-label="API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
 <h3>Getting the value out</h3>
 <div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a ?? b</code></td><td>The value inside a, or b if a is null</td></tr><tr><td><code>a?.name</code></td><td>null if a is null, otherwise <code>a.name</code> (the result is optional too)</td></tr><tr><td><code>if (T x = a) { … }</code></td><td>If a is not null, put its value in x and run the block</td></tr><tr><td><code>a?</code></td><td>If a is null, return null from the function right away (only in functions returning <code>U?</code>)</td></tr><tr><td><code>a == null</code></td><td>Whether it is null</td></tr></tbody></table></div>
@@ -873,13 +873,13 @@ println(n.unwrap() + 1);</code></pre><div class="run-out"><b>Output</b><samp>13<
 <div class="meta-row"><span class="meta-k">Panics when</span><p>When it is null (shows <code>message</code>)</p></div>
 <pre><code class="ks">int? port = "x".parse_int();
 int p = port.expect("port must be a number");</code></pre><div class="run-out"><b>Output</b><samp>panic: port must be a number
-  --&gt; main.kirsch:2</samp></div>
+  --&gt; main.kirx:2</samp></div>
 </div>
 </section>
 
 <section id="result">
 <h2><span class="n">10</span>Success or failure: Result&lt;T, E&gt;</h2>
-<p>A <code>Result&lt;T, E&gt;</code> is the outcome of something that might fail. It holds either <code>Ok(value)</code> (a T) on success or <code>Err(error)</code> (an E) on failure. kirsch has no exceptions (throw / try / catch), so failures are returned as Results.</p>
+<p>A <code>Result&lt;T, E&gt;</code> is the outcome of something that might fail. It holds either <code>Ok(value)</code> (a T) on success or <code>Err(error)</code> (an E) on failure. kirx has no exceptions (throw / try / catch), so failures are returned as Results.</p>
 <nav class="api-index" aria-label="API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
 <pre><code class="ks">Result&lt;int, string&gt; r = parse_age("42");
 match (r) {
@@ -928,7 +928,7 @@ println(r.unwrap_err());</code></pre><div class="run-out"><b>Output</b><samp>dis
 <div class="meta-row"><span class="meta-k">Notes</span><ul><li>Use it to stop with a reason when failing here would mean something is badly wrong.</li></ul></div>
 <pre><code class="ks">Result&lt;int, string&gt; r = Err("no config");
 int v = r.expect("cannot start");</code></pre><div class="run-out"><b>Output</b><samp>panic: cannot start
-  --&gt; main.kirsch:2</samp></div>
+  --&gt; main.kirx:2</samp></div>
 </div>
 <div class="api" id="result-unwrap_or">
 <div class="sigs"><code class="sig">T unwrap_or(T fallback)</code></div>
@@ -1179,7 +1179,7 @@ println(time.millis() - t0 &gt;= 20);</code></pre><div class="run-out"><b>Output
 
 <section id="test">
 <h2><span class="n">14</span>Testing: std.test</h2>
-<p>Use these after <code>import std.test;</code>. Any argument-less function whose name starts with <code>test_</code> is a test, run with <code>kirsch test</code> (see <a href="tools.html#test">tools</a>). A failed check panics right there, and that test is marked as failed.</p>
+<p>Use these after <code>import std.test;</code>. Any argument-less function whose name starts with <code>test_</code> is a test, run with <code>kirx test</code> (see <a href="tools.html#test">tools</a>). A failed check panics right there, and that test is marked as failed.</p>
 <nav class="api-index" aria-label="API"><a href="#test-assert">assert</a><a href="#test-assert_eq">assert_eq</a><a href="#test-assert_ne">assert_ne</a><a href="#test-fail">fail</a></nav>
 <pre><code class="ks">import std.test;
 
@@ -1191,7 +1191,7 @@ void test_add() {
 }
 
 void test_strings() {
-    test.assert("kirsch".starts_with("ki"));
+    test.assert("kirx".starts_with("ki"));
 }</code></pre>
 <div class="api" id="test-assert">
 <div class="sigs"><code class="sig">void assert(bool condition)</code></div>
@@ -1210,7 +1210,7 @@ void test_strings() {
 <pre><code class="ks">test.assert_eq("ab".repeat(2), "abba");</code></pre><div class="run-out"><b>Output</b><samp>panic: assert_eq failed (not equal)
   left: "abab"
   right: "abba"
-  --&gt; main.kirsch:1</samp></div>
+  --&gt; main.kirx:1</samp></div>
 </div>
 <div class="api" id="test-assert_ne">
 <div class="sigs"><code class="sig">void assert_ne(T left, T right)</code></div>
@@ -1237,7 +1237,7 @@ println("passed");</code></pre><div class="run-out"><b>Output</b><samp>passed</s
 
 <section id="thread">
 <h2><span class="n">15</span>Threads: std.thread</h2>
-<p>With <code>import std.thread;</code> you can run several pieces of work at the same time, on separate threads. In kirsch, threads are always started inside <code>thread.scope</code>. Leaving the scope waits for every thread started in it, so no thread is ever left running and forgotten.</p>
+<p>With <code>import std.thread;</code> you can run several pieces of work at the same time, on separate threads. In kirx, threads are always started inside <code>thread.scope</code>. Leaving the scope waits for every thread started in it, so no thread is ever left running and forgotten.</p>
 <nav class="api-index" aria-label="API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
 <p>Only values that are safe to share can go to another thread (numbers, strings, lists, structs, <code>shared class</code>, and the <code>Mutex</code> / <code>Atomic</code> / <code>Channel</code> types below). Trying to pass an ordinary <code>class</code> is a compile error (E0362), so data races cannot happen. See the <a href="reference.html#threads">reference</a> for details.</p>
 <div class="api" id="thread-scope">
@@ -1471,15 +1471,15 @@ unsafe {
 
 <section id="gfx-glfw">
 <h2><span class="n">18</span>Windows and input: gfx.glfw (bundled)</h2>
-<p>A library bundled with kirsch for opening windows and reading the keyboard and mouse (a wrapper around GLFW). Just write <code>import gfx.glfw;</code>; no kirsch.toml entry or unsafe code is needed.</p>
+<p>A library bundled with kirx for opening windows and reading the keyboard and mouse (a wrapper around GLFW). Just write <code>import gfx.glfw;</code>; no kirx.toml entry or unsafe code is needed.</p>
 <nav class="api-index" aria-label="API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
-<div class="note warn"><b>Use it inside a project</b><p>Bundled libraries work inside a project made with <code>kirsch new</code> (a directory with <code>kirsch.toml</code>). They are not available when you run a single file directly with <code>kirsch run a.kirsch</code> (E0013).</p></div>
+<div class="note warn"><b>Use it inside a project</b><p>Bundled libraries work inside a project made with <code>kirx new</code> (a directory with <code>kirx.toml</code>). They are not available when you run a single file directly with <code>kirx run a.kirx</code> (E0013).</p></div>
 <div class="note"><b>Setup</b><p>You need the system GLFW and pkg-config (Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>, Arch: <code>sudo pacman -S glfw pkgconf</code>, macOS: <code>brew install glfw pkgconf</code>). <code>install.sh</code> installs them for you.</p></div>
 <pre><code class="ks">import gfx.glfw;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-    glfw.Window w = g.open_window(800, 600, "kirsch").expect("window");
+    glfw.Window w = g.open_window(800, 600, "kirx").expect("window");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -1579,9 +1579,9 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx home">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -1592,7 +1592,7 @@ void main() {
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirsch is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+<small>kirx is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

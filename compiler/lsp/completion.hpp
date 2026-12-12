@@ -18,7 +18,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 // LSP の CompletionItemKind のうち使うもの。
 enum class CompletionKind : std::uint8_t {
@@ -49,4 +49,4 @@ struct CompletionItem {
                                                    source::FileId file, std::string_view text,
                                                    std::uint32_t offset);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

@@ -6,8 +6,8 @@
 // 診断を LSP の形（Diagnostic の配列）にする。
 //
 // 解析の単位:
-//   - ファイルから親へ kirsch.toml を探し、見つかって、ファイルがそのプロジェクトの src/ の中に
-//     あれば、プロジェクト全体（src/ の .kirsch すべてと依存するパッケージ）を解析する
+//   - ファイルから親へ kirx.toml を探し、見つかって、ファイルがそのプロジェクトの src/ の中に
+//     あれば、プロジェクト全体（src/ の .kirx すべてと依存するパッケージ）を解析する
 //   - そうでなければ、そのファイル 1 つを入口として解析する（import は同じディレクトリから探す）
 
 #include "driver/compile.hpp"
@@ -22,7 +22,7 @@
 #include <string>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 // 1 回の解析の結果。ホバーなどで使うので、ソースと AST と意味解析の結果を一緒に持つ。
 struct Snapshot {
@@ -40,19 +40,19 @@ struct AnalysisResult {
 
 class Analyzer {
 public:
-    // path（絶対パスの .kirsch ファイル）を含むプログラムを解析する。open は開いているファイル
+    // path（絶対パスの .kirx ファイル）を含むプログラムを解析する。open は開いているファイル
     // （絶対パス → 内容）で、ディスクの代わりに使う。
     [[nodiscard]] AnalysisResult analyze(const std::filesystem::path& path,
                                          const std::map<std::filesystem::path, std::string>& open,
                                          PositionEncoding encoding);
 
 private:
-    // プロジェクトのパッケージの一覧。kirsch.toml の内容が変わるまで使い回す
+    // プロジェクトのパッケージの一覧。kirx.toml の内容が変わるまで使い回す
     // （依存の取得は時間がかかることがあるので、変更のたびにはしない）。
     struct Packages {
         std::string manifest_text;
         std::vector<driver::Package> packages;
-        // kirsch.toml を読んだときの診断（URI → Diagnostic の配列）。
+        // kirx.toml を読んだときの診断（URI → Diagnostic の配列）。
         std::map<std::string, nlohmann::json> diagnostics;
     };
 
@@ -71,4 +71,4 @@ void add_lsp_diagnostics(const std::vector<diag::Diagnostic>& diagnostics,
                          const std::string& fallback_uri,
                          std::map<std::string, nlohmann::json>& out);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

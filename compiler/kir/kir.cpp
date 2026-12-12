@@ -6,7 +6,7 @@
 #include <string_view>
 #include <type_traits>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 // Arena はデストラクタを呼ばないので、すべてのノードが trivially destructible であること。
 static_assert(std::is_trivially_destructible_v<Local>);
@@ -321,4 +321,4 @@ const Function* Module::find_function(std::string_view name) const {
     return it == functions_.end() ? nullptr : *it;
 }
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

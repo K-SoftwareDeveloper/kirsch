@@ -3,7 +3,7 @@
 #include "i18n/i18n.hpp"
 #include "platform/platform.hpp"
 
-#include <kirsch/version.hpp>
+#include <kirx/version.hpp>
 
 #include <reproc++/reproc.hpp>
 
@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -29,7 +29,7 @@ diag::Diagnostic update_failed(std::string message) {
 
 struct Script {
     std::filesystem::path path;
-    // インストールした場所（<prefix>/bin/kirsch の <prefix>）。ソースツリーのスクリプトなら空
+    // インストールした場所（<prefix>/bin/kirx の <prefix>）。ソースツリーのスクリプトなら空
     std::filesystem::path prefix;
 };
 
@@ -37,12 +37,12 @@ std::optional<Script> find_script() {
     std::error_code ec;
     if (const std::optional<std::filesystem::path> self = platform::executable_path()) {
         const std::filesystem::path prefix = self->parent_path().parent_path();
-        const std::filesystem::path installed = prefix / "share" / "kirsch" / "install.sh";
+        const std::filesystem::path installed = prefix / "share" / "kirx" / "install.sh";
         if (std::filesystem::is_regular_file(installed, ec)) {
             return Script{.path = installed, .prefix = prefix};
         }
     }
-    const std::filesystem::path source_tree{KIRSCH_SOURCE_INSTALL_SCRIPT};
+    const std::filesystem::path source_tree{KIRX_SOURCE_INSTALL_SCRIPT};
     if (std::filesystem::is_regular_file(source_tree, ec)) {
         return Script{.path = source_tree, .prefix = {}};
     }
@@ -56,14 +56,14 @@ std::expected<int, diag::Diagnostic> run_update(const UpdateRequest& request) {
     if (!script) {
         return std::unexpected{
             update_failed(i18n::tr("更新のスクリプト（install.sh）が見つからない"))
-                .note(i18n::tr("kirsch の実行ファイルから見た ../share/kirsch/install.sh がない"))
-                .help(i18n::tr(
-                    "install.sh で kirsch を入れ直す（docs/guide/getting-started.md §1）"))};
+                .note(i18n::tr("kirx の実行ファイルから見た ../share/kirx/install.sh がない"))
+                .help(
+                    i18n::tr("install.sh で kirx を入れ直す（docs/guide/getting-started.md §1）"))};
     }
     if (script->prefix.empty() && !request.check) {
         return std::unexpected{
-            update_failed(i18n::tr("インストールしていない kirsch は更新できない"))
-                .note(i18n::tr("この kirsch はビルドしたディレクトリから動いている"))
+            update_failed(i18n::tr("インストールしていない kirx は更新できない"))
+                .note(i18n::tr("この kirx はビルドしたディレクトリから動いている"))
                 .help(i18n::tr(
                     "ソースツリーでは git pull してビルドし直す（`--check` で更新があるかは"
                     "調べられる）"))};
@@ -110,4 +110,4 @@ std::expected<int, diag::Diagnostic> run_update(const UpdateRequest& request) {
     return status;
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

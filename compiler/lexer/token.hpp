@@ -14,7 +14,7 @@
 #include <optional>
 #include <string_view>
 
-namespace kirsch::lexer {
+namespace kirx::lexer {
 
 enum class TokenKind : std::uint8_t {
     // ファイルの終わり。tokenize() の結果の最後に必ず 1 つ付く。
@@ -163,4 +163,4 @@ struct Token {
 // text が予約語ならその種類。
 [[nodiscard]] std::optional<TokenKind> keyword_kind(std::string_view text);
 
-} // namespace kirsch::lexer
+} // namespace kirx::lexer

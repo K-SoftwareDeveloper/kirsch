@@ -15,7 +15,7 @@
 #include <variant>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 // `vec.Vec2` の `Vec2`、`~Node` の `Node` のように、名前の最後の部分の範囲。
@@ -657,4 +657,4 @@ std::vector<const Occurrence*> SymbolIndex::references(const Target& target) con
     return result;
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

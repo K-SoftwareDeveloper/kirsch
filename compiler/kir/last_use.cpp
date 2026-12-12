@@ -9,7 +9,7 @@
 #include <span>
 #include <vector>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 namespace {
 
@@ -613,4 +613,4 @@ void mark_last_uses(Module& module) { // NOLINT(misc-const-correctness): 式に�
     }
 }
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

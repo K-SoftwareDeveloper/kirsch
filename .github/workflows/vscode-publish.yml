@@ -1,7 +1,7 @@
 # VS Code 拡張（editors/vscode）を Visual Studio Marketplace に公開する（docs/release.md）。
 #
 # 手で動かす（Actions の画面の「Run workflow」）。公開する版のタグを選んで動かすこと。
-# 動かす前に、リポジトリの Secrets に VSCE_PAT（Marketplace の publisher `kirsch-lang` の
+# 動かす前に、リポジトリの Secrets に VSCE_PAT（Marketplace の publisher `kirx-lang` の
 # Personal Access Token。Azure DevOps で作る。スコープは Marketplace の Manage）を入れておく。
 
 name: Publish VS Code extension

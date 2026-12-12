@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch 入門ガイド</title>
-<meta name="description" content="プログラミング言語 kirsch の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
+<title>kirx 入門ガイド</title>
+<meta name="description" content="プログラミング言語 kirx の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="kirsch 入門ガイド">
-<meta property="og:description" content="プログラミング言語 kirsch の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
+<meta property="og:title" content="kirx 入門ガイド">
+<meta property="og:description" content="プログラミング言語 kirx の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="kirsch のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta property="og:image:alt" content="kirx のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="メイン">
 <a href="guide.html" aria-current="page">入門ガイド</a>
@@ -60,7 +60,7 @@
 <div class="wrap">
 <span class="eyebrow">ドキュメント · v0.3</span>
 <h1>入門ガイド</h1>
-<p class="lead">kirsch をインストールして、はじめてのプログラムを動かし、プロジェクトに分けて、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめての人でも読めるように書いています。</p>
+<p class="lead">kirx をインストールして、はじめてのプログラムを動かし、プロジェクトに分けて、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめての人でも読めるように書いています。</p>
 </div>
 </section>
 
@@ -70,23 +70,23 @@
 <summary>目次を開く</summary>
 <b>目次</b>
 <ol>
-<li><a href="#about">kirsch とは</a></li><li><a href="#need">準備するもの</a></li><li><a href="#install">インストール</a></li><li><a href="#editor">エディタを用意する</a></li><li><a href="#hello">はじめてのプログラム</a></li><li><a href="#values">値と変数</a></li><li><a href="#control">条件と繰り返し</a></li><li><a href="#functions">関数</a></li><li><a href="#collections">リストと辞書</a></li><li><a href="#struct-class">自分の型を作る: struct と class</a></li><li><a href="#null">値がないかもしれないとき（T?）</a></li><li><a href="#enum">場合分け: enum と match</a></li><li><a href="#errors">失敗を扱う</a></li><li><a href="#std">入力・ファイル・数学</a></li><li><a href="#project">プロジェクトに分ける</a></li><li><a href="#packages">ほかのパッケージを使う</a></li><li><a href="#test">テストを書く</a></li><li><a href="#fmt-debug">整形とデバッグ</a></li><li><a href="#cpp">C++ のライブラリを使う</a></li><li><a href="#parallel">並列に動かす</a></li><li><a href="#window">窓を開いて絵を描く</a></li><li><a href="#next">次に読むもの</a></li>
+<li><a href="#about">kirx とは</a></li><li><a href="#need">準備するもの</a></li><li><a href="#install">インストール</a></li><li><a href="#editor">エディタを用意する</a></li><li><a href="#hello">はじめてのプログラム</a></li><li><a href="#values">値と変数</a></li><li><a href="#control">条件と繰り返し</a></li><li><a href="#functions">関数</a></li><li><a href="#collections">リストと辞書</a></li><li><a href="#struct-class">自分の型を作る: struct と class</a></li><li><a href="#null">値がないかもしれないとき（T?）</a></li><li><a href="#enum">場合分け: enum と match</a></li><li><a href="#errors">失敗を扱う</a></li><li><a href="#std">入力・ファイル・数学</a></li><li><a href="#project">プロジェクトに分ける</a></li><li><a href="#packages">ほかのパッケージを使う</a></li><li><a href="#test">テストを書く</a></li><li><a href="#fmt-debug">整形とデバッグ</a></li><li><a href="#cpp">C++ のライブラリを使う</a></li><li><a href="#parallel">並列に動かす</a></li><li><a href="#window">窓を開いて絵を描く</a></li><li><a href="#next">次に読むもの</a></li>
 </ol>
 </details>
 </nav>
 
 <article class="prose">
 <section id="about">
-<h2><span class="n">01</span>kirsch とは</h2>
-<p>kirsch（キルシュ）は、<b>C++ の速さはそのままに、C++ の面倒なところをなくした</b>プログラミング言語です。書いたプログラムは C++23 に変換され、C++ のコンパイラでネイティブの実行ファイルになります。だから C++ と同じくらい速く動きます。</p>
-<div class="table"><table><thead><tr><th>C++ の面倒なところ</th><th>kirsch では</th></tr></thead><tbody><tr><td>new / delete、スマートポインタの使い分け</td><td>書かない。値型と参照カウント（ARC）で自動</td></tr><tr><td>std::move、コピーコンストラクタ、Rule of Five</td><td>ない。コンパイラが判断する</td></tr><tr><td>ヘッダファイル、#include</td><td>ない。1 ファイル = 1 モジュール</td></tr><tr><td>CMake の設定</td><td><code>kirsch</code> コマンド 1 つと <code>kirsch.toml</code></td></tr><tr><td>null による落ち方</td><td><code>T?</code> と書いた所だけ null になる</td></tr><tr><td>例外と長いテンプレートのエラー</td><td><code>Result</code> と <code>?</code>。制約は宣言の時点で確かめる</td></tr></tbody></table></div>
-<p>このガイドでは、kirsch を入れるところから、プログラムを書き、プロジェクトに分け、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめてでも読めるように書いています。どの例も実際に動かして、書いてある結果になることを確かめています。</p>
+<h2><span class="n">01</span>kirx とは</h2>
+<p>kirx（キルクス）は、<b>C++ の速さはそのままに、C++ の面倒なところをなくした</b>プログラミング言語です。書いたプログラムは C++23 に変換され、C++ のコンパイラでネイティブの実行ファイルになります。だから C++ と同じくらい速く動きます。</p>
+<div class="table"><table><thead><tr><th>C++ の面倒なところ</th><th>kirx では</th></tr></thead><tbody><tr><td>new / delete、スマートポインタの使い分け</td><td>書かない。値型と参照カウント（ARC）で自動</td></tr><tr><td>std::move、コピーコンストラクタ、Rule of Five</td><td>ない。コンパイラが判断する</td></tr><tr><td>ヘッダファイル、#include</td><td>ない。1 ファイル = 1 モジュール</td></tr><tr><td>CMake の設定</td><td><code>kirx</code> コマンド 1 つと <code>kirx.toml</code></td></tr><tr><td>null による落ち方</td><td><code>T?</code> と書いた所だけ null になる</td></tr><tr><td>例外と長いテンプレートのエラー</td><td><code>Result</code> と <code>?</code>。制約は宣言の時点で確かめる</td></tr></tbody></table></div>
+<p>このガイドでは、kirx を入れるところから、プログラムを書き、プロジェクトに分け、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめてでも読めるように書いています。どの例も実際に動かして、書いてある結果になることを確かめています。</p>
 </section>
 
 <section id="need">
 <h2><span class="n">02</span>準備するもの</h2>
-<p>kirsch は、変換した C++ をコンパイルするために、パソコンの C++ コンパイラなどを使います。次の節のインストールのスクリプトを使えば、まとめて入るので、自分で用意する必要はありません。</p>
-<div class="table"><table><thead><tr><th>もの</th><th>バージョン</th><th>何に使うか</th></tr></thead><tbody><tr><td>C++ コンパイラ</td><td>Clang 19 以上 / GCC 14 以上（macOS は Apple Clang 17 以上でもよい）</td><td>kirsch が作った C++ をコンパイルする</td></tr><tr><td>CMake</td><td>3.25 以上</td><td>プロジェクトをビルドする</td></tr><tr><td>Ninja</td><td>—</td><td>CMake と組み合わせてビルドする</td></tr><tr><td>git</td><td>—</td><td>ソースやパッケージを取ってくる</td></tr><tr><td>vcpkg</td><td>—</td><td>C/C++ のライブラリを用意する</td></tr><tr><td>GLFW・Vulkan のドライバ（なくてもよい）</td><td>—</td><td>窓を開いて描く（gfx）</td></tr></tbody></table></div>
+<p>kirx は、変換した C++ をコンパイルするために、パソコンの C++ コンパイラなどを使います。次の節のインストールのスクリプトを使えば、まとめて入るので、自分で用意する必要はありません。</p>
+<div class="table"><table><thead><tr><th>もの</th><th>バージョン</th><th>何に使うか</th></tr></thead><tbody><tr><td>C++ コンパイラ</td><td>Clang 19 以上 / GCC 14 以上（macOS は Apple Clang 17 以上でもよい）</td><td>kirx が作った C++ をコンパイルする</td></tr><tr><td>CMake</td><td>3.25 以上</td><td>プロジェクトをビルドする</td></tr><tr><td>Ninja</td><td>—</td><td>CMake と組み合わせてビルドする</td></tr><tr><td>git</td><td>—</td><td>ソースやパッケージを取ってくる</td></tr><tr><td>vcpkg</td><td>—</td><td>C/C++ のライブラリを用意する</td></tr><tr><td>GLFW・Vulkan のドライバ（なくてもよい）</td><td>—</td><td>窓を開いて描く（gfx）</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>OS</th><th>対応</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64。apt・pacman・dnf・zypper のディストリビューション</td></tr><tr><td>macOS</td><td>Apple Silicon。Homebrew を使う</td></tr><tr><td>Windows</td><td>MSYS2 の UCRT64 のシェルで使う（Visual Studio / MSVC にはまだ対応していません）</td></tr></tbody></table></div>
 </section>
 
@@ -94,47 +94,47 @@
 <h2><span class="n">03</span>インストール</h2>
 <p>ターミナル（Windows は「MSYS2 UCRT64」）で、次の 1 行を実行します。</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
-<ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。kirsch もこのシェルから使います。</li></ul>
-<p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirsch/vcpkg</code> に入れ、kirsch の最新版をビルドして <code>~/.local/bin/kirsch</code> に入れます。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
-<pre><code class="sh">kirsch --version</code></pre>
+<ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。kirx もこのシェルから使います。</li></ul>
+<p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirx/vcpkg</code> に入れ、kirx の最新版をビルドして <code>~/.local/bin/kirx</code> に入れます。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
+<pre><code class="sh">kirx --version</code></pre>
 <h3>更新する</h3>
-<pre><code class="sh">kirsch update            # 新しい版があれば入れ直す
-kirsch update --check    # 調べるだけ</code></pre>
+<pre><code class="sh">kirx update              # 新しい版があれば入れ直す
+kirx update --check      # 調べるだけ</code></pre>
 <h3>自分でビルドする</h3>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
-cd kirsch
+cd kirx
 cmake --preset release                             # ビルドの準備
 cmake --build --preset release                     # ビルド
 cmake --install build/release --prefix ~/.local    # ~/.local に入れる</code></pre>
 <p><code>~/.local/bin</code> がコマンドの検索先（PATH）になければ、<code>~/.bashrc</code> などに <code>export PATH="$HOME/.local/bin:$PATH"</code> を足します。</p>
 <h3>C++ コンパイラを選ぶ</h3>
-<p>kirsch は環境変数 <code>CXX</code> のコンパイラを使います。なければ <code>clang++</code> → <code>g++</code> → <code>c++</code> の順に探します。例: <code>CXX=g++ kirsch run hello.kirsch</code>。</p>
+<p>kirx は環境変数 <code>CXX</code> のコンパイラを使います。なければ <code>clang++</code> → <code>g++</code> → <code>c++</code> の順に探します。例: <code>CXX=g++ kirx run hello.kirx</code>。</p>
 <h3>メッセージを日本語にする</h3>
-<p>エラーなどのメッセージは、ふだんは英語です。日本語にするには、環境変数 <code>KIRSCH_LANG=ja</code> を設定するか（<code>export KIRSCH_LANG=ja</code> をシェルの設定に書くと楽です）、プロジェクトの <code>kirsch.toml</code> に <code>lang = "ja"</code> と書きます。</p>
+<p>エラーなどのメッセージは、ふだんは英語です。日本語にするには、環境変数 <code>KIRX_LANG=ja</code> を設定するか（<code>export KIRX_LANG=ja</code> をシェルの設定に書くと楽です）、プロジェクトの <code>kirx.toml</code> に <code>lang = "ja"</code> と書きます。</p>
 </section>
 
 <section id="editor">
 <h2><span class="n">04</span>エディタを用意する</h2>
-<p>VS Code を使うなら、kirsch の拡張を入れると、色付け・書き間違いの波線・型のホバー・補完・定義へ移動・名前の変更・保存時の整形が使えます。Neovim・Helix・Emacs の設定もあります。くわしくは <a href="tools.html#editor">ツールのページ</a> を見てください。</p>
+<p>VS Code を使うなら、kirx の拡張を入れると、色付け・書き間違いの波線・型のホバー・補完・定義へ移動・名前の変更・保存時の整形が使えます。Neovim・Helix・Emacs の設定もあります。くわしくは <a href="tools.html#editor">ツールのページ</a> を見てください。</p>
 </section>
 
 <section id="hello">
 <h2><span class="n">05</span>はじめてのプログラム</h2>
-<p>好きな場所に <code>hello.kirsch</code> というファイルを作って、次のように書きます。</p>
-<div class="code-title">hello.kirsch</div><pre><code class="ks">void main() {
-    println("Hello, kirsch!");
-}</code></pre><div class="run-out"><b>実行結果</b><samp>Hello, kirsch!</samp></div>
+<p>好きな場所に <code>hello.kirx</code> というファイルを作って、次のように書きます。</p>
+<div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
+    println("Hello, kirx!");
+}</code></pre><div class="run-out"><b>実行結果</b><samp>Hello, kirx!</samp></div>
 <p>保存したら、同じ場所のターミナルで実行します。</p>
-<pre><code class="sh">kirsch run hello.kirsch      # ビルドして、すぐに実行する
-kirsch build hello.kirsch    # 実行ファイル ./hello を作るだけ（Windows は hello.exe）</code></pre>
+<pre><code class="sh">kirx run hello.kirx          # ビルドして、すぐに実行する
+kirx build hello.kirx        # 実行ファイル ./hello を作るだけ（Windows は hello.exe）</code></pre>
 <h3>この 3 行で起きていること</h3>
 <ul><li><code>void main() { … }</code> は、プログラムが動き始める場所（入口）です。<code>void</code> は「何も返さない」という意味です。終了コードを返したいときは <code>int main()</code> にして <code>return 1;</code> などと書きます。</li><li><code>println(…)</code> は、値を画面に書いて改行します。改行しないのは <code>print</code> です。</li><li>文の終わりには <code>;</code> を付けます。</li></ul>
 <h3>エラーを読んでみる</h3>
 <p>わざと間違えてみましょう。<code>;</code> を消して実行すると、どこがどう違うかを教えてくれます。</p>
 <pre><code>error[E0200]: `;` が必要なところに `}` がある
- --&gt; hello.kirsch:2:30
+ --&gt; hello.kirx:2:30
   |
-2 |     println("Hello, kirsch!")
+2 |     println("Hello, kirx!")
   |                              ^ ここに `;` が必要
 3 | }
   | -</code></pre>
@@ -172,7 +172,7 @@ println(7.0 / 2.0);</code></pre><div class="run-out"><b>実行結果</b><samp>9
 1
 3.5</samp></div>
 <p>整数どうしの <code>/</code> は小数点以下を切り捨てます。<code>%</code> は割った余りです。</p>
-<div class="note"><b>型は自分で変換します</b><p>kirsch は型を勝手に変えません。<code>int</code> と <code>f64</code> を混ぜて計算するとエラーになるので、<code>f64(n)</code> のように変換します。最初は面倒に感じますが、「気づかないうちに値が丸められていた」というバグがなくなります。</p></div>
+<div class="note"><b>型は自分で変換します</b><p>kirx は型を勝手に変えません。<code>int</code> と <code>f64</code> を混ぜて計算するとエラーになるので、<code>f64(n)</code> のように変換します。最初は面倒に感じますが、「気づかないうちに値が丸められていた」というバグがなくなります。</p></div>
 <pre><code class="ks">int total = 7;
 int people = 2;
 f64 each = f64(total) / f64(people);
@@ -294,7 +294,7 @@ melon: 1</samp></div>
 
 <section id="struct-class">
 <h2><span class="n">10</span>自分の型を作る: struct と class</h2>
-<p>いくつかの値をまとめて、自分の型を作れます。kirsch には 2 種類あります。</p>
+<p>いくつかの値をまとめて、自分の型を作れます。kirx には 2 種類あります。</p>
 <div class="table"><table><thead><tr><th></th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>どんなもの</td><td>データ（座標・色・設定）</td><td>ひとつしかないもの（キャラクター・窓・ファイル）</td></tr><tr><td>代入すると</td><td>コピー</td><td>同じものを共有</td></tr><tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
@@ -347,7 +347,7 @@ println(kind);</code></pre><div class="run-out"><b>実行結果</b><samp>weekend
 
 <section id="errors">
 <h2><span class="n">13</span>失敗を扱う</h2>
-<p>ファイルがない、入力が数でない、といった「起こりうる失敗」は、<code>Result&lt;T, E&gt;</code> で返します。成功なら <code>Ok(値)</code>、失敗なら <code>Err(理由)</code> です。kirsch には例外（try / catch）はありません。</p>
+<p>ファイルがない、入力が数でない、といった「起こりうる失敗」は、<code>Result&lt;T, E&gt;</code> で返します。成功なら <code>Ok(値)</code>、失敗なら <code>Err(理由)</code> です。kirx には例外（try / catch）はありません。</p>
 <pre><code class="ks">match (parse_age("12")) {
     Ok(a) =&gt; println("age {a}"),
     Err(e) =&gt; println("error: {e}"),
@@ -407,38 +407,38 @@ void main() {
 
 <section id="project">
 <h2><span class="n">15</span>プロジェクトに分ける</h2>
-<p>ファイルが増えてきたら、プロジェクトにまとめます。<code>kirsch new</code> でひな形ができます。</p>
-<pre><code class="sh">kirsch new myapp
+<p>ファイルが増えてきたら、プロジェクトにまとめます。<code>kirx new</code> でひな形ができます。</p>
+<pre><code class="sh">kirx new myapp
 cd myapp
-kirsch run</code></pre>
+kirx run</code></pre>
 <pre><code>myapp/
-  kirsch.toml      名前・版・使うパッケージ
+  kirx.toml        名前・版・使うパッケージ
   .gitignore       target/ を git に入れない
   src/
-    main.kirsch    プログラムの入口
+    main.kirx      プログラムの入口
   target/          ビルドしたもの（自動でできる）</code></pre>
-<p>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.kirsch</code> は <code>geometry.vec</code> というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは <code>public</code> を付けたものだけです。</p>
-<div class="code-title">src/geometry/vec.kirsch</div><pre><code class="ks">public struct Vec2 {
+<p>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.kirx</code> は <code>geometry.vec</code> というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは <code>public</code> を付けたものだけです。</p>
+<div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
 }
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;</code></pre>
-<div class="code-title">src/main.kirsch</div><pre><code class="ks">import geometry.vec;
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import geometry.vec;
 
 void main() {
     vec.Vec2 v = vec.Vec2{1.0, 2.0};
     println(vec.dot(v, v));
 }</code></pre><div class="run-out"><b>実行結果</b><samp>5.0</samp></div>
-<p><code>kirsch build</code> は変わったモジュールだけをコンパイルし直すので、2 回目からは速く終わります。実行ファイルは <code>target/debug/myapp</code>（<code>--release</code> なら <code>target/release/myapp</code>）にできます。</p>
+<p><code>kirx build</code> は変わったモジュールだけをコンパイルし直すので、2 回目からは速く終わります。実行ファイルは <code>target/debug/myapp</code>（<code>--release</code> なら <code>target/release/myapp</code>）にできます。</p>
 </section>
 
 <section id="packages">
 <h2><span class="n">16</span>ほかのパッケージを使う</h2>
-<p>ほかの人が作った kirsch のパッケージや、C/C++ のライブラリは、<code>kirsch add</code> で加えます。<code>kirsch.toml</code> に 1 行足されます。</p>
-<pre><code class="sh">kirsch add utils --git https://github.com/example/utils.git --tag v1.0.0
-kirsch add mathlib --path ../mathlib
-kirsch add --cpp fmt                     # vcpkg の C++ ライブラリ</code></pre>
+<p>ほかの人が作った kirx のパッケージや、C/C++ のライブラリは、<code>kirx add</code> で加えます。<code>kirx.toml</code> に 1 行足されます。</p>
+<pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
+kirx add mathlib --path ../mathlib
+kirx add --cpp fmt                       # vcpkg の C++ ライブラリ</code></pre>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
@@ -449,12 +449,12 @@ mathlib = { path = "../mathlib" }
 
 [cpp.dependencies]
 fmt = "12.2.1"</code></pre>
-<p>使ったコミットや版は <code>kirsch.lock</code> に記録されるので、ほかの人のパソコンでも同じものでビルドできます。<code>kirsch.toml</code> の書き方は <a href="tools.html#toml">ツールのページ</a> にあります。</p>
+<p>使ったコミットや版は <code>kirx.lock</code> に記録されるので、ほかの人のパソコンでも同じものでビルドできます。<code>kirx.toml</code> の書き方は <a href="tools.html#toml">ツールのページ</a> にあります。</p>
 </section>
 
 <section id="test">
 <h2><span class="n">17</span>テストを書く</h2>
-<p><code>test_</code> で始まる名前の関数がテストです。<code>kirsch test</code> で全部を走らせます。</p>
+<p><code>test_</code> で始まる名前の関数がテストです。<code>kirx test</code> で全部を走らせます。</p>
 <pre><code class="ks">import std.test;
 
 int add(int a, int b) =&gt; a + b;
@@ -466,21 +466,21 @@ void test_add() {
 void test_negative() {
     test.assert_eq(add(-2, -3), -5);
 }</code></pre>
-<pre><code class="sh">kirsch test            # すべてのテスト
-kirsch test add        # 名前に add を含むテストだけ</code></pre>
+<pre><code class="sh">kirx test              # すべてのテスト
+kirx test add          # 名前に add を含むテストだけ</code></pre>
 <p>テストは 1 つずつ別に動くので、1 つが失敗しても残りは続けます。失敗したときは、比べた 2 つの値と行を表示します。</p>
 </section>
 
 <section id="fmt-debug">
 <h2><span class="n">18</span>整形とデバッグ</h2>
-<pre><code class="sh">kirsch fmt            # src/ のファイルの見た目を整える
-kirsch fmt --check    # 整っていなければ失敗する（CI 向け）</code></pre>
-<p>ふだんのビルドの実行ファイルは、gdb や lldb で <code>.kirsch</code> の行のまま 1 行ずつ動かせます。やり方は <a href="tools.html#debug">ツールのページ</a> にあります。</p>
+<pre><code class="sh">kirx fmt              # src/ のファイルの見た目を整える
+kirx fmt --check      # 整っていなければ失敗する（CI 向け）</code></pre>
+<p>ふだんのビルドの実行ファイルは、gdb や lldb で <code>.kirx</code> の行のまま 1 行ずつ動かせます。やり方は <a href="tools.html#debug">ツールのページ</a> にあります。</p>
 </section>
 
 <section id="cpp">
 <h2><span class="n">19</span>C++ のライブラリを使う</h2>
-<p>kirsch は C++ に変換されるので、C++ の関数をそのまま呼べます。ヘッダを <code>import cpp</code> し、使うものを <code>extern cpp</code> に書きます。</p>
+<p>kirx は C++ に変換されるので、C++ の関数をそのまま呼べます。ヘッダを <code>import cpp</code> し、使うものを <code>extern cpp</code> に書きます。</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -510,15 +510,15 @@ println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>42</sa
 
 <section id="window">
 <h2><span class="n">21</span>窓を開いて絵を描く</h2>
-<p>kirsch には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。プロジェクトの中で <code>import</code> すれば、kirsch.toml に書かなくても使えます。先に GLFW を入れておきます（install.sh を使った場合は入っています）。</p>
+<p>kirx には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。プロジェクトの中で <code>import</code> すれば、kirx.toml に書かなくても使えます。先に GLFW を入れておきます（install.sh を使った場合は入っています）。</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
 brew install glfw pkgconf                  # macOS</code></pre>
-<div class="code-title">src/main.kirsch</div><pre><code class="ks">import gfx.glfw;
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import gfx.glfw;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
-    glfw.Window w = g.open_window(640, 480, "kirsch の窓").expect("窓を開けない");
+    glfw.Window w = g.open_window(640, 480, "kirx の窓").expect("窓を開けない");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -528,12 +528,12 @@ void main() {
         w.swap_buffers();          // 描いたものを窓に出す
     }
 }</code></pre>
-<p>Vulkan で三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。そのフォルダで <code>kirsch run</code> すると窓が開きます。使える関数は <a href="stdlib.html#gfx-glfw">標準ライブラリの gfx</a> にあります。</p>
+<p>Vulkan で三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。そのフォルダで <code>kirx run</code> すると窓が開きます。使える関数は <a href="stdlib.html#gfx-glfw">標準ライブラリの gfx</a> にあります。</p>
 </section>
 
 <section id="next">
 <h2><span class="n">22</span>次に読むもの</h2>
-<p>おつかれさまでした。ここまでで、kirsch のふつうのプログラムが書けるようになりました。</p>
+<p>おつかれさまでした。ここまでで、kirx のふつうのプログラムが書けるようになりました。</p>
 <div class="next"><a href="reference.html">言語リファレンス<span>書き方をひとつずつ、くわしく</span></a><a href="stdlib.html">標準ライブラリ<span>すべての関数とメソッド</span></a><a href="tools.html">ツール<span>コマンド・設定・エラーの一覧</span></a><a href="roadmap.html">ロードマップ<span>いまできること、これから</span></a></div>
 </section>
 </article>
@@ -542,9 +542,9 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
@@ -555,7 +555,7 @@ void main() {
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
-<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>kirx は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
 </div>
 </footer>
 

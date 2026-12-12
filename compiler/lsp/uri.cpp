@@ -5,7 +5,7 @@
 #include <string>
 #include <string_view>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 std::optional<int> hex_value(char c) {
@@ -83,7 +83,7 @@ std::optional<std::string> uri_to_path(std::string_view uri, PathStyle style) {
         uri.remove_prefix(percent + 3);
     }
     if (is_windows(style)) {
-        // "/C:/me/a.kirsch" → "C:\\me\\a.kirsch"
+        // "/C:/me/a.kirx" → "C:\\me\\a.kirx"
         if (starts_with_drive(std::string_view{path}.substr(1))) {
             path.erase(0, 1);
         }
@@ -121,4 +121,4 @@ std::string path_to_uri(std::string_view path, PathStyle style) {
     return uri;
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

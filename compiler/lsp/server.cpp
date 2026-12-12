@@ -13,7 +13,7 @@
 #include "lsp/uri.hpp"
 #include "source/source_manager.hpp"
 
-#include <kirsch/version.hpp>
+#include <kirx/version.hpp>
 
 #include <nlohmann/json.hpp>
 
@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 // --- クライアントから来た JSON を、止まらずに読むための関数 ---------------------------------
@@ -357,8 +357,8 @@ Json Server::initialize(const Json& params) {
         {"completionProvider", Json::object({{"triggerCharacters", Json::array({"."})}})},
     });
     const Json server_info = Json::object({
-        {"name", "kirsch"},
-        {"version", std::string{kirsch::version}},
+        {"name", "kirx"},
+        {"version", std::string{kirx::version}},
     });
     return Json::object({{"capabilities", capabilities}, {"serverInfo", server_info}});
 }
@@ -809,4 +809,4 @@ int run(std::istream& in, std::ostream& out) {
     }
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

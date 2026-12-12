@@ -1,13 +1,13 @@
-# gfx（kirsch に同梱するライブラリ）
+# gfx（kirx に同梱するライブラリ）
 
-窓（GLFW）と、Vulkan での描画。`import gfx.glfw;` / `import gfx.vulkan;` と書けば、kirsch.toml に
+窓（GLFW）と、Vulkan での描画。`import gfx.glfw;` / `import gfx.vulkan;` と書けば、kirx.toml に
 書かなくても使える（docs/spec.md §11.4）。
 
 | モジュール | 内容 |
 |---|---|
-| `gfx.glfw` | 安全な層: 窓・キーボード・マウス（src/glfw.kirsch） |
-| `gfx.vulkan` | 安全な層: GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画（src/vulkan.kirsch） |
-| `gfx.raw.glfw` / `gfx.raw.vk` | 生の層: `kirsch bindgen` で生成した `extern cpp` の宣言（src/raw/。編集しない） |
+| `gfx.glfw` | 安全な層: 窓・キーボード・マウス（src/glfw.kirx） |
+| `gfx.vulkan` | 安全な層: GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画（src/vulkan.kirx） |
+| `gfx.raw.glfw` / `gfx.raw.vk` | 生の層: `kirx bindgen` で生成した `extern cpp` の宣言（src/raw/。編集しない） |
 
 `gfx.raw.vk` は、Vulkan の仕様の XML（vk.xml）の情報も使って生成している（docs/spec.md §9.5）:
 
@@ -33,7 +33,7 @@ unsafe {
 
 ```cpp
 glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-glfw.Window w = g.open_window(640, 480, "kirsch").expect("窓");
+glfw.Window w = g.open_window(640, 480, "kirx").expect("窓");
 while (!w.should_close()) {
     g.poll_events();
     w.clear(0.1, 0.1, 0.12);
@@ -80,7 +80,7 @@ macOS の MoltenVK は Vulkan の一部だけを持つ（portability）。`gfx.v
 使う関数の一覧（bindgen/glfw.txt・bindgen/vk.txt）を書き換えてから:
 
 ```sh
-lib/gfx/bindgen/generate.sh <kirsch> <Vulkan のヘッダのあるディレクトリ>
+lib/gfx/bindgen/generate.sh <kirx> <Vulkan のヘッダのあるディレクトリ>
 ```
 
 Vulkan のヘッダは、gfx を使うプロジェクトの `target/vcpkg_installed/x64-linux/include`（vcpkg の
@@ -89,7 +89,7 @@ vulkan-headers）を使う。vk.xml は同じ vulkan-headers の `share/vulkan/r
 
 ## ライセンス
 
-gfx は kirsch と同じ MIT / Apache-2.0。生の層（src/raw/）は GLFW（zlib）と Vulkan-Headers
+gfx は kirx と同じ MIT / Apache-2.0。生の層（src/raw/）は GLFW（zlib）と Vulkan-Headers
 （Apache-2.0 または MIT）のヘッダから生成している。使っている他のソフトウェアとそのライセンスの
 文面は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にまとめた。gfx を使った実行ファイルを配るときは、
 これも一緒に付けてほしい。

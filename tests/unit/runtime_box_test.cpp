@@ -1,11 +1,11 @@
-// ランタイムの箱 kirsch::rt::Box のテスト。
-#include "kirsch/box.hpp"
+// ランタイムの箱 kirx::rt::Box のテスト。
+#include "kirx/box.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <variant>
 
-using kirsch::rt::Box;
+using kirx::rt::Box;
 
 namespace {
 

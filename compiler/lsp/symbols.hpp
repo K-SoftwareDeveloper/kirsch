@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 // LSP の SymbolKind のうち使うもの。
 enum class SymbolKind : std::uint8_t {
@@ -45,4 +45,4 @@ struct DocumentSymbol {
 [[nodiscard]] std::vector<DocumentSymbol> document_symbols(const ast::File& file,
                                                            std::string_view text);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

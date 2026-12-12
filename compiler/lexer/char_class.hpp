@@ -5,7 +5,7 @@
 
 #include <optional>
 
-namespace kirsch::lexer {
+namespace kirx::lexer {
 
 constexpr bool is_digit(char c) {
     return c >= '0' && c <= '9';
@@ -61,4 +61,4 @@ constexpr std::optional<char> simple_escape_value(char c) {
     }
 }
 
-} // namespace kirsch::lexer
+} // namespace kirx::lexer

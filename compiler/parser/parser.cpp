@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::parser {
+namespace kirx::parser {
 
 namespace {
 
@@ -2830,4 +2830,4 @@ ast::File parse_file(const source::SourceFile& file, ast::Arena& arena,
     return parse_file(file, tokens, arena, diagnostics);
 }
 
-} // namespace kirsch::parser
+} // namespace kirx::parser

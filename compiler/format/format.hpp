@@ -1,6 +1,6 @@
 #pragma once
 
-// フォーマッタ（`kirsch fmt`。docs/spec.md §11.3）。
+// フォーマッタ（`kirx fmt`。docs/spec.md §11.3）。
 //
 // トークンとコメントの並びを変えずに、空白だけを整える。行の分け方は書いたとおりに残す
 // （長い行を折り返したり、短い行をつなげたりはしない）。
@@ -23,7 +23,7 @@
 //     文字列の中身は変えない
 //
 // 整形した結果をもう一度字句解析して、トークンとコメントが元と同じことを確かめる（違えば
-// kirsch のバグとして報告し、整形しない）。
+// kirx のバグとして報告し、整形しない）。
 
 #include "diag/diagnostic.hpp"
 #include "source/source_manager.hpp"
@@ -31,11 +31,11 @@
 #include <optional>
 #include <string>
 
-namespace kirsch::format {
+namespace kirx::format {
 
 // file を整形した結果。字句・構文のエラーがあれば diagnostics に報告して nullopt を返す
 // （エラーのあるファイルは整形しない）。
 [[nodiscard]] std::optional<std::string> format_source(const source::SourceFile& file,
                                                        diag::DiagnosticEngine& diagnostics);
 
-} // namespace kirsch::format
+} // namespace kirx::format

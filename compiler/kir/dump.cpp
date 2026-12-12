@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 namespace {
 
@@ -701,4 +701,4 @@ std::string dump(const Expr& expr) {
     return d.take();
 }
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

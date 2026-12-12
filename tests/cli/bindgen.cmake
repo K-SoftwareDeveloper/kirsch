@@ -1,6 +1,6 @@
-# kirsch bindgen（C のヘッダから extern cpp の宣言を生成する。docs/spec.md §9.4）。
+# kirx bindgen（C のヘッダから extern cpp の宣言を生成する。docs/spec.md §9.4）。
 #
-#   cmake -DKIRSCH=<kirsch の実行ファイル> -DWORK=<作業ディレクトリ> -P bindgen.cmake
+#   cmake -DKIRX=<kirx の実行ファイル> -DWORK=<作業ディレクトリ> -P bindgen.cmake
 #
 # libclang（実行時に読み込む）が要る。C のヘッダとその実装（src/ の .c 相当の .cpp）を持つ
 # プロジェクトで、生成した宣言を使うプログラムを動かす。--prefix・--allow・--import も確かめる。
@@ -8,17 +8,17 @@
 
 cmake_minimum_required(VERSION 3.25)
 
-if(NOT KIRSCH OR NOT WORK)
-    message(FATAL_ERROR "KIRSCH と WORK を指定する")
+if(NOT KIRX OR NOT WORK)
+    message(FATAL_ERROR "KIRX と WORK を指定する")
 endif()
 
 file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 set(app "${WORK}/app")
 
-function(kirsch_run out_code out_stdout out_stderr dir)
+function(kirx_run out_code out_stdout out_stderr dir)
     execute_process(
-        COMMAND "${KIRSCH}" ${ARGN}
+        COMMAND "${KIRX}" ${ARGN}
         WORKING_DIRECTORY "${dir}"
         RESULT_VARIABLE code
         OUTPUT_VARIABLE stdout
@@ -49,8 +49,8 @@ function(expect_not_contains what text part)
     endif()
 endfunction()
 
-kirsch_run(code out err "${WORK}" new app)
-expect_eq("kirsch new の終了コード" "${code}" "0")
+kirx_run(code out err "${WORK}" new app)
+expect_eq("kirx new の終了コード" "${code}" "0")
 
 file(WRITE "${app}/src/shapes.h" [=[
 #pragma once
@@ -106,10 +106,10 @@ shapes_visit
 ]=])
 
 # --- 生成する -------------------------------------------------------------------
-kirsch_run(code out err "${app}" bindgen src/shapes.h --prefix shapes --prefix SHAPES
-           --allow allow.txt --import "shapes.h" -o src/shapes.kirsch)
-expect_eq("kirsch bindgen の終了コード（${err}）" "${code}" "0")
-file(READ "${app}/src/shapes.kirsch" generated)
+kirx_run(code out err "${app}" bindgen src/shapes.h --prefix shapes --prefix SHAPES
+           --allow allow.txt --import "shapes.h" -o src/shapes.kirx)
+expect_eq("kirx bindgen の終了コード（${err}）" "${code}" "0")
+file(READ "${app}/src/shapes.kirx" generated)
 expect_contains("生成した宣言" "${generated}" "import cpp \"shapes.h\";")
 expect_contains("生成した宣言" "${generated}" "public const i32 SHAPES_MAX;")
 expect_contains("生成した宣言" "${generated}" "public const string SHAPES_NAME;")
@@ -124,16 +124,16 @@ expect_not_contains("生成した宣言" "${generated}" "shapes_internal_helper"
 expect_not_contains("生成した宣言" "${generated}" "other_library_function")
 
 # 標準出力にも書ける
-kirsch_run(code out err "${app}" bindgen src/shapes.h --prefix shapes --allow allow.txt)
-expect_eq("標準出力に書く kirsch bindgen の終了コード（${err}）" "${code}" "0")
+kirx_run(code out err "${app}" bindgen src/shapes.h --prefix shapes --allow allow.txt)
+expect_eq("標準出力に書く kirx bindgen の終了コード（${err}）" "${code}" "0")
 expect_contains("標準出力" "${out}" "public f32 shapes_area(*const ShapesShape shape);")
 
 # 読めないヘッダ
-kirsch_run(code out err "${app}" bindgen src/no_such.h)
-expect_eq("ないヘッダの kirsch bindgen の終了コード" "${code}" "1")
+kirx_run(code out err "${app}" bindgen src/no_such.h)
+expect_eq("ないヘッダの kirx bindgen の終了コード" "${code}" "1")
 
 # --- 生成した宣言を使う ---------------------------------------------------------
-file(WRITE "${app}/src/main.kirsch" [=[
+file(WRITE "${app}/src/main.kirx" [=[
 import shapes;
 
 // C から呼ばれる関数
@@ -165,7 +165,7 @@ void main() {
     println(list[0].origin[1]);
 }
 ]=])
-kirsch_run(code out err "${app}" run)
+kirx_run(code out err "${app}" run)
 expect_eq("生成した宣言を使うプログラムの終了コード（${err}）" "${code}" "0")
 expect_eq("生成した宣言を使うプログラムの出力" "${out}"
           "16\nshapes\n4294967295\n5\n6.0\n3.0\nvisit 0: 2.0\nvisit 1: 2.0\n2.0\n")
@@ -291,10 +291,10 @@ file(WRITE "${app}/vk.xml" [=[
     </commands>
 </registry>
 ]=])
-kirsch_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml vk.xml
-           --import "vkfake.h" -o src/vkfake.kirsch)
-expect_eq("--vk-xml の kirsch bindgen の終了コード（${err}）" "${code}" "0")
-file(READ "${app}/src/vkfake.kirsch" generated)
+kirx_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml vk.xml
+           --import "vkfake.h" -o src/vkfake.kirx)
+expect_eq("--vk-xml の kirx bindgen の終了コード（${err}）" "${code}" "0")
+file(READ "${app}/src/vkfake.kirx" generated)
 expect_contains("--vk-xml" "${generated}" "from src/vkfake.h and vk.xml.")
 # sType の決まった値はデフォルト値にする
 expect_contains("--vk-xml" "${generated}" "u32 sType = VK_STRUCTURE_TYPE_THING_INFO;")
@@ -314,7 +314,7 @@ expect_contains("--vk-xml" "${generated}"
                 "public unsafe u32 vkSumThingsList(*VkDevice_T device, List<VkThing> pThings, List<u32> pWeights) {")
 expect_not_contains("--vk-xml" "${generated}" "vkCreateThingList")
 
-file(WRITE "${app}/src/main.kirsch" [=[
+file(WRITE "${app}/src/main.kirx" [=[
 import vkfake;
 
 void main() {
@@ -337,7 +337,7 @@ void main() {
     }
 }
 ]=])
-kirsch_run(code out err "${app}" run)
+kirx_run(code out err "${app}" run)
 expect_eq("--vk-xml の宣言を使うプログラムの終了コード（${err}）" "${code}" "101")
 expect_eq("--vk-xml の宣言を使うプログラムの出力" "${out}" "7\n0\n74\n3\n102\n2\n6\n608\n")
 expect_contains("長さの違う List" "${err}"
@@ -345,8 +345,8 @@ expect_contains("長さの違う List" "${err}"
 
 # 読めない vk.xml
 file(WRITE "${app}/broken.xml" "<registry>")
-kirsch_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml broken.xml)
-expect_eq("壊れた vk.xml の kirsch bindgen の終了コード" "${code}" "1")
+kirx_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml broken.xml)
+expect_eq("壊れた vk.xml の kirx bindgen の終了コード" "${code}" "1")
 expect_contains("壊れた vk.xml" "${err}" "broken.xml")
-kirsch_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml no_such.xml)
-expect_eq("ない vk.xml の kirsch bindgen の終了コード" "${code}" "1")
+kirx_run(code out err "${app}" bindgen src/vkfake.h --prefix vk --vk-xml no_such.xml)
+expect_eq("ない vk.xml の kirx bindgen の終了コード" "${code}" "1")

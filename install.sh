@@ -1,20 +1,20 @@
 #!/bin/sh
-# kirsch のセットアップと更新。
+# kirx のセットアップと更新。
 #
-# 初めて入れるとき（kirsch に要るもの: C++ コンパイラ・CMake・Ninja・git・vcpkg など も入れる）:
+# 初めて入れるとき（kirx に要るもの: C++ コンパイラ・CMake・Ninja・git・vcpkg など も入れる）:
 #
 #   curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
 #
-# 更新は `kirsch update`（このスクリプトを --update 付きで呼ぶ）。オプションは --help。
+# 更新は `kirx update`（このスクリプトを --update 付きで呼ぶ）。オプションは --help。
 #
 # 入れる場所:
-#   <prefix>/bin/kirsch, <prefix>/share/kirsch/   prefix は --prefix（既定は ~/.local）
-#   ~/.kirsch/src     kirsch のソース（git の clone）
-#   ~/.kirsch/build   kirsch のビルド
-#   ~/.kirsch/vcpkg   vcpkg（環境変数 VCPKG_ROOT があればそちらを使う）
-#   ~/.kirsch/tools   パッケージマネージャーの CMake が古いときに入れる CMake
-#   ~/.kirsch/env     PATH などを設定するシェルのスクリプト（必要なときだけ ~/.bashrc などから読む）
-# ~/.kirsch は環境変数 KIRSCH_HOME で変えられる。
+#   <prefix>/bin/kirx, <prefix>/share/kirx/       prefix は --prefix（既定は ~/.local）
+#   ~/.kirx/src       kirx のソース（git の clone）
+#   ~/.kirx/build     kirx のビルド
+#   ~/.kirx/vcpkg     vcpkg（環境変数 VCPKG_ROOT があればそちらを使う）
+#   ~/.kirx/tools     パッケージマネージャーの CMake が古いときに入れる CMake
+#   ~/.kirx/env       PATH などを設定するシェルのスクリプト（必要なときだけ ~/.bashrc などから読む）
+# ~/.kirx は環境変数 KIRX_HOME で変えられる。
 #
 # 全体を main という関数にして、最後の行で呼ぶ。`curl | sh` でダウンロードが途中で切れても、
 # 途中までのスクリプトが実行されないようにするため。
@@ -22,11 +22,11 @@ set -eu
 
 main() {
 
-REPO_URL=${KIRSCH_REPO:-https://github.com/K-SoftwareDeveloper/kirsch.git}
+REPO_URL=${KIRX_REPO:-https://github.com/K-SoftwareDeveloper/kirsch.git}
 VCPKG_URL=https://github.com/microsoft/vcpkg.git
-KIRSCH_HOME=${KIRSCH_HOME:-$HOME/.kirsch}
+KIRX_HOME=${KIRX_HOME:-$HOME/.kirx}
 
-# kirsch のビルドと、kirsch が生成した C++ のコンパイルに要る版
+# kirx のビルドと、kirx が生成した C++ のコンパイルに要る版
 CMAKE_MIN=3.25
 GCC_MIN=14
 CLANG_MIN=19
@@ -51,23 +51,23 @@ current=""
 
 usage() {
     cat <<'EOF'
-Set up (first time) and update kirsch
+Set up (first time) and update kirx
 
 Usage: install.sh [options]
 
-  --prefix <dir>      Where to install kirsch (default: ~/.local)
+  --prefix <dir>      Where to install kirx (default: ~/.local)
   --version <ver>     Version to install (e.g. v0.3.2, main. default: the latest release)
-  --source <dir>      Build kirsch from this directory instead of downloading the source
+  --source <dir>      Build kirx from this directory instead of downloading the source
   --minimal           Skip optional packages (GLFW, Vulkan drivers, libclang)
   --no-modify-path    Do not edit ~/.bashrc and similar files
   -y, --yes           Install packages without asking
   --force             Rebuild even if the version is the same
   --check             Install nothing; only show available updates and missing tools
-  --update            Run as an update (used by kirsch update)
-  --current <ver>     The current kirsch version (passed by kirsch update)
+  --update            Run as an update (used by kirx update)
+  --current <ver>     The current kirx version (passed by kirx update)
   -h, --help          Show this help
 
-Environment: KIRSCH_HOME (default: ~/.kirsch), VCPKG_ROOT, CXX, KIRSCH_REPO (the repository to download from)
+Environment: KIRX_HOME (default: ~/.kirx), VCPKG_ROOT, CXX, KIRX_REPO (the repository to download from)
 EOF
 }
 
@@ -306,7 +306,7 @@ find_cxx() {
     return 1
 }
 
-# kirsch が CXX なしで選ぶコンパイラ（compiler/driver/toolchain.cpp の find_cxx と同じ順）
+# kirx が CXX なしで選ぶコンパイラ（compiler/driver/toolchain.cpp の find_cxx と同じ順）
 default_cxx() {
     for candidate in clang++ g++ c++; do
         if have "$candidate"; then
@@ -327,7 +327,7 @@ c_compiler_for() {
 }
 
 find_cmake() {
-    for candidate in "$KIRSCH_HOME/bin/cmake" cmake; do
+    for candidate in "$KIRX_HOME/bin/cmake" cmake; do
         if have "$candidate"; then
             found=$("$candidate" --version 2>/dev/null | head -n 1 | sed 's/[^0-9.]*//')
             if [ -n "$found" ] && version_ge "$found" "$CMAKE_MIN"; then
@@ -388,9 +388,9 @@ download_cmake() {
     esac
     have sha256sum || die "sha256sum not found (cannot verify the downloaded CMake)"
     name=cmake-$CMAKE_DOWNLOAD-linux-$arch
-    say "installing CMake $CMAKE_DOWNLOAD in $KIRSCH_HOME/tools"
-    mkdir -p "$KIRSCH_HOME/tools" "$KIRSCH_HOME/bin"
-    archive=$KIRSCH_HOME/tools/$name.tar.gz
+    say "installing CMake $CMAKE_DOWNLOAD in $KIRX_HOME/tools"
+    mkdir -p "$KIRX_HOME/tools" "$KIRX_HOME/bin"
+    archive=$KIRX_HOME/tools/$name.tar.gz
     curl -fsSL --proto '=https' --tlsv1.2 -o "$archive" \
         "https://github.com/Kitware/CMake/releases/download/v$CMAKE_DOWNLOAD/$name.tar.gz"
     actual=$(sha256sum "$archive" | cut -d ' ' -f 1)
@@ -398,10 +398,10 @@ download_cmake() {
         rm -f "$archive"
         die "SHA-256 of the downloaded CMake does not match ($actual)"
     fi
-    tar -xzf "$archive" -C "$KIRSCH_HOME/tools"
+    tar -xzf "$archive" -C "$KIRX_HOME/tools"
     rm -f "$archive"
     for tool in cmake ctest cpack; do
-        ln -sf "$KIRSCH_HOME/tools/$name/bin/$tool" "$KIRSCH_HOME/bin/$tool"
+        ln -sf "$KIRX_HOME/tools/$name/bin/$tool" "$KIRX_HOME/bin/$tool"
     done
 }
 
@@ -471,7 +471,7 @@ vcpkg_root() {
     if [ -n "${VCPKG_ROOT:-}" ]; then
         echo "$VCPKG_ROOT"
     else
-        echo "$KIRSCH_HOME/vcpkg"
+        echo "$KIRX_HOME/vcpkg"
     fi
 }
 
@@ -507,7 +507,7 @@ ensure_vcpkg() {
     fi
 }
 
-# ---- kirsch の版 ----
+# ---- kirx の版 ----
 
 latest_release() {
     git ls-remote --tags --refs "$REPO_URL" 'v*' 2>/dev/null |
@@ -518,8 +518,8 @@ latest_release() {
 }
 
 installed_version() {
-    if [ -x "$prefix/bin/kirsch" ]; then
-        "$prefix/bin/kirsch" --version 2>/dev/null | sed -n 's/^kirsch //p'
+    if [ -x "$prefix/bin/kirx" ]; then
+        "$prefix/bin/kirx" --version 2>/dev/null | sed -n 's/^kirx //p'
     fi
 }
 
@@ -545,16 +545,16 @@ if [ "$check_only" -eq 1 ]; then
     if [ -z "$latest" ]; then
         warn "could not look up the latest release ($REPO_URL)"
     elif [ -z "$current" ]; then
-        say "kirsch is not installed yet (latest: ${latest#v})"
+        say "kirx is not installed yet (latest: ${latest#v})"
     elif version_ge "v${current#v}" "$latest"; then
-        say "kirsch $current is up to date"
+        say "kirx $current is up to date"
     else
-        say "a new kirsch version is available: ${current#v} → ${latest#v} (run kirsch update)"
+        say "a new kirx version is available: ${current#v} → ${latest#v} (run kirx update)"
     fi
     if report_tools; then
-        say "all tools kirsch needs are installed"
+        say "all tools kirx needs are installed"
     else
-        say "some tools are missing (install them with kirsch update or install.sh)"
+        say "some tools are missing (install them with kirx update or install.sh)"
     fi
     exit 0
 fi
@@ -562,9 +562,9 @@ fi
 # ---- 入れる ----
 
 if [ "$mode" = install ]; then
-    say "setting up kirsch (prefix: $prefix)"
+    say "setting up kirx (prefix: $prefix)"
 else
-    say "updating kirsch (prefix: $prefix)"
+    say "updating kirx (prefix: $prefix)"
 fi
 
 ensure_tools
@@ -579,7 +579,7 @@ if [ -z "$source_dir" ] && [ -z "$version" ] && [ "$mode" = install ]; then
 fi
 if [ -n "$source_dir" ]; then
     source_dir=$(cd "$source_dir" && pwd)
-    target=$(grep -A 3 '^project(kirsch' "$source_dir/CMakeLists.txt" |
+    target=$(grep -A 3 '^project(kirx' "$source_dir/CMakeLists.txt" |
         sed -n 's/.*VERSION \([0-9][0-9.]*\).*/\1/p' | head -n 1)
     [ -n "$target" ] || target=unknown
 else
@@ -591,18 +591,18 @@ else
 fi
 
 installed=${current:-$(installed_version)}
-build_kirsch=1
+build_kirx=1
 if [ "$force" -eq 0 ] && [ -n "$installed" ] && [ "$version" != main ] &&
     [ "$target" != unknown ] && version_ge "$installed" "$target"; then
-    say "kirsch $installed is up to date ($target); not rebuilding (use --force to rebuild)"
-    build_kirsch=0
+    say "kirx $installed is up to date ($target); not rebuilding (use --force to rebuild)"
+    build_kirx=0
 fi
 
-if [ "$build_kirsch" -eq 1 ] && [ -z "$source_dir" ]; then
-    source_dir=$KIRSCH_HOME/src
+if [ "$build_kirx" -eq 1 ] && [ -z "$source_dir" ]; then
+    source_dir=$KIRX_HOME/src
     if [ ! -d "$source_dir/.git" ]; then
-        say "fetching the kirsch source ($source_dir)"
-        mkdir -p "$KIRSCH_HOME"
+        say "fetching the kirx source ($source_dir)"
+        mkdir -p "$KIRX_HOME"
         git clone --quiet "$REPO_URL" "$source_dir"
     fi
     git -C "$source_dir" remote set-url origin "$REPO_URL"
@@ -614,7 +614,7 @@ if [ "$build_kirsch" -eq 1 ] && [ -z "$source_dir" ]; then
     fi
 
     # 新しい版のスクリプトで続ける（新しい版で要るものが変わったときのため）
-    if [ "$mode" = update ] && [ -z "${KIRSCH_INSTALL_REEXEC:-}" ] &&
+    if [ "$mode" = update ] && [ -z "${KIRX_INSTALL_REEXEC:-}" ] &&
         [ -f "$source_dir/install.sh" ] && ! cmp -s "$0" "$source_dir/install.sh"; then
         set -- --update --prefix "$prefix" --source "$source_dir"
         [ -z "$current" ] || set -- "$@" --current "$current"
@@ -622,25 +622,25 @@ if [ "$build_kirsch" -eq 1 ] && [ -z "$source_dir" ]; then
         [ "$force" -eq 0 ] || set -- "$@" --force
         [ "$modify_path" -eq 1 ] || set -- "$@" --no-modify-path
         [ "$extras" -eq 1 ] || set -- "$@" --minimal
-        KIRSCH_INSTALL_REEXEC=1 exec sh "$source_dir/install.sh" "$@"
+        KIRX_INSTALL_REEXEC=1 exec sh "$source_dir/install.sh" "$@"
     fi
 fi
 
-if [ "$build_kirsch" -eq 1 ]; then
-    build_dir=$KIRSCH_HOME/build
+if [ "$build_kirx" -eq 1 ]; then
+    build_dir=$KIRX_HOME/build
     # 前のビルドが別のソース（clone したディレクトリなど）のものなら作り直す
     if [ -f "$build_dir/CMakeCache.txt" ] &&
         ! grep -qxF "CMAKE_HOME_DIRECTORY:INTERNAL=$source_dir" "$build_dir/CMakeCache.txt"; then
         rm -rf "$build_dir"
     fi
-    say "building kirsch $target ($cxx; this takes a few minutes)"
+    say "building kirx $target ($cxx; this takes a few minutes)"
     CXX=$cxx CC=$(c_compiler_for "$cxx") "$cmake" -S "$source_dir" -B "$build_dir" -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_TOOLCHAIN_FILE="$(vcpkg_root)/scripts/buildsystems/vcpkg.cmake" \
         -DCMAKE_CXX_COMPILER="$cxx" \
-        -DKIRSCH_BUILD_TESTS=OFF >/dev/null
+        -DKIRX_BUILD_TESTS=OFF >/dev/null
     "$cmake" --build "$build_dir"
-    say "installing kirsch ($prefix)"
+    say "installing kirx ($prefix)"
     "$cmake" --install "$build_dir" --prefix "$prefix" >/dev/null
 fi
 
@@ -653,41 +653,41 @@ case ":$PATH:" in
 *) path_dirs="$prefix/bin" ;;
 esac
 case $cmake in
-"$KIRSCH_HOME"/*) path_dirs="$path_dirs $KIRSCH_HOME/bin" ;;
+"$KIRX_HOME"/*) path_dirs="$path_dirs $KIRX_HOME/bin" ;;
 esac
 for dir in $path_dirs; do
     env_lines="${env_lines}case \":\$PATH:\" in *\":$dir:\"*) ;; *) export PATH=\"$dir:\$PATH\" ;; esac
 "
 done
-# kirsch が CXX なしで選ぶコンパイラが古いときは、使えるものを CXX にする
+# kirx が CXX なしで選ぶコンパイラが古いときは、使えるものを CXX にする
 if [ -z "${CXX:-}" ] && [ "$(default_cxx || true)" != "$cxx" ]; then
     env_lines="${env_lines}export CXX=\"$cxx\"
 "
 fi
 
 if [ -n "$env_lines" ]; then
-    mkdir -p "$KIRSCH_HOME"
+    mkdir -p "$KIRX_HOME"
     {
-        echo "# Written by the kirsch install.sh (rewritten by kirsch update)."
+        echo "# Written by the kirx install.sh (rewritten by kirx update)."
         printf '%s' "$env_lines"
-    } >"$KIRSCH_HOME/env"
-    line=". \"$KIRSCH_HOME/env\""
+    } >"$KIRX_HOME/env"
+    line=". \"$KIRX_HOME/env\""
     if [ "$modify_path" -eq 1 ]; then
         for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"; do
             if [ -f "$rc" ] && ! grep -qF "$line" "$rc"; then
-                printf '\n# kirsch\n%s\n' "$line" >>"$rc"
+                printf '\n# kirx\n%s\n' "$line" >>"$rc"
                 say "added \"$line\" to $rc"
             fi
         done
     fi
-    say "open a new shell, or run \"$line\", to use kirsch"
-elif [ -f "$KIRSCH_HOME/env" ]; then
+    say "open a new shell, or run \"$line\", to use kirx"
+elif [ -f "$KIRX_HOME/env" ]; then
     # 前に書いたものが要らなくなった（~/.bashrc などから読むので、ファイルは残す）
-    echo "# Written by the kirsch install.sh (rewritten by kirsch update)." >"$KIRSCH_HOME/env"
+    echo "# Written by the kirx install.sh (rewritten by kirx update)." >"$KIRX_HOME/env"
 fi
 
-if [ "$build_kirsch" -eq 1 ]; then
-    say "installed kirsch $target ($prefix/bin/kirsch)"
+if [ "$build_kirx" -eq 1 ]; then
+    say "installed kirx $target ($prefix/bin/kirx)"
 fi
 say "done"
 }

@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-namespace kirsch::diag {
+namespace kirx::diag {
 
 namespace {
 
@@ -36,12 +36,12 @@ constexpr std::array kCodes{
     CodeInfo{
         .code = Code::CxxCompileFailed,
         .id = "E0006",
-        .summary = "生成した C++ のコンパイルに失敗した（kirsch の内部エラー）",
+        .summary = "生成した C++ のコンパイルに失敗した（kirx の内部エラー）",
     },
     CodeInfo{
         .code = Code::RuntimeNotFound,
         .id = "E0007",
-        .summary = "kirsch のランタイムライブラリが見つからない",
+        .summary = "kirx のランタイムライブラリが見つからない",
     },
     CodeInfo{
         .code = Code::CannotWriteFile,
@@ -56,12 +56,12 @@ constexpr std::array kCodes{
     CodeInfo{
         .code = Code::InvalidManifest,
         .id = "E0010",
-        .summary = "kirsch.toml の書き方が正しくない",
+        .summary = "kirx.toml の書き方が正しくない",
     },
     CodeInfo{
         .code = Code::ManifestNotFound,
         .id = "E0011",
-        .summary = "kirsch.toml が見つからない",
+        .summary = "kirx.toml が見つからない",
     },
     CodeInfo{
         .code = Code::CannotCreateProject,
@@ -86,7 +86,7 @@ constexpr std::array kCodes{
     CodeInfo{
         .code = Code::BuildFailed,
         .id = "E0016",
-        .summary = "生成した C++ のビルドに失敗した（kirsch の内部エラー）",
+        .summary = "生成した C++ のビルドに失敗した（kirx の内部エラー）",
     },
     CodeInfo{
         .code = Code::DependencyFailed,
@@ -96,12 +96,12 @@ constexpr std::array kCodes{
     CodeInfo{
         .code = Code::FormatFailed,
         .id = "E0018",
-        .summary = "整形するとトークンが変わってしまう（kirsch の内部エラー）",
+        .summary = "整形するとトークンが変わってしまう（kirx の内部エラー）",
     },
     CodeInfo{
         .code = Code::NotFormatted,
         .id = "E0019",
-        .summary = "整形されていないファイルがある（`kirsch fmt --check`）",
+        .summary = "整形されていないファイルがある（`kirx fmt --check`）",
     },
     CodeInfo{
         .code = Code::CppDependencyFailed,
@@ -111,12 +111,12 @@ constexpr std::array kCodes{
     CodeInfo{
         .code = Code::BindgenFailed,
         .id = "E0021",
-        .summary = "`kirsch bindgen` が C のヘッダを読めない",
+        .summary = "`kirx bindgen` が C のヘッダを読めない",
     },
     CodeInfo{
         .code = Code::UpdateFailed,
         .id = "E0022",
-        .summary = "`kirsch update` を始められない",
+        .summary = "`kirx update` を始められない",
     },
     CodeInfo{
         .code = Code::UnexpectedCharacter,
@@ -565,4 +565,4 @@ std::span<const CodeInfo> all_codes() {
     return kCodes;
 }
 
-} // namespace kirsch::diag
+} // namespace kirx::diag

@@ -26,7 +26,7 @@
 
 #include <string>
 
-namespace kirsch::ast {
+namespace kirx::ast {
 
 [[nodiscard]] std::string dump(const File& file);
 [[nodiscard]] std::string dump(const Decl& decl);
@@ -34,4 +34,4 @@ namespace kirsch::ast {
 [[nodiscard]] std::string dump(const Expr& expr);
 [[nodiscard]] std::string dump(const TypeExpr& type);
 
-} // namespace kirsch::ast
+} // namespace kirx::ast

@@ -1,18 +1,18 @@
 # vcpkg から取得した C/C++ ライブラリを使う（docs/spec.md §11.2、compiler/driver/vcpkg.hpp）。
 #
-#   cmake -DKIRSCH=<kirsch の実行ファイル> -DWORK=<作業ディレクトリ> -P vcpkg.cmake
+#   cmake -DKIRX=<kirx の実行ファイル> -DWORK=<作業ディレクトリ> -P vcpkg.cmake
 #
-# 環境変数 VCPKG_ROOT の vcpkg を使う（tests/cli/CMakeLists.txt が、kirsch のビルドに
+# 環境変数 VCPKG_ROOT の vcpkg を使う（tests/cli/CMakeLists.txt が、kirx のビルドに
 # 使った vcpkg を設定する）。ライブラリ（fmt）のソースを取得するので、ネットワークが要る
 # （vcpkg のバイナリキャッシュにあれば要らない）。
 #
-# kirsch add --cpp → kirsch.toml・kirsch.lock・target/vcpkg.json → fmt を使うプログラムの実行
+# kirx add --cpp → kirx.toml・kirx.lock・target/vcpkg.json → fmt を使うプログラムの実行
 # （プロジェクトの C++ のソースからも fmt を使う）を確かめる。
 
 cmake_minimum_required(VERSION 3.25)
 
-if(NOT KIRSCH OR NOT WORK)
-    message(FATAL_ERROR "KIRSCH と WORK を指定する")
+if(NOT KIRX OR NOT WORK)
+    message(FATAL_ERROR "KIRX と WORK を指定する")
 endif()
 if("$ENV{VCPKG_ROOT}" STREQUAL "")
     message(FATAL_ERROR "環境変数 VCPKG_ROOT を設定する")
@@ -22,9 +22,9 @@ file(REMOVE_RECURSE "${WORK}")
 file(MAKE_DIRECTORY "${WORK}")
 set(app "${WORK}/app")
 
-function(kirsch_run out_code out_stdout out_stderr dir)
+function(kirx_run out_code out_stdout out_stderr dir)
     execute_process(
-        COMMAND "${KIRSCH}" ${ARGN}
+        COMMAND "${KIRX}" ${ARGN}
         WORKING_DIRECTORY "${dir}"
         RESULT_VARIABLE code
         OUTPUT_VARIABLE stdout
@@ -41,19 +41,19 @@ function(expect_eq what actual expected)
     endif()
 endfunction()
 
-kirsch_run(code out err "${WORK}" new app)
-expect_eq("kirsch new の終了コード" "${code}" "0")
+kirx_run(code out err "${WORK}" new app)
+expect_eq("kirx new の終了コード" "${code}" "0")
 
-# --- kirsch add --cpp ------------------------------------------------------------
-kirsch_run(code out err "${app}" add --cpp fmt)
-expect_eq("kirsch add --cpp fmt の終了コード（${err}）" "${code}" "0")
-file(READ "${app}/kirsch.toml" manifest)
+# --- kirx add --cpp ------------------------------------------------------------
+kirx_run(code out err "${app}" add --cpp fmt)
+expect_eq("kirx add --cpp fmt の終了コード（${err}）" "${code}" "0")
+file(READ "${app}/kirx.toml" manifest)
 if(NOT manifest MATCHES "\n\\[cpp\\.dependencies\\]\nfmt = \"[0-9.]+\"\n")
-    message(FATAL_ERROR "kirsch.toml に fmt の版を書いていない:\n${manifest}")
+    message(FATAL_ERROR "kirx.toml に fmt の版を書いていない:\n${manifest}")
 endif()
-kirsch_run(code out err "${app}" add --cpp fmt)
+kirx_run(code out err "${app}" add --cpp fmt)
 expect_eq("同じライブラリをもう一度 add したときの終了コード" "${code}" "1")
-kirsch_run(code out err "${app}" add --cpp no-such-library-xyz)
+kirx_run(code out err "${app}" add --cpp no-such-library-xyz)
 expect_eq("vcpkg にないライブラリを add したときの終了コード" "${code}" "1")
 
 # --- fmt を使うプログラム --------------------------------------------------------
@@ -73,7 +73,7 @@ std::string format_with(const std::string& pattern, int value) {
     return fmt::format(fmt::runtime(pattern), value);
 }
 ]=])
-file(WRITE "${app}/src/main.kirsch" [=[
+file(WRITE "${app}/src/main.kirx" [=[
 import cpp "<fmt/format.h>";
 import cpp "report.hpp";
 
@@ -101,7 +101,7 @@ void main() {
     println(format_with("\{:x", 7));
 }
 ]=])
-kirsch_run(code out err "${app}" run)
+kirx_run(code out err "${app}" run)
 expect_eq("fmt を使うプログラムの終了コード（C++ の例外で panic する。${err}）" "${code}" "101")
 expect_eq("fmt を使うプログラムの出力" "${out}"
           "9876543210\n10\ntea   |   3.50\n<  7  >\n")
@@ -110,10 +110,10 @@ if(at EQUAL -1)
     message(FATAL_ERROR "fmt の例外が panic になっていない:\n${err}")
 endif()
 
-# ベースラインを kirsch.lock に書き、vcpkg の manifest を生成する
-file(READ "${app}/kirsch.lock" lock)
+# ベースラインを kirx.lock に書き、vcpkg の manifest を生成する
+file(READ "${app}/kirx.lock" lock)
 if(NOT lock MATCHES "\\[cpp\\]\nvcpkg-baseline = \"[0-9a-f]+\"")
-    message(FATAL_ERROR "kirsch.lock に vcpkg のベースラインがない:\n${lock}")
+    message(FATAL_ERROR "kirx.lock に vcpkg のベースラインがない:\n${lock}")
 endif()
 file(READ "${app}/target/vcpkg.json" vcpkg_json)
 if(NOT vcpkg_json MATCHES "\"name\": \"fmt\"" OR NOT vcpkg_json MATCHES "\"builtin-baseline\"")
@@ -121,5 +121,5 @@ if(NOT vcpkg_json MATCHES "\"name\": \"fmt\"" OR NOT vcpkg_json MATCHES "\"built
 endif()
 
 # --release でもビルドできる（ライブラリは debug と共有する）
-kirsch_run(code out err "${app}" build --release)
-expect_eq("kirsch build --release の終了コード（${err}）" "${code}" "0")
+kirx_run(code out err "${app}" build --release)
+expect_eq("kirx build --release の終了コード（${err}）" "${code}" "0")

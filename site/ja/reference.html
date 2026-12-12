@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch 言語リファレンス</title>
-<meta name="description" content="プログラミング言語 kirsch の言語リファレンス。字句、文字列と書式、型、変換、演算子、制御構文、関数、struct・class・unique struct・interface・enum、match、null 安全、エラー処理、ジェネリクス、ラムダ、モジュール、メモリ、並行処理、C++・C 連携、unsafe を例つきで詳しく説明します。">
+<title>kirx 言語リファレンス</title>
+<meta name="description" content="プログラミング言語 kirx の言語リファレンス。字句、文字列と書式、型、変換、演算子、制御構文、関数、struct・class・unique struct・interface・enum、match、null 安全、エラー処理、ジェネリクス、ラムダ、モジュール、メモリ、並行処理、C++・C 連携、unsafe を例つきで詳しく説明します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="kirsch 言語リファレンス">
-<meta property="og:description" content="プログラミング言語 kirsch の言語リファレンス。字句、文字列と書式、型、変換、演算子、制御構文、関数、struct・class・unique struct・interface・enum、match、null 安全、エラー処理、ジェネリクス、ラムダ、モジュール、メモリ、並行処理、C++・C 連携、unsafe を例つきで詳しく説明します。">
+<meta property="og:title" content="kirx 言語リファレンス">
+<meta property="og:description" content="プログラミング言語 kirx の言語リファレンス。字句、文字列と書式、型、変換、演算子、制御構文、関数、struct・class・unique struct・interface・enum、match、null 安全、エラー処理、ジェネリクス、ラムダ、モジュール、メモリ、並行処理、C++・C 連携、unsafe を例つきで詳しく説明します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/reference.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="kirsch のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta property="og:image:alt" content="kirx のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="メイン">
 <a href="guide.html">入門ガイド</a>
@@ -60,7 +60,7 @@
 <div class="wrap">
 <span class="eyebrow">ドキュメント · v0.3</span>
 <h1>言語リファレンス</h1>
-<p class="lead">kirsch の書き方を、ひとつずつ詳しく説明します。どの例も実際に動かして確かめています。はじめての人は先に <a href="guide.html">入門ガイド</a> を、関数ごとの説明は <a href="stdlib.html">標準ライブラリ</a> を見てください。</p>
+<p class="lead">kirx の書き方を、ひとつずつ詳しく説明します。どの例も実際に動かして確かめています。はじめての人は先に <a href="guide.html">入門ガイド</a> を、関数ごとの説明は <a href="stdlib.html">標準ライブラリ</a> を見てください。</p>
 </div>
 </section>
 
@@ -78,9 +78,9 @@
 <article class="prose">
 <section id="lexical">
 <h2><span class="n">01</span>字句（書き方の決まり）</h2>
-<p>プログラムを書くときの、いちばん細かい決まりです。kirsch の見た目は C++ にとても近く作ってあります。</p>
+<p>プログラムを書くときの、いちばん細かい決まりです。kirx の見た目は C++ にとても近く作ってあります。</p>
 <h3>ファイルと文</h3>
-<ul><li>ソースファイルは UTF-8 で書き、拡張子は <code>.kirsch</code> です。</li><li>文は <code>;</code> で終わります。<code>{ }</code> で文をまとめたものをブロックと呼びます。</li><li>プログラムは <code>void main() { ... }</code> から動き始めます。</li><li>空白・改行・インデントは意味を持ちません（読みやすさのためだけ）。<code>kirsch fmt</code> で整えられます。</li></ul>
+<ul><li>ソースファイルは UTF-8 で書き、拡張子は <code>.kirx</code> です。</li><li>文は <code>;</code> で終わります。<code>{ }</code> で文をまとめたものをブロックと呼びます。</li><li>プログラムは <code>void main() { ... }</code> から動き始めます。</li><li>空白・改行・インデントは意味を持ちません（読みやすさのためだけ）。<code>kirx fmt</code> で整えられます。</li></ul>
 <h3>コメント</h3>
 <pre><code class="ks">// 行の終わりまでがコメント
 /* 囲んだところがコメント。
@@ -156,13 +156,13 @@ println(poem.lines().len);</code></pre><div class="run-out"><b>実行結果</b><
 
 <section id="types">
 <h2><span class="n">03</span>型</h2>
-<p>値には必ず型があります。kirsch は型をコンパイルのときに確かめるので、型の間違いは動かす前に見つかります。</p>
+<p>値には必ず型があります。kirx は型をコンパイルのときに確かめるので、型の間違いは動かす前に見つかります。</p>
 <h3>組み込みの型</h3>
 <div class="table"><table><thead><tr><th>型</th><th>中身</th><th>範囲・補足</th></tr></thead><tbody><tr><td><code>i8 i16 i32 i64</code></td><td>符号付き整数（8・16・32・64 ビット）</td><td><code>i32</code> は約 ±21 億、<code>i64</code> は約 ±922 京</td></tr><tr><td><code>u8 u16 u32 u64</code></td><td>符号なし整数（0 以上）</td><td><code>u8</code> は 0〜255（バイトに使う）</td></tr><tr><td><code>int</code> / <code>uint</code></td><td><code>i32</code> / <code>u32</code> の別名</td><td>迷ったら <code>int</code></td></tr><tr><td><code>isize</code> / <code>usize</code></td><td>ポインタと同じ大きさの整数</td><td>C との受け渡し用</td></tr><tr><td><code>f32</code> / <code>f64</code></td><td>小数（浮動小数点数）</td><td><code>float</code> = f32、<code>double</code> = f64。ふだんは <code>f64</code></td></tr><tr><td><code>bool</code></td><td><code>true</code> か <code>false</code></td><td></td></tr><tr><td><code>char</code></td><td>Unicode の 1 文字</td><td></td></tr><tr><td><code>string</code></td><td>文字列（UTF-8、変わらない）</td><td></td></tr><tr><td><code>void</code></td><td>「何もない」</td><td>値を返さない関数の戻り値の型</td></tr></tbody></table></div>
 <h3>組み合わせた型</h3>
 <div class="table"><table><thead><tr><th>型</th><th>意味</th><th>くわしく</th></tr></thead><tbody><tr><td><code>List&lt;T&gt;</code></td><td>T の並び（長さが変わる）</td><td><a href="stdlib.html#list">List</a></td></tr><tr><td><code>Map&lt;K, V&gt;</code></td><td>キー → 値</td><td><a href="stdlib.html#map">Map</a></td></tr><tr><td><code>Set&lt;T&gt;</code></td><td>重ならない値の集まり</td><td><a href="stdlib.html#set">Set</a></td></tr><tr><td><code>T[N]</code></td><td>長さ N の固定長の配列</td><td><a href="stdlib.html#array">T[N]</a></td></tr><tr><td><code>(A, B, …)</code></td><td>タプル（いくつかの値の組）</td><td><a href="#tuples">§</a></td></tr><tr><td><code>T?</code></td><td>T か null</td><td><a href="#optional">§</a></td></tr><tr><td><code>Result&lt;T, E&gt;</code></td><td>成功（T）か失敗（E）</td><td><a href="#errors">§</a></td></tr><tr><td><code>fn(A, B) -&gt; R</code></td><td>関数の型</td><td><a href="#lambda">§</a></td></tr><tr><td><code>*T</code> / <code>*const T</code></td><td>生ポインタ</td><td><a href="#unsafe">§</a></td></tr></tbody></table></div>
 <h3>値型と参照型</h3>
-<p>kirsch の型は 2 種類に分かれます。これを知っておくと、代入したときに何が起きるかが分かります。</p>
+<p>kirx の型は 2 種類に分かれます。これを知っておくと、代入したときに何が起きるかが分かります。</p>
 <div class="table"><table><thead><tr><th></th><th>値型</th><th>参照型</th></tr></thead><tbody><tr><td>どれ</td><td>数・<code>bool</code>・<code>char</code>・<code>string</code>・コレクション・<code>struct</code>・<code>enum</code>・タプル</td><td><code>class</code></td></tr><tr><td>代入すると</td><td>コピー（別々のものになる）</td><td>同じものを指す（共有する）</td></tr><tr><td>消えるとき</td><td>変数のスコープの終わり</td><td>最後の参照がなくなった瞬間</td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
@@ -177,7 +177,7 @@ println(c.v);</code></pre><div class="run-out"><b>実行結果</b><samp>1
 
 <section id="conversions">
 <h2><span class="n">04</span>型の変換と数の計算</h2>
-<p>kirsch は<b>型を勝手に変えません</b>。<code>int</code> を <code>i64</code> に入れるときも、<code>i64(x)</code> と書きます。小さな見落としが大きなバグになるのを防ぐためです。</p>
+<p>kirx は<b>型を勝手に変えません</b>。<code>int</code> を <code>i64</code> に入れるときも、<code>i64(x)</code> と書きます。小さな見落としが大きなバグになるのを防ぐためです。</p>
 <pre><code class="ks">int a = 7;
 int b = 2;
 println(a / b);
@@ -189,7 +189,7 @@ println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>3
 <ul><li>変換の規則（切り捨て・panic する場合など）は <a href="stdlib.html#fn-convert">標準ライブラリの型の変換</a> にまとめています。</li><li>整数どうしの割り算は、0 の方へ切り捨てます（<code>-7 / 2</code> は -3）。<code>%</code> の結果の符号は左の数と同じです（<code>-7 % 3</code> は -1）。</li><li><b>0 で割る</b>と、整数ではいつでも panic します。小数では <code>inf</code> や <code>nan</code> になります。</li><li><b>オーバーフロー</b>（型に入らないほど大きくなること）は、ふつうのビルドでは panic して教えてくれます。<code>--release</code> のビルドでは検査せず、ぐるっと回ります（ラップアラウンド）。</li></ul>
 <pre><code class="ks">int x = 2147483647;
 x += 1;</code></pre><div class="run-out"><b>実行結果</b><samp>panic: 整数の加算でオーバーフローした
-  --&gt; main.kirsch:2</samp></div>
+  --&gt; main.kirx:2</samp></div>
 </section>
 
 <section id="variables">
@@ -198,10 +198,10 @@ x += 1;</code></pre><div class="run-out"><b>実行結果</b><samp>panic: 整数�
 <pre><code class="ks">int count = 10;
 auto ratio = 0.5;
 auto names = ["a", "b"];
-const string app = "kirsch";
+const string app = "kirx";
 count = count + 1;
-println("{count} {ratio} {names.len} {app}");</code></pre><div class="run-out"><b>実行結果</b><samp>11 0.5 2 kirsch</samp></div>
-<ul><li><code>auto</code> で決まる型: 整数のリテラルは <code>int</code>、小数は <code>f64</code>、<code>[1, 2]</code> は <code>List&lt;int&gt;</code>。</li><li><code>const</code> を付けると、あとから書き換えられません（初期値が要ります）。値型の <code>const</code> 変数では、自分を書き換えるメソッド（<code>push</code> など）も呼べません。</li><li>class の <code>const</code> 変数は「別のオブジェクトを指せない」だけで、オブジェクトの中身は書き換えられます。</li><li>初期値なしで宣言してもかまいませんが、読む前に必ず代入しなければなりません。コンパイラがすべての道筋を確かめます（E0310）。</li><li>変数はブロック <code>{ }</code> の中でだけ使えます（スコープ）。kirsch にはグローバル変数はありません（定数は class / struct の <code>static</code> で持てます）。</li></ul>
+println("{count} {ratio} {names.len} {app}");</code></pre><div class="run-out"><b>実行結果</b><samp>11 0.5 2 kirx</samp></div>
+<ul><li><code>auto</code> で決まる型: 整数のリテラルは <code>int</code>、小数は <code>f64</code>、<code>[1, 2]</code> は <code>List&lt;int&gt;</code>。</li><li><code>const</code> を付けると、あとから書き換えられません（初期値が要ります）。値型の <code>const</code> 変数では、自分を書き換えるメソッド（<code>push</code> など）も呼べません。</li><li>class の <code>const</code> 変数は「別のオブジェクトを指せない」だけで、オブジェクトの中身は書き換えられます。</li><li>初期値なしで宣言してもかまいませんが、読む前に必ず代入しなければなりません。コンパイラがすべての道筋を確かめます（E0310）。</li><li>変数はブロック <code>{ }</code> の中でだけ使えます（スコープ）。kirx にはグローバル変数はありません（定数は class / struct の <code>static</code> で持てます）。</li></ul>
 <pre><code class="ks">int grade;
 int score = 72;
 if (score &gt;= 80) {
@@ -448,7 +448,7 @@ two!</samp></div>
 
 <section id="optional">
 <h2><span class="n">15</span>null 安全（T?）</h2>
-<p>kirsch の変数は、ふつうは null になりません。値がないかもしれないときだけ型に <code>?</code> を付けます（<code>string?</code>）。<code>T?</code> の値をそのまま T として使うことはできないので、「null を考え忘れた」バグがコンパイルの時点で見つかります。</p>
+<p>kirx の変数は、ふつうは null になりません。値がないかもしれないときだけ型に <code>?</code> を付けます（<code>string?</code>）。<code>T?</code> の値をそのまま T として使うことはできないので、「null を考え忘れた」バグがコンパイルの時点で見つかります。</p>
 <pre><code class="ks">string? found = find_user(2);
 println(found ?? "nobody");
 println(find_user(1)?.len ?? 0);
@@ -465,7 +465,7 @@ println(first_even_doubled([1, 3]) ?? -1);</code></pre><div class="run-out"><b>�
 
 <section id="errors">
 <h2><span class="n">16</span>エラー処理</h2>
-<p>kirsch には例外（throw / try / catch）がありません。失敗は 2 種類に分けて扱います。</p>
+<p>kirx には例外（throw / try / catch）がありません。失敗は 2 種類に分けて扱います。</p>
 <div class="table"><table><thead><tr><th>種類</th><th>例</th><th>扱い方</th></tr></thead><tbody><tr><td>起こりうる失敗</td><td>ファイルがない、入力が数でない</td><td><code>Result&lt;T, E&gt;</code> か <code>T?</code> で返し、呼んだ側が対処する</td></tr><tr><td>バグ</td><td>リストの範囲外、0 で割る、オーバーフロー、<code>unwrap()</code> の失敗</td><td>panic してプログラムを止める（理由と行を表示。終了コード 101）</td></tr></tbody></table></div>
 <pre><code class="ks">import std.io;
 
@@ -545,8 +545,8 @@ bob=75</samp></div>
 
 <section id="modules">
 <h2><span class="n">20</span>モジュールと import</h2>
-<p>1 つのファイルが 1 つのモジュールです。ヘッダファイルはありません。プロジェクトの <code>src/geometry/vec.kirsch</code> は <code>geometry.vec</code> というモジュールになります。</p>
-<div class="code-title">src/geometry/vec.kirsch</div><pre><code class="ks">public struct Vec2 {
+<p>1 つのファイルが 1 つのモジュールです。ヘッダファイルはありません。プロジェクトの <code>src/geometry/vec.kirx</code> は <code>geometry.vec</code> というモジュールになります。</p>
+<div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
 }
@@ -554,7 +554,7 @@ bob=75</samp></div>
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;
 
 f64 helper() =&gt; 1.0;      // public がないので、このファイルの中だけで使える</code></pre>
-<div class="code-title">src/main.kirsch</div><pre><code class="ks">import geometry.vec;                 // vec.Vec2、vec.dot(...) で使う
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import geometry.vec;                 // vec.Vec2、vec.dot(...) で使う
 import geometry.vec { Vec2, dot };   // Vec2、dot(...) と名前だけで使う
 
 void main() {
@@ -563,14 +563,14 @@ void main() {
     println(dot(a, a));
 }</code></pre><div class="run-out"><b>実行結果</b><samp>5.0
 5.0</samp></div>
-<ul><li><code>import a.b;</code> の後は、最後の名前を付けて <code>b.名前</code> で使います。<code>{ }</code> で名前を選ぶと、そのまま使えます。</li><li>ほかのモジュールから使えるのは、<code>public</code> を付けた宣言だけです（E0358）。</li><li>import はファイルの先頭に書きます。<code>a</code> が <code>b</code> を、<code>b</code> が <code>a</code> を import する循環はエラー（E0014）です。共通のものは別のモジュールに分けます。</li><li><code>std.</code> で始まる import は標準ライブラリ、依存パッケージの名前で始まる import はそのパッケージ（<code>import mathlib;</code> はそのパッケージの <code>src/lib.kirsch</code>）、<code>gfx.</code> は同梱のライブラリです。</li></ul>
+<ul><li><code>import a.b;</code> の後は、最後の名前を付けて <code>b.名前</code> で使います。<code>{ }</code> で名前を選ぶと、そのまま使えます。</li><li>ほかのモジュールから使えるのは、<code>public</code> を付けた宣言だけです（E0358）。</li><li>import はファイルの先頭に書きます。<code>a</code> が <code>b</code> を、<code>b</code> が <code>a</code> を import する循環はエラー（E0014）です。共通のものは別のモジュールに分けます。</li><li><code>std.</code> で始まる import は標準ライブラリ、依存パッケージの名前で始まる import はそのパッケージ（<code>import mathlib;</code> はそのパッケージの <code>src/lib.kirx</code>）、<code>gfx.</code> は同梱のライブラリです。</li></ul>
 </section>
 
 <section id="memory">
 <h2><span class="n">21</span>メモリと寿命のしくみ</h2>
-<p>kirsch では、メモリを確保したり解放したりするコードを書きません（<code>new</code> も <code>delete</code> もありません）。それでいて、ガベージコレクタのように「いつ解放されるか分からない」こともありません。</p>
+<p>kirx では、メモリを確保したり解放したりするコードを書きません（<code>new</code> も <code>delete</code> もありません）。それでいて、ガベージコレクタのように「いつ解放されるか分からない」こともありません。</p>
 <dl class="term"><dt>値型</dt><dd>変数のスコープの終わりで消えます。<code>string</code>・<code>List</code>・<code>Map</code> などは「書き換えるときにコピーする」（Copy-on-Write）ので、代入しても速いです。</dd><dt>class</dt><dd>参照カウント（ARC）で管理します。最後の参照がなくなった瞬間にデストラクタが走ります。</dd><dt>unique struct</dt><dd>コピーできない値型。所有権が移り、最後の持ち主のスコープの終わりで 1 回だけ片付けます。</dd><dt>weak</dt><dd>数に入らない参照。循環を断ち切るのに使い、相手が消えると null になります。</dd><dt>コピーとムーブ</dt><dd><code>std::move</code> も「コピーコンストラクタ」もありません。それ以降使わない変数からは、コンパイラが自動で中身を移します。</dd></dl>
-<p>デバッグビルドでは、循環参照で解放されずに残った class のオブジェクトを、プログラムの終わりに型ごとに報告します（<code>KIRSCH_LEAK_CHECK=0</code> で止められます。<code>--release</code> では数えません）。</p>
+<p>デバッグビルドでは、循環参照で解放されずに残った class のオブジェクトを、プログラムの終わりに型ごとに報告します（<code>KIRX_LEAK_CHECK=0</code> で止められます。<code>--release</code> では数えません）。</p>
 </section>
 
 <section id="threads">
@@ -603,7 +603,7 @@ void main() {
 
 <section id="cpp">
 <h2><span class="n">23</span>C++ のライブラリを使う</h2>
-<p>kirsch は C++ に変換されるので、C++ のライブラリをそのまま呼べます。ヘッダを <code>import cpp</code> で取り込み、使う関数と型を <code>extern cpp</code> に書きます（kirsch はその宣言を信じて型を確かめます）。</p>
+<p>kirx は C++ に変換されるので、C++ のライブラリをそのまま呼べます。ヘッダを <code>import cpp</code> で取り込み、使う関数と型を <code>extern cpp</code> に書きます（kirx はその宣言を信じて型を確かめます）。</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -613,7 +613,7 @@ extern cpp "std" {
 void main() {
     println(hypot(3.0, 4.0));
 }</code></pre><div class="run-out"><b>実行結果</b><samp>5.0</samp></div>
-<ul><li><code>import cpp "&lt;…&gt;"</code> はシステムのヘッダ、<code>import cpp "a.hpp"</code> はプロジェクトの <code>src/</code> のヘッダです。</li><li><code>extern cpp "名前空間"</code> の中に、本体のない関数と、C++ の型を表す struct（フィールド・コンストラクタ・メソッド・static）を書きます。</li><li>受け渡しできる型: 数・<code>bool</code>・<code>char</code>・<code>string</code>（<code>std::string</code>・<code>std::string_view</code>・<code>const char*</code> に渡せる）・生ポインタ・<code>extern cpp</code> の struct。</li><li>C++ の関数が投げた例外は、境界で捕まえて panic にします（kirsch に例外はありません）。</li><li>プロジェクトの <code>src/</code> にある <code>.cpp</code> は一緒にコンパイルされます。テンプレートを使うライブラリは、ここに型を決めた薄い関数を書いて使います。</li><li>vcpkg のライブラリは <code>kirsch add --cpp fmt</code> で加えます（<a href="tools.html#add">ツール</a>）。</li></ul>
+<ul><li><code>import cpp "&lt;…&gt;"</code> はシステムのヘッダ、<code>import cpp "a.hpp"</code> はプロジェクトの <code>src/</code> のヘッダです。</li><li><code>extern cpp "名前空間"</code> の中に、本体のない関数と、C++ の型を表す struct（フィールド・コンストラクタ・メソッド・static）を書きます。</li><li>受け渡しできる型: 数・<code>bool</code>・<code>char</code>・<code>string</code>（<code>std::string</code>・<code>std::string_view</code>・<code>const char*</code> に渡せる）・生ポインタ・<code>extern cpp</code> の struct。</li><li>C++ の関数が投げた例外は、境界で捕まえて panic にします（kirx に例外はありません）。</li><li>プロジェクトの <code>src/</code> にある <code>.cpp</code> は一緒にコンパイルされます。テンプレートを使うライブラリは、ここに型を決めた薄い関数を書いて使います。</li><li>vcpkg のライブラリは <code>kirx add --cpp fmt</code> で加えます（<a href="tools.html#add">ツール</a>）。</li></ul>
 <pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";
 
 extern cpp "fmt" {
@@ -630,7 +630,7 @@ void main() {
 
 <section id="c-libs">
 <h2><span class="n">24</span>C のライブラリを使う</h2>
-<p>GLFW や Vulkan のような C のライブラリのために、<code>extern cpp</code> には次のものも書けます。手で書く代わりに、<code>kirsch bindgen</code> で C のヘッダから生成できます（<a href="tools.html#bindgen">ツール</a>）。</p>
+<p>GLFW や Vulkan のような C のライブラリのために、<code>extern cpp</code> には次のものも書けます。手で書く代わりに、<code>kirx bindgen</code> で C のヘッダから生成できます（<a href="tools.html#bindgen">ツール</a>）。</p>
 <div class="table"><table><thead><tr><th>書くもの</th><th>例</th><th>意味</th></tr></thead><tbody><tr><td>定数</td><td><code>const i32 GLFW_KEY_ESCAPE;</code></td><td>C のマクロや enum の値</td></tr><tr><td>C の構造体</td><td><code>struct Event { u32 mode; f32[2] pos; }</code></td><td><code>Event{mode: 1}</code> で作れる（書かなかったフィールドは 0）</td></tr><tr><td>関数ポインタ</td><td><code>extern fn(i32) -&gt; i32</code></td><td>トップレベルの関数を C のコールバックとして渡す（ラムダは不可）</td></tr><tr><td>C の enum</td><td><code>u32</code></td><td>整数として扱う</td></tr></tbody></table></div>
 <p>バイト列とポインタは <a href="stdlib.html#pointers"><code>as_ptr()</code>・<code>c_bytes()</code>・<code>read_c_string()</code></a> でやりとりします。</p>
 </section>
@@ -669,9 +669,9 @@ true</samp></div>
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
@@ -682,7 +682,7 @@ true</samp></div>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
-<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>kirx は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
 </div>
 </footer>
 

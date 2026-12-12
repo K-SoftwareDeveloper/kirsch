@@ -1,4 +1,4 @@
-# kirsch の C++ コード（compiler/, runtime/, tests/）のスタイル
+# kirx の C++ コード（compiler/, runtime/, tests/）のスタイル
 BasedOnStyle: LLVM
 Language: Cpp
 Standard: Latest
@@ -31,8 +31,8 @@ IncludeCategories:
   # 自分のプロジェクトのヘッダ
   - Regex: '^"'
     Priority: 1
-  # kirsch ランタイム
-  - Regex: '^<kirsch/'
+  # kirx ランタイム
+  - Regex: '^<kirx/'
     Priority: 2
   # 外部ライブラリ（拡張子付き）
   - Regex: '^<.*\.(h|hpp|hxx)>'

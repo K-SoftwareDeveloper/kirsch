@@ -1,6 +1,6 @@
 #pragma once
 
-// Vulkan の仕様の XML（vk.xml）から、C のヘッダには書かれていない情報を読む（`kirsch bindgen
+// Vulkan の仕様の XML（vk.xml）から、C のヘッダには書かれていない情報を読む（`kirx bindgen
 // --vk-xml`。docs/spec.md §9.5）。
 //
 //   - struct のメンバの決まった値（`sType` の `values="VK_STRUCTURE_TYPE_..."`）
@@ -14,7 +14,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::bindgen {
+namespace kirx::bindgen {
 
 struct VkParam {
     std::string name;
@@ -47,4 +47,4 @@ struct VkRegistry {
 // vk.xml の中身を読む。読めなければ、理由を返す。
 [[nodiscard]] std::expected<VkRegistry, std::string> parse_vk_registry(std::string_view source);
 
-} // namespace kirsch::bindgen
+} // namespace kirx::bindgen

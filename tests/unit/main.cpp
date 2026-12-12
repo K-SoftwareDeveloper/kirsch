@@ -1,7 +1,7 @@
 // 単体テストの main（Catch2）。
 //
 // Windows では main の argv が ANSI のコードページになり、日本語のテストの名前（CTest が
-// `kirsch_unit_tests "テストの名前"` と渡す）が `?` に化ける。UTF-16 のコマンドラインから
+// `kirx_unit_tests "テストの名前"` と渡す）が `?` に化ける。UTF-16 のコマンドラインから
 // UTF-8 の引数を作り直して Catch2 に渡す。
 
 #include <catch2/catch_session.hpp>

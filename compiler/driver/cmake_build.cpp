@@ -4,7 +4,7 @@
 #include "platform/platform.hpp"
 #include "source/source_manager.hpp"
 
-#include <kirsch/version.hpp>
+#include <kirx/version.hpp>
 
 #include <reproc++/drain.hpp>
 #include <reproc++/reproc.hpp>
@@ -28,7 +28,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -124,9 +124,9 @@ void remove_stale(const std::filesystem::path& gen,
     }
 }
 
-// 前回のビルドの記録（target/kirsch-state.txt）。1 行に 1 つ、`<xxHash の 16 進> <名前>`。
+// 前回のビルドの記録（target/kirx-state.txt）。1 行に 1 つ、`<xxHash の 16 進> <名前>`。
 //
-//   <hash> :inputs          入力（kirsch のバージョン、kirsch.toml、.kirsch ファイル）のハッシュ
+//   <hash> :inputs          入力（kirx のバージョン、kirx.toml、.kirx ファイル）のハッシュ
 //   <hash> main.cpp         生成したファイル（target/gen/ からのパス）の中身のハッシュ
 //   0000000000000000 :exceptions main.cpp   例外を有効にしてコンパイルする .cpp
 constexpr std::string_view kInputsKey = ":inputs";
@@ -196,12 +196,12 @@ CompilerCommand split_compiler(const std::vector<std::string>& cxx) {
 }
 
 // C++ コンパイラのランチャー。CXX で指定していなければ、ccache があれば使う
-// （環境変数 KIRSCH_NO_CCACHE を設定すれば使わない）。
+// （環境変数 KIRX_NO_CCACHE を設定すれば使わない）。
 std::string compiler_launcher(const CompilerCommand& compiler) {
     if (!compiler.launcher.empty()) {
         return compiler.launcher;
     }
-    if (env_value("KIRSCH_NO_CCACHE")) {
+    if (env_value("KIRX_NO_CCACHE")) {
         return {};
     }
     if (const std::optional<std::filesystem::path> ccache = find_in_path("ccache")) {
@@ -215,17 +215,17 @@ std::string compiler_launcher(const CompilerCommand& compiler) {
 // - Windows: lld（Unicode のパスを開ける。GNU ld は ANSI のコードページで開くので、ASCII でない
 //   文字を含むパスのライブラリを扱えない。Clang から使うとき。docs/tech-stack.md §6.1）
 // - macOS: システムのリンカ
-// kirsch の vcpkg の triplet（share/kirsch/triplets。開発中はソースツリーの triplets）。
+// kirx の vcpkg の triplet（share/kirx/triplets。開発中はソースツリーの triplets）。
 std::optional<std::filesystem::path> triplets_dir() {
     std::error_code ec;
     if (const std::optional<std::filesystem::path> self = platform::executable_path()) {
         const std::filesystem::path installed =
-            self->parent_path() / ".." / "share" / "kirsch" / "triplets";
+            self->parent_path() / ".." / "share" / "kirx" / "triplets";
         if (std::filesystem::is_directory(installed, ec)) {
             return installed.lexically_normal();
         }
     }
-    const std::filesystem::path source_tree{KIRSCH_SOURCE_TRIPLETS_DIR};
+    const std::filesystem::path source_tree{KIRX_SOURCE_TRIPLETS_DIR};
     if (std::filesystem::is_directory(source_tree, ec)) {
         return source_tree;
     }
@@ -249,43 +249,43 @@ std::string_view fast_linker() {
 // ファイルの `find_package(...)` と `target_link_libraries(main PRIVATE ...)` から、なければ
 // CMake の設定ファイル（*Config.cmake / *-config.cmake）とそのターゲットから決める。
 constexpr std::string_view kVcpkgLink = R"cmake(
-# C/C++ libraries built with vcpkg ([cpp.dependencies] in kirsch.toml)
-set(kirsch_vcpkg_prefix "${{VCPKG_INSTALLED_DIR}}/${{VCPKG_TARGET_TRIPLET}}")
-target_include_directories(kirsch_program SYSTEM PRIVATE "${{kirsch_vcpkg_prefix}}/include")
-foreach(kirsch_port IN ITEMS{0})
-    set(kirsch_share "${{kirsch_vcpkg_prefix}}/share/${{kirsch_port}}")
-    set(kirsch_libs "")
-    if(EXISTS "${{kirsch_share}}/usage")
-        file(READ "${{kirsch_share}}/usage" kirsch_text)
-        string(REGEX MATCH "target_link_libraries\\(main PRIVATE ([^)]*)\\)" kirsch_link
-               "${{kirsch_text}}")
-        set(kirsch_libs "${{CMAKE_MATCH_1}}")
-        string(REGEX MATCH "find_package\\([^)]*\\)" kirsch_find "${{kirsch_text}}")
-        if(kirsch_libs AND kirsch_find)
-            cmake_language(EVAL CODE "${{kirsch_find}}")
+# C/C++ libraries built with vcpkg ([cpp.dependencies] in kirx.toml)
+set(kirx_vcpkg_prefix "${{VCPKG_INSTALLED_DIR}}/${{VCPKG_TARGET_TRIPLET}}")
+target_include_directories(kirx_program SYSTEM PRIVATE "${{kirx_vcpkg_prefix}}/include")
+foreach(kirx_port IN ITEMS{0})
+    set(kirx_share "${{kirx_vcpkg_prefix}}/share/${{kirx_port}}")
+    set(kirx_libs "")
+    if(EXISTS "${{kirx_share}}/usage")
+        file(READ "${{kirx_share}}/usage" kirx_text)
+        string(REGEX MATCH "target_link_libraries\\(main PRIVATE ([^)]*)\\)" kirx_link
+               "${{kirx_text}}")
+        set(kirx_libs "${{CMAKE_MATCH_1}}")
+        string(REGEX MATCH "find_package\\([^)]*\\)" kirx_find "${{kirx_text}}")
+        if(kirx_libs AND kirx_find)
+            cmake_language(EVAL CODE "${{kirx_find}}")
         endif()
     endif()
-    if(NOT kirsch_libs)
-        file(GLOB kirsch_configs "${{kirsch_share}}/*Config.cmake" "${{kirsch_share}}/*-config.cmake")
-        foreach(kirsch_config IN LISTS kirsch_configs)
-            get_filename_component(kirsch_name "${{kirsch_config}}" NAME)
-            string(REGEX REPLACE "(-config|Config)\\.cmake$" "" kirsch_package "${{kirsch_name}}")
-            find_package(${{kirsch_package}} CONFIG REQUIRED)
+    if(NOT kirx_libs)
+        file(GLOB kirx_configs "${{kirx_share}}/*Config.cmake" "${{kirx_share}}/*-config.cmake")
+        foreach(kirx_config IN LISTS kirx_configs)
+            get_filename_component(kirx_name "${{kirx_config}}" NAME)
+            string(REGEX REPLACE "(-config|Config)\\.cmake$" "" kirx_package "${{kirx_name}}")
+            find_package(${{kirx_package}} CONFIG REQUIRED)
         endforeach()
-        file(GLOB kirsch_files "${{kirsch_share}}/*.cmake")
-        foreach(kirsch_file IN LISTS kirsch_files)
-            file(STRINGS "${{kirsch_file}}" kirsch_lines REGEX "add_library\\([^ ]+ [A-Z]+ IMPORTED")
-            foreach(kirsch_line IN LISTS kirsch_lines)
-                string(REGEX REPLACE ".*add_library\\(([^ ]+) .*" "\\1" kirsch_target
-                       "${{kirsch_line}}")
-                if(TARGET "${{kirsch_target}}")
-                    list(APPEND kirsch_libs "${{kirsch_target}}")
+        file(GLOB kirx_files "${{kirx_share}}/*.cmake")
+        foreach(kirx_file IN LISTS kirx_files)
+            file(STRINGS "${{kirx_file}}" kirx_lines REGEX "add_library\\([^ ]+ [A-Z]+ IMPORTED")
+            foreach(kirx_line IN LISTS kirx_lines)
+                string(REGEX REPLACE ".*add_library\\(([^ ]+) .*" "\\1" kirx_target
+                       "${{kirx_line}}")
+                if(TARGET "${{kirx_target}}")
+                    list(APPEND kirx_libs "${{kirx_target}}")
                 endif()
             endforeach()
         endforeach()
     endif()
-    if(kirsch_libs)
-        cmake_language(EVAL CODE "target_link_libraries(kirsch_program PRIVATE ${{kirsch_libs}})")
+    if(kirx_libs)
+        cmake_language(EVAL CODE "target_link_libraries(kirx_program PRIVATE ${{kirx_libs}})")
     endif()
 endforeach()
 )cmake";
@@ -325,14 +325,14 @@ std::string generate_cmake_lists(const CMakeProject& project) {
             modules += " " + cmake_quote(module);
         }
         extra += std::format(
-            "\n# OS libraries ([system.dependencies] in kirsch.toml, found with pkg-config)\n"
+            "\n# OS libraries ([system.dependencies] in kirx.toml, found with pkg-config)\n"
             "find_package(PkgConfig REQUIRED)\n"
-            "pkg_check_modules(kirsch_system REQUIRED IMPORTED_TARGET{})\n"
-            "target_link_libraries(kirsch_program PRIVATE PkgConfig::kirsch_system)\n"
+            "pkg_check_modules(kirx_system REQUIRED IMPORTED_TARGET{})\n"
+            "target_link_libraries(kirx_program PRIVATE PkgConfig::kirx_system)\n"
             "# Windows (MinGW) links statically (-static): also link what the static libraries "
             "need\n"
             "if(MINGW)\n"
-            "    target_link_libraries(kirsch_program PRIVATE ${{kirsch_system_STATIC_LDFLAGS}})\n"
+            "    target_link_libraries(kirx_program PRIVATE ${{kirx_system_STATIC_LDFLAGS}})\n"
             "endif()\n",
             modules);
     }
@@ -344,9 +344,9 @@ std::string generate_cmake_lists(const CMakeProject& project) {
         extra += std::format(kVcpkgLink, ports);
     }
     return std::format(
-        R"(# Generated by kirsch. Do not edit.
+        R"(# Generated by kirx. Do not edit.
 cmake_minimum_required(VERSION 3.25)
-project(kirsch_{0} LANGUAGES CXX)
+project(kirx_{0} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -354,17 +354,17 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_FLAGS_DEBUG "-g -O0")
 set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
 
-add_executable(kirsch_program{1}
+add_executable(kirx_program{1}
 )
-target_include_directories(kirsch_program PRIVATE
+target_include_directories(kirx_program PRIVATE
     "${{CMAKE_CURRENT_SOURCE_DIR}}/gen"
     {2}{4}
 )
-target_compile_options(kirsch_program PRIVATE -fno-exceptions ${{KIRSCH_CXXFLAGS}})
-target_link_options(kirsch_program PRIVATE ${{KIRSCH_LINK_OPTIONS}})
-set_target_properties(kirsch_program PROPERTIES
+target_compile_options(kirx_program PRIVATE -fno-exceptions ${{KIRX_CXXFLAGS}})
+target_link_options(kirx_program PRIVATE ${{KIRX_LINK_OPTIONS}})
+set_target_properties(kirx_program PROPERTIES
     OUTPUT_NAME {3}
-    RUNTIME_OUTPUT_DIRECTORY "${{KIRSCH_OUTPUT_DIR}}"
+    RUNTIME_OUTPUT_DIRECTORY "${{KIRX_OUTPUT_DIR}}"
 )
 {5})",
         project.name, sources, cmake_quote(project.runtime_include.generic_string()),
@@ -382,8 +382,8 @@ std::uint64_t hash_text(std::string_view text) {
 
 std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
     // 入力を順に 1 つの文字列に並べてからハッシュする（パスと長さも入れて、境界を区別する）
-    std::string all{kirsch::version};
-    // kirsch 自身（作り直したら C++ に変換し直す。開発中に版を変えずに作り直したときのため）
+    std::string all{kirx::version};
+    // kirx 自身（作り直したら C++ に変換し直す。開発中に版を変えずに作り直したときのため）
     {
         if (const std::optional<std::filesystem::path> self = platform::executable_path()) {
             std::error_code ec;
@@ -402,7 +402,7 @@ std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
         all += *text;
         return true;
     };
-    if (!add(build.root / "kirsch.toml")) {
+    if (!add(build.root / "kirx.toml")) {
         return std::nullopt;
     }
     for (const std::filesystem::path& dir : build.source_dirs) {
@@ -410,7 +410,7 @@ std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build) {
         std::error_code ec;
         for (auto it = std::filesystem::recursive_directory_iterator{dir, ec};
              !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
-            if (it->path().extension() == kirsch::source::kExtension && it->is_regular_file(ec)) {
+            if (it->path().extension() == kirx::source::kExtension && it->is_regular_file(ec)) {
                 files.push_back(it->path());
             }
         }
@@ -483,10 +483,10 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
 
     const std::filesystem::path target = build.target();
     const std::filesystem::path gen = target / "gen";
-    const std::filesystem::path state_path = target / "kirsch-state.txt";
+    const std::filesystem::path state_path = target / "kirx-state.txt";
     BuildState state = parse_state(read_file(state_path).value_or(""));
 
-    // .kirsch が前回 C++ にしたときから変わっていなければ、C++ への変換を省く
+    // .kirx が前回 C++ にしたときから変わっていなければ、C++ への変換を省く
     const std::optional<std::uint64_t> inputs = hash_inputs(build);
     std::error_code ec;
     const bool up_to_date = inputs && state.inputs == inputs && !state.files.empty() &&
@@ -581,11 +581,11 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         platform::kOs == platform::Os::Windows ? cmake_dir / "out" : out_dir;
     const CompilerCommand compiler = split_compiler(toolchain.cxx);
     std::vector<std::string> flags = compiler.flags;
-    // ランタイムのメッセージ（panic など）の言語（runtime/include/kirsch/lang.hpp）
+    // ランタイムのメッセージ（panic など）の言語（runtime/include/kirx/lang.hpp）
     if (i18n::language() == i18n::Language::Japanese) {
-        flags.emplace_back("-DKIRSCH_LANG_JA");
+        flags.emplace_back("-DKIRX_LANG_JA");
     }
-    if (const std::optional<std::string> extra = env_value("KIRSCH_CXXFLAGS")) {
+    if (const std::optional<std::string> extra = env_value("KIRX_CXXFLAGS")) {
         for (std::string& flag : split_words(*extra)) {
             flags.push_back(std::move(flag));
         }
@@ -602,8 +602,8 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         std::string{"-DCMAKE_BUILD_TYPE="} + (build.release ? "Release" : "Debug"),
         "-DCMAKE_CXX_COMPILER=" + compiler.compiler,
         // CMake に渡すパスは / で区切る（Windows の \ はエスケープと読まれるため）
-        "-DKIRSCH_OUTPUT_DIR=" + link_dir.generic_string(),
-        "-DKIRSCH_CXXFLAGS=" + join(flags, ";"),
+        "-DKIRX_OUTPUT_DIR=" + link_dir.generic_string(),
+        "-DKIRX_CXXFLAGS=" + join(flags, ";"),
     };
     if (const std::string launcher = compiler_launcher(compiler); !launcher.empty()) {
         configure.push_back("-DCMAKE_CXX_COMPILER_LAUNCHER=" + launcher);
@@ -622,9 +622,9 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         configure.emplace_back("-DCMAKE_CXX_FLAGS=-pipe");
     }
     if (!link_options.empty()) {
-        configure.push_back("-DKIRSCH_LINK_OPTIONS=" + join(link_options, ";"));
+        configure.push_back("-DKIRX_LINK_OPTIONS=" + join(link_options, ";"));
     }
-    // kirsch の vcpkg の triplet の置き場所（Windows だけで使う）
+    // kirx の vcpkg の triplet の置き場所（Windows だけで使う）
     const std::optional<std::filesystem::path> triplets =
         platform::kOs == platform::Os::Windows ? triplets_dir() : std::nullopt;
     if (build.vcpkg) {
@@ -635,11 +635,11 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
         configure.push_back("-DVCPKG_INSTALLED_DIR=" +
                             (target / "vcpkg_installed").generic_string());
         configure.push_back(
-            std::format("-DKIRSCH_VCPKG_MANIFEST={:016x}", hash_text(build.vcpkg->manifest_json)));
+            std::format("-DKIRX_VCPKG_MANIFEST={:016x}", hash_text(build.vcpkg->manifest_json)));
         if constexpr (platform::kOs == platform::Os::Windows) {
             // MSYS2 の MinGW-w64 の GCC / Clang でビルドするので、vcpkg も MinGW の triplet
             // にする（vcpkg の既定は MSVC 用）。Clang なら、ライブラリも Clang でビルドする
-            // kirsch の triplet（triplets/x64-mingw-clang-static.cmake）。GCC なら vcpkg の
+            // kirx の triplet（triplets/x64-mingw-clang-static.cmake）。GCC なら vcpkg の
             // x64-mingw-static。VCPKG_DEFAULT_TRIPLET で変えられる
             std::string default_triplet = "x64-mingw-static";
             if (compiler.compiler.find("clang") != std::string::npos) {
@@ -655,7 +655,7 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
                                 env_value("VCPKG_DEFAULT_HOST_TRIPLET").value_or(triplet));
         }
     }
-    const std::filesystem::path stamp = cmake_dir / "kirsch-configure.txt";
+    const std::filesystem::path stamp = cmake_dir / "kirx-configure.txt";
     const std::string key = join(configure, "\n");
     if (read_file(stamp) != key || !std::filesystem::exists(cmake_dir / "build.ninja", ec)) {
         if (build.vcpkg) {
@@ -675,7 +675,7 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
                     d.children.push_back(std::move(child));
                 }
                 return std::unexpected{std::move(d).help(i18n::tr(
-                    "kirsch.toml の [cpp.dependencies] / [system.dependencies] のライブラリの名前と"
+                    "kirx.toml の [cpp.dependencies] / [system.dependencies] のライブラリの名前と"
                     "版を確かめる。OS のライブラリは OS のパッケージで入れる（例: glfw3 は Arch "
                     "なら "
                     "glfw、Ubuntu なら libglfw3-dev）"))};
@@ -702,4 +702,4 @@ std::expected<bool, diag::Diagnostic> build_project(const ProjectBuild& build,
     return true;
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver
