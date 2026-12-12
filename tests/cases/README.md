@@ -1,9 +1,9 @@
 # スナップショットテスト
 
-このディレクトリの `*.kirsch` は、1ファイルが1つのテストになる（docs/tech-stack.md §2.5）。
-各ファイルは `kirsch run <file>` で実行され、ファイル中のコメントに書いた期待値と比べられる。
+このディレクトリの `*.kirx` は、1ファイルが1つのテストになる（docs/tech-stack.md §2.5）。
+各ファイルは `kirx run <file>` で実行され、ファイル中のコメントに書いた期待値と比べられる。
 
-生成した C++ は警告をエラーにしてコンパイルする（`KIRSCH_CXXFLAGS="-Wall -Wextra ... -Werror"` を設定して実行する。`tests/snapshot/CMakeLists.txt`）。生成コードの警告は kirsch のバグとして扱う。
+生成した C++ は警告をエラーにしてコンパイルする（`KIRX_CXXFLAGS="-Wall -Wextra ... -Werror"` を設定して実行する。`tests/snapshot/CMakeLists.txt`）。生成コードの警告は kirx のバグとして扱う。
 
 ## 書き方
 
@@ -31,7 +31,7 @@ void main() {
 }
 ```
 
-- コンパイル（`kirsch run`）が失敗し（終了コードが 0 以外）、書いたエラーコードがすべて標準エラー出力に現れれば合格。
+- コンパイル（`kirx run`）が失敗し（終了コードが 0 以外）、書いたエラーコードがすべて標準エラー出力に現れれば合格。
 - エラーコードは1行に1つ。複数のエラーを期待するときは行を分けて書く。
 - エラーコードは単語として探す（`E0123` は `E01234` に一致しない）。
 - 今のところ、エラーの出る行番号までは比べない。
@@ -70,7 +70,7 @@ ctest --preset debug -R '^snapshot/hello' # 1件だけ
 テストを1件、手で実行することもできる。
 
 ```sh
-build/debug/tests/snapshot/kirsch_snapshot_runner build/debug/compiler/kirsch tests/cases/hello.kirsch
+build/debug/tests/snapshot/kirx_snapshot_runner build/debug/compiler/kirx tests/cases/hello.kirx
 ```
 
-仕組み自体のテストは `tests/snapshot/selftest/` にあり、本物のコンパイラの代わりに偽のコンパイラ（`fake_kirsch.cpp`）を使う。
+仕組み自体のテストは `tests/snapshot/selftest/` にあり、本物のコンパイラの代わりに偽のコンパイラ（`fake_kirx.cpp`）を使う。

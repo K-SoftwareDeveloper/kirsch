@@ -25,7 +25,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 using Json = nlohmann::json;
@@ -55,13 +55,13 @@ bool is_inside(const std::filesystem::path& path, const std::filesystem::path& d
     return dir_end == dir.end() && path_it != path.end();
 }
 
-// dir の下の .kirsch ファイルすべて（名前の順）。
+// dir の下の .kirx ファイルすべて（名前の順）。
 std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (it->is_regular_file(ec) && it->path().extension() == kirsch::source::kExtension) {
+        if (it->is_regular_file(ec) && it->path().extension() == kirx::source::kExtension) {
             files.push_back(it->path());
         }
     }
@@ -138,7 +138,7 @@ void add_lsp_diagnostics(const std::vector<diag::Diagnostic>& diagnostics,
             {"range", std::move(range)},
             {"severity", d.severity == diag::Severity::Error ? 1 : 2},
             {"code", std::string{diag::code_id(d.code)}},
-            {"source", "kirsch"},
+            {"source", "kirx"},
             {"message", std::move(message)},
         });
         if (!related.empty()) {
@@ -151,7 +151,7 @@ void add_lsp_diagnostics(const std::vector<diag::Diagnostic>& diagnostics,
 
 const Analyzer::Packages& Analyzer::project_packages(const std::filesystem::path& root,
                                                      PositionEncoding encoding) {
-    const std::filesystem::path manifest_path = root / "kirsch.toml";
+    const std::filesystem::path manifest_path = root / "kirx.toml";
     std::string text = read_file(manifest_path).value_or("");
     if (const auto it = packages_.find(root);
         it != packages_.end() && it->second.manifest_text == text) {
@@ -172,7 +172,7 @@ const Analyzer::Packages& Analyzer::project_packages(const std::filesystem::path
             packages.reset();
         }
     }
-    // kirsch.toml が読めない、依存を用意できないときは、依存なしで src/ だけを解析する
+    // kirx.toml が読めない、依存を用意できないときは、依存なしで src/ だけを解析する
     result.packages = packages.value_or(std::vector<driver::Package>{
         {.name = {}, .src_dir = root / "src", .dependencies = {}},
     });
@@ -196,7 +196,7 @@ AnalysisResult Analyzer::analyze(const std::filesystem::path& path,
     std::vector<driver::Package> packages;
     std::filesystem::path root_file = file;
     const auto root = driver::find_project_root(file.parent_path());
-    // 診断・ホバーの言語は、そのファイルのプロジェクトの kirsch.toml の lang で決める
+    // 診断・ホバーの言語は、そのファイルのプロジェクトの kirx.toml の lang で決める
     driver::use_project_language(root);
     const std::filesystem::path src_dir =
         root ? normal_absolute(*root / "src") : std::filesystem::path{};
@@ -208,20 +208,20 @@ AnalysisResult Analyzer::analyze(const std::filesystem::path& path,
         for (const auto& [uri, items] : project.diagnostics) {
             result.diagnostics.insert_or_assign(uri, items);
         }
-        // 入口は src/main.kirsch、なければ src/lib.kirsch、どちらもなければこのファイル
+        // 入口は src/main.kirx、なければ src/lib.kirx、どちらもなければこのファイル
         const auto exists = [&](const std::filesystem::path& p) {
             std::error_code ec;
             return std::filesystem::is_regular_file(p, ec) || options.overlays.contains(p);
         };
-        if (exists(src_dir / kirsch::source::kMainFile)) {
-            root_file = src_dir / kirsch::source::kMainFile;
-        } else if (exists(src_dir / kirsch::source::kLibFile)) {
-            root_file = src_dir / kirsch::source::kLibFile;
+        if (exists(src_dir / kirx::source::kMainFile)) {
+            root_file = src_dir / kirx::source::kMainFile;
+        } else if (exists(src_dir / kirx::source::kLibFile)) {
+            root_file = src_dir / kirx::source::kLibFile;
         }
         // import されていないファイルも解析する（開いているが保存していないファイルも）
         options.extra_modules = source_files(src_dir);
         for (const auto& open_path : options.overlays | std::views::keys) {
-            if (open_path.extension() == kirsch::source::kExtension &&
+            if (open_path.extension() == kirx::source::kExtension &&
                 is_inside(open_path, src_dir) &&
                 std::ranges::find(options.extra_modules, open_path) ==
                     options.extra_modules.end()) {
@@ -243,4 +243,4 @@ AnalysisResult Analyzer::analyze(const std::filesystem::path& path,
     return result;
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch — C++ の速さはそのままに、面倒なところをなくした言語</title>
-<meta name="description" content="プログラミング言語 kirsch の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
+<title>kirx — C++ の速さはそのままに、面倒なところをなくした言語</title>
+<meta name="description" content="プログラミング言語 kirx の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="kirsch — C++ の速さはそのままに、面倒なところをなくした言語">
-<meta property="og:description" content="プログラミング言語 kirsch の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
+<meta property="og:title" content="kirx — C++ の速さはそのままに、面倒なところをなくした言語">
+<meta property="og:description" content="プログラミング言語 kirx の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="kirsch のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta property="og:image:alt" content="kirx のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="メイン">
 <a href="guide.html">入門ガイド</a>
@@ -60,22 +60,22 @@
 <section class="hero">
 <div class="wrap">
 <div class="hero-text">
-<span class="eyebrow">プログラミング言語 kirsch</span>
+<span class="eyebrow">プログラミング言語 kirx</span>
 <h1>静かな言葉、鋭い一点。</h1>
-<p class="lead">kirsch（キルシュ）は、C++ の速さはそのままに、C++ の面倒なところをなくしたプログラミング言語です。ヘッダファイルも、<code>new</code> と <code>delete</code> も、長い CMake の設定もいりません。書くのは、やりたいことだけです。</p>
+<p class="lead">kirx（キルクス）は、C++ の速さはそのままに、C++ の面倒なところをなくしたプログラミング言語です。ヘッダファイルも、<code>new</code> と <code>delete</code> も、長い CMake の設定もいりません。書くのは、やりたいことだけです。</p>
 <div class="actions">
 <a class="btn btn-main" href="guide.html">はじめる <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
 <a class="btn btn-ghost" href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub で見る</a>
 </div>
-<div class="cmd" aria-label="コマンドの例"><span class="p">$</span><span>kirsch run hello.kirsch</span><span class="cursor" aria-hidden="true"></span></div>
+<div class="cmd" aria-label="コマンドの例"><span class="p">$</span><span>kirx run hello.kirx</span><span class="cursor" aria-hidden="true"></span></div>
 </div>
 <div class="stage" aria-hidden="true">
 <div class="layer l-glow"><i></i><i></i></div>
 <div class="layer l-grid"></div>
-<div class="layer l-emblem"><svg viewBox="0 0 200 200"><use href="#kirsch" width="200" height="200"></use></svg></div>
+<div class="layer l-emblem"><svg viewBox="0 0 200 200"><use href="#kirx" width="200" height="200"></use></svg></div>
 <div class="layer l-cards">
-<div class="float f1"><span class="p">$</span> kirsch run hello.kirsch<br><span class="ok">Hello, kirsch!</span></div>
-<div class="float f2">.kirsch → C++23 → native</div>
+<div class="float f1"><span class="p">$</span> kirx run hello.kirx<br><span class="ok">Hello, kirx!</span></div>
+<div class="float f2">.kirx → C++23 → native</div>
 </div>
 <div class="layer l-chips"><span class="chip c1">C++23</span><span class="chip c2">T?</span><span class="chip c3">Result&lt;T, E&gt;</span></div>
 </div>
@@ -88,11 +88,11 @@
 <span class="eyebrow">ひと目で</span>
 <h2>読めば伝わるコード。</h2>
 <p class="lead">見た目は C++ に近いので、C++ や Java、C# を書いたことがあれば、すぐに読めます。右の例は、円と長方形の面積を計算するプログラムです。</p>
-<p class="muted">kirsch は、書いたコードをいったん C++23 に変換してから、C++ のコンパイラでふつうの実行ファイルにします。だから、できあがったプログラムは C++ で書いたものと同じように速く動きます。</p>
+<p class="muted">kirx は、書いたコードをいったん C++23 に変換してから、C++ のコンパイラでふつうの実行ファイルにします。だから、できあがったプログラムは C++ で書いたものと同じように速く動きます。</p>
 <a href="guide.html">入門ガイドを読む →</a>
 </div>
 <div class="codebox">
-<div class="codebox-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>shapes.kirsch</span><span class="run">kirsch run shapes.kirsch</span></div>
+<div class="codebox-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>shapes.kirx</span><span class="run">kirx run shapes.kirx</span></div>
 <pre><code class="ks">import std.math;
 
 enum Shape {
@@ -119,7 +119,7 @@ void main() {
 <section class="band">
 <div class="wrap bento">
 <div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg></span><span class="no">01</span><h3>複雑さより、シンプルさ</h3><p>ヘッダファイルも、メモリの手動の片付けも、コピーとムーブの使い分けもありません。ファイルを分けたら <code>import</code> するだけ。使い終わったオブジェクトは自動で片付きます。</p></div>
-<div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="no">02</span><h3>装飾より、認識しやすさ</h3><p>書き方は C++ に近く、新しく覚えることはわずかです。エラーには番号と、<code>.kirsch</code> ファイルのどの行が悪いのかと、直し方のヒントが付きます。</p></div>
+<div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><span class="no">02</span><h3>装飾より、認識しやすさ</h3><p>書き方は C++ に近く、新しく覚えることはわずかです。エラーには番号と、<code>.kirx</code> ファイルのどの行が悪いのかと、直し方のヒントが付きます。</p></div>
 <div class="card"><span class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="no">03</span><h3>実験より、一貫性</h3><p>空っぽ（null）になりうる値は <code>T?</code>、失敗しうる関数は <code>Result</code>。危ないところは型に書かれていて、見落としがあればコンパイラが教えてくれます。</p></div>
 </div>
 </section>
@@ -129,7 +129,7 @@ void main() {
 <div class="head">
 <span class="eyebrow">できること</span>
 <h2>毎日使う道具が、最初からそろっています。</h2>
-<p class="lead">kirsch v0.3 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
+<p class="lead">kirx v0.3 で使える主な機能です。くわしい説明は入門ガイドとリファレンスにあります。</p>
 </div>
 <div class="zig">
 <div class="row"><div class="row-text"><span class="no">01</span><h3>コピーされる型と、共有される型</h3><p><code>struct</code> は代入するとコピーされ、<code>class</code> は同じものを共有します。共有されたオブジェクトは、誰も使わなくなった瞬間に自動で片付きます。</p></div><pre><code class="ks">Vec2 b = a;        // b は a のコピー
@@ -142,10 +142,10 @@ println(nickname ?? "名無し");</code></pre></div>
 }</code></pre></div>
 <div class="row"><div class="row-text"><span class="no">04</span><h3>例外のないエラー処理</h3><p>失敗するかもしれない関数は <code>Result</code> を返します。<code>?</code> を 1 文字書けば、失敗をそのまま呼び出し元へ渡せます。</p></div><pre><code class="ks">string text = io.read_file(path)?;</code></pre></div>
 <div class="row"><div class="row-text"><span class="no">05</span><h3>ジェネリクスとラムダ</h3><p>どんな型にも使える関数や型を書けます。リストは <code>map</code> や <code>filter</code> で、短い関数を渡して加工できます。</p></div><pre><code class="ks">auto big = nums.filter((x) =&gt; x &gt; 4);</code></pre></div>
-<div class="row"><div class="row-text"><span class="no">06</span><h3>ファイルを分けて、パッケージにする</h3><p>1 つのファイルが 1 つのモジュールです。<code>public</code> を付けたものだけが外から見えます。ほかのパッケージは <code>kirsch.toml</code> に書けば使えます。</p></div><pre><code class="ks">import geometry.vec;</code></pre></div>
-<div class="row"><div class="row-text"><span class="no">07</span><h3>C++ のライブラリをそのまま</h3><p>C++ のヘッダを読み込み、使う関数と型を宣言すれば呼べます。vcpkg のライブラリは <code>kirsch.toml</code> に 1 行書くだけで取ってきます。C++ の例外は境界で受け止めて、安全に止まります。</p></div><pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">06</span><h3>ファイルを分けて、パッケージにする</h3><p>1 つのファイルが 1 つのモジュールです。<code>public</code> を付けたものだけが外から見えます。ほかのパッケージは <code>kirx.toml</code> に書けば使えます。</p></div><pre><code class="ks">import geometry.vec;</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">07</span><h3>C++ のライブラリをそのまま</h3><p>C++ のヘッダを読み込み、使う関数と型を宣言すれば呼べます。vcpkg のライブラリは <code>kirx.toml</code> に 1 行書くだけで取ってきます。C++ の例外は境界で受け止めて、安全に止まります。</p></div><pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";</code></pre></div>
 <div class="row"><div class="row-text"><span class="no">08</span><h3>安全に、同時に動かす</h3><p><code>par_map</code> でリストの処理を CPU のいくつものコアに分けられます。別のスレッドに渡してはいけない値を渡すと、コンパイルの時点でエラーになるので、値が壊れることがありません。</p></div><pre><code class="ks">auto squares = xs.par_map((int x) =&gt; x * x);</code></pre></div>
-<div class="row"><div class="row-text"><span class="no">09</span><h3>窓を開いて、GPU で描く</h3><p>窓の GLFW と、GPU で描く Vulkan が kirsch に付いてきます。import するだけで使え、ポインタを扱う危ない処理は書かなくてかまいません。</p></div><pre><code class="ks">import gfx.vulkan;</code></pre></div>
+<div class="row"><div class="row-text"><span class="no">09</span><h3>窓を開いて、GPU で描く</h3><p>窓の GLFW と、GPU で描く Vulkan が kirx に付いてきます。import するだけで使え、ポインタを扱う危ない処理は書かなくてかまいません。</p></div><pre><code class="ks">import gfx.vulkan;</code></pre></div>
 </div>
 </div>
 </section>
@@ -155,19 +155,19 @@ println(nickname ?? "名無し");</code></pre></div>
 <div class="head">
 <span class="eyebrow">C++ と比べると</span>
 <h2>同じことを、少ない手間で。</h2>
-<p class="lead">C++ では自分で気を配る必要があったことを、kirsch では言語とツールが引き受けます。</p>
+<p class="lead">C++ では自分で気を配る必要があったことを、kirx では言語とツールが引き受けます。</p>
 </div>
 <div class="table" style="margin:0">
 <table>
-<thead><tr><th>やりたいこと</th><th>C++ では</th><th>kirsch では</th></tr></thead>
+<thead><tr><th>やりたいこと</th><th>C++ では</th><th>kirx では</th></tr></thead>
 <tbody>
 <tr><td>ほかのファイルの関数を使う</td><td>ヘッダファイルを書いて <code>#include</code> する</td><td><code>import</code> するだけ。ヘッダファイルはない</td></tr>
 <tr><td>使い終わったメモリを片付ける</td><td><code>delete</code> を書くか、スマートポインタを選ぶ</td><td>自動（参照カウント）。<code>new</code> も <code>delete</code> もない</td></tr>
 <tr><td>値を関数に渡す</td><td>コピー・参照・ムーブのどれにするか自分で選ぶ</td><td>コンパイラが選ぶ。書き換えたいときだけ <code>ref</code></td></tr>
 <tr><td>失敗を知らせる</td><td>例外を投げる</td><td><code>Result</code> を返し、<code>?</code> で伝える</td></tr>
 <tr><td>空っぽの値</td><td>どのポインタも null かもしれない</td><td><code>T?</code> と書いたものだけが null になれる</td></tr>
-<tr><td>ビルドの設定</td><td><code>CMakeLists.txt</code> を書く</td><td><code>kirsch.toml</code> に名前と依存を書くだけ</td></tr>
-<tr><td>型のエラーを読む</td><td>テンプレートの長いエラーが出る</td><td><code>.kirsch</code> の行と、直し方のヒントが出る</td></tr>
+<tr><td>ビルドの設定</td><td><code>CMakeLists.txt</code> を書く</td><td><code>kirx.toml</code> に名前と依存を書くだけ</td></tr>
+<tr><td>型のエラーを読む</td><td>テンプレートの長いエラーが出る</td><td><code>.kirx</code> の行と、直し方のヒントが出る</td></tr>
 </tbody>
 </table>
 </div>
@@ -179,19 +179,19 @@ println(nickname ?? "名無し");</code></pre></div>
 <div class="head">
 <span class="eyebrow">ツール</span>
 <h2>コマンドは、ひとつだけ。</h2>
-<p class="lead">プロジェクトを作るのも、ビルドも、テストも、コードの整形も、すべて <code>kirsch</code> コマンドでできます。</p>
+<p class="lead">プロジェクトを作るのも、ビルドも、テストも、コードの整形も、すべて <code>kirx</code> コマンドでできます。</p>
 <a href="tools.html">ツールの説明を読む →</a>
 </div>
 <div class="cmds">
-<div><code>kirsch new</code><p>新しいプロジェクトを作ります。</p></div>
-<div><code>kirsch run</code><p>ビルドして、すぐに実行します。</p></div>
-<div><code>kirsch build</code><p>実行ファイルを作ります。<code>--release</code> で速くします。</p></div>
-<div><code>kirsch test</code><p>テストを走らせて、結果を見せます。</p></div>
-<div><code>kirsch fmt</code><p>コードの見た目を整えます。</p></div>
-<div><code>kirsch add</code><p>パッケージや C/C++ のライブラリを足します。</p></div>
-<div><code>kirsch bindgen</code><p>C のヘッダから、kirsch の宣言を作ります。</p></div>
-<div><code>kirsch update</code><p>kirsch を新しい版にします。要る道具もそろえます。</p></div>
-<div><code>gdb / lldb</code><p><code>.kirsch</code> の行のまま、デバッガで調べられます。</p></div>
+<div><code>kirx new</code><p>新しいプロジェクトを作ります。</p></div>
+<div><code>kirx run</code><p>ビルドして、すぐに実行します。</p></div>
+<div><code>kirx build</code><p>実行ファイルを作ります。<code>--release</code> で速くします。</p></div>
+<div><code>kirx test</code><p>テストを走らせて、結果を見せます。</p></div>
+<div><code>kirx fmt</code><p>コードの見た目を整えます。</p></div>
+<div><code>kirx add</code><p>パッケージや C/C++ のライブラリを足します。</p></div>
+<div><code>kirx bindgen</code><p>C のヘッダから、kirx の宣言を作ります。</p></div>
+<div><code>kirx update</code><p>kirx を新しい版にします。要る道具もそろえます。</p></div>
+<div><code>gdb / lldb</code><p><code>.kirx</code> の行のまま、デバッガで調べられます。</p></div>
 <div><code>VS Code</code><p>色付け、波線、整形、型の表示が使えます。</p></div>
 </div>
 </div>
@@ -215,9 +215,9 @@ println(nickname ?? "名無し");</code></pre></div>
 <section class="band">
 <div class="wrap">
 <div class="cta">
-<svg class="emb" width="72" height="72" aria-hidden="true"><use href="#kirsch" width="72" height="72"></use></svg>
+<svg class="emb" width="72" height="72" aria-hidden="true"><use href="#kirx" width="72" height="72"></use></svg>
 <h2>まずは小さく始めよう。</h2>
-<p class="lead">Linux・macOS（Homebrew）・Windows（MSYS2 UCRT64）で、次の 1 行で kirsch と、要るもの（C++ コンパイラ・CMake・vcpkg など）がそろいます。</p>
+<p class="lead">Linux・macOS（Homebrew）・Windows（MSYS2 UCRT64）で、次の 1 行で kirx と、要るもの（C++ コンパイラ・CMake・vcpkg など）がそろいます。</p>
 <pre class="install"><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
 <p class="muted">入れる前に、何を入れるかを表示して確かめます。<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh">スクリプトの中身</a>も読めます。はじめてのプログラムからテストまでは、入門ガイドが順番に案内します。</p>
 <a class="btn btn-main" href="guide.html">はじめる <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
@@ -229,9 +229,9 @@ println(nickname ?? "名無し");</code></pre></div>
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch トップページ">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx トップページ">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
@@ -242,7 +242,7 @@ println(nickname ?? "名無し");</code></pre></div>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
-<small>kirsch は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>kirx は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
 </div>
 </footer>
 

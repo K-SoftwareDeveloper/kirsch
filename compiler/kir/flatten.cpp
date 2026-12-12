@@ -14,13 +14,13 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 namespace {
 
 [[noreturn]] void bug(std::string_view message) {
     const std::string text =
-        i18n::tr("kirsch の内部エラー（SeqExpr の展開）: ") + std::string{message} + "\n";
+        i18n::tr("kirx の内部エラー（SeqExpr の展開）: ") + std::string{message} + "\n";
     std::fputs(text.c_str(), stderr);
     std::abort();
 }
@@ -696,4 +696,4 @@ void flatten(Module& module) {
     flattener.run();
 }
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <utility>
 
-namespace kirsch::i18n {
+namespace kirx::i18n {
 
 namespace {
 
@@ -55,7 +55,7 @@ std::optional<Language> parse_language(std::string_view name) {
 
 std::optional<Language> language_from_environment() {
     // 起動の直後に読むだけで、環境変数を書き換えるスレッドはない
-    const char* value = std::getenv("KIRSCH_LANG"); // NOLINT(concurrency-mt-unsafe)
+    const char* value = std::getenv("KIRX_LANG"); // NOLINT(concurrency-mt-unsafe)
     if (value == nullptr) {
         return std::nullopt;
     }
@@ -106,4 +106,4 @@ std::pair<std::string_view, std::string_view> catalog_entry(std::size_t i) {
     return {kCatalog.at(i).ja, kCatalog.at(i).en};
 }
 
-} // namespace kirsch::i18n
+} // namespace kirx::i18n

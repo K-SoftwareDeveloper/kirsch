@@ -26,11 +26,11 @@
 
 #include <string>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 [[nodiscard]] std::string dump(const Module& module);
 [[nodiscard]] std::string dump(const Function& function);
 [[nodiscard]] std::string dump(const Stmt& stmt);
 [[nodiscard]] std::string dump(const Expr& expr);
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

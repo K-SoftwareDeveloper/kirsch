@@ -14,7 +14,7 @@
 //     補間 "x = {x}"・書式指定 "{pi:.2}"（StringHead / StringMiddle / StringTail / FormatSpec の
 //     トークンに分ける）、raw 文字列 r"..."（エスケープも補間もない）、複数行 """..."""
 //   - 文字リテラル 'a'（エスケープは文字列と同じ。中身はちょうど 1 文字）
-//   - 記号（token.hpp の KIRSCH_PUNCTUATORS）
+//   - 記号（token.hpp の KIRX_PUNCTUATORS）
 //   - コメント: `// 行`、`/* ブロック */`（入れ子にできる）、`/// ドキュメント`
 //     （ドキュメントコメントも今は普通のコメントとして読み飛ばす）
 
@@ -26,7 +26,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::lexer {
+namespace kirx::lexer {
 
 class Lexer {
 public:
@@ -101,4 +101,4 @@ private:
 [[nodiscard]] std::vector<Token> tokenize(const source::SourceFile& file,
                                           diag::DiagnosticEngine& diagnostics);
 
-} // namespace kirsch::lexer
+} // namespace kirx::lexer

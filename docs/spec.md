@@ -1,4 +1,4 @@
-# kirsch 言語仕様書 (Draft v0.3)
+# kirx 言語仕様書 (Draft v0.3)
 
 > 状態: たたき台。`【未決】` の項目は今後の議論で決める。`【暫定】` は推奨案を仮に採用したもので、見直す可能性がある。
 > 最終更新: 2026-12-07
@@ -7,11 +7,11 @@
 
 ## 1. 目的と設計方針
 
-kirsch は「C++ の良いところを残し、悪いところを解消する」ことを目的としたプログラミング言語である。
+kirx は「C++ の良いところを残し、悪いところを解消する」ことを目的としたプログラミング言語である。
 
 ### 1.1 C++ から引き継ぐもの
 
-| C++ の長所 | kirsch での扱い |
+| C++ の長所 | kirx での扱い |
 |---|---|
 | マルチパラダイム（手続き / OOP / ジェネリック / データ指向） | すべてサポートする。特定の設計スタイルを強制しない |
 | コンストラクタ / デストラクタによる確実な初期化と後始末 (RAII) | そのまま採用。デストラクタは**決定的なタイミング**で必ず呼ばれる |
@@ -19,19 +19,19 @@ kirsch は「C++ の良いところを残し、悪いところを解消する」
 | 既存の C++ 資産 | C++ ライブラリを直接 import して使える（§9） |
 | C++ に近い見た目 | 型を前に書く C++ 風の構文 |
 
-### 1.2 C++ の短所と kirsch での解決
+### 1.2 C++ の短所と kirx での解決
 
-| C++ の短所 | kirsch での解決 |
+| C++ の短所 | kirx での解決 |
 |---|---|
 | 明示的なメモリ解放 (`new`/`delete`, スマートポインタの使い分け) | **値型 + 自動参照カウント (ARC)**。`delete` はない。解放は自動（§5） |
 | ムーブ / コピーの概念（`std::move`, `&&`, Rule of Five） | 言語から**取り除く**。コピーかムーブかはコンパイラが判断する（§5.4） |
 | モダンな便利機能が足りない | 文字列補間、map/filter などのコレクション操作、パターンマッチ、Optional、enum への値の持たせ方（直和型）などを標準で用意（§7, §8） |
 | ヘッダ / リンクの複雑さ | ヘッダファイルはない。モジュールシステムで管理し、リンクはツールが自動で行う（§10） |
-| CMake などのビルド設定が面倒 | 公式ツール `kirsch` 1つで new / build / run / test / 依存関係の追加まで行う。設定ファイルは `kirsch.toml` だけ（§11） |
+| CMake などのビルド設定が面倒 | 公式ツール `kirx` 1つで new / build / run / test / 依存関係の追加まで行う。設定ファイルは `kirx.toml` だけ（§11） |
 
 ### 1.3 非目標（当面やらないこと）
 
-- C++ との完全なソース互換（kirsch は C++ のスーパーセットではない）
+- C++ との完全なソース互換（kirx は C++ のスーパーセットではない）
 - ガベージコレクション
 - インタプリタ / REPL（将来検討）
 
@@ -40,23 +40,23 @@ kirsch は「C++ の良いところを残し、悪いところを解消する」
 ## 2. 実行モデル
 
 ```
- .kirsch ソース ──▶ kirsch コンパイラ ──▶ C++ ソース ──▶ clang++ / g++ ──▶ ネイティブバイナリ
+ .kirx ソース ──▶ kirx コンパイラ ──▶ C++ ソース ──▶ clang++ / g++ ──▶ ネイティブバイナリ
               (字句解析・構文解析・型検査・    (生成物。ユーザーは普段見ない)
                所有権/寿命解析・C++生成)
 ```
 
-- kirsch コンパイラ自体は C++ で実装する。
+- kirx コンパイラ自体は C++ で実装する。
 - 生成先は **C++23**。生成コードは `-fno-exceptions` 相当（例外を使わない）でコンパイルする（§13）。
-- **型エラーは必ず kirsch コンパイラの段階で検出する。** 生成された C++ がコンパイルエラーになるのは kirsch コンパイラ側のバグとして扱う。
-- C++ コンパイラの呼び出しとリンクは `kirsch build` が隠して行う。
-- デバッグ: `#line` ディレクティブを出力し、gdb/lldb で `.kirsch` の行が表示されるようにする。
+- **型エラーは必ず kirx コンパイラの段階で検出する。** 生成された C++ がコンパイルエラーになるのは kirx コンパイラ側のバグとして扱う。
+- C++ コンパイラの呼び出しとリンクは `kirx build` が隠して行う。
+- デバッグ: `#line` ディレクティブを出力し、gdb/lldb で `.kirx` の行が表示されるようにする。
 - 将来、別のバックエンド（LLVM など）を追加できるよう、型付き中間表現 (KIR) を挟む設計にする。
 
 ---
 
 ## 3. 字句
 
-- ソースファイル: UTF-8、拡張子 `.kirsch`
+- ソースファイル: UTF-8、拡張子 `.kirx`
 - コメント: `// 行コメント`、`/* ブロック */`、`/// ドキュメントコメント`
 - 文の終わり: `;`（C++ と同じ）
 - 識別子: `[A-Za-z_][A-Za-z0-9_]*`
@@ -127,11 +127,11 @@ for (auto x in v) { ... }
 
 - 型は `T[N]`（N は整数のリテラル）。値はリストと同じ `[a, b, c]` で、要素の数は N と同じにする。値型（代入するとコピーする）。
 - 添字（`v[i]`）は範囲を確かめ、外れていれば panic。`len`・範囲 for・`==`・`as_ptr()` / `as_mut_ptr()`（§9.4）が使える。要素の数は変えられない（`push` などはない）。
-- 主に C の構造体の配列のフィールド（`float pos[2]`）を読み書きするためのもの。C++ では `kirsch::rt::Array<T, N>`（`std::array` と同じ並び）になる。
+- 主に C の構造体の配列のフィールド（`float pos[2]`）を読み書きするためのもの。C++ では `kirx::rt::Array<T, N>`（`std::array` と同じ並び）になる。
 
 ### 4.2 型の分類: 値型と参照型
 
-kirsch の型は大きく2種類に分かれる。これがメモリモデルの土台になる。
+kirx の型は大きく2種類に分かれる。これがメモリモデルの土台になる。
 
 | | **値型** (`struct`, `enum`, 組み込み型, コレクション) | **参照型** (`class`) |
 |---|---|---|
@@ -319,8 +319,8 @@ class TreeNode {
 };
 ```
 
-- デバッグビルドでは、プログラムが普通に終わる（main から戻る）ときに解放されずに残っている class のオブジェクトを、型ごとの数で標準エラー出力に報告する（循環参照のリーク検出）。kirsch にはグローバル変数がないので、残っているものは循環で回収されなかったもの。
-  - 報告は警告で、終了コードは変えない。panic で終わるときは報告しない。環境変数 `KIRSCH_LEAK_CHECK=0` で止められる。`--release` のビルドでは数えない（コストもない）。
+- デバッグビルドでは、プログラムが普通に終わる（main から戻る）ときに解放されずに残っている class のオブジェクトを、型ごとの数で標準エラー出力に報告する（循環参照のリーク検出）。kirx にはグローバル変数がないので、残っているものは循環で回収されなかったもの。
+  - 報告は警告で、終了コードは変えない。panic で終わるときは報告しない。環境変数 `KIRX_LEAK_CHECK=0` で止められる。`--release` のビルドでは数えない（コストもない）。
   - どのオブジェクトがどこで循環しているかまでは出さない（v0.1 の仮決め）。
 
 ### 5.8 unsafe と生ポインタ
@@ -363,7 +363,7 @@ unsafe void fill(*u8 buf, usize len) { ... }   // 呼ぶ側も unsafe ブロッ�
 ```cpp
 int x = 10;
 auto y = 3.14;
-const string name = "kirsch";
+const string name = "kirx";
 ```
 
 - 宣言だけして初期化しない変数は、使う前に必ず代入しなければならない（コンパイラが検査する）。未初期化のまま読むとエラー。
@@ -659,19 +659,19 @@ void main() {
 
 | 段階 | 内容 |
 |---|---|
-| Phase 1 | `extern cpp { ... }` で C++ の宣言を手書きする。kirsch はその宣言を信じて型検査する |
+| Phase 1 | `extern cpp { ... }` で C++ の宣言を手書きする。kirx はその宣言を信じて型検査する |
 | Phase 2 | libclang でヘッダを解析し、宣言を自動で取り込む（`import cpp "..."`） |
 | Phase 3 | C++ のテンプレートやクラスをそのまま使えるようにする |
 
 ### 9.2 境界でのルール
 
-- C++ のオブジェクトは kirsch 内で値として扱う（C++ のコピー / ムーブの規則は生成コード側で処理する）。
+- C++ のオブジェクトは kirx 内で値として扱う（C++ のコピー / ムーブの規則は生成コード側で処理する）。
 - C++ の生ポインタを受け取る API は `unsafe` でのみ呼べる。
-- **kirsch に例外はない**。C++ 側から例外が飛んできて境界を越えようとした場合は、境界で捕まえて `panic` する（プロセスを停止し、例外のメッセージを表示する）。
+- **kirx に例外はない**。C++ 側から例外が飛んできて境界を越えようとした場合は、境界で捕まえて `panic` する（プロセスを停止し、例外のメッセージを表示する）。
   - 例外を投げる可能性がある C++ 関数を使いたい場合は、C++ 側に `Result` を返す薄いラッパーを書いて、そちらを呼ぶ。
   - 将来、`extern cpp` の宣言に注釈を付けて、例外を自動で `Result` に変換するラッパーを生成する機能を検討する。
-  - 例外を捕まえるラッパーの部分だけは例外を有効にしてコンパイルする。kirsch が生成するコード本体は例外を使わない。
-- kirsch から C++ 向けのヘッダを出力し、C++ 側から kirsch のコードを呼べるようにする（将来）。
+  - 例外を捕まえるラッパーの部分だけは例外を有効にしてコンパイルする。kirx が生成するコード本体は例外を使わない。
+- kirx から C++ 向けのヘッダを出力し、C++ 側から kirx のコードを呼べるようにする（将来）。
 
 ### 9.3 今の実装の規則（Phase 1。仮決め）
 
@@ -687,7 +687,7 @@ extern cpp "mylib" {
     public string version();       // public を付ければ、ほかのモジュールからも使える
     unsafe void fill(*u8 buf, usize n);
 
-    struct Engine {                // C++ の型 mylib::Engine（kirsch では値型）
+    struct Engine {                // C++ の型 mylib::Engine（kirx では値型）
         i32 frames;                // フィールド（C++ のメンバの名前そのもの）
         static i32 max_frames;
         Engine(string config);     // コンストラクタ（`Engine("a.json")` で作る）
@@ -699,17 +699,17 @@ extern cpp "mylib" {
 }
 ```
 
-- `import cpp "..."` はファイルの先頭（ほかの import と同じ所）に書く。`<...>` で囲めばシステムのヘッダ。ヘッダは、.kirsch ファイルを直接ビルドするならそのファイルのディレクトリから、プロジェクトなら `src/` から探す（vcpkg のライブラリのヘッダも探せる。§11.2）。
+- `import cpp "..."` はファイルの先頭（ほかの import と同じ所）に書く。`<...>` で囲めばシステムのヘッダ。ヘッダは、.kirx ファイルを直接ビルドするならそのファイルのディレクトリから、プロジェクトなら `src/` から探す（vcpkg のライブラリのヘッダも探せる。§11.2）。
 - `extern cpp` には、本体のない関数と、C++ の型を表す struct だけを書ける。関数・型の名前は C++ の名前そのもの（名前空間は `extern cpp "a::b"` で書く）。テンプレートはまだ宣言できない（型を決めた C++ のラッパーを書くか、型ごとにオーバーロードして宣言する）。
-- C++ の関数・型の名前は、kirsch の名前と同じようにモジュールのトップレベルに入る（同じ名前は宣言できない）。`public` を付けたものだけがほかのモジュールから使える。
-- C++ との間で受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct（戻り値は `void` も）。ほかの型（List、`T?`、kirsch の struct・class など）は E0361。`ref` の引数は C++ の参照（`T&`）に渡す。
-  - `string` は `std::string` / `std::string_view` / `const char*` のどれの引数にも渡せる。戻り値もこれらから kirsch の `string` にする（`const char*` の nullptr は空文字列）。
+- C++ の関数・型の名前は、kirx の名前と同じようにモジュールのトップレベルに入る（同じ名前は宣言できない）。`public` を付けたものだけがほかのモジュールから使える。
+- C++ との間で受け渡しできる型は、数値型・`bool`・`char`・`string`・生ポインタ・`extern cpp` の struct（戻り値は `void` も）。ほかの型（List、`T?`、kirx の struct・class など）は E0361。`ref` の引数は C++ の参照（`T&`）に渡す。
+  - `string` は `std::string` / `std::string_view` / `const char*` のどれの引数にも渡せる。戻り値もこれらから kirx の `string` にする（`const char*` の nullptr は空文字列）。
   - `*u8` / `*i8` は `char*` / `unsigned char*` / `signed char*` / `std::byte*` / `void*` のどれの引数にも渡せる（C の関数の `char*` に渡せるように）。
-- C++ の型は kirsch の値型として扱う。コピー・ムーブ・デストラクタは C++ のもの。コピーできない C++ の型は `unique struct` と宣言する（§5.6）。struct のリテラル（`Engine{...}`）では作れず、宣言したコンストラクタで作る（宣言していなければ E0361）。デストラクタは書かない。コンストラクタを宣言した C++ の型のフィールドには、デフォルト値を書けない（C の構造体は書ける。§9.4）。class のフィールドや初期値のない変数に使うには、C++ 側に引数なしのコンストラクタが要る。
+- C++ の型は kirx の値型として扱う。コピー・ムーブ・デストラクタは C++ のもの。コピーできない C++ の型は `unique struct` と宣言する（§5.6）。struct のリテラル（`Engine{...}`）では作れず、宣言したコンストラクタで作る（宣言していなければ E0361）。デストラクタは書かない。コンストラクタを宣言した C++ の型のフィールドには、デフォルト値を書けない（C の構造体は書ける。§9.4）。class のフィールドや初期値のない変数に使うには、C++ 側に引数なしのコンストラクタが要る。
 - 生ポインタを受け取る・返す C++ の関数（メソッド・コンストラクタも）と `unsafe` を付けた C++ の関数は、unsafe の中でだけ呼べる（E0359）。
-- C++ の関数・メソッドは、生成した C++ のラッパーを通して呼ぶ。ラッパーは C++ の例外を捕まえて panic する（``panic: C++ の関数 `mylib::load` が例外を投げた: <what()>``。std::exception でない例外なら、そのことを表示する）。panic の位置は、C++ の関数を呼んだ .kirsch の行。
-- ラッパーは別のファイル（`<モジュール>.bridge.cpp`）に生成して、例外を有効にしてコンパイルする。C++ のヘッダは例外を使うことがある（インライン関数の `throw` など）ので、`import cpp` したモジュール（それを import したモジュールも）の C++ も例外を有効にしてコンパイルする。kirsch のコード自体は例外を使わない。C++ の型のコピーコンストラクタなど、ラッパーを通らずに呼ぶ C++ のコードが投げた例外は捕まえられない（プログラムが異常終了する）。
-- プロジェクトの `src/` の `.cpp` は、kirsch のコードと一緒に（例外を有効にして）コンパイルしてリンクする。テンプレートを使う C++ のライブラリは、ここに型を決めた薄いラッパーを書いて使う。
+- C++ の関数・メソッドは、生成した C++ のラッパーを通して呼ぶ。ラッパーは C++ の例外を捕まえて panic する（``panic: C++ の関数 `mylib::load` が例外を投げた: <what()>``。std::exception でない例外なら、そのことを表示する）。panic の位置は、C++ の関数を呼んだ .kirx の行。
+- ラッパーは別のファイル（`<モジュール>.bridge.cpp`）に生成して、例外を有効にしてコンパイルする。C++ のヘッダは例外を使うことがある（インライン関数の `throw` など）ので、`import cpp` したモジュール（それを import したモジュールも）の C++ も例外を有効にしてコンパイルする。kirx のコード自体は例外を使わない。C++ の型のコピーコンストラクタなど、ラッパーを通らずに呼ぶ C++ のコードが投げた例外は捕まえられない（プログラムが異常終了する）。
+- プロジェクトの `src/` の `.cpp` は、kirx のコードと一緒に（例外を有効にして）コンパイルしてリンクする。テンプレートを使う C++ のライブラリは、ここに型を決めた薄いラッパーを書いて使う。
 - C++ の関数（ポインタを受け渡さないもの）は値（関数型）としても使える。
 
 ### 9.4 C のライブラリ（今の実装の規則。仮決め）
@@ -734,26 +734,26 @@ void main() {
 }
 ```
 
-- **定数**: `extern cpp` の中に `const 型 名前;` と書く。C のマクロ（`#define`）・enum の値・C++ の定数のどれでもよい（生成する C++ で、その名前を書いた値を kirsch の型に変換する）。
-- **C の enum** は、kirsch では整数（`u32` など）として扱う。enum の型の引数・フィールドにも整数を渡す（境界で変換する）。
-- **C の構造体**: コンストラクタを宣言していない `extern cpp` の struct は、`Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0 で初期化する）。フィールドにデフォルト値（`u32 sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;`）を書くと、リテラルで書かなかったときはその値を入れる（書けば書いた値。初期値のない変数や C から受け取った値には入らない）。static フィールドには書けない。フィールドの型は C と違ってもよく、大きさが同じなら同じ場所を kirsch の型として読み書きする（enum を `u32` で、`VkInstance` を `*VkInstance_T` で）。
+- **定数**: `extern cpp` の中に `const 型 名前;` と書く。C のマクロ（`#define`）・enum の値・C++ の定数のどれでもよい（生成する C++ で、その名前を書いた値を kirx の型に変換する）。
+- **C の enum** は、kirx では整数（`u32` など）として扱う。enum の型の引数・フィールドにも整数を渡す（境界で変換する）。
+- **C の構造体**: コンストラクタを宣言していない `extern cpp` の struct は、`Event{mode: 1}` のようにフィールドの名前で作れる（書かなかったフィールドは 0 で初期化する）。フィールドにデフォルト値（`u32 sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;`）を書くと、リテラルで書かなかったときはその値を入れる（書けば書いた値。初期値のない変数や C から受け取った値には入らない）。static フィールドには書けない。フィールドの型は C と違ってもよく、大きさが同じなら同じ場所を kirx の型として読み書きする（enum を `u32` で、`VkInstance` を `*VkInstance_T` で）。
 - **固定長の配列**（§4.1.2）を C の配列のフィールドの型に使える。
-- **C の関数ポインタ**の型は `extern fn(引数の型...) -> 戻り値の型`。値はトップレベルの関数（ジェネリックでないもの）だけで、ラムダは渡せない（キャプチャを C の関数ポインタで表せないため）。`null` を入れられる。kirsch から呼ぶことはできない（C に渡すだけ）。
-- **生ポインタの受け渡し**: 指す型の大きさと const が同じなら、違う型のポインタ（C の enum の配列と `*u32` など）も C の関数に渡せる。C から返ったポインタも同じ規則で kirsch の型にする。
+- **C の関数ポインタ**の型は `extern fn(引数の型...) -> 戻り値の型`。値はトップレベルの関数（ジェネリックでないもの）だけで、ラムダは渡せない（キャプチャを C の関数ポインタで表せないため）。`null` を入れられる。kirx から呼ぶことはできない（C に渡すだけ）。
+- **生ポインタの受け渡し**: 指す型の大きさと const が同じなら、違う型のポインタ（C の enum の配列と `*u32` など）も C の関数に渡せる。C から返ったポインタも同じ規則で kirx の型にする。
 - **バイト列とポインタ**: `xs.as_ptr()` / `xs.as_mut_ptr()`（List・配列。要素を指す `*const T` / `*T`）、`s.c_bytes()`（`string` を終端の 0 付きの `List<u8>` にする。C の `const char*` に渡す）、`p.read_c_string()`（`*const u8` の指す 0 終端の文字列を `string` にする。unsafe）。ポインタは元の List を変えるか、元の List がなくなると使えない。
 - C の `const char*` の引数は `string` で宣言すれば、そのまま文字列を渡せる（§9.3）。
 
-### 9.5 kirsch bindgen（C のヘッダから宣言を生成する）
+### 9.5 kirx bindgen（C のヘッダから宣言を生成する）
 
 ```
-kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [--vk-xml vk.xml] [-o 出力]
+kirx bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [--vk-xml vk.xml] [-o 出力]
 ```
 
-- C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .kirsch（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRSCH_LIBCLANG` で場所を指定できる）。kirsch をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
+- C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .kirx（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRX_LIBCLANG` で場所を指定できる）。kirx をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
 - `--prefix glfw` を付けると、名前がその文字列で始まる（大文字・小文字は区別しない）関数・型・定数だけを生成する。付けなければ、システムのヘッダ以外の宣言すべて。`--allow` のファイル（1 行に 1 つの関数の名前。`#` の後はコメント）を渡すと、関数はそこにあるものだけを生成する（型と定数は prefix で選ぶ）。
 - `--import` は生成する `import cpp` に書くヘッダ（書かなければ、渡したヘッダ）。`--clang-arg` は libclang に渡す引数（`-I` など）。
-- 生成する宣言はすべて `public`。型の対応は、整数・浮動小数は大きさの同じ kirsch の型、enum は `u32`（負の値があれば `i32`）、構造体は `extern cpp` の struct、ポインタは生ポインタ（関数の引数の `const char*` は `string`）、関数ポインタは `extern fn`、配列のフィールドは `T[N]`。不完全型（`GLFWwindow` など）は空の struct にして、ポインタで使う。共用体も struct にする（フィールドは共用体のメンバ。リテラルでは 1 つだけ書く）。kirsch の予約語と同じ名前のフィールド・ビットフィールド・可変長引数の関数は生成しない（理由のコメントを残す）。
-- 生ポインタを受け渡す関数は、§9.3 のとおり unsafe の中でだけ呼べる。生の層の上に、unsafe を使わない層を kirsch で書いて使う（§11.4 の同梱のライブラリがそうしている）。
+- 生成する宣言はすべて `public`。型の対応は、整数・浮動小数は大きさの同じ kirx の型、enum は `u32`（負の値があれば `i32`）、構造体は `extern cpp` の struct、ポインタは生ポインタ（関数の引数の `const char*` は `string`）、関数ポインタは `extern fn`、配列のフィールドは `T[N]`。不完全型（`GLFWwindow` など）は空の struct にして、ポインタで使う。共用体も struct にする（フィールドは共用体のメンバ。リテラルでは 1 つだけ書く）。kirx の予約語と同じ名前のフィールド・ビットフィールド・可変長引数の関数は生成しない（理由のコメントを残す）。
+- 生ポインタを受け渡す関数は、§9.3 のとおり unsafe の中でだけ呼べる。生の層の上に、unsafe を使わない層を kirx で書いて使う（§11.4 の同梱のライブラリがそうしている）。
 - `--vk-xml` に Vulkan の仕様の XML（vk.xml。Vulkan-Headers の `share/vulkan/registry/vk.xml`）を渡すと、ヘッダにない情報も使って、使いやすい宣言を足す（仮決め）。型と関数の形は今までどおりヘッダから読む。
   - **struct のメンバの決まった値**（`values`）: フィールドのデフォルト値にする（`u32 sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;`。§9.4）。`vk.VkApplicationInfo{apiVersion: v}` のように sType を書かずに作れる。
   - **省略できる引数**（`optional`）: 末尾から続く省略できる引数を、デフォルト引数にする（ポインタは `null`、整数は `0`）。`vkDestroyInstance(instance)` のように `pAllocator` を省ける。デフォルト引数は末尾にしか書けないので、途中の省略できる引数（`vkCreateInstance` の `pAllocator`）はそのまま。ハンドル（`VkFence` など）は、片付けるものを書き忘れないように省略させない。
@@ -770,9 +770,9 @@ kirsch bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一�
 
 ```
 src/
-  main.kirsch
+  main.kirx
   geometry/
-    vec.kirsch       → module geometry.vec
+    vec.kirx         → module geometry.vec
 ```
 
 ```cpp
@@ -787,32 +787,32 @@ public struct Vec2 { ... }           // public を付けたものだけがモジ
 
 今の実装の規則（仮決め）:
 
-- 入口のモジュールは `src/main.kirsch`（.kirsch ファイルを直接ビルドするときはそのファイル）。`import a.b;` のモジュールは `src/a/b.kirsch` から読む。入口のモジュールから import をたどって届くモジュールだけを読む。入口のモジュール自身は import できない。
+- 入口のモジュールは `src/main.kirx`（.kirx ファイルを直接ビルドするときはそのファイル）。`import a.b;` のモジュールは `src/a/b.kirx` から読む。入口のモジュールから import をたどって届くモジュールだけを読む。入口のモジュール自身は import できない。
 - import はファイルの先頭（宣言より前）に書く。
 - `import geometry.vec;` の後は、パスの最後の名前を付けて `vec.Vec2`・`vec.dot(a, b)`・`vec.Dir.Up` のように使う（型の位置でも `vec.Vec2 v`）。`vec` はそのファイルの中では、変数などほかの名前に使えない。
 - `import geometry.vec { Vec2, dot };` は、書いた名前をそのまま使えるようにする（自分の宣言と同じ名前ならエラー）。
 - トップレベルの struct / class / interface / enum / 関数は、`public` を付けたものだけがほかのモジュールから使える（付けていないものを使うと E0358）。メンバのアクセス修飾子（§6.4）はそのまま。
 - ほかのモジュールの同じ名前の宣言とは重ならない（生成する C++ の名前にモジュールを表す文字列を付ける）。
 - import したモジュールが見つからなければ E0013。
-- C++ はモジュールごとに `.hpp` と `.cpp` に分けて生成する（入口のモジュールは `main.hpp` / `main.cpp`、`geometry.vec` は `geometry/vec.hpp` / `geometry/vec.cpp`）。`.hpp` には import したモジュールの `.hpp` のインクルード、宣言、struct / enum の定義、ジェネリックな関数・型（テンプレート）の定義を置く。`.cpp` にはそれ以外の関数・メソッドの定義を置く。モジュールを 1 つ変えても、それを import していないモジュールの `.cpp` はコンパイルし直さない。.kirsch ファイルを直接ビルドするときは、今までどおり 1 つの `.cpp` にする。
+- C++ はモジュールごとに `.hpp` と `.cpp` に分けて生成する（入口のモジュールは `main.hpp` / `main.cpp`、`geometry.vec` は `geometry/vec.hpp` / `geometry/vec.cpp`）。`.hpp` には import したモジュールの `.hpp` のインクルード、宣言、struct / enum の定義、ジェネリックな関数・型（テンプレート）の定義を置く。`.cpp` にはそれ以外の関数・メソッドの定義を置く。モジュールを 1 つ変えても、それを import していないモジュールの `.cpp` はコンパイルし直さない。.kirx ファイルを直接ビルドするときは、今までどおり 1 つの `.cpp` にする。
 
 ---
 
 ## 11. ツールチェーン / ビルド
 
-公式ツール `kirsch` が CMake + パッケージマネージャの役割をすべて担う。
+公式ツール `kirx` が CMake + パッケージマネージャの役割をすべて担う。
 
 ```
-kirsch new myapp        # プロジェクト作成
-kirsch build            # ビルド (--release)
-kirsch run              # ビルドして実行
-kirsch test             # テスト実行（§12.5）
-kirsch add json         # 依存パッケージを追加
-kirsch fmt              # フォーマッタ（§11.3）
-kirsch update           # kirsch と、kirsch に要る道具を新しくする（§11.5）
+kirx new myapp          # プロジェクト作成
+kirx build              # ビルド (--release)
+kirx run                # ビルドして実行
+kirx test               # テスト実行（§12.5）
+kirx add json           # 依存パッケージを追加
+kirx fmt                # フォーマッタ（§11.3）
+kirx update             # kirx と、kirx に要る道具を新しくする（§11.5）
 ```
 
-### 11.1 kirsch.toml
+### 11.1 kirx.toml
 
 ```toml
 [package]
@@ -821,7 +821,7 @@ version = "0.1.0"
 lang = "en"                                         # メッセージの言語（"en" か "ja"。省略すると英語）
 
 [dependencies]
-json = "1.2"                                        # kirsch パッケージ
+json = "1.2"                                        # kirx パッケージ
 mathlib = { git = "https://github.com/foo/mathlib" }
 
 [cpp.dependencies]                                  # C/C++ ライブラリ（vcpkg から取得）
@@ -836,40 +836,40 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 - 今の実装の規則:
   - `[package]` の `name`（英小文字・数字・`_`。英小文字で始め、予約語は使えない）と `version` は必須。
   - `[dependencies]` の取得元は `git = "URL"`（`rev` / `tag` / `branch` のどれか 1 つを付けられる）か `path = "ディレクトリ"`。`json = "1.2"` のようなバージョンだけの指定は、パッケージの置き場所ができるまで使えない。
-  - 依存するパッケージも kirsch.toml を持つプロジェクトで、`[package] name` は依存に付けた名前と同じにする（違えば E0017）。依存の依存もたどる。同じ名前のパッケージを違う取得元から使うことはできない（E0017）。
-  - `import mathlib.geo.point;` のように、パスの先頭が依存の名前ならそのパッケージの `src/geo/point.kirsch`、`import mathlib;` だけなら `src/lib.kirsch` を読む。依存と同じ名前の自分のモジュール（`src/mathlib.kirsch`）は import できない。依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す。
-  - git の依存は `target/deps/<名前>/` に clone し、決めたコミットを `kirsch.lock` に書く。次からはそのコミットを使う（依存の先が進んでも変わらない。kirsch.lock を消すか、kirsch.toml の git / rev / tag / branch を変えると決め直す）。取得済みなら git を呼ばない。path の依存は kirsch.lock に書かない。
+  - 依存するパッケージも kirx.toml を持つプロジェクトで、`[package] name` は依存に付けた名前と同じにする（違えば E0017）。依存の依存もたどる。同じ名前のパッケージを違う取得元から使うことはできない（E0017）。
+  - `import mathlib.geo.point;` のように、パスの先頭が依存の名前ならそのパッケージの `src/geo/point.kirx`、`import mathlib;` だけなら `src/lib.kirx` を読む。依存と同じ名前の自分のモジュール（`src/mathlib.kirx`）は import できない。依存するパッケージの中の import は、そのパッケージのモジュールと依存を指す。
+  - git の依存は `target/deps/<名前>/` に clone し、決めたコミットを `kirx.lock` に書く。次からはそのコミットを使う（依存の先が進んでも変わらない。kirx.lock を消すか、kirx.toml の git / rev / tag / branch を変えると決め直す）。取得済みなら git を呼ばない。path の依存は kirx.lock に書かない。
   - 知らないキーはエラー（E0010）。書き間違いに気づけるように。
-  - `[package] lang` は kirsch が表示するメッセージ（エラー・警告・ヘルプ、言語サーバーの診断とホバー、生成したプログラムの panic）の言語。`"en"`（英語）か `"ja"`（日本語）で、ほかの値は E0010。書かなければ英語。環境変数 `KIRSCH_LANG`（`en` / `ja`）があればそちらを優先する（仮決め。英語で読みたい人が、日本語のプロジェクトでも英語にできるように）。kirsch コマンドは今いるディレクトリのプロジェクトの、言語サーバーは開いたファイルのプロジェクトの lang を使う。依存するパッケージの lang は使わない。プロジェクトの外の .kirsch ファイルは `KIRSCH_LANG` か英語。
-  - `git` / `rev` / `tag` / `branch` に、`-` で始まる値と制御文字（改行など）を含む値は書けない（E0010。git がオプションとして読み、`--upload-pack=...` でコマンドを実行できてしまうため）。kirsch.lock の `commit` と `vcpkg-baseline` は 16 進数の 40 文字（か 64 文字）でなければ E0017。git は `GIT_ALLOW_PROTOCOL=https:http:ssh:git:file` で呼ぶ（`ext::` のような、URL でコマンドを実行できる転送を使わせない）。
-  - kirsch コマンドは、今いるディレクトリから親へ順に kirsch.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
-  - `kirsch new myapp` は `myapp/kirsch.toml`・`myapp/src/main.kirsch`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
-  - `kirsch build` / `kirsch run` に .kirsch ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
-  - プロジェクトのビルドでは、生成した C++ を `target/gen/` に置き、`target/CMakeLists.txt` を生成して CMake + Ninja でビルドする（CMake 3.25 以上と Ninja が必要。なければ E0015）。`-o` と `--emit-cpp` はプロジェクトのビルドでは使えない。`kirsch build` は成功すると、実行ファイルのパスを標準エラー出力に 1 行表示する。`kirsch run` は何も表示せずにプログラムを実行する（終了コードはプログラムのもの）。`kirsch run -- a b` の `a b` はプログラムに渡す。`[cpp.dependencies]` は §11.2。
+  - `[package] lang` は kirx が表示するメッセージ（エラー・警告・ヘルプ、言語サーバーの診断とホバー、生成したプログラムの panic）の言語。`"en"`（英語）か `"ja"`（日本語）で、ほかの値は E0010。書かなければ英語。環境変数 `KIRX_LANG`（`en` / `ja`）があればそちらを優先する（仮決め。英語で読みたい人が、日本語のプロジェクトでも英語にできるように）。kirx コマンドは今いるディレクトリのプロジェクトの、言語サーバーは開いたファイルのプロジェクトの lang を使う。依存するパッケージの lang は使わない。プロジェクトの外の .kirx ファイルは `KIRX_LANG` か英語。
+  - `git` / `rev` / `tag` / `branch` に、`-` で始まる値と制御文字（改行など）を含む値は書けない（E0010。git がオプションとして読み、`--upload-pack=...` でコマンドを実行できてしまうため）。kirx.lock の `commit` と `vcpkg-baseline` は 16 進数の 40 文字（か 64 文字）でなければ E0017。git は `GIT_ALLOW_PROTOCOL=https:http:ssh:git:file` で呼ぶ（`ext::` のような、URL でコマンドを実行できる転送を使わせない）。
+  - kirx コマンドは、今いるディレクトリから親へ順に kirx.toml を探し、見つかったディレクトリをプロジェクトのルートにする。
+  - `kirx new myapp` は `myapp/kirx.toml`・`myapp/src/main.kirx`（Hello, world!）・`myapp/.gitignore`（`/target/`）を作る。ディレクトリが空でなければ作らない（E0012）。git リポジトリの初期化はしない（仮決め）。
+  - `kirx build` / `kirx run` に .kirx ファイルを渡さなければ、プロジェクトをビルドする。実行ファイルは `target/debug/<name>`（`--release` なら `target/release/<name>`）。
+  - プロジェクトのビルドでは、生成した C++ を `target/gen/` に置き、`target/CMakeLists.txt` を生成して CMake + Ninja でビルドする（CMake 3.25 以上と Ninja が必要。なければ E0015）。`-o` と `--emit-cpp` はプロジェクトのビルドでは使えない。`kirx build` は成功すると、実行ファイルのパスを標準エラー出力に 1 行表示する。`kirx run` は何も表示せずにプログラムを実行する（終了コードはプログラムのもの）。`kirx run -- a b` の `a b` はプログラムに渡す。`[cpp.dependencies]` は §11.2。
 
 ### 11.2 C/C++ ライブラリの管理（vcpkg）
 
 - C/C++ ライブラリは **vcpkg** で管理する。
-- `kirsch` は `[cpp.dependencies]` から vcpkg の manifest（`vcpkg.json`）を内部で生成し、vcpkg を呼び出してライブラリを取得・ビルドする。ユーザーが `vcpkg.json` を書く必要はない。
-- 取得したバージョンはロックファイル（`kirsch.lock`）に記録し、同じバージョンでビルドできるようにする。
-- `kirsch add --cpp fmt` で C++ ライブラリを追加できる。
+- `kirx` は `[cpp.dependencies]` から vcpkg の manifest（`vcpkg.json`）を内部で生成し、vcpkg を呼び出してライブラリを取得・ビルドする。ユーザーが `vcpkg.json` を書く必要はない。
+- 取得したバージョンはロックファイル（`kirx.lock`）に記録し、同じバージョンでビルドできるようにする。
+- `kirx add --cpp fmt` で C++ ライブラリを追加できる。
 - ビルドは差分ビルド（変更したモジュールだけを再コンパイル）。
 - 今の実装の規則（仮決め）:
   - `[cpp.dependencies]` の値は vcpkg の版（`fmt = "12.2.1"`。その版以上を使う）か、版と機能の表（`sdl3 = { version = "3.4.22", features = ["vulkan"] }`）。版を決めないなら `"*"`（ベースラインの版を使う）。版は vcpkg の版の名前をそのまま書く（vcpkg にない版はエラー）。
-  - vcpkg は、環境変数 `VCPKG_ROOT` があればそれを、なければ `~/.kirsch/vcpkg` を使う（なければ初回のビルドで取得して bootstrap する。git が要る）。
-  - ライブラリの版は vcpkg のベースライン（コミット）で決まる。最初にビルドしたときの vcpkg の先頭のコミットを `kirsch.lock` の `[cpp] vcpkg-baseline` に書き、次からはそれを使う（kirsch.lock から消すと決め直す）。手元の vcpkg にそのコミットがなければ `git fetch` する。
+  - vcpkg は、環境変数 `VCPKG_ROOT` があればそれを、なければ `~/.kirx/vcpkg` を使う（なければ初回のビルドで取得して bootstrap する。git が要る）。
+  - ライブラリの版は vcpkg のベースライン（コミット）で決まる。最初にビルドしたときの vcpkg の先頭のコミットを `kirx.lock` の `[cpp] vcpkg-baseline` に書き、次からはそれを使う（kirx.lock から消すと決め直す）。手元の vcpkg にそのコミットがなければ `git fetch` する。
   - ビルドでは `target/vcpkg.json` を生成し、CMake の構成のときに vcpkg がライブラリをビルドする（`target/vcpkg_installed/`。debug と release で共有する）。リンクするターゲットは、ライブラリの usage ファイルか CMake の設定ファイル（`find_package` で読むもの）から決める。インクルードパスも自動で足す。
   - `[cpp.dependencies]` の名前と `features` は vcpkg の名前の形（英小文字・数字を `-` でつないだもの）、`[system.dependencies]` の名前は pkg-config の名前の形（英数字と `.` `_` `+` `-`）でなければ E0010。版は英数字と `.` `_` `+` `~` `-` `#` か `"*"`。名前はパス（`ports/<名前>`）と生成する CMake に入るので、`..` や引用符を通さない。
   - ライブラリの名前が vcpkg になければ、vcpkg を呼ぶ前に E0020。vcpkg の取得・ビルドに失敗したときも E0020。
-  - 依存する kirsch パッケージの `[cpp.dependencies]` はまだ見ない（入口のプロジェクトのものだけ）。
+  - 依存する kirx パッケージの `[cpp.dependencies]` はまだ見ない（入口のプロジェクトのものだけ）。
   - `[system.dependencies]` には、vcpkg ではなくシステムに入っているライブラリを pkg-config の名前で書く（`glfw3 = "3.3"`。その版以上。`"*"` なら版を問わない）。CMake の `pkg_check_modules` で探してインクルードパスとリンクを足す（pkg-config が要る）。見つからなければビルドに失敗する（ライブラリを OS のパッケージで入れる）。依存するパッケージ・同梱のライブラリ（§11.4）の `[system.dependencies]` も使う。
-  - `kirsch add <名前> --git <URL> [--tag | --rev | --branch]` / `kirsch add <名前> --path <ディレクトリ>` は `[dependencies]` に、`kirsch add --cpp <名前> [--version <版>] [--features a,b]` は `[cpp.dependencies]` に 1 行足す（ほかの行やコメントはそのまま）。`--cpp` で版を書かなければ、vcpkg があればベースラインでの版を、なければ `"*"` を書く。`kirsch add json` のような名前だけの指定は、パッケージの置き場所ができるまで使えない（E0010）。
+  - `kirx add <名前> --git <URL> [--tag | --rev | --branch]` / `kirx add <名前> --path <ディレクトリ>` は `[dependencies]` に、`kirx add --cpp <名前> [--version <版>] [--features a,b]` は `[cpp.dependencies]` に 1 行足す（ほかの行やコメントはそのまま）。`--cpp` で版を書かなければ、vcpkg があればベースラインでの版を、なければ `"*"` を書く。`kirx add json` のような名前だけの指定は、パッケージの置き場所ができるまで使えない（E0010）。
 
 ---
 
-### 11.3 kirsch fmt
+### 11.3 kirx fmt
 
-- `kirsch fmt` はプロジェクトの src/ の .kirsch ファイルすべてを、`kirsch fmt a.kirsch b.kirsch` は渡したファイルを整形して書き換える。`--check` なら書き換えず、整形されていないファイルがあれば報告して終了コード 1（E0019）。
+- `kirx fmt` はプロジェクトの src/ の .kirx ファイルすべてを、`kirx fmt a.kirx b.kirx` は渡したファイルを整形して書き換える。`--check` なら書き換えず、整形されていないファイルがあれば報告して終了コード 1（E0019）。
 - 整形はトークンとコメントの並びを変えず、空白だけを整える。行の分け方は書いたとおりに残す（長い行の折り返しはしない）。
   - インデントは空白 4 つ。括弧の中と、次の行に続く文を 1 段深くする。
   - 空行は続けて 1 行まで。`{` の直後・`}` の直前・ファイルの先頭の空行は消す。行末の空白は消し、最後に改行を 1 つ置く。
@@ -880,13 +880,13 @@ cpp-compiler = "auto"                               # clang++ / g++ を自動検
 
 ### 11.4 同梱のライブラリ
 
-kirsch と一緒に配るライブラリ。kirsch.toml に書かなくても、import すれば使える。
+kirx と一緒に配るライブラリ。kirx.toml に書かなくても、import すれば使える。
 
 | ライブラリ | モジュール | 内容 |
 |---|---|---|
 | `gfx` | `gfx.glfw` | 窓・キーボード・マウス（GLFW）。unsafe を書かずに使える |
 | | `gfx.vulkan` | Vulkan で描く（GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画）。unsafe を書かずに使える |
-| | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（GLFW 3.3 / Vulkan 1.0 と surface・swapchain の拡張。kirsch bindgen で生成した宣言） |
+| | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（GLFW 3.3 / Vulkan 1.0 と surface・swapchain の拡張。kirx bindgen で生成した宣言） |
 
 ```cpp
 import gfx.glfw;
@@ -903,7 +903,7 @@ void main() {
 ```
 
 - 今の実装の規則（仮決め）:
-  - 同梱のライブラリは `<置き場所>/<名前>/` の kirsch のパッケージ（kirsch.toml と src/）。置き場所は、環境変数 `KIRSCH_LIB_DIR`、インストールした kirsch なら `<prefix>/share/kirsch/lib`、ソースツリーでビルドした kirsch ならそのツリーの `lib/` の順に探す。
+  - 同梱のライブラリは `<置き場所>/<名前>/` の kirx のパッケージ（kirx.toml と src/）。置き場所は、環境変数 `KIRX_LIB_DIR`、インストールした kirx なら `<prefix>/share/kirx/lib`、ソースツリーでビルドした kirx ならそのツリーの `lib/` の順に探す。
   - プロジェクトのモジュールが、パスの先頭が同梱のライブラリの名前のモジュールを import すると（`import gfx.glfw;`）、そのパッケージを依存に加える。`[dependencies]` に同じ名前があれば、そちらを使う。
   - 同梱のライブラリの `[cpp.dependencies]`（vcpkg）・`[system.dependencies]`（pkg-config）と src/ の C++ のソースも使う。
   - `gfx` は Vulkan のローダーを vcpkg の volk で読み込み（Vulkan SDK は要らない。実行には Vulkan のドライバが要る）、GLFW はシステムのもの（pkg-config の `glfw3`。Ubuntu なら `libglfw3-dev`、Arch なら `glfw`）を使う。サンプルは examples/gfx/。
@@ -911,16 +911,16 @@ void main() {
   - `gfx.glfw` の窓は、`WindowOptions.api`（`glfw.ClientApi.OpenGL`（既定）/ `OpenGLES` / `None`）で描画の文脈（GLFW_CLIENT_API）を選ぶ。`None` 以外なら、窓を開いたときにその文脈を今の文脈にし（glfwMakeContextCurrent）、`vsync` に従って glfwSwapInterval を呼ぶ。ループの最後で `w.swap_buffers()`（glfwSwapBuffers）を呼ぶと、描いたものが窓に出る。`w.clear(r, g, b)` は OpenGL で 1 色に塗る（glClearColor・glClear を glfwGetProcAddress で読み込むので、libGL はリンクしない）。`None` の窓では `swap_buffers` と `clear` は何もしない。`Gpu.create_for_window` は文脈のある窓を受け付けない（Vulkan の surface を作れないため）。
   - 窓のシステムは `Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})` のように選べる（`Any`（既定）/ `X11` / `Wayland`。GLFW 3.4 以上。GLFW 3.3 や、その窓のシステムが使えないときは `init` が Err）。`g.platform()` は使っている窓のシステム。Wayland では、一度も描いていない窓は画面に出ないので、文脈なしで開いて何も描かない窓は見えない。
 
-### 11.5 セットアップと更新（install.sh・kirsch update）
+### 11.5 セットアップと更新（install.sh・kirx update）
 
-- リポジトリの `install.sh` は、kirsch に要るもの（Clang 19 以上か GCC 14 以上・CMake 3.25 以上・Ninja・git・curl・zip・unzip・tar・pkg-config と、なくてもよい GLFW・Vulkan のドライバ・libclang）をパッケージマネージャー（pacman・apt・dnf・zypper）で入れ、vcpkg を取得し、kirsch をソースからビルドして入れる。初めては `curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh` のように使う。
-- `kirsch update` は、インストールした `<prefix>/share/kirsch/install.sh` を `--update --prefix <prefix> --current <今の版>` で呼ぶ。スクリプトは、kirsch のリポジトリのタグ（`vX.Y.Z`。プレリリースは数えない）から最新のリリースを調べ、新しければソースを取得して（`~/.kirsch/src`）その版のスクリプトで続け（新しい版で要るものが変わったときのため）、ビルドして同じ場所に入れ直す。最新でも、足りない・古い道具は入れ、vcpkg は `git pull` で新しくする。
+- リポジトリの `install.sh` は、kirx に要るもの（Clang 19 以上か GCC 14 以上・CMake 3.25 以上・Ninja・git・curl・zip・unzip・tar・pkg-config と、なくてもよい GLFW・Vulkan のドライバ・libclang）をパッケージマネージャー（pacman・apt・dnf・zypper）で入れ、vcpkg を取得し、kirx をソースからビルドして入れる。初めては `curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh` のように使う。
+- `kirx update` は、インストールした `<prefix>/share/kirx/install.sh` を `--update --prefix <prefix> --current <今の版>` で呼ぶ。スクリプトは、kirx のリポジトリのタグ（`vX.Y.Z`。プレリリースは数えない）から最新のリリースを調べ、新しければソースを取得して（`~/.kirx/src`）その版のスクリプトで続け（新しい版で要るものが変わったときのため）、ビルドして同じ場所に入れ直す。最新でも、足りない・古い道具は入れ、vcpkg は `git pull` で新しくする。
   - `--check`: 何も入れず、新しい版があるか・足りないものがあるかだけ表示する。`-y` / `--yes`: パッケージを入れる前に確かめない。`--force`: 同じ版でもビルドし直す。`--version <版>`: 入れる版（`v0.3.0` や `main`）。
 - 今の実装の規則（仮決め）:
-  - Linux だけ。パッケージを入れるときは、何を入れるかを表示して確かめる（root でなければ sudo を使う）。ディストリビューションの CMake が古ければ、CMake の公式のバイナリを `~/.kirsch/tools` に入れる。ディストリビューションの既定のコンパイラが古ければ、版付きのパッケージ（`g++-14` など）を入れる。なくてもよいものは初めてのときだけ入れる（`--minimal` で入れない）。
-  - kirsch の置き場所は `--prefix`（既定は `~/.local`）。ソース・ビルド・vcpkg（`VCPKG_ROOT` がなければ）・CMake は `~/.kirsch`（環境変数 `KIRSCH_HOME`）に置く。
-  - `<prefix>/bin` が PATH にないときや、kirsch が CXX なしで選ぶコンパイラ（clang++ → g++ → c++ の順で最初に見つかったもの）が古いときは、PATH・CXX を設定する `~/.kirsch/env` を書き、`~/.bashrc`・`~/.zshrc`・`~/.profile`（あるもの）から読むようにする（`--no-modify-path` で書き換えない）。
-  - ソースツリーの install.sh を直接実行すると、そのツリーをビルドして入れる。インストールしていない kirsch（ビルドしたディレクトリのもの）の `kirsch update` は `--check` だけ使える（それ以外は E0022）。最新のリリースの取得元は環境変数 `KIRSCH_REPO` で変えられる（テスト用）。
+  - Linux だけ。パッケージを入れるときは、何を入れるかを表示して確かめる（root でなければ sudo を使う）。ディストリビューションの CMake が古ければ、CMake の公式のバイナリを `~/.kirx/tools` に入れる。ディストリビューションの既定のコンパイラが古ければ、版付きのパッケージ（`g++-14` など）を入れる。なくてもよいものは初めてのときだけ入れる（`--minimal` で入れない）。
+  - kirx の置き場所は `--prefix`（既定は `~/.local`）。ソース・ビルド・vcpkg（`VCPKG_ROOT` がなければ）・CMake は `~/.kirx`（環境変数 `KIRX_HOME`）に置く。
+  - `<prefix>/bin` が PATH にないときや、kirx が CXX なしで選ぶコンパイラ（clang++ → g++ → c++ の順で最初に見つかったもの）が古いときは、PATH・CXX を設定する `~/.kirx/env` を書き、`~/.bashrc`・`~/.zshrc`・`~/.profile`（あるもの）から読むようにする（`--no-modify-path` で書き換えない）。
+  - ソースツリーの install.sh を直接実行すると、そのツリーをビルドして入れる。インストールしていない kirx（ビルドしたディレクトリのもの）の `kirx update` は `--check` だけ使える（それ以外は E0022）。最新のリリースの取得元は環境変数 `KIRX_REPO` で変えられる（テスト用）。
 
 ## 12. 標準ライブラリ（初期スコープ）
 
@@ -978,7 +978,7 @@ void main() {
 
 - 失敗したときの `Err` はエラーの説明の文字列（パスと OS のエラーを含む）。エラーの種類を表す型（`IoError`）は v0.1 では作らない。
 
-### 12.5 std.test と `kirsch test`
+### 12.5 std.test と `kirx test`
 
 ```cpp
 import std.test;
@@ -992,10 +992,10 @@ void test_add() {
 ```
 
 - `void test_名前()`（引数なし、ジェネリックでない、トップレベルの関数）がテストになる。どのモジュールに書いてもよい。
-- `test.assert(cond)`、`test.assert_eq(a, b)` / `test.assert_ne(a, b)`（`int`・`i64`・`f64`・`bool`・`char`・`string`）、`test.fail(msg)`。失敗すると panic し、そのテストは失敗になる（値と .kirsch の行を表示する）。
-- `kirsch test` はプロジェクトの src/ の .kirsch ファイルすべて（main.kirsch から import されていなくてもよい）のテストを走らせる。`kirsch test file.kirsch` はそのファイル（と import したモジュール）のテスト。テストのビルドでは `main` は要らない。
+- `test.assert(cond)`、`test.assert_eq(a, b)` / `test.assert_ne(a, b)`（`int`・`i64`・`f64`・`bool`・`char`・`string`）、`test.fail(msg)`。失敗すると panic し、そのテストは失敗になる（値と .kirx の行を表示する）。
+- `kirx test` はプロジェクトの src/ の .kirx ファイルすべて（main.kirx から import されていなくてもよい）のテストを走らせる。`kirx test file.kirx` はそのファイル（と import したモジュール）のテスト。テストのビルドでは `main` は要らない。
 - テストは 1 つずつ別のプロセスで走らせる。panic したテストだけが失敗になり、残りのテストは続ける。失敗したテストがあれば終了コードは 1。
-- `kirsch test <文字列>` で、名前にその文字列を含むテストだけを走らせる。名前は入口のモジュールなら `test_add`、ほかのモジュールなら `geo.vec.test_dot`。
+- `kirx test <文字列>` で、名前にその文字列を含むテストだけを走らせる。名前は入口のモジュールなら `test_add`、ほかのモジュールなら `geo.vec.test_dot`。
 - プロジェクトのテストの生成物は target/test/ に置く（普段のビルドの target/debug/ とは別）。
 
 ### 12.6 std.time
@@ -1125,14 +1125,14 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 
 ## 15. 生成される C++ の対応（実装メモ）
 
-| kirsch | 生成される C++ |
+| kirx | 生成される C++ |
 |---|---|
 | `struct` | C++ の `struct`（コピー / ムーブはデフォルトのもの） |
-| `class` | 参照カウント（非アトミック）を内蔵したオブジェクト + `kirsch::Rc<T>` ハンドル |
-| `shared class` | 参照カウント（アトミック）を内蔵したオブジェクト + `kirsch::Arc<T>` ハンドル |
+| `class` | 参照カウント（非アトミック）を内蔵したオブジェクト + `kirx::Rc<T>` ハンドル |
+| `shared class` | 参照カウント（アトミック）を内蔵したオブジェクト + `kirx::Arc<T>` ハンドル |
 | `unique struct` | コピーコンストラクタを `delete` した C++ の `struct`。所有権の移動は生成コード側で `std::move` を挿入。デストラクタを持つものは「生きている」印（`rt::Live`）を持ち、移した元では本体を実行しない（ムーブ代入は古い値を壊してから移す）。集成体でなくなるので、リテラルは作ってからフィールドに値を入れるラムダになる |
 | `Result<T, E>` | `std::expected<T, E>`（C++23） |
-| `weak T?` | `kirsch::Weak<T>` |
+| `weak T?` | `kirx::Weak<T>` |
 | `string` / `List<T>` | ランタイムライブラリの COW 型 |
 | `T?`（値型） | `std::optional<T>` 相当 |
 | `enum`（値を持つもの） | タグ付き共用体（`std::variant` 相当） |
@@ -1157,10 +1157,10 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 | 11 | C++ 例外の境界での扱い | 決定 | 境界で捕まえて `panic` | §9.2 |
 | 12 | unsafe と生ポインタ | 決定 | `unsafe` ブロック / 関数、`*T` / `*const T` | §5.8 |
 | 13 | 循環 import | 決定 | 許可しない（E0014） | §10 |
-| 14 | C++ のヘッダをインクルードするモジュールの例外 | 仮決め | そのモジュールの C++ は例外を有効にしてコンパイルする（C++ のヘッダが `throw` を含むことがあるため。kirsch のコードは例外を使わない） | §9.3 |
+| 14 | C++ のヘッダをインクルードするモジュールの例外 | 仮決め | そのモジュールの C++ は例外を有効にしてコンパイルする（C++ のヘッダが `throw` を含むことがあるため。kirx のコードは例外を使わない） | §9.3 |
 | 15 | `Mutex<T>` の値の書き換え方 | 仮決め | `update(f)`（f は値を受け取って新しい値を返す。ラムダに ref の引数がないため） | §14.5 |
 | 16 | `par_reduce` の決まり | 仮決め | f は `fn(T, T) -> T`（結合的）、init は単位元 | §14.5 |
-| 17 | C の enum の扱い | 仮決め | kirsch では整数（`u32` / `i32`）。境界で enum の型に変換する | §9.4 |
+| 17 | C の enum の扱い | 仮決め | kirx では整数（`u32` / `i32`）。境界で enum の型に変換する | §9.4 |
 | 18 | `module` の予約 | 仮決め | 予約語から外す（C のフィールド名 `module` などに使えるように） | §3 |
 | 19 | 同梱のライブラリの GLFW | 仮決め | vcpkg ではなくシステムのもの（pkg-config）。vcpkg の glfw3 は X11 一式のビルドが重く、壊れやすいため | §11.4 |
 | 20 | 生の層の範囲 | 仮決め | GLFW 3.3 / Vulkan 1.0 と surface・swapchain の関数だけ（bindgen の `--allow`）。広げるときは lib/gfx/bindgen/ の一覧を足して生成し直す | §11.4 |

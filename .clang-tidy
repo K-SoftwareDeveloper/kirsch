@@ -1,4 +1,4 @@
-# kirsch の C++ コードに対する静的解析の設定
+# kirx の C++ コードに対する静的解析の設定
 Checks: >
   -*,
   bugprone-*,

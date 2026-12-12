@@ -1,5 +1,5 @@
-// ランタイムの文字列 kirsch::rt::String のテスト。
-#include "kirsch/string.hpp"
+// ランタイムの文字列 kirx::rt::String のテスト。
+#include "kirx/string.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-using kirsch::rt::String;
+using kirx::rt::String;
 
 namespace {
 
@@ -98,5 +98,5 @@ TEST_CASE("自分自身への代入", "[runtime][string]") {
 }
 
 TEST_CASE("len は i32 で返す", "[runtime][string]") {
-    CHECK(kirsch::rt::len(String{std::string_view{"héllo"}}) == 6);
+    CHECK(kirx::rt::len(String{std::string_view{"héllo"}}) == 6);
 }

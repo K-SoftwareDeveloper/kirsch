@@ -4,7 +4,7 @@
 #include <span>
 #include <string_view>
 
-namespace kirsch::sema {
+namespace kirx::sema {
 
 namespace {
 
@@ -108,7 +108,7 @@ constexpr std::array kFunctions{
     // 標準エラー出力に改行付きで書く
     function("io", "eprintln", "void(string)", "io_eprintln"),
 
-    // ---- std.test（`kirsch test`） -----------------------------------------------------
+    // ---- std.test（`kirx test`） -----------------------------------------------------
     // 条件が false なら、そのテストを失敗にする（panic）
     function("test", "assert", "void(bool)", "test_assert"),
     function("test", "assert_eq", "void(int, int)", "test_assert_eq"),
@@ -144,4 +144,4 @@ bool is_native_module(std::string_view name) {
            name == "thread" || name == "time";
 }
 
-} // namespace kirsch::sema
+} // namespace kirx::sema

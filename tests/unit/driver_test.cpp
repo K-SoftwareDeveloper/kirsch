@@ -21,9 +21,9 @@
 #include <string_view>
 #include <vector>
 
-using kirsch::diag::Code;
-using kirsch::diag::DiagnosticEngine;
-using kirsch::source::SourceManager;
+using kirx::diag::Code;
+using kirx::diag::DiagnosticEngine;
+using kirx::source::SourceManager;
 
 namespace {
 
@@ -34,9 +34,8 @@ struct Compiled {
 
 // text を一時ファイルに書いて compile_to_cpp() する。
 Compiled compile(std::string_view text) {
-    const std::filesystem::path path =
-        std::filesystem::temp_directory_path() /
-        ("kirsch-driver-test-" + std::to_string(::getpid()) + ".kirsch");
+    const std::filesystem::path path = std::filesystem::temp_directory_path() /
+                                       ("kirx-driver-test-" + std::to_string(::getpid()) + ".kirx");
     {
         std::ofstream out{path, std::ios::binary};
         out << text;
@@ -44,7 +43,7 @@ Compiled compile(std::string_view text) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
     Compiled result;
-    if (auto program = kirsch::driver::compile_to_cpp(path.string(), sources, diagnostics)) {
+    if (auto program = kirx::driver::compile_to_cpp(path.string(), sources, diagnostics)) {
         result.cpp = std::move(program->main);
     }
     for (const auto& d : diagnostics.diagnostics()) {
@@ -57,7 +56,7 @@ Compiled compile(std::string_view text) {
 } // namespace
 
 TEST_CASE("driver: split_words", "[driver]") {
-    using kirsch::driver::split_words;
+    using kirx::driver::split_words;
     CHECK(split_words("").empty());
     CHECK(split_words("  \t ").empty());
     CHECK(split_words("clang++") == std::vector<std::string>{"clang++"});
@@ -105,7 +104,7 @@ TEST_CASE("driver: compile_to_cpp stops on errors", "[driver]") {
 
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    CHECK_FALSE(kirsch::driver::compile_to_cpp("/nonexistent/file.kirsch", sources, diagnostics));
+    CHECK_FALSE(kirx::driver::compile_to_cpp("/nonexistent/file.kirx", sources, diagnostics));
     REQUIRE(diagnostics.diagnostics().size() == 1);
     CHECK(diagnostics.diagnostics().front().code == Code::CannotReadFile);
 }
@@ -113,25 +112,24 @@ TEST_CASE("driver: compile_to_cpp stops on errors", "[driver]") {
 TEST_CASE("driver: create_project", "[driver]") {
     namespace fs = std::filesystem;
     const fs::path dir =
-        fs::temp_directory_path() / ("kirsch-new-test-" + std::to_string(::getpid())) / "myapp";
+        fs::temp_directory_path() / ("kirx-new-test-" + std::to_string(::getpid())) / "myapp";
     fs::remove_all(dir.parent_path());
-    REQUIRE(kirsch::driver::create_project(dir, "myapp").has_value());
+    REQUIRE(kirx::driver::create_project(dir, "myapp").has_value());
     CHECK(fs::is_regular_file(dir / ".gitignore"));
-    // 作った kirsch.toml は読めて、main.kirsch はそのままコンパイルできる
+    // 作った kirx.toml は読めて、main.kirx はそのままコンパイルできる
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    const auto manifest = kirsch::driver::load_manifest(dir / "kirsch.toml", sources, diagnostics);
+    const auto manifest = kirx::driver::load_manifest(dir / "kirx.toml", sources, diagnostics);
     REQUIRE(manifest.has_value());
     CHECK(manifest->name == "myapp");
     CHECK(manifest->version == "0.1.0");
-    CHECK(
-        kirsch::driver::compile_to_cpp((dir / "src" / "main.kirsch").string(), sources, diagnostics)
-            .has_value());
+    CHECK(kirx::driver::compile_to_cpp((dir / "src" / "main.kirx").string(), sources, diagnostics)
+              .has_value());
     // 空でないディレクトリには作らない。名前が正しくなければ作らない
-    const auto again = kirsch::driver::create_project(dir, "myapp");
+    const auto again = kirx::driver::create_project(dir, "myapp");
     REQUIRE_FALSE(again.has_value());
     CHECK(again.error().code == Code::CannotCreateProject);
-    const auto bad = kirsch::driver::create_project(dir.parent_path() / "x", "My-App");
+    const auto bad = kirx::driver::create_project(dir.parent_path() / "x", "My-App");
     REQUIRE_FALSE(bad.has_value());
     CHECK(bad.error().code == Code::CannotCreateProject);
     CHECK_FALSE(fs::exists(dir.parent_path() / "x"));
@@ -140,14 +138,14 @@ TEST_CASE("driver: create_project", "[driver]") {
 
 TEST_CASE("driver: compile_program_files splits modules", "[driver]") {
     const std::filesystem::path src =
-        std::filesystem::path{KIRSCH_SOURCE_DIR} / "tests" / "projects" / "modules" / "src";
-    const std::vector<kirsch::driver::Package> packages{
+        std::filesystem::path{KIRX_SOURCE_DIR} / "tests" / "projects" / "modules" / "src";
+    const std::vector<kirx::driver::Package> packages{
         {.name = "modules", .src_dir = src, .dependencies = {}},
     };
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const auto files =
-        kirsch::driver::compile_program_files(packages, src / "main.kirsch", sources, diagnostics);
+        kirx::driver::compile_program_files(packages, src / "main.kirx", sources, diagnostics);
     REQUIRE(files);
     std::vector<std::string> paths;
     for (const auto& f : *files) {
@@ -158,17 +156,17 @@ TEST_CASE("driver: compile_program_files splits modules", "[driver]") {
 }
 
 TEST_CASE("driver: generate_cmake_lists", "[driver]") {
-    const std::string text = kirsch::driver::generate_cmake_lists({
+    const std::string text = kirx::driver::generate_cmake_lists({
         .name = "test",
         .sources = {"main.cpp", "geometry/vec.cpp"},
-        .runtime_include = "/opt/my \"kirsch\"/include",
+        .runtime_include = "/opt/my \"kirx\"/include",
     });
-    CHECK(text.contains("project(kirsch_test LANGUAGES CXX)"));
+    CHECK(text.contains("project(kirx_test LANGUAGES CXX)"));
     // パッケージの名前が CMake の予約した名前（test など）でもよいように、ターゲットの名前は固定
-    CHECK(text.contains("add_executable(kirsch_program\n    \"gen/main.cpp\"\n    "
+    CHECK(text.contains("add_executable(kirx_program\n    \"gen/main.cpp\"\n    "
                         "\"gen/geometry/vec.cpp\"\n)"));
     CHECK(text.contains("OUTPUT_NAME \"test\""));
-    CHECK(text.contains(R"("/opt/my \"kirsch\"/include")"));
+    CHECK(text.contains(R"("/opt/my \"kirx\"/include")"));
     CHECK(text.contains("-fno-exceptions"));
     // C++ との連携がなければ、例外を有効にするファイルも vcpkg もない
     CHECK_FALSE(text.contains("-fexceptions"));
@@ -176,7 +174,7 @@ TEST_CASE("driver: generate_cmake_lists", "[driver]") {
 }
 
 TEST_CASE("driver: generate_cmake_lists with C++", "[driver]") {
-    const std::string text = kirsch::driver::generate_cmake_lists({
+    const std::string text = kirx::driver::generate_cmake_lists({
         .name = "app",
         .sources = {"main.cpp", "main.bridge.cpp"},
         .runtime_include = "/rt",
@@ -189,12 +187,12 @@ TEST_CASE("driver: generate_cmake_lists with C++", "[driver]") {
     CHECK(text.contains("\"/rt\"\n    \"/p/src\"\n)"));
     CHECK(text.contains("set_source_files_properties(\n    \"gen/main.bridge.cpp\"\n    "
                         "\"/p/src/helper.cpp\"\n    PROPERTIES COMPILE_OPTIONS -fexceptions"));
-    CHECK(text.contains("foreach(kirsch_port IN ITEMS \"fmt\" \"zlib\")"));
+    CHECK(text.contains("foreach(kirx_port IN ITEMS \"fmt\" \"zlib\")"));
     CHECK(text.contains("target_link_libraries\\\\(main PRIVATE ([^)]*)\\\\)"));
 }
 
-TEST_CASE("driver: insert_into_section for kirsch add", "[driver]") {
-    using kirsch::driver::insert_into_section;
+TEST_CASE("driver: insert_into_section for kirx add", "[driver]") {
+    using kirx::driver::insert_into_section;
     // 表の最後のキーの後ろ（後ろの空行・コメント・次の表の前）に足す
     CHECK(insert_into_section("[package]\nname = \"a\"\n\n[cpp.dependencies] # C++\nfmt = \"1\"\n\n"
                               "# 次\n[build]\n",
@@ -216,40 +214,39 @@ TEST_CASE("driver: insert_into_section for kirsch add", "[driver]") {
 }
 
 TEST_CASE("driver: build state round-trips", "[driver]") {
-    using kirsch::driver::BuildState;
+    using kirx::driver::BuildState;
     BuildState state;
     state.inputs = 0x0123456789abcdefULL;
     state.files.emplace("main.cpp", 1);
     state.files.emplace("geometry/vec.hpp", 0xffffffffffffffffULL);
-    const std::string text = kirsch::driver::format_state(state);
+    const std::string text = kirx::driver::format_state(state);
     CHECK(text == "0123456789abcdef :inputs\n"
                   "ffffffffffffffff geometry/vec.hpp\n"
                   "0000000000000001 main.cpp\n");
-    const BuildState parsed = kirsch::driver::parse_state(text + "broken line\nzz main.hpp\n");
+    const BuildState parsed = kirx::driver::parse_state(text + "broken line\nzz main.hpp\n");
     CHECK(parsed.inputs == state.inputs);
     CHECK(parsed.files == state.files);
 
     // 例外を有効にしてコンパイルするファイル
     state.exceptions.insert("main.cpp");
-    const BuildState with_exceptions =
-        kirsch::driver::parse_state(kirsch::driver::format_state(state));
+    const BuildState with_exceptions = kirx::driver::parse_state(kirx::driver::format_state(state));
     CHECK(with_exceptions.files == state.files);
     CHECK(with_exceptions.exceptions == state.exceptions);
-    CHECK_FALSE(kirsch::driver::parse_state("").inputs);
+    CHECK_FALSE(kirx::driver::parse_state("").inputs);
 }
 
-TEST_CASE("driver: hash_inputs detects changes to .kirsch files", "[driver]") {
+TEST_CASE("driver: hash_inputs detects changes to .kirx files", "[driver]") {
     const std::filesystem::path dir =
-        std::filesystem::temp_directory_path() / ("kirsch-hash-test-" + std::to_string(::getpid()));
+        std::filesystem::temp_directory_path() / ("kirx-hash-test-" + std::to_string(::getpid()));
     std::filesystem::remove_all(dir);
     std::filesystem::create_directories(dir / "src" / "a");
     const auto write = [](const std::filesystem::path& path, std::string_view text) {
         std::ofstream{path, std::ios::binary} << text;
     };
-    write(dir / "kirsch.toml", "[package]\nname = \"x\"\nversion = \"0.1.0\"\n");
-    write(dir / "src" / "main.kirsch", "void main() {}\n");
-    write(dir / "src" / "a" / "b.kirsch", "public int f() => 1;\n");
-    const kirsch::driver::ProjectBuild build{
+    write(dir / "kirx.toml", "[package]\nname = \"x\"\nversion = \"0.1.0\"\n");
+    write(dir / "src" / "main.kirx", "void main() {}\n");
+    write(dir / "src" / "a" / "b.kirx", "public int f() => 1;\n");
+    const kirx::driver::ProjectBuild build{
         .root = dir,
         .name = "x",
         .release = false,
@@ -257,16 +254,16 @@ TEST_CASE("driver: hash_inputs detects changes to .kirsch files", "[driver]") {
         .target_dir = {},
         .vcpkg = std::nullopt,
     };
-    const auto first = kirsch::driver::hash_inputs(build);
+    const auto first = kirx::driver::hash_inputs(build);
     REQUIRE(first);
-    CHECK(kirsch::driver::hash_inputs(build) == first);
-    // .kirsch 以外のファイルは見ない
+    CHECK(kirx::driver::hash_inputs(build) == first);
+    // .kirx 以外のファイルは見ない
     write(dir / "src" / "notes.txt", "memo");
-    CHECK(kirsch::driver::hash_inputs(build) == first);
-    write(dir / "src" / "a" / "b.kirsch", "public int f() => 2;\n");
-    const auto second = kirsch::driver::hash_inputs(build);
+    CHECK(kirx::driver::hash_inputs(build) == first);
+    write(dir / "src" / "a" / "b.kirx", "public int f() => 2;\n");
+    const auto second = kirx::driver::hash_inputs(build);
     CHECK(second != first);
-    write(dir / "kirsch.toml", "[package]\nname = \"y\"\nversion = \"0.1.0\"\n");
-    CHECK(kirsch::driver::hash_inputs(build) != second);
+    write(dir / "kirx.toml", "[package]\nname = \"y\"\nversion = \"0.1.0\"\n");
+    CHECK(kirx::driver::hash_inputs(build) != second);
     std::filesystem::remove_all(dir);
 }

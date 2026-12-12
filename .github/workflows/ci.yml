@@ -35,7 +35,7 @@ jobs:
           - { name: gcc-14, cc: gcc-14, cxx: g++-14 }
           - { name: clang-19, cc: clang-19, cxx: clang++-19 }
         preset: [debug, asan]
-        # ThreadSanitizer（並行・並列処理のランタイムと、スレッドを使う .kirsch のテスト）
+        # ThreadSanitizer（並行・並列処理のランタイムと、スレッドを使う .kirx のテスト）
         include:
           - compiler: { name: clang-19, cc: clang-19, cxx: clang++-19 }
             preset: tsan
@@ -62,7 +62,7 @@ jobs:
           sudo apt-get update
           # libclang-rt-19-dev: Clang 19 のサニタイザのランタイム
           # clang-tools-19: clang-scan-deps（C++20 以降では CMake が try_compile でも使う）
-          # libclang-19-dev: kirsch bindgen（libclang を実行時に読み込む）
+          # libclang-19-dev: kirx bindgen（libclang を実行時に読み込む）
           # pkg-config・libglfw3-dev・mesa-vulkan-drivers: 同梱の gfx ライブラリのテスト
           #   （GLFW はシステムのものを使う。Vulkan はソフトウェアの lavapipe で描く）
           sudo apt-get install -y --no-install-recommends \
@@ -97,7 +97,7 @@ jobs:
         run: sudo sysctl vm.mmap_rnd_bits=28
 
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DKIRSCH_WARNINGS_AS_ERRORS=ON
+        run: cmake --preset ${{ matrix.preset }} -DKIRX_WARNINGS_AS_ERRORS=ON
 
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
@@ -162,7 +162,7 @@ jobs:
             vcpkg-${{ runner.os }}-apple-clang-
 
       - name: Configure
-        run: cmake --preset debug -DKIRSCH_WARNINGS_AS_ERRORS=ON
+        run: cmake --preset debug -DKIRX_WARNINGS_AS_ERRORS=ON
 
       - name: Build
         run: cmake --build --preset debug
@@ -191,8 +191,8 @@ jobs:
 
     env:
       VCPKG_BINARY_SOURCES: clear;default,readwrite
-      # kirsch と、テストで kirsch が使うコンパイラは Clang（Windows の既定。docs/tech-stack.md §6.1）。
-      # GCC は vcpkg が MinGW のライブラリをビルドするのに使い、後のステップで kirsch からも確かめる
+      # kirx と、テストで kirx が使うコンパイラは Clang（Windows の既定。docs/tech-stack.md §6.1）。
+      # GCC は vcpkg が MinGW のライブラリをビルドするのに使い、後のステップで kirx からも確かめる
       CC: clang
       CXX: clang++
 
@@ -257,7 +257,7 @@ jobs:
             vcpkg-${{ runner.os }}-mingw-clang-
 
       - name: Configure
-        run: cmake --preset debug -DKIRSCH_WARNINGS_AS_ERRORS=ON
+        run: cmake --preset debug -DKIRX_WARNINGS_AS_ERRORS=ON
 
       - name: Build
         run: cmake --build --preset debug
@@ -265,9 +265,9 @@ jobs:
       - name: Test
         run: ctest --preset debug
 
-      # kirsch が GCC を使うとき（CXX=g++）の、コマンドとしてのテスト（ASCII でない文字を含むパスは、
+      # kirx が GCC を使うとき（CXX=g++）の、コマンドとしてのテスト（ASCII でない文字を含むパスは、
       # GCC では ANSI のコードページで表せる範囲だけ確かめる。tests/cli/unicode_path.cmake）
-      - name: Test kirsch commands with GCC
+      - name: Test kirx commands with GCC
         env:
           CXX: g++
         run: ctest --preset debug -L cli --output-on-failure
@@ -304,14 +304,14 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm run package
 
-  # tree-sitter 文法（editors/tree-sitter-kirsch）。コミットした生成物（src/）が grammar.js と
+  # tree-sitter 文法（editors/tree-sitter-kirx）。コミットした生成物（src/）が grammar.js と
   # 合っているかを確かめ、コーパス（test/corpus）のテストを回す
   tree-sitter-grammar:
     name: tree-sitter-grammar
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: editors/tree-sitter-kirsch
+        working-directory: editors/tree-sitter-kirx
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -321,7 +321,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: editors/tree-sitter-kirsch/package-lock.json
+          cache-dependency-path: editors/tree-sitter-kirx/package-lock.json
       - run: npm ci
       - run: npx tree-sitter generate
       - run: git diff --exit-code -- src

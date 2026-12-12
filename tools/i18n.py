@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kirsch のメッセージの対訳（compiler/i18n/）を扱う。
+"""kirx のメッセージの対訳（compiler/i18n/）を扱う。
 
     tools/i18n.py check            ソースの日本語のメッセージに、すべて英語の対訳があるか確かめる
     tools/i18n.py missing          対訳のないメッセージを JSON（日本語 → ""）で書き出す
@@ -244,7 +244,7 @@ def cmd_wrap(paths):
         for start, end, value in literal_groups(text):
             if not JAPANESE.search(value):
                 continue
-            # 生成するファイルの中身（CMake・kirsch.lock・C++ のコメント）と static_assert は訳さない
+            # 生成するファイルの中身（CMake・kirx.lock・C++ のコメント）と static_assert は訳さない
             head = value.lstrip("\n ")
             if text[start] == "R" or head.startswith(("#", "//")):
                 continue

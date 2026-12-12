@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -89,7 +89,7 @@ public:
         : root_(root), sources_(sources), diagnostics_(diagnostics) {}
 
     std::optional<std::vector<Package>> run(const Manifest& manifest) {
-        const std::filesystem::path lock_path = root_ / "kirsch.lock";
+        const std::filesystem::path lock_path = root_ / "kirx.lock";
         const std::optional<std::string> old_lock = read_file(lock_path);
         if (old_lock) {
             const auto id = sources_.add_file(lock_path.string(), *old_lock);
@@ -119,7 +119,7 @@ public:
             }
         }
 
-        // kirsch.lock を書き換える（git の依存がなく、kirsch.lock もなければ作らない）。vcpkg の
+        // kirx.lock を書き換える（git の依存がなく、kirx.lock もなければ作らない）。vcpkg の
         // ベースラインはここでは決めないので、そのまま残す
         new_lock_.vcpkg_baseline = old_lock_.vcpkg_baseline;
         if (!new_lock_.packages.empty() || old_lock) {
@@ -157,7 +157,7 @@ private:
         diagnostics_.report(std::move(d));
     }
 
-    // 依存 dep（manifest_dir の kirsch.toml に書いたもの）を用意して、packages_ の添字を返す。
+    // 依存 dep（manifest_dir の kirx.toml に書いたもの）を用意して、packages_ の添字を返す。
     std::optional<std::size_t> add(const Dependency& dep, const std::filesystem::path& manifest_dir,
                                    std::vector<std::pair<Manifest, std::filesystem::path>>& queue) {
         if (dep.git.empty() && dep.path.empty()) {
@@ -199,19 +199,17 @@ private:
             }
         }
 
-        std::optional<Manifest> manifest =
-            load_manifest(dir / "kirsch.toml", sources_, diagnostics_);
+        std::optional<Manifest> manifest = load_manifest(dir / "kirx.toml", sources_, diagnostics_);
         if (!manifest) {
-            fail(dep, i18n::format("依存 `{}` の kirsch.toml を読めない", dep.name),
-                 i18n::format("{} に kirsch.toml がいる", dir.string()));
+            fail(dep, i18n::format("依存 `{}` の kirx.toml を読めない", dep.name),
+                 i18n::format("{} に kirx.toml がいる", dir.string()));
             return std::nullopt;
         }
         if (manifest->name != dep.name) {
             fail(dep,
                  i18n::format("依存 `{}` のパッケージの名前が `{}` になっている", dep.name,
                               manifest->name),
-                 i18n::tr(
-                     "依存に付ける名前は、そのパッケージの kirsch.toml の `name` と同じにする"));
+                 i18n::tr("依存に付ける名前は、そのパッケージの kirx.toml の `name` と同じにする"));
             return std::nullopt;
         }
         const std::size_t index = packages_.size();
@@ -269,7 +267,7 @@ private:
         const std::filesystem::path stamp = deps / (dep.name + ".commit");
         std::error_code ec;
 
-        // kirsch.lock に同じ取得元のコミットがあれば、それを使う
+        // kirx.lock に同じ取得元のコミットがあれば、それを使う
         std::string commit;
         for (const LockedPackage& locked : old_lock_.packages) {
             if (locked.name == dep.name && locked.git == dep.git && locked.rev == dep.rev &&
@@ -277,7 +275,7 @@ private:
                 commit = locked.commit;
             }
         }
-        // kirsch.toml を読むときにも確かめているが、git に渡す前にもう一度確かめる
+        // kirx.toml を読むときにも確かめているが、git に渡す前にもう一度確かめる
         for (const std::string* value : {&dep.git, &dep.rev, &dep.tag, &dep.branch}) {
             if (!value->empty() && !is_safe_git_argument(*value)) {
                 fail(dep, i18n::format("依存 `{}` の取得元に使えない値がある（`{}`）", dep.name,
@@ -335,7 +333,7 @@ private:
             }
             commit = std::move(*resolved);
         } else if (!run_quiet({"-C", dir.string(), "cat-file", "-e", commit + "^0"}) && !fetch()) {
-            // kirsch.lock のコミットが手元になく、取得もできなかった
+            // kirx.lock のコミットが手元になく、取得もできなかった
             return std::nullopt;
         }
         if (!git(dep, {"-C", dir.string(), "checkout", "--quiet", "--force", "--detach", commit},
@@ -380,33 +378,33 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
     const auto invalid = [&](std::string message) -> std::optional<Lockfile> {
         diagnostics.report(Diagnostic::error(Code::DependencyFailed, std::move(message))
                                .primary(whole)
-                               .help(i18n::tr("kirsch.lock を消すと、次のビルドで作り直す")));
+                               .help(i18n::tr("kirx.lock を消すと、次のビルドで作り直す")));
         return std::nullopt;
     };
     toml::table root;
-    // toml++ は構文の誤りを例外で知らせる。kirsch のコードは例外を使わない方針
+    // toml++ は構文の誤りを例外で知らせる。kirx のコードは例外を使わない方針
     // (docs/tech-stack.md §2.1) なので、toml++ との境界であるここでだけ受け止める
     try {
         root = toml::parse(file.text(), std::string_view{file.path()});
     } catch (const toml::parse_error& e) {
-        return invalid(i18n::format("kirsch.lock の構文が正しくない: {}", e.description()));
+        return invalid(i18n::format("kirx.lock の構文が正しくない: {}", e.description()));
     }
     const toml::node* version = root.get("version");
     if (version == nullptr || version->value<std::int64_t>() != kLockfileVersion) {
-        return invalid(i18n::format("kirsch.lock の version が {} でない", kLockfileVersion));
+        return invalid(i18n::format("kirx.lock の version が {} でない", kLockfileVersion));
     }
     Lockfile lock;
     if (const toml::node* cpp = root.get("cpp")) {
         const toml::table* table = cpp->as_table();
         const toml::node* baseline = table != nullptr ? table->get("vcpkg-baseline") : nullptr;
         if (table == nullptr || (baseline != nullptr && !baseline->is_string())) {
-            return invalid(i18n::tr("kirsch.lock の [cpp] vcpkg-baseline は文字列で書く"));
+            return invalid(i18n::tr("kirx.lock の [cpp] vcpkg-baseline は文字列で書く"));
         }
         if (baseline != nullptr) {
             lock.vcpkg_baseline = baseline->value<std::string>().value_or("");
             if (!lock.vcpkg_baseline.empty() && !is_git_commit(lock.vcpkg_baseline)) {
                 return invalid(
-                    i18n::tr("kirsch.lock の [cpp] vcpkg-baseline がコミットの名前（16 進数の "
+                    i18n::tr("kirx.lock の [cpp] vcpkg-baseline がコミットの名前（16 進数の "
                              "40 文字）ではない"));
             }
         }
@@ -417,12 +415,12 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
     }
     const toml::array* array = packages->as_array();
     if (array == nullptr) {
-        return invalid(i18n::tr("kirsch.lock の package は [[package]] の並びで書く"));
+        return invalid(i18n::tr("kirx.lock の package は [[package]] の並びで書く"));
     }
     for (const toml::node& node : *array) {
         const toml::table* table = node.as_table();
         if (table == nullptr) {
-            return invalid(i18n::tr("kirsch.lock の package は [[package]] の並びで書く"));
+            return invalid(i18n::tr("kirx.lock の package は [[package]] の並びで書く"));
         }
         const auto get = [&](std::string_view key) -> std::string {
             const toml::node* value = table->get(key);
@@ -437,11 +435,11 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
             .commit = get("commit"),
         };
         if (locked.name.empty() || locked.git.empty() || locked.commit.empty()) {
-            return invalid(i18n::tr("kirsch.lock の [[package]] に name・git・commit がない"));
+            return invalid(i18n::tr("kirx.lock の [[package]] に name・git・commit がない"));
         }
-        // kirsch.lock も他人が書いたものかもしれない。git に渡す値を確かめる
+        // kirx.lock も他人が書いたものかもしれない。git に渡す値を確かめる
         if (!is_git_commit(locked.commit)) {
-            return invalid(i18n::format("kirsch.lock の [[package]] {} の commit `{}` がコミットの"
+            return invalid(i18n::format("kirx.lock の [[package]] {} の commit `{}` がコミットの"
                                         "名前（16 進数の 40 文字）ではない",
                                         locked.name, locked.commit));
         }
@@ -451,7 +449,7 @@ std::optional<Lockfile> parse_lockfile(const source::SourceFile& file,
 }
 
 std::string format_lockfile(const Lockfile& lock) {
-    std::string text = std::format("# Generated by kirsch. Do not edit by hand.\n"
+    std::string text = std::format("# Generated by kirx. Do not edit by hand.\n"
                                    "version = {}\n",
                                    kLockfileVersion);
     if (!lock.vcpkg_baseline.empty()) {
@@ -476,9 +474,9 @@ std::string format_lockfile(const Lockfile& lock) {
 
 namespace {
 
-// root の kirsch.lock を読む。なければ空の Lockfile。
+// root の kirx.lock を読む。なければ空の Lockfile。
 std::expected<Lockfile, diag::Diagnostic> read_lockfile(const std::filesystem::path& root) {
-    const std::filesystem::path path = root / "kirsch.lock";
+    const std::filesystem::path path = root / "kirx.lock";
     const std::optional<std::string> text = read_file(path);
     if (!text) {
         return Lockfile{};
@@ -517,7 +515,7 @@ std::expected<void, diag::Diagnostic> lock_vcpkg_baseline(const std::filesystem:
         return std::unexpected{std::move(lock.error())};
     }
     lock->vcpkg_baseline = baseline;
-    const std::filesystem::path path = root / "kirsch.lock";
+    const std::filesystem::path path = root / "kirx.lock";
     if (!write_file(path, format_lockfile(*lock))) {
         return std::unexpected{Diagnostic::error(Code::CannotWriteFile,
                                                  i18n::format("{} を書き込めない", path.string()))};
@@ -532,4 +530,4 @@ std::optional<std::vector<Package>> resolve_packages(const std::filesystem::path
     return Resolver{root, sources, diagnostics}.run(manifest);
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

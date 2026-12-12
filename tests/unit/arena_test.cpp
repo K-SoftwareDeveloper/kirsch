@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-using kirsch::ast::Arena;
+using kirx::ast::Arena;
 
 namespace {
 
@@ -101,10 +101,10 @@ TEST_CASE("Arena::copy は span の中身をコピーする", "[arena]") {
 
 TEST_CASE("Arena::copy は文字列をコピーする", "[arena]") {
     Arena arena;
-    std::string source = "kirsch";
+    std::string source = "kirx";
     const std::string_view copied = arena.copy(std::string_view{source});
     source = "changed";
 
-    CHECK(copied == "kirsch");
+    CHECK(copied == "kirx");
     CHECK(arena.copy(std::string_view{}).empty());
 }

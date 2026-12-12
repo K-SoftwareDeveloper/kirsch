@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <format>
 
-namespace kirsch::bindgen::xml {
+namespace kirx::bindgen::xml {
 
 std::optional<std::string_view> Element::attr(std::string_view key) const {
     for (const auto& [k, v] : attributes) {
@@ -276,4 +276,4 @@ ParseResult parse(std::string_view source) {
     return Parser{source}.run();
 }
 
-} // namespace kirsch::bindgen::xml
+} // namespace kirx::bindgen::xml

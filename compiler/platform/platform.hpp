@@ -2,7 +2,7 @@
 
 // OS ごとに違う処理（docs/tech-stack.md §6）。
 //
-// kirsch は Linux・macOS・Windows（MSYS2 の MinGW-w64）で動く。OS の API を直接使うのはこの
+// kirx は Linux・macOS・Windows（MSYS2 の MinGW-w64）で動く。OS の API を直接使うのはこの
 // ファイルの実装（platform.cpp）だけにして、ほかのコードは OS を気にせずに書けるようにする。
 
 #include <cstdint>
@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::platform {
+namespace kirx::platform {
 
 enum class Os : std::uint8_t { Linux, MacOs, Windows };
 
@@ -56,7 +56,7 @@ environment_with(const std::vector<std::pair<std::string, std::string>>& overrid
 // ホームディレクトリ（HOME、Windows では USERPROFILE も見る）。
 [[nodiscard]] std::optional<std::filesystem::path> home_dir();
 
-// 動いている実行ファイル（kirsch 自身）のパス。シンボリックリンクはたどった先。
+// 動いている実行ファイル（kirx 自身）のパス。シンボリックリンクはたどった先。
 [[nodiscard]] std::optional<std::filesystem::path> executable_path();
 
 // path が実行できるファイルなら true。
@@ -103,4 +103,4 @@ private:
     void* handle_ = nullptr;
 };
 
-} // namespace kirsch::platform
+} // namespace kirx::platform

@@ -1,5 +1,5 @@
 // fmt（vcpkg から取得した C++ のライブラリ）を使う、プロジェクトの C++ のソース。
-// fmt::format はテンプレートなので、型を決めた薄いラッパーを書いて kirsch から呼ぶ
+// fmt::format はテンプレートなので、型を決めた薄いラッパーを書いて kirx から呼ぶ
 // （docs/spec.md §9.1）。
 #pragma once
 

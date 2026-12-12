@@ -35,7 +35,7 @@
 //     符号付きの整数と浮動小数だけに使える。++ / -- は整数だけ。
 //   - 型変換は `i64(x)` のように型の名前を関数のように呼んで書く（同じ名前の変数・関数が
 //     なければ）。数値型どうしと、char と整数型の間で変換できる（実行時の規則は
-//     runtime/include/kirsch/convert.hpp）。
+//     runtime/include/kirx/convert.hpp）。
 //   - if / while / for の条件は bool でなければならない（整数を条件にはできない）。
 //   - 代入と ++ / -- の式の型は、代入先の変数の型。
 //   - 関数の引数（ref なし）は読み取り専用なので、代入できない（§4.5）。
@@ -161,7 +161,7 @@
 #include <variant>
 #include <vector>
 
-namespace kirsch::sema {
+namespace kirx::sema {
 
 class Function;
 class Struct;
@@ -1137,4 +1137,4 @@ struct BuiltinMemberName {
 // file だけのプログラム（入口のモジュール 1 つ）を意味解析する。
 [[nodiscard]] Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics);
 
-} // namespace kirsch::sema
+} // namespace kirx::sema

@@ -10,8 +10,8 @@
 #include <utility>
 #include <vector>
 
-#ifndef KIRSCH_RT_PROBE_PATH
-#error "KIRSCH_RT_PROBE_PATH must be defined"
+#ifndef KIRX_RT_PROBE_PATH
+#error "KIRX_RT_PROBE_PATH must be defined"
 #endif
 
 using namespace std::string_literals;
@@ -30,14 +30,14 @@ ProbeResult run_probe(const std::string& scenario) {
     options.redirect.in.type = reproc::redirect::discard;
     options.redirect.out.type = reproc::redirect::pipe;
     options.redirect.err.type = reproc::redirect::pipe;
-    // KIRSCH_PANIC=abort が環境に残っていても、終了コードで確かめられるようにする
+    // KIRX_PANIC=abort が環境に残っていても、終了コードで確かめられるようにする
     options.env.behavior = reproc::env::extend;
     options.env.extra = reproc::env{std::vector<std::pair<std::string, std::string>>{
-        {"KIRSCH_PANIC", ""},
-        {"KIRSCH_LEAK_CHECK", ""},
+        {"KIRX_PANIC", ""},
+        {"KIRX_LEAK_CHECK", ""},
     }};
 
-    const std::vector<std::string> args{KIRSCH_RT_PROBE_PATH, scenario};
+    const std::vector<std::string> args{KIRX_RT_PROBE_PATH, scenario};
     REQUIRE_FALSE(process.start(args, options));
 
     ProbeResult result;
@@ -84,7 +84,7 @@ TEST_CASE("runtime panic flushes stdout and exits with 101", "[runtime]") {
 }
 
 TEST_CASE("runtime unreachable panics", "[runtime]") {
-    check_panics("unreachable", "到達しないはずのコードに到達した（kirsch のバグ）");
+    check_panics("unreachable", "到達しないはずのコードに到達した（kirx のバグ）");
 }
 
 TEST_CASE("runtime integer overflow panics when checks are on", "[runtime]") {

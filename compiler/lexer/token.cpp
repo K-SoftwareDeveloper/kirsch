@@ -9,7 +9,7 @@
 #include <string>
 #include <utility>
 
-namespace kirsch::lexer {
+namespace kirx::lexer {
 
 namespace {
 
@@ -197,4 +197,4 @@ std::optional<TokenKind> keyword_kind(std::string_view text) {
     return std::nullopt;
 }
 
-} // namespace kirsch::lexer
+} // namespace kirx::lexer

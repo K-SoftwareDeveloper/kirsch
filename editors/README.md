@@ -1,17 +1,17 @@
 # エディタ
 
-kirsch はどのエディタでも、次の 2 つを組み合わせて使います。
+kirx はどのエディタでも、次の 2 つを組み合わせて使います。
 
-- **言語サーバー `kirsch lsp`** — kirsch に組み込み。LSP に対応したエディタなら、起動するコマンドを
-  `kirsch lsp` にするだけで使えます
-- **色付け** — VS Code は TextMate 文法、それ以外は tree-sitter 文法（[tree-sitter-kirsch](tree-sitter-kirsch)）
+- **言語サーバー `kirx lsp`** — kirx に組み込み。LSP に対応したエディタなら、起動するコマンドを
+  `kirx lsp` にするだけで使えます
+- **色付け** — VS Code は TextMate 文法、それ以外は tree-sitter 文法（[tree-sitter-kirx](tree-sitter-kirx)）
 
-## `kirsch lsp` でできること
+## `kirx lsp` でできること
 
 | 機能 | LSP のメソッド |
 |---|---|
 | 書き間違いの波線（保存しなくても、打つたびに調べる） | `textDocument/publishDiagnostics` |
-| 整形（`kirsch fmt` と同じ） | `textDocument/formatting` |
+| 整形（`kirx fmt` と同じ） | `textDocument/formatting` |
 | ホバー（式の型、宣言の形） | `textDocument/hover` |
 | 定義へ移動 | `textDocument/definition` |
 | 参照の一覧 | `textDocument/references` |
@@ -20,7 +20,7 @@ kirsch はどのエディタでも、次の 2 つを組み合わせて使いま�
 | 補完（`.` の後のメンバ、その位置で使える名前、キーワード） | `textDocument/completion` |
 | ドキュメントシンボル（アウトライン） | `textDocument/documentSymbol` |
 
-`kirsch.toml` のあるプロジェクトでは、プロジェクト全体（`src/` のファイルすべてと依存する
+`kirx.toml` のあるプロジェクトでは、プロジェクト全体（`src/` のファイルすべてと依存する
 パッケージ）を解析するので、定義へ移動・参照・リネームはモジュールをまたいで働きます。
 リネームは自分のプロジェクトのファイルだけを書き換え、`extern cpp` で宣言したものと、
 ほかのパッケージで宣言したものは名前を変えられません。
@@ -34,6 +34,6 @@ kirsch はどのエディタでも、次の 2 つを組み合わせて使いま�
 | Helix | ✓ | tree-sitter | [helix](helix) |
 | Emacs 29 以降 | ✓（Eglot） | 正規表現 | [emacs](emacs) |
 
-ほかのエディタでも、LSP のクライアントがあれば `kirsch lsp`（標準入出力）を起動するように
+ほかのエディタでも、LSP のクライアントがあれば `kirx lsp`（標準入出力）を起動するように
 設定すれば使えます。tree-sitter に対応したエディタなら、色付けに
-[tree-sitter-kirsch](tree-sitter-kirsch) を使えます。
+[tree-sitter-kirx](tree-sitter-kirx) を使えます。

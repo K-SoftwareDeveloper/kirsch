@@ -2,7 +2,7 @@
 
 // 生成した C++ をコンパイルするための道具立て（docs/tech-stack.md §4）。
 //
-// .kirsch ファイルを直接ビルドするときは、C++ コンパイラを直接呼ぶ（compile_cpp）。プロジェクトの
+// .kirx ファイルを直接ビルドするときは、C++ コンパイラを直接呼ぶ（compile_cpp）。プロジェクトの
 // ビルドは CMake + Ninja を使う（cmake_build.hpp）。どちらも同じコンパイラとオプションを使う。
 //
 // ## C++ コンパイラの探し方
@@ -12,11 +12,11 @@
 //
 // ## ランタイムのヘッダの探し方
 //
-//   1. 環境変数 KIRSCH_RUNTIME_INCLUDE
-//   2. kirsch の実行ファイルから見た ../share/kirsch/runtime/include（インストールした場合）
-//   3. kirsch をビルドしたソースツリーの runtime/include（開発中）
+//   1. 環境変数 KIRX_RUNTIME_INCLUDE
+//   2. kirx の実行ファイルから見た ../share/kirx/runtime/include（インストールした場合）
+//   3. kirx をビルドしたソースツリーの runtime/include（開発中）
 //
-// どれも kirsch/runtime.hpp があるディレクトリだけを採用する。
+// どれも kirx/runtime.hpp があるディレクトリだけを採用する。
 //
 // ## コンパイルのオプション
 //
@@ -25,7 +25,7 @@
 //   リリース   -O2 -DNDEBUG（オーバーフローはラップアラウンド）
 //   Windows    -static（MinGW の DLL がなくても動くように）。実行ファイルには .exe を付ける
 //
-// 環境変数 KIRSCH_CXXFLAGS に書いたオプション（空白区切り）を最後に足す。テストで生成コードを
+// 環境変数 KIRX_CXXFLAGS に書いたオプション（空白区切り）を最後に足す。テストで生成コードを
 // `-Wall -Werror` でコンパイルするのに使う（docs/tech-stack.md §2.5）。
 
 #include "diag/diagnostic.hpp"
@@ -38,12 +38,12 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 struct Toolchain {
     // C++ コンパイラを起動するコマンド（先頭がプログラム、残りはその引数）。
     std::vector<std::string> cxx;
-    // kirsch/runtime.hpp のあるディレクトリ。
+    // kirx/runtime.hpp のあるディレクトリ。
     std::filesystem::path runtime_include;
 };
 
@@ -96,4 +96,4 @@ run_command(const std::vector<std::string>& args,
                                                                 const std::filesystem::path& output,
                                                                 const CompileOptions& options);
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

@@ -13,7 +13,7 @@
 #include <system_error>
 #include <utility>
 
-namespace kirsch::source {
+namespace kirx::source {
 
 namespace {
 
@@ -229,4 +229,4 @@ std::expected<void, std::size_t> validate_utf8(std::string_view text) {
     return {};
 }
 
-} // namespace kirsch::source
+} // namespace kirx::source

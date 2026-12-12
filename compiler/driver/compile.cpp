@@ -22,7 +22,7 @@
 #include <system_error>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 void check_entry_point(const sema::Analysis& analysis, const source::SourceFile& file,
                        diag::DiagnosticEngine& diagnostics) {
@@ -155,7 +155,7 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
     module_package.push_back(0);
     std::error_code ec;
     const std::filesystem::path root_canonical = std::filesystem::weakly_canonical(root_file, ec);
-    // import されていなくても読むモジュール（`kirsch test`）
+    // import されていなくても読むモジュール（`kirx test`）
     for (const std::filesystem::path& extra : options.extra_modules) {
         if (std::filesystem::weakly_canonical(extra, ec) == root_canonical) {
             continue;
@@ -199,8 +199,8 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
                 written.emplace_back(part.name);
             }
             // 行き先のパッケージ。パスの先頭が依存するパッケージの名前なら、そのパッケージの
-            // モジュール（`import mathlib.vec;` は mathlib の src/vec.kirsch、`import mathlib;` は
-            // src/lib.kirsch）。そうでなければ、同じパッケージのモジュール
+            // モジュール（`import mathlib.vec;` は mathlib の src/vec.kirx、`import mathlib;` は
+            // src/lib.kirx）。そうでなければ、同じパッケージのモジュール
             std::size_t target_package = package;
             std::vector<std::string> rest = written;
             // span の一時オブジェクトから参照を取らない（Clang の -Wdangling-gsl）
@@ -218,7 +218,7 @@ std::unique_ptr<ProgramAnalysis> analyze_program(std::span<const Package> packag
             for (const std::string& part : rest) {
                 module_file /= part;
             }
-            module_file += kirsch::source::kExtension;
+            module_file += kirx::source::kExtension;
             std::vector<std::string> path;
             if (target_package != 0) {
                 path.push_back(target.name);
@@ -314,4 +314,4 @@ compile_program_files(std::span<const Package> packages, const std::filesystem::
                         });
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

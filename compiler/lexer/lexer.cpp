@@ -4,7 +4,7 @@
 #include "lexer/char_class.hpp"
 #include "lexer/literal.hpp"
 
-#include <kirsch/parse_float.hpp>
+#include <kirx/parse_float.hpp>
 
 #include <charconv>
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include <string>
 #include <system_error>
 
-namespace kirsch::lexer {
+namespace kirx::lexer {
 
 using diag::Code;
 using diag::Diagnostic;
@@ -410,7 +410,7 @@ Token Lexer::lex_number() {
             }
         }
         double value = 0.0;
-        const auto result = kirsch::rt::detail::from_chars_double(
+        const auto result = kirx::rt::detail::from_chars_double(
             cleaned.data(), cleaned.data() + cleaned.size(), value);
         if (result.ec != std::errc{}) {
             diagnostics_.report(
@@ -833,4 +833,4 @@ std::vector<Token> tokenize(const source::SourceFile& file, diag::DiagnosticEngi
     }
 }
 
-} // namespace kirsch::lexer
+} // namespace kirx::lexer

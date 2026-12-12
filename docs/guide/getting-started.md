@@ -1,36 +1,36 @@
-# kirsch 入門ガイド
+# kirx 入門ガイド
 
-kirsch は、C++ の速さと表現力を残しつつ、C++ の面倒なところ（ヘッダファイル、手動のメモリ管理、ムーブとコピーの使い分け、長いテンプレートのエラー、CMake の設定）をなくすことを目指した言語です。kirsch のソースは C++23 に変換してからネイティブコンパイルします。
+kirx は、C++ の速さと表現力を残しつつ、C++ の面倒なところ（ヘッダファイル、手動のメモリ管理、ムーブとコピーの使い分け、長いテンプレートのエラー、CMake の設定）をなくすことを目指した言語です。kirx のソースは C++23 に変換してからネイティブコンパイルします。
 
-このガイドでは、kirsch を入れて、プログラムを書き、プロジェクトに分けて、テストするまでを順に説明します。言語の細かい規則は [言語リファレンス](../reference.md) と [言語仕様](../spec.md) にあります。
+このガイドでは、kirx を入れて、プログラムを書き、プロジェクトに分けて、テストするまでを順に説明します。言語の細かい規則は [言語リファレンス](../reference.md) と [言語仕様](../spec.md) にあります。
 
 > v0.2 から、C++ ライブラリの呼び出し、並列処理、窓を開いて Vulkan で描くための同梱ライブラリも使えます。
 
 ## 1. インストール
 
-Linux・macOS・Windows で動きます。次の 1 行で kirsch と、kirsch に要るものがすべて入ります。
+Linux・macOS・Windows で動きます。次の 1 行で kirx と、kirx に要るものがすべて入ります。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
 ```
 
 - **macOS**: [Homebrew](https://brew.sh) を先に入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang を使います（`xcode-select --install` で入ります。古ければ Homebrew の LLVM を入れます）。
-- **Windows**: [MSYS2](https://www.msys2.org) を入れ、スタートメニューの「MSYS2 UCRT64」のシェルで上の 1 行を実行します（`curl` がなければ `pacman -S curl`）。kirsch も MSYS2 のシェルから使います。Visual Studio（MSVC）にはまだ対応していません。
+- **Windows**: [MSYS2](https://www.msys2.org) を入れ、スタートメニューの「MSYS2 UCRT64」のシェルで上の 1 行を実行します（`curl` がなければ `pacman -S curl`）。kirx も MSYS2 のシェルから使います。Visual Studio（MSVC）にはまだ対応していません。
 
 このスクリプト（install.sh）は次のことをします。パッケージを入れる前に、何を入れるかを表示して確かめます。
 
-1. C++23 のコンパイラ（Clang 19 以上か GCC 14 以上。macOS は Apple Clang 17 以上でもよい）、CMake 3.25 以上、Ninja、git、pkg-config などを、パッケージマネージャー（pacman・apt・dnf・zypper、macOS は Homebrew、Windows は MSYS2 の pacman）で入れる。あると便利なもの（窓を開く `gfx` に使う GLFW と Vulkan のドライバ、`kirsch bindgen` に使う libclang）も入れる（`--minimal` を付けると入れない）
-2. vcpkg（C/C++ のライブラリの管理）を `~/.kirsch/vcpkg` に入れる（環境変数 `VCPKG_ROOT` があればそちらを使う）
-3. kirsch の最新のリリースをソースからビルドして、`~/.local/bin/kirsch` に入れる（`--prefix` で場所を変えられる）
+1. C++23 のコンパイラ（Clang 19 以上か GCC 14 以上。macOS は Apple Clang 17 以上でもよい）、CMake 3.25 以上、Ninja、git、pkg-config などを、パッケージマネージャー（pacman・apt・dnf・zypper、macOS は Homebrew、Windows は MSYS2 の pacman）で入れる。あると便利なもの（窓を開く `gfx` に使う GLFW と Vulkan のドライバ、`kirx bindgen` に使う libclang）も入れる（`--minimal` を付けると入れない）
+2. vcpkg（C/C++ のライブラリの管理）を `~/.kirx/vcpkg` に入れる（環境変数 `VCPKG_ROOT` があればそちらを使う）
+3. kirx の最新のリリースをソースからビルドして、`~/.local/bin/kirx` に入れる（`--prefix` で場所を変えられる）
 4. `~/.local/bin` が `PATH` にないときなどは、`~/.bashrc` などに設定を足す
 
 終わったら、新しいシェルを開いて確かめます。
 
 ```sh
-kirsch --version
+kirx --version
 ```
 
-新しい版が出たら、`kirsch update` で更新します。新しい版をビルドして入れ直し、新しい版に要る道具（コンパイラや CMake）が足りなければ入れ、vcpkg も新しくします。`kirsch update --check` なら、更新があるかを調べるだけです。
+新しい版が出たら、`kirx update` で更新します。新しい版をビルドして入れ直し、新しい版に要る道具（コンパイラや CMake）が足りなければ入れ、vcpkg も新しくします。`kirx update --check` なら、更新があるかを調べるだけです。
 
 <details>
 <summary>自分でビルドして入れるとき</summary>
@@ -39,13 +39,13 @@ kirsch --version
 
 ```sh
 git clone https://github.com/K-SoftwareDeveloper/kirsch.git
-cd kirsch
+cd kirx
 cmake --preset release
 cmake --build --preset release
 cmake --install build/release --prefix ~/.local
 ```
 
-`~/.local/bin/kirsch` とランタイム（`~/.local/share/kirsch/runtime/include`）が入ります。`~/.local/bin` を `PATH` に入れておきます。clone したディレクトリで `sh install.sh` を実行しても、そのソースをビルドして入れられます（足りない道具も入れます）。
+`~/.local/bin/kirx` とランタイム（`~/.local/share/kirx/runtime/include`）が入ります。`~/.local/bin` を `PATH` に入れておきます。clone したディレクトリで `sh install.sh` を実行しても、そのソースをビルドして入れられます（足りない道具も入れます）。
 
 </details>
 
@@ -53,24 +53,24 @@ C++ コンパイラは環境変数 `CXX` で選べます（なければ `clang++
 
 ## 2. はじめてのプログラム
 
-`hello.kirsch` を作ります。
+`hello.kirx` を作ります。
 
 ```cpp
 void main() {
-    println("Hello, kirsch!");
+    println("Hello, kirx!");
 }
 ```
 
 ```sh
-kirsch run hello.kirsch        # ビルドして実行する
-kirsch build hello.kirsch      # 実行ファイル ./hello を作る
+kirx run hello.kirx            # ビルドして実行する
+kirx build hello.kirx          # 実行ファイル ./hello を作る
 ```
 
 （Windows では、実行ファイルは `hello.exe` になります。）
 
-kirsch の見た目は C++ に近く、文は `;` で終わります。`main` は `void main()` か、終了コードを返す `int main()` です。
+kirx の見た目は C++ に近く、文は `;` で終わります。`main` は `void main()` か、終了コードを返す `int main()` です。
 
-エラーなどのメッセージは、既定では英語で出ます。日本語にするには、環境変数 `KIRSCH_LANG=ja` を設定するか（`export KIRSCH_LANG=ja` をシェルの設定に書いておくと楽です）、プロジェクト（§10）の `kirsch.toml` に `lang = "ja"` と書きます。
+エラーなどのメッセージは、既定では英語で出ます。日本語にするには、環境変数 `KIRX_LANG=ja` を設定するか（`export KIRX_LANG=ja` をシェルの設定に書いておくと楽です）、プロジェクト（§10）の `kirx.toml` に `lang = "ja"` と書きます。
 
 ## 3. 値と型
 
@@ -81,7 +81,7 @@ void main() {
     f64 ratio = 0.75;
     bool ok = true;
     char c = 'あ';
-    string name = "kirsch";
+    string name = "kirx";
     auto list = [1, 2, 3];      // List<int>（型は推論できる）
 
     println("{name} は {count} 歳");      // 文字列補間
@@ -129,7 +129,7 @@ void main() {
 
 ## 5. struct と class
 
-kirsch の型は **値型** と **参照型** に分かれます。
+kirx の型は **値型** と **参照型** に分かれます。
 
 `struct` は値型です。代入すると独立したコピーになります（中身が大きいものは書き換えるまで共有するので、コピーは安い）。
 
@@ -200,7 +200,7 @@ f64 area(Shape s) => match (s) {
 
 ## 7. エラー処理
 
-kirsch に例外はありません。失敗しうる関数は `Result<T, E>` を返し、`?` で呼び出し元に伝えます。
+kirx に例外はありません。失敗しうる関数は `Result<T, E>` を返し、`?` で呼び出し元に伝えます。
 
 ```cpp
 Result<int, string> parse_age(string text) {
@@ -223,7 +223,7 @@ void main() {
 }
 ```
 
-回復できない誤り（リストの範囲外、`unwrap()` の失敗など）は `panic` になり、メッセージと `.kirsch` の行を表示してプログラムが止まります。
+回復できない誤り（リストの範囲外、`unwrap()` の失敗など）は `panic` になり、メッセージと `.kirx` の行を表示してプログラムが止まります。
 
 ## 8. コレクションとラムダ
 
@@ -270,22 +270,22 @@ void main() {
 ファイルが増えたらプロジェクトにします。
 
 ```sh
-kirsch new myapp
+kirx new myapp
 cd myapp
-kirsch run
+kirx run
 ```
 
 ```
 myapp/
-  kirsch.toml      パッケージの名前と依存
+  kirx.toml        パッケージの名前と依存
   src/
-    main.kirsch        入口
+    main.kirx          入口
 ```
 
-1 つのファイルが 1 つのモジュールです。`src/geometry/vec.kirsch` は `geometry.vec` というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは `public` を付けたものだけです。ヘッダファイルはありません。
+1 つのファイルが 1 つのモジュールです。`src/geometry/vec.kirx` は `geometry.vec` というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは `public` を付けたものだけです。ヘッダファイルはありません。
 
 ```cpp
-// src/geometry/vec.kirsch
+// src/geometry/vec.kirx
 public struct Vec2 {
     f64 x;
     f64 y;
@@ -295,7 +295,7 @@ public f64 dot(Vec2 a, Vec2 b) => a.x * b.x + a.y * b.y;
 ```
 
 ```cpp
-// src/main.kirsch
+// src/main.kirx
 import geometry.vec;
 
 void main() {
@@ -304,9 +304,9 @@ void main() {
 }
 ```
 
-`kirsch build` は変わったモジュールだけをコンパイルし直します。実行ファイルは `target/debug/myapp`（`--release` なら `target/release/myapp`）にできます。
+`kirx build` は変わったモジュールだけをコンパイルし直します。実行ファイルは `target/debug/myapp`（`--release` なら `target/release/myapp`）にできます。
 
-メッセージを日本語にするなら、`kirsch.toml` の `[package]` に `lang = "ja"` と書きます（書かなければ英語）。
+メッセージを日本語にするなら、`kirx.toml` の `[package]` に `lang = "ja"` と書きます（書かなければ英語）。
 
 ```toml
 [package]
@@ -315,7 +315,7 @@ version = "0.1.0"
 lang = "ja"
 ```
 
-ほかの kirsch のパッケージは `kirsch.toml` に書いて使います。
+ほかの kirx のパッケージは `kirx.toml` に書いて使います。
 
 ```toml
 [dependencies]
@@ -328,7 +328,7 @@ utils = { git = "https://github.com/example/utils.git", tag = "v1.0.0" }
 `void test_名前()` の関数がテストになります。`import std.test;` で `assert` などが使えます。
 
 ```cpp
-// src/calc.kirsch
+// src/calc.kirx
 import std.test;
 
 public int add(int a, int b) => a + b;
@@ -340,9 +340,9 @@ void test_add() {
 ```
 
 ```sh
-kirsch test             # src/ のすべてのテスト
-kirsch test add         # 名前に add を含むテストだけ
-kirsch test calc.kirsch     # ファイル 1 つのテスト
+kirx test               # src/ のすべてのテスト
+kirx test add           # 名前に add を含むテストだけ
+kirx test calc.kirx         # ファイル 1 つのテスト
 ```
 
 テストは 1 つずつ別のプロセスで走るので、panic したテストだけが失敗になります。
@@ -350,25 +350,25 @@ kirsch test calc.kirsch     # ファイル 1 つのテスト
 ## 12. 整形とデバッグ
 
 ```sh
-kirsch fmt              # src/ の .kirsch ファイルを整形する
-kirsch fmt --check      # 整形されていなければ失敗する（CI 向け）
+kirx fmt                # src/ の .kirx ファイルを整形する
+kirx fmt --check        # 整形されていなければ失敗する（CI 向け）
 ```
 
-デバッグビルドの実行ファイルは gdb / lldb で `.kirsch` の行のまま調べられます。詳しくは [デバッガで kirsch のプログラムを調べる](../debugging.md) を見てください。
+デバッグビルドの実行ファイルは gdb / lldb で `.kirx` の行のまま調べられます。詳しくは [デバッガで kirx のプログラムを調べる](../debugging.md) を見てください。
 
 ## 13. エディタ
 
-VS Code の kirsch 拡張を入れると、色付け、書き間違いの波線（保存しなくても出る）、整形、名前にマウスを乗せたときの型の表示が使えます。
+VS Code の kirx 拡張を入れると、色付け、書き間違いの波線（保存しなくても出る）、整形、名前にマウスを乗せたときの型の表示が使えます。
 
 ```sh
-code --install-extension kirsch.vsix   # GitHub のリリースのページからダウンロードしたもの
+code --install-extension kirx.vsix     # GitHub のリリースのページからダウンロードしたもの
 ```
 
-拡張は裏で `kirsch lsp` を起動します。`kirsch` が `PATH` にないときは、VS Code の設定 `kirsch.path` にコマンドの場所を書きます。LSP を使えるほかのエディタでも、言語サーバーのコマンドに `kirsch lsp` を指定すれば同じように使えます。拡張を自分でビルドする方法は [editors/vscode/README.md](../../editors/vscode/README.md) にあります。
+拡張は裏で `kirx lsp` を起動します。`kirx` が `PATH` にないときは、VS Code の設定 `kirx.path` にコマンドの場所を書きます。LSP を使えるほかのエディタでも、言語サーバーのコマンドに `kirx lsp` を指定すれば同じように使えます。拡張を自分でビルドする方法は [editors/vscode/README.md](../../editors/vscode/README.md) にあります。
 
 ## 14. C++ のライブラリを使う
 
-C++ のヘッダを `import cpp` でインクルードし、使う関数と型を `extern cpp` に書くと、kirsch から呼べます。C++ の関数が例外を投げたときは、プログラムを panic で止めます。
+C++ のヘッダを `import cpp` でインクルードし、使う関数と型を `extern cpp` に書くと、kirx から呼べます。C++ の関数が例外を投げたときは、プログラムを panic で止めます。
 
 ```cpp
 import cpp "<cmath>";
@@ -382,17 +382,17 @@ void main() {
 }
 ```
 
-vcpkg のライブラリは `kirsch add --cpp` で加えます。初めてのビルドで vcpkg がライブラリを取得してビルドします（`VCPKG_ROOT` がなければ、vcpkg 自体も `~/.kirsch/vcpkg` に取得します）。
+vcpkg のライブラリは `kirx add --cpp` で加えます。初めてのビルドで vcpkg がライブラリを取得してビルドします（`VCPKG_ROOT` がなければ、vcpkg 自体も `~/.kirx/vcpkg` に取得します）。
 
 ```sh
-kirsch add --cpp fmt    # kirsch.toml の [cpp.dependencies] に fmt = "<版>" を加える
+kirx add --cpp fmt      # kirx.toml の [cpp.dependencies] に fmt = "<版>" を加える
 ```
 
 ```cpp
 import cpp "<fmt/format.h>";
 
 extern cpp "fmt" {
-    struct format_int {             // C++ の型は kirsch の値として使える
+    struct format_int {             // C++ の型は kirx の値として使える
         format_int(i64 value);
         string str() const;
     }
@@ -403,7 +403,7 @@ void main() {
 }
 ```
 
-`fmt::format` のようなテンプレートは、`src/` に型を決めた C++ の関数（`.hpp` と `.cpp`）を書いて、それを `extern cpp` で宣言します。`src/` の `.cpp` は kirsch のコードと一緒にコンパイルされます。生ポインタを受け渡す C++ の関数は `unsafe { ... }` の中で呼びます。詳しくは [言語リファレンス](../reference.md) の 19 節を見てください。
+`fmt::format` のようなテンプレートは、`src/` に型を決めた C++ の関数（`.hpp` と `.cpp`）を書いて、それを `extern cpp` で宣言します。`src/` の `.cpp` は kirx のコードと一緒にコンパイルされます。生ポインタを受け渡す C++ の関数は `unsafe { ... }` の中で呼びます。詳しくは [言語リファレンス](../reference.md) の 19 節を見てください。
 
 ## 15. 並列処理
 
@@ -413,20 +413,20 @@ void main() {
 List<int> image = indices.par_map((int i) => mandelbrot(size, i));
 ```
 
-`--release` でビルドして `map` の版と時間を比べると、速くなったことを確かめられます（例: 12 スレッドの CPU で、1920×1080 の画像を作ってぼかす計算が 0.6 秒から 0.25 秒に。tests/cases/parallel_image.kirsch）。
+`--release` でビルドして `map` の版と時間を比べると、速くなったことを確かめられます（例: 12 スレッドの CPU で、1920×1080 の画像を作ってぼかす計算が 0.6 秒から 0.25 秒に。tests/cases/parallel_image.kirx）。
 
 自分でスレッドを起動するときは `import std.thread;` して `thread.scope` を使います。普通の class のオブジェクトは別のスレッドに渡せません（コンパイルエラーになります）。共有したいオブジェクトは `shared class` にし、書き換えるフィールドは `Mutex<T>` や `Atomic<T>` に入れます。詳しくは [言語リファレンス](../reference.md) の 20 節を見てください。
 
 ## 16. 窓を開いて絵を描く
 
-kirsch には、ゲームを作るためのライブラリ `gfx` が付いています。`kirsch.toml` に書かなくても、import すれば使えます。窓は GLFW、描画は Vulkan で、どちらも `unsafe` を書かずに使えます。GLFW は OS のパッケージで入れておきます（Ubuntu なら `sudo apt install libglfw3-dev pkg-config`、Arch なら `sudo pacman -S glfw pkgconf`）。Vulkan のドライバも要ります（GPU のドライバに入っています）。
+kirx には、ゲームを作るためのライブラリ `gfx` が付いています。`kirx.toml` に書かなくても、import すれば使えます。窓は GLFW、描画は Vulkan で、どちらも `unsafe` を書かずに使えます。GLFW は OS のパッケージで入れておきます（Ubuntu なら `sudo apt install libglfw3-dev pkg-config`、Arch なら `sudo pacman -S glfw pkgconf`）。Vulkan のドライバも要ります（GPU のドライバに入っています）。
 
 ```cpp
 import gfx.glfw;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
-    glfw.Window w = g.open_window(640, 480, "kirsch の窓").expect("窓を開けない");
+    glfw.Window w = g.open_window(640, 480, "kirx の窓").expect("窓を開けない");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -440,7 +440,7 @@ void main() {
 
 窓には OpenGL の文脈ができていて、ループの最後の `swap_buffers` で描いたものが窓に出ます。窓のシステム（X11 か Wayland か）を選ぶときは `glfw.Glfw.init(glfw.InitOptions{platform: glfw.Platform.X11})` のようにします（GLFW 3.4 以上）。Vulkan で描くときは、`glfw.WindowOptions{api: glfw.ClientApi.None}` を `open_window` の 4 つ目の引数に渡して、OpenGL の文脈を作らずに開きます。
 
-Vulkan で三角形を描くサンプルは examples/gfx/triangle/ にあります。そのディレクトリで `kirsch run` すると、色のついた三角形の窓が開きます。シェーダは GLSL で書いて、glslc で SPIR-V にコンパイルしたものを `io.read_bytes` で読み込みます。詳しくは [言語リファレンス](../reference.md) の 19.1 節を見てください。
+Vulkan で三角形を描くサンプルは examples/gfx/triangle/ にあります。そのディレクトリで `kirx run` すると、色のついた三角形の窓が開きます。シェーダは GLSL で書いて、glslc で SPIR-V にコンパイルしたものを `io.read_bytes` で読み込みます。詳しくは [言語リファレンス](../reference.md) の 19.1 節を見てください。
 
 ## 次に読むもの
 

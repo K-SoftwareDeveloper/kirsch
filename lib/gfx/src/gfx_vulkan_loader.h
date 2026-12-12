@@ -19,7 +19,7 @@
 
 #if defined(__APPLE__) &&                                                                          \
     (GLFW_VERSION_MAJOR > 3 || (GLFW_VERSION_MAJOR == 3 && GLFW_VERSION_MINOR >= 4))
-#define KIRSCH_GFX_GLFW_VULKAN_LOADER 1
+#define KIRX_GFX_GLFW_VULKAN_LOADER 1
 // GLFW は、先に Vulkan のヘッダを読み込んでいたときだけこの関数を宣言する（GLFW のヘッダが先に
 // 読み込まれていてもよいように、同じ形でもう一度宣言する）
 #ifdef __cplusplus
@@ -32,7 +32,7 @@ void glfwInitVulkanLoader(PFN_vkGetInstanceProcAddr loader);
 #endif
 
 // volk を初期化する（libvulkan を読み込む）。読み込めたら 1、なければ 0。何度呼んでもよい。
-static inline int kirsch_gfx_vulkan_load(void) {
+static inline int kirx_gfx_vulkan_load(void) {
     if (vkGetInstanceProcAddr != NULL) {
         return 1;
     }
@@ -78,16 +78,16 @@ static inline int kirsch_gfx_vulkan_load(void) {
 
 // glfwInit の前に呼ぶ。macOS では、見つけた libvulkan を GLFW にも使わせる（GLFW 3.4 以上）。
 // ほかの OS では何もしない（GLFW が自分で libvulkan を探す）。
-static inline void kirsch_gfx_glfw_prepare_vulkan(void) {
-#if defined(KIRSCH_GFX_GLFW_VULKAN_LOADER)
-    if (kirsch_gfx_vulkan_load()) {
+static inline void kirx_gfx_glfw_prepare_vulkan(void) {
+#if defined(KIRX_GFX_GLFW_VULKAN_LOADER)
+    if (kirx_gfx_vulkan_load()) {
         glfwInitVulkanLoader(vkGetInstanceProcAddr);
     }
 #endif
 }
 
-// インスタンスの拡張 name が使えれば 1（kirsch_gfx_vulkan_load の後に呼ぶ）。
-static inline int kirsch_gfx_vulkan_has_instance_extension(const char* name) {
+// インスタンスの拡張 name が使えれば 1（kirx_gfx_vulkan_load の後に呼ぶ）。
+static inline int kirx_gfx_vulkan_has_instance_extension(const char* name) {
     uint32_t count = 0;
     if (vkEnumerateInstanceExtensionProperties(NULL, &count, NULL) != VK_SUCCESS || count == 0) {
         return 0;
@@ -111,8 +111,7 @@ static inline int kirsch_gfx_vulkan_has_instance_extension(const char* name) {
 }
 
 // GPU の拡張 name が使えれば 1。
-static inline int kirsch_gfx_vulkan_has_device_extension(VkPhysicalDevice device,
-                                                         const char* name) {
+static inline int kirx_gfx_vulkan_has_device_extension(VkPhysicalDevice device, const char* name) {
     uint32_t count = 0;
     if (vkEnumerateDeviceExtensionProperties(device, NULL, &count, NULL) != VK_SUCCESS ||
         count == 0) {

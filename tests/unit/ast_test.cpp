@@ -11,9 +11,9 @@
 #include <string_view>
 #include <vector>
 
-using namespace kirsch::ast; // NOLINT(google-build-using-namespace)
-using kirsch::lexer::NumericSuffix;
-using kirsch::source::Span;
+using namespace kirx::ast; // NOLINT(google-build-using-namespace)
+using kirx::lexer::NumericSuffix;
+using kirx::source::Span;
 
 namespace {
 

@@ -1,11 +1,11 @@
 // ランタイムの panic と println を、別のプロセスとして実行して確かめるためのプログラム。
 // tests/unit/runtime_panic_test.cpp から起動する。
 //
-//   kirsch_rt_probe <場面の名前>
+//   kirx_rt_probe <場面の名前>
 //
 // 場面の名前ごとに決まった処理をする。panic する場面では戻ってこない。
 
-#include <kirsch/runtime.hpp>
+#include <kirx/runtime.hpp>
 
 #include <cstdint>
 #include <cstdio>
@@ -13,13 +13,13 @@
 #include <span>
 #include <string_view>
 
-namespace rt = kirsch::rt;
+namespace rt = kirx::rt;
 
 namespace {
 
-// 循環参照のリークの報告（kirsch/rc.hpp）を確かめるための class。
+// 循環参照のリークの報告（kirx/rc.hpp）を確かめるための class。
 struct LeakNode : virtual rt::Object {
-    static constexpr std::string_view kirsch_type_name = "LeakNode";
+    static constexpr std::string_view kirx_type_name = "LeakNode";
     rt::Rc<LeakNode> next;
 };
 
@@ -181,7 +181,7 @@ __lsan_is_turned_off() { // NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cer
 int main(int argc, char** argv) { // NOLINT(misc-const-correctness)
     const std::span args{argv, static_cast<std::size_t>(argc)};
     if (args.size() != 2) {
-        std::fputs("usage: kirsch_rt_probe <scenario>\n", stderr);
+        std::fputs("usage: kirx_rt_probe <scenario>\n", stderr);
         return 2;
     }
     return run(args.back());

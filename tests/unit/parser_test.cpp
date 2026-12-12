@@ -20,16 +20,16 @@
 #include <vector>
 
 using Catch::Matchers::ContainsSubstring;
-using kirsch::diag::Code;
-using kirsch::diag::DiagnosticEngine;
-using kirsch::source::SourceManager;
-using kirsch::source::Span;
+using kirx::diag::Code;
+using kirx::diag::DiagnosticEngine;
+using kirx::source::SourceManager;
+using kirx::source::Span;
 
-namespace ast = kirsch::ast;
+namespace ast = kirx::ast;
 
 template <>
 struct Catch::StringMaker<Code> {
-    static std::string convert(Code code) { return std::string{kirsch::diag::code_id(code)}; }
+    static std::string convert(Code code) { return std::string{kirx::diag::code_id(code)}; }
 };
 
 namespace {
@@ -63,7 +63,7 @@ struct Parsed {
     [[nodiscard]] std::string_view spelling(Span s) const { return text.substr(s.begin, s.size()); }
 
     [[nodiscard]] std::string rendered(std::size_t i = 0) const {
-        return kirsch::diag::render(diags.diagnostics().at(i), sm);
+        return kirx::diag::render(diags.diagnostics().at(i), sm);
     }
 
     // 最初の関数の本体の i 番目の文。
@@ -75,11 +75,11 @@ struct Parsed {
 
 std::unique_ptr<Parsed> parse(std::string text) {
     auto p = std::make_unique<Parsed>();
-    const auto id = p->sm.add_file("test.kirsch", std::move(text));
+    const auto id = p->sm.add_file("test.kirx", std::move(text));
     REQUIRE(id.has_value());
     const auto& file = p->sm.file(*id);
     p->text = file.text();
-    p->file = kirsch::parser::parse_file(file, p->arena, p->diags);
+    p->file = kirx::parser::parse_file(file, p->arena, p->diags);
     return p;
 }
 
@@ -590,8 +590,8 @@ TEST_CASE("字句のエラーに続けて構文のエラーを出さない", "[p
                    "    int z = \"abc;\n"
                    "}\n");
     for (const Code c : p->codes()) {
-        INFO(kirsch::diag::code_id(c));
-        CHECK(kirsch::diag::code_info(c).id.starts_with("E01"));
+        INFO(kirx::diag::code_id(c));
+        CHECK(kirx::diag::code_info(c).id.starts_with("E01"));
     }
     CHECK_FALSE(p->codes().empty());
 }

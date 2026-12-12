@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirsch getting started</title>
-<meta name="description" content="Getting started with kirsch: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
+<title>kirx getting started</title>
+<meta name="description" content="Getting started with kirx: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
@@ -16,15 +16,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirsch">
+<meta property="og:site_name" content="kirx">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="kirsch getting started">
-<meta property="og:description" content="Getting started with kirsch: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
+<meta property="og:title" content="kirx getting started">
+<meta property="og:description" content="Getting started with kirx: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirsch logo (cherries) and “the speed of C++, without the hassle”">
+<meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
@@ -35,9 +35,9 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch home">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirsch" width="36" height="36"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx home">
+<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
+<span>Kirx</span>
 </a>
 <nav class="site-nav" aria-label="Main">
 <a href="guide.html" aria-current="page">Guide</a>
@@ -60,7 +60,7 @@
 <div class="wrap">
 <span class="eyebrow">Documentation · v0.3</span>
 <h1>Getting started</h1>
-<p class="lead">Install kirsch, run your first program, split it into a project, test it, and draw in a window, step by step. Written so that even first-time programmers can follow along.</p>
+<p class="lead">Install kirx, run your first program, split it into a project, test it, and draw in a window, step by step. Written so that even first-time programmers can follow along.</p>
 </div>
 </section>
 
@@ -70,23 +70,23 @@
 <summary>Open contents</summary>
 <b>Contents</b>
 <ol>
-<li><a href="#about">What is kirsch?</a></li><li><a href="#need">What you need</a></li><li><a href="#install">Installing</a></li><li><a href="#editor">Setting up an editor</a></li><li><a href="#hello">Your first program</a></li><li><a href="#values">Values and variables</a></li><li><a href="#control">Conditions and loops</a></li><li><a href="#functions">Functions</a></li><li><a href="#collections">Lists and maps</a></li><li><a href="#struct-class">Your own types: struct and class</a></li><li><a href="#null">Maybe-missing values (T?)</a></li><li><a href="#enum">Cases: enum and match</a></li><li><a href="#errors">Handling failure</a></li><li><a href="#std">Input, files and math</a></li><li><a href="#project">Splitting into a project</a></li><li><a href="#packages">Using other packages</a></li><li><a href="#test">Writing tests</a></li><li><a href="#fmt-debug">Formatting and debugging</a></li><li><a href="#cpp">Using C++ libraries</a></li><li><a href="#parallel">Running in parallel</a></li><li><a href="#window">Opening a window and drawing</a></li><li><a href="#next">Where to go next</a></li>
+<li><a href="#about">What is kirx?</a></li><li><a href="#need">What you need</a></li><li><a href="#install">Installing</a></li><li><a href="#editor">Setting up an editor</a></li><li><a href="#hello">Your first program</a></li><li><a href="#values">Values and variables</a></li><li><a href="#control">Conditions and loops</a></li><li><a href="#functions">Functions</a></li><li><a href="#collections">Lists and maps</a></li><li><a href="#struct-class">Your own types: struct and class</a></li><li><a href="#null">Maybe-missing values (T?)</a></li><li><a href="#enum">Cases: enum and match</a></li><li><a href="#errors">Handling failure</a></li><li><a href="#std">Input, files and math</a></li><li><a href="#project">Splitting into a project</a></li><li><a href="#packages">Using other packages</a></li><li><a href="#test">Writing tests</a></li><li><a href="#fmt-debug">Formatting and debugging</a></li><li><a href="#cpp">Using C++ libraries</a></li><li><a href="#parallel">Running in parallel</a></li><li><a href="#window">Opening a window and drawing</a></li><li><a href="#next">Where to go next</a></li>
 </ol>
 </details>
 </nav>
 
 <article class="prose">
 <section id="about">
-<h2><span class="n">01</span>What is kirsch?</h2>
-<p>kirsch is a programming language that <b>keeps the speed of C++ and removes its hassles</b>. Your program is translated to C++23 and compiled into a native executable by a C++ compiler, so it runs as fast as C++.</p>
-<div class="table"><table><thead><tr><th>C++ hassle</th><th>In kirsch</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirsch</code> command and <code>kirsch.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
-<p>This guide takes you step by step from installing kirsch to writing programs, splitting them into projects, testing, and drawing in a window. It is written so that even first-time programmers can follow it. Every example was actually run to check its output.</p>
+<h2><span class="n">01</span>What is kirx?</h2>
+<p>kirx is a programming language that <b>keeps the speed of C++ and removes its hassles</b>. Your program is translated to C++23 and compiled into a native executable by a C++ compiler, so it runs as fast as C++.</p>
+<div class="table"><table><thead><tr><th>C++ hassle</th><th>In kirx</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirx</code> command and <code>kirx.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
+<p>This guide takes you step by step from installing kirx to writing programs, splitting them into projects, testing, and drawing in a window. It is written so that even first-time programmers can follow it. Every example was actually run to check its output.</p>
 </section>
 
 <section id="need">
 <h2><span class="n">02</span>What you need</h2>
-<p>kirsch uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
-<div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that kirsch generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
+<p>kirx uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
+<div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that kirx generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>OS</th><th>Support</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64 with apt, pacman, dnf or zypper</td></tr><tr><td>macOS</td><td>Apple Silicon, using Homebrew</td></tr><tr><td>Windows</td><td>Inside the MSYS2 UCRT64 shell (Visual Studio / MSVC is not supported yet)</td></tr></tbody></table></div>
 </section>
 
@@ -94,47 +94,47 @@
 <h2><span class="n">03</span>Installing</h2>
 <p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
-<ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirsch from this shell too.</li></ul>
-<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirsch/vcpkg</code>, then builds the latest kirsch into <code>~/.local/bin/kirsch</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
-<pre><code class="sh">kirsch --version</code></pre>
+<ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirx from this shell too.</li></ul>
+<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds the latest kirx into <code>~/.local/bin/kirx</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
+<pre><code class="sh">kirx --version</code></pre>
 <h3>Updating</h3>
-<pre><code class="sh">kirsch update            # reinstall if a new version exists
-kirsch update --check    # only check</code></pre>
+<pre><code class="sh">kirx update              # reinstall if a new version exists
+kirx update --check      # only check</code></pre>
 <h3>Building it yourself</h3>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
-cd kirsch
+cd kirx
 cmake --preset release                             # configure
 cmake --build --preset release                     # build
 cmake --install build/release --prefix ~/.local    # install into ~/.local</code></pre>
 <p>If <code>~/.local/bin</code> is not on your PATH, add <code>export PATH="$HOME/.local/bin:$PATH"</code> to <code>~/.bashrc</code> or similar.</p>
 <h3>Choosing the C++ compiler</h3>
-<p>kirsch uses the compiler in the <code>CXX</code> environment variable, or else looks for <code>clang++</code>, <code>g++</code>, then <code>c++</code>. Example: <code>CXX=g++ kirsch run hello.kirsch</code>.</p>
+<p>kirx uses the compiler in the <code>CXX</code> environment variable, or else looks for <code>clang++</code>, <code>g++</code>, then <code>c++</code>. Example: <code>CXX=g++ kirx run hello.kirx</code>.</p>
 <h3>Messages in Japanese</h3>
-<p>Messages are in English by default. For Japanese, set <code>KIRSCH_LANG=ja</code> (put <code>export KIRSCH_LANG=ja</code> in your shell config), or write <code>lang = "ja"</code> in a project’s <code>kirsch.toml</code>.</p>
+<p>Messages are in English by default. For Japanese, set <code>KIRX_LANG=ja</code> (put <code>export KIRX_LANG=ja</code> in your shell config), or write <code>lang = "ja"</code> in a project’s <code>kirx.toml</code>.</p>
 </section>
 
 <section id="editor">
 <h2><span class="n">04</span>Setting up an editor</h2>
-<p>With VS Code, the kirsch extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
+<p>With VS Code, the kirx extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
 </section>
 
 <section id="hello">
 <h2><span class="n">05</span>Your first program</h2>
-<p>Create a file named <code>hello.kirsch</code> anywhere and write:</p>
-<div class="code-title">hello.kirsch</div><pre><code class="ks">void main() {
-    println("Hello, kirsch!");
-}</code></pre><div class="run-out"><b>Output</b><samp>Hello, kirsch!</samp></div>
+<p>Create a file named <code>hello.kirx</code> anywhere and write:</p>
+<div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
+    println("Hello, kirx!");
+}</code></pre><div class="run-out"><b>Output</b><samp>Hello, kirx!</samp></div>
 <p>Save it and run it from a terminal in the same folder:</p>
-<pre><code class="sh">kirsch run hello.kirsch      # build and run right away
-kirsch build hello.kirsch    # just make the executable ./hello (hello.exe on Windows)</code></pre>
+<pre><code class="sh">kirx run hello.kirx          # build and run right away
+kirx build hello.kirx        # just make the executable ./hello (hello.exe on Windows)</code></pre>
 <h3>What these three lines do</h3>
 <ul><li><code>void main() { … }</code> is where the program starts. <code>void</code> means it returns nothing. To return an exit code, write <code>int main()</code> and <code>return 1;</code> or similar.</li><li><code>println(…)</code> writes a value and a newline. <code>print</code> does not add the newline.</li><li>Statements end with <code>;</code>.</li></ul>
 <h3>Reading an error</h3>
-<p>Let’s make a mistake on purpose. Remove the <code>;</code> and run it; kirsch tells you where and what is wrong.</p>
+<p>Let’s make a mistake on purpose. Remove the <code>;</code> and run it; kirx tells you where and what is wrong.</p>
 <pre><code>error[E0200]: expected `;`, found `}`
- --&gt; hello.kirsch:2:30
+ --&gt; hello.kirx:2:30
   |
-2 |     println("Hello, kirsch!")
+2 |     println("Hello, kirx!")
   |                              ^ `;` is needed here
 3 | }
   | -</code></pre>
@@ -172,7 +172,7 @@ println(7.0 / 2.0);</code></pre><div class="run-out"><b>Output</b><samp>9
 1
 3.5</samp></div>
 <p>Integer <code>/</code> drops the fraction; <code>%</code> gives the remainder.</p>
-<div class="note"><b>Convert types yourself</b><p>kirsch never changes types on its own. Mixing <code>int</code> and <code>f64</code> is an error, so convert with <code>f64(n)</code>. It feels strict at first, but it removes bugs where values got rounded without you noticing.</p></div>
+<div class="note"><b>Convert types yourself</b><p>kirx never changes types on its own. Mixing <code>int</code> and <code>f64</code> is an error, so convert with <code>f64(n)</code>. It feels strict at first, but it removes bugs where values got rounded without you noticing.</p></div>
 <pre><code class="ks">int total = 7;
 int people = 2;
 f64 each = f64(total) / f64(people);
@@ -294,7 +294,7 @@ melon: 1</samp></div>
 
 <section id="struct-class">
 <h2><span class="n">10</span>Your own types: struct and class</h2>
-<p>You can group values into your own types. kirsch has two kinds.</p>
+<p>You can group values into your own types. kirx has two kinds.</p>
 <div class="table"><table><thead><tr><th></th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>What</td><td>Data (points, colors, settings)</td><td>Things with identity (characters, windows, files)</td></tr><tr><td>On assignment</td><td>Copied</td><td>Shared</td></tr><tr><td>Creating</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
@@ -347,7 +347,7 @@ println(kind);</code></pre><div class="run-out"><b>Output</b><samp>weekend</samp
 
 <section id="errors">
 <h2><span class="n">13</span>Handling failure</h2>
-<p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. kirsch has no exceptions (try / catch).</p>
+<p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. kirx has no exceptions (try / catch).</p>
 <pre><code class="ks">match (parse_age("12")) {
     Ok(a) =&gt; println("age {a}"),
     Err(e) =&gt; println("error: {e}"),
@@ -407,38 +407,38 @@ void main() {
 
 <section id="project">
 <h2><span class="n">15</span>Splitting into a project</h2>
-<p>As your program grows, make it a project. <code>kirsch new</code> creates the skeleton.</p>
-<pre><code class="sh">kirsch new myapp
+<p>As your program grows, make it a project. <code>kirx new</code> creates the skeleton.</p>
+<pre><code class="sh">kirx new myapp
 cd myapp
-kirsch run</code></pre>
+kirx run</code></pre>
 <pre><code>myapp/
-  kirsch.toml      name, version, dependencies
+  kirx.toml        name, version, dependencies
   .gitignore       keeps target/ out of git
   src/
-    main.kirsch    the entry point
+    main.kirx      the entry point
   target/          build output (created automatically)</code></pre>
-<p>Each file is a module. <code>src/geometry/vec.kirsch</code> becomes the module <code>geometry.vec</code>, importable from other files. Only <code>public</code> declarations are visible to other modules.</p>
-<div class="code-title">src/geometry/vec.kirsch</div><pre><code class="ks">public struct Vec2 {
+<p>Each file is a module. <code>src/geometry/vec.kirx</code> becomes the module <code>geometry.vec</code>, importable from other files. Only <code>public</code> declarations are visible to other modules.</p>
+<div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
 }
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;</code></pre>
-<div class="code-title">src/main.kirsch</div><pre><code class="ks">import geometry.vec;
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import geometry.vec;
 
 void main() {
     vec.Vec2 v = vec.Vec2{1.0, 2.0};
     println(vec.dot(v, v));
 }</code></pre><div class="run-out"><b>Output</b><samp>5.0</samp></div>
-<p><code>kirsch build</code> recompiles only changed modules, so later builds are fast. The executable is <code>target/debug/myapp</code> (<code>target/release/myapp</code> with <code>--release</code>).</p>
+<p><code>kirx build</code> recompiles only changed modules, so later builds are fast. The executable is <code>target/debug/myapp</code> (<code>target/release/myapp</code> with <code>--release</code>).</p>
 </section>
 
 <section id="packages">
 <h2><span class="n">16</span>Using other packages</h2>
-<p>Add other kirsch packages and C/C++ libraries with <code>kirsch add</code>, which appends a line to <code>kirsch.toml</code>.</p>
-<pre><code class="sh">kirsch add utils --git https://github.com/example/utils.git --tag v1.0.0
-kirsch add mathlib --path ../mathlib
-kirsch add --cpp fmt                     # a C++ library from vcpkg</code></pre>
+<p>Add other kirx packages and C/C++ libraries with <code>kirx add</code>, which appends a line to <code>kirx.toml</code>.</p>
+<pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
+kirx add mathlib --path ../mathlib
+kirx add --cpp fmt                       # a C++ library from vcpkg</code></pre>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
@@ -449,12 +449,12 @@ mathlib = { path = "../mathlib" }
 
 [cpp.dependencies]
 fmt = "12.2.1"</code></pre>
-<p>The exact commits and versions are recorded in <code>kirsch.lock</code>, so others build with the same ones. See the <a href="tools.html#toml">tools page</a> for <code>kirsch.toml</code>.</p>
+<p>The exact commits and versions are recorded in <code>kirx.lock</code>, so others build with the same ones. See the <a href="tools.html#toml">tools page</a> for <code>kirx.toml</code>.</p>
 </section>
 
 <section id="test">
 <h2><span class="n">17</span>Writing tests</h2>
-<p>Functions whose names start with <code>test_</code> are tests. <code>kirsch test</code> runs them all.</p>
+<p>Functions whose names start with <code>test_</code> are tests. <code>kirx test</code> runs them all.</p>
 <pre><code class="ks">import std.test;
 
 int add(int a, int b) =&gt; a + b;
@@ -466,21 +466,21 @@ void test_add() {
 void test_negative() {
     test.assert_eq(add(-2, -3), -5);
 }</code></pre>
-<pre><code class="sh">kirsch test            # every test
-kirsch test add        # only tests with "add" in the name</code></pre>
+<pre><code class="sh">kirx test              # every test
+kirx test add          # only tests with "add" in the name</code></pre>
 <p>Each test runs separately, so one failure does not stop the rest. Failures show both compared values and the line.</p>
 </section>
 
 <section id="fmt-debug">
 <h2><span class="n">18</span>Formatting and debugging</h2>
-<pre><code class="sh">kirsch fmt            # tidy the files in src/
-kirsch fmt --check    # fail if anything is untidy (for CI)</code></pre>
-<p>Executables from normal builds can be stepped through line by line in gdb or lldb, showing <code>.kirsch</code> lines. See the <a href="tools.html#debug">tools page</a>.</p>
+<pre><code class="sh">kirx fmt              # tidy the files in src/
+kirx fmt --check      # fail if anything is untidy (for CI)</code></pre>
+<p>Executables from normal builds can be stepped through line by line in gdb or lldb, showing <code>.kirx</code> lines. See the <a href="tools.html#debug">tools page</a>.</p>
 </section>
 
 <section id="cpp">
 <h2><span class="n">19</span>Using C++ libraries</h2>
-<p>Since kirsch becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
+<p>Since kirx becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -510,15 +510,15 @@ println(total);</code></pre><div class="run-out"><b>Output</b><samp>42</samp></d
 
 <section id="window">
 <h2><span class="n">21</span>Opening a window and drawing</h2>
-<p>kirsch ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirsch.toml entry needed. Install GLFW first (install.sh already did).</p>
+<p>kirx ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirx.toml entry needed. Install GLFW first (install.sh already did).</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
 brew install glfw pkgconf                  # macOS</code></pre>
-<div class="code-title">src/main.kirsch</div><pre><code class="ks">import gfx.glfw;
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import gfx.glfw;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("cannot start GLFW");
-    glfw.Window w = g.open_window(640, 480, "kirsch window").expect("cannot open window");
+    glfw.Window w = g.open_window(640, 480, "kirx window").expect("cannot open window");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -528,12 +528,12 @@ void main() {
         w.swap_buffers();          // show what was drawn
     }
 }</code></pre>
-<p>A Vulkan triangle sample is in the repository at <code>examples/gfx/triangle/</code>; run <code>kirsch run</code> there to open it. The functions are listed under <a href="stdlib.html#gfx-glfw">gfx in the standard library</a>.</p>
+<p>A Vulkan triangle sample is in the repository at <code>examples/gfx/triangle/</code>; run <code>kirx run</code> there to open it. The functions are listed under <a href="stdlib.html#gfx-glfw">gfx in the standard library</a>.</p>
 </section>
 
 <section id="next">
 <h2><span class="n">22</span>Where to go next</h2>
-<p>Well done! You can now write everyday kirsch programs.</p>
+<p>Well done! You can now write everyday kirx programs.</p>
 <div class="next"><a href="reference.html">Language reference<span>Every part of the language in detail</span></a><a href="stdlib.html">Standard library<span>Every function and method</span></a><a href="tools.html">Tools<span>Commands, settings, error codes</span></a><a href="roadmap.html">Roadmap<span>What exists and what is next</span></a></div>
 </section>
 </article>
@@ -542,9 +542,9 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirsch home">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirsch" width="24" height="24"></use></svg>
-<span>Kirsch</span>
+<a class="brand" href="index.html" aria-label="kirx home">
+<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
+<span>Kirx</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
@@ -555,7 +555,7 @@ void main() {
 <a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirsch is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+<small>kirx is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

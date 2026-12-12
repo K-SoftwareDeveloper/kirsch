@@ -17,7 +17,7 @@
 #include <system_error>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -75,7 +75,7 @@ Diagnostic invalid(std::string message) {
     return Diagnostic::error(Code::InvalidManifest, std::move(message));
 }
 
-// kirsch パッケージの依存の行。誤りがあれば報告して nullopt。
+// kirx パッケージの依存の行。誤りがあれば報告して nullopt。
 std::optional<std::string> package_line(const AddRequest& request, const Manifest& manifest,
                                         diag::DiagnosticEngine& diagnostics) {
     if (!is_valid_package_name(request.name)) {
@@ -87,7 +87,7 @@ std::optional<std::string> package_line(const AddRequest& request, const Manifes
     if (std::ranges::any_of(manifest.dependencies,
                             [&](const Dependency& d) { return d.name == request.name; })) {
         diagnostics.report(invalid(
-            i18n::format("依存 `{}` はすでに kirsch.toml の [dependencies] にある", request.name)));
+            i18n::format("依存 `{}` はすでに kirx.toml の [dependencies] にある", request.name)));
         return std::nullopt;
     }
     if (request.git.empty() == request.path.empty()) {
@@ -95,10 +95,10 @@ std::optional<std::string> package_line(const AddRequest& request, const Manifes
             diagnostics.report(
                 invalid(i18n::format("依存 `{}` の取得元がない", request.name))
                     .note(i18n::tr(
-                        "kirsch パッケージの置き場所はまだないので、名前だけでは取得できない"))
-                    .help(i18n::format("`kirsch add {0} --git <URL>` か `kirsch add {0} --path "
+                        "kirx パッケージの置き場所はまだないので、名前だけでは取得できない"))
+                    .help(i18n::format("`kirx add {0} --git <URL>` か `kirx add {0} --path "
                                        "<ディレクトリ>` と書く。C/C++ ライブラリなら "
-                                       "`kirsch add --cpp {0}`",
+                                       "`kirx add --cpp {0}`",
                                        request.name)));
         } else {
             diagnostics.report(invalid(i18n::tr("`--git` と `--path` は一緒に書けない")));
@@ -150,7 +150,7 @@ std::optional<std::string> cpp_line(const std::filesystem::path& root, const Add
     if (std::ranges::any_of(manifest.cpp_dependencies,
                             [&](const CppDependency& d) { return d.name == request.name; })) {
         diagnostics.report(invalid(
-            i18n::format("C/C++ ライブラリ `{}` はすでに kirsch.toml の [cpp.dependencies] にある",
+            i18n::format("C/C++ ライブラリ `{}` はすでに kirx.toml の [cpp.dependencies] にある",
                          request.name)));
         return std::nullopt;
     }
@@ -250,7 +250,7 @@ std::string insert_into_section(std::string_view text, std::string_view section,
 std::optional<std::string> add_dependency(const std::filesystem::path& root,
                                           const AddRequest& request, source::SourceManager& sources,
                                           diag::DiagnosticEngine& diagnostics) {
-    const std::filesystem::path path = root / "kirsch.toml";
+    const std::filesystem::path path = root / "kirx.toml";
     const std::optional<Manifest> manifest = load_manifest(path, sources, diagnostics);
     if (!manifest) {
         return std::nullopt;
@@ -268,16 +268,15 @@ std::optional<std::string> add_dependency(const std::filesystem::path& root,
     const std::string text =
         insert_into_section(old_text, request.cpp ? "cpp.dependencies" : "dependencies", *line);
 
-    // 足した後の kirsch.toml が読めることを確かめる
+    // 足した後の kirx.toml が読めることを確かめる
     diag::DiagnosticEngine check;
     const auto id = sources.add_file(path.string() + i18n::tr("（書き換えた後）"), text);
     if (!id || !parse_manifest(sources.file(*id), check)) {
         diagnostics.report(
             invalid(
-                i18n::tr(
-                    "kirsch.toml に依存を加えられない（加えると kirsch.toml が正しくなくなる）"))
+                i18n::tr("kirx.toml に依存を加えられない（加えると kirx.toml が正しくなくなる）"))
                 .note(i18n::format("加えようとした行: {}", *line))
-                .help(i18n::tr("kirsch.toml に手で書き加える")));
+                .help(i18n::tr("kirx.toml に手で書き加える")));
         return std::nullopt;
     }
     std::ofstream out{path, std::ios::binary | std::ios::trunc};
@@ -291,4 +290,4 @@ std::optional<std::string> add_dependency(const std::filesystem::path& root,
     return line;
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace kirsch::kir {
+namespace kirx::kir {
 
 // 式の子の評価のされ方。
 enum class SlotRole : std::uint8_t {
@@ -38,4 +38,4 @@ struct ExprSlot {
 // module の関数の本体にある SeqExpr を展開する。関数の Local には一時変数が加わる。
 void flatten(Module& module);
 
-} // namespace kirsch::kir
+} // namespace kirx::kir

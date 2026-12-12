@@ -5,11 +5,11 @@ gfx は、次のソフトウェアを使っている。どれも gfx のリポ�
 
 | ソフトウェア | gfx との関わり | ライセンス |
 |---|---|---|
-| [GLFW](https://www.glfw.org/) | `src/raw/glfw.kirsch` は `<GLFW/glfw3.h>` から `kirsch bindgen` で生成した宣言。実行ファイルは GLFW をリンクする | zlib |
-| [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers)（Khronos Group） | `src/raw/vk.kirsch` は `<vulkan/vulkan.h>` から `kirsch bindgen` で生成した宣言 | Apache-2.0 または MIT（ここでは MIT を選ぶ） |
+| [GLFW](https://www.glfw.org/) | `src/raw/glfw.kirx` は `<GLFW/glfw3.h>` から `kirx bindgen` で生成した宣言。実行ファイルは GLFW をリンクする | zlib |
+| [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers)（Khronos Group） | `src/raw/vk.kirx` は `<vulkan/vulkan.h>` から `kirx bindgen` で生成した宣言 | Apache-2.0 または MIT（ここでは MIT を選ぶ） |
 | [volk](https://github.com/zeux/volk) | Vulkan のローダー。実行ファイルに組み込まれる | MIT |
 
-生成した宣言（`src/raw/`）は、元のヘッダにある関数・型・定数の名前と形を kirsch の書き方に
+生成した宣言（`src/raw/`）は、元のヘッダにある関数・型・定数の名前と形を kirx の書き方に
 直したもので、GLFW と Vulkan-Headers の公式のものではない。
 
 gfx を使った実行ファイルを配るときは、下のライセンスの文面も一緒に付けてほしい。

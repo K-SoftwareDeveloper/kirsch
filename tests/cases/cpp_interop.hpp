@@ -1,4 +1,4 @@
-// tests/cases/cpp_interop.kirsch が使う C++ のヘッダ（`import cpp "cpp_interop.hpp"`）。
+// tests/cases/cpp_interop.kirx が使う C++ のヘッダ（`import cpp "cpp_interop.hpp"`）。
 #pragma once
 
 #include <cstddef>
@@ -7,7 +7,7 @@
 
 namespace demo {
 
-// C++ の型（kirsch では値として扱う）
+// C++ の型（kirx では値として扱う）
 struct Counter {
     int count = 0;
     std::string label;

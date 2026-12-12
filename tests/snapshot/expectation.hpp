@@ -1,6 +1,6 @@
 #pragma once
 
-// スナップショットテスト（tests/cases/*.kirsch）の期待値の読み取りと、実行結果との比較。
+// スナップショットテスト（tests/cases/*.kirx）の期待値の読み取りと、実行結果との比較。
 // 書き方は tests/cases/README.md を参照。
 
 #include <expected>
@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::snapshot {
+namespace kirx::snapshot {
 
-// .kirsch ファイルのコメントに書かれた期待値。
+// .kirx ファイルのコメントに書かれた期待値。
 // output と error_codes の両方が空でないことはない。
 struct Expectations {
     // `// expect: ...` の並び。プログラムの標準出力の各行と順に比べる。
@@ -22,7 +22,7 @@ struct Expectations {
     std::vector<std::string> warning_codes;
 };
 
-// `kirsch run <file>` を実行した結果。
+// `kirx run <file>` を実行した結果。
 struct RunResult {
     int exit_code = 0;
     std::string out;
@@ -41,4 +41,4 @@ struct RunResult {
 // 出力を行に分ける。末尾の改行の有無は区別しない。行末の '\r' は取り除く。
 [[nodiscard]] std::vector<std::string> split_lines(std::string_view text);
 
-} // namespace kirsch::snapshot
+} // namespace kirx::snapshot

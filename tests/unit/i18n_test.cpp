@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-namespace i18n = kirsch::i18n;
+namespace i18n = kirx::i18n;
 using i18n::Language;
 
 namespace {
@@ -30,11 +30,11 @@ private:
     Language saved_;
 };
 
-// テストの間だけ環境変数 KIRSCH_LANG を変え、終わったら元に戻す。
+// テストの間だけ環境変数 KIRX_LANG を変え、終わったら元に戻す。
 class EnvGuard {
 public:
     explicit EnvGuard(const char* value) {
-        if (const char* old = std::getenv("KIRSCH_LANG")) { // NOLINT(concurrency-mt-unsafe)
+        if (const char* old = std::getenv("KIRX_LANG")) { // NOLINT(concurrency-mt-unsafe)
             saved_ = old;
         }
         set(value);
@@ -46,7 +46,7 @@ public:
     ~EnvGuard() { set(saved_ ? saved_->c_str() : nullptr); }
 
 private:
-    static void set(const char* value) { kirsch::platform::set_env("KIRSCH_LANG", value); }
+    static void set(const char* value) { kirx::platform::set_env("KIRX_LANG", value); }
 
     std::optional<std::string> saved_;
 };
@@ -92,7 +92,7 @@ TEST_CASE("選んだ言語で文を出す", "[i18n]") {
 TEST_CASE("言語の決め方", "[i18n]") {
     const LanguageGuard restore{i18n::language()};
     {
-        // KIRSCH_LANG がなければ kirsch.toml の lang、それもなければ英語
+        // KIRX_LANG がなければ kirx.toml の lang、それもなければ英語
         const EnvGuard env{nullptr};
         i18n::choose_language(std::nullopt);
         CHECK(i18n::language() == Language::English);
@@ -100,13 +100,13 @@ TEST_CASE("言語の決め方", "[i18n]") {
         CHECK(i18n::language() == Language::Japanese);
     }
     {
-        // KIRSCH_LANG を優先する
+        // KIRX_LANG を優先する
         const EnvGuard env{"en"};
         i18n::choose_language(Language::Japanese);
         CHECK(i18n::language() == Language::English);
     }
     {
-        // 知らない値の KIRSCH_LANG は使わない
+        // 知らない値の KIRX_LANG は使わない
         const EnvGuard env{"fr"};
         i18n::choose_language(Language::Japanese);
         CHECK(i18n::language() == Language::Japanese);

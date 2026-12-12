@@ -1,4 +1,4 @@
-// kirsch.toml の読み込み（driver/manifest.hpp）のテスト。
+// kirx.toml の読み込み（driver/manifest.hpp）のテスト。
 #include "diag/diagnostic.hpp"
 #include "driver/manifest.hpp"
 #include "source/source_manager.hpp"
@@ -11,11 +11,11 @@
 #include <string>
 #include <vector>
 
-using kirsch::diag::Code;
-using kirsch::diag::DiagnosticEngine;
-using kirsch::driver::Manifest;
-using kirsch::driver::parse_manifest;
-using kirsch::source::SourceManager;
+using kirx::diag::Code;
+using kirx::diag::DiagnosticEngine;
+using kirx::driver::Manifest;
+using kirx::driver::parse_manifest;
+using kirx::source::SourceManager;
 
 namespace {
 
@@ -28,7 +28,7 @@ struct Parsed {
 Parsed parse(const std::string& text) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    const auto id = sources.add_file("kirsch.toml", text);
+    const auto id = sources.add_file("kirx.toml", text);
     REQUIRE(id.has_value());
     Parsed result{
         .manifest = parse_manifest(sources.file(*id), diagnostics), .codes = {}, .messages = {}};
@@ -41,7 +41,7 @@ Parsed parse(const std::string& text) {
 
 } // namespace
 
-TEST_CASE("kirsch.toml を読む", "[manifest]") {
+TEST_CASE("kirx.toml を読む", "[manifest]") {
     const Parsed p = parse(R"(
 [package]
 name = "myapp"
@@ -74,14 +74,14 @@ cpp-compiler = "g++"
     CHECK(m.cpp_compiler == "g++");
 }
 
-TEST_CASE("kirsch.toml の最小の形", "[manifest]") {
+TEST_CASE("kirx.toml の最小の形", "[manifest]") {
     const Parsed p = parse("[package]\nname = \"a\"\nversion = \"1.0.0\"\n");
     REQUIRE(p.manifest.has_value());
     CHECK(p.manifest->dependencies.empty());
     CHECK(p.manifest->cpp_compiler == "auto");
 }
 
-TEST_CASE("kirsch.toml の誤り", "[manifest]") {
+TEST_CASE("kirx.toml の誤り", "[manifest]") {
     const auto codes = [](const std::string& text) { return parse(text).codes; };
     const std::vector<Code> invalid{Code::InvalidManifest};
     CHECK(codes("[package\n") == invalid);                             // 構文
@@ -121,8 +121,8 @@ TEST_CASE("kirsch.toml の誤り", "[manifest]") {
     CHECK(p.messages.front() == "[package] に知らないキー `edition` がある");
 }
 
-TEST_CASE("kirsch.toml の lang", "[manifest][i18n]") {
-    using kirsch::i18n::Language;
+TEST_CASE("kirx.toml の lang", "[manifest][i18n]") {
+    using kirx::i18n::Language;
     const std::string base = "[package]\nname = \"a\"\nversion = \"1\"\n";
     CHECK_FALSE(parse(base).manifest->lang.has_value());
     CHECK(parse(base + "lang = \"en\"\n").manifest->lang == Language::English);
@@ -132,11 +132,11 @@ TEST_CASE("kirsch.toml の lang", "[manifest][i18n]") {
 
     // 読む前に lang だけを読む（誤りがあっても報告しない）
     namespace fs = std::filesystem;
-    const fs::path dir = fs::temp_directory_path() / "kirsch-manifest-lang-test";
+    const fs::path dir = fs::temp_directory_path() / "kirx-manifest-lang-test";
     fs::create_directories(dir);
     const auto lang_of = [&](const std::string& text) {
-        std::ofstream{dir / "kirsch.toml"} << text;
-        return kirsch::driver::read_manifest_language(dir / "kirsch.toml");
+        std::ofstream{dir / "kirx.toml"} << text;
+        return kirx::driver::read_manifest_language(dir / "kirx.toml");
     };
     CHECK(lang_of(base + "lang = \"ja\"\n") == Language::Japanese);
     CHECK(lang_of(base + "lang = \"en\"\nedition = 1\n") == Language::English);
@@ -144,20 +144,20 @@ TEST_CASE("kirsch.toml の lang", "[manifest][i18n]") {
     CHECK_FALSE(lang_of(base + "lang = \"fr\"\n").has_value());
     CHECK_FALSE(lang_of("[package\n").has_value());
     fs::remove_all(dir);
-    CHECK_FALSE(kirsch::driver::read_manifest_language(dir / "kirsch.toml").has_value());
+    CHECK_FALSE(kirx::driver::read_manifest_language(dir / "kirx.toml").has_value());
 }
 
 TEST_CASE("プロジェクトのルートを探す", "[manifest]") {
     namespace fs = std::filesystem;
-    const fs::path root = fs::temp_directory_path() / "kirsch-manifest-test";
+    const fs::path root = fs::temp_directory_path() / "kirx-manifest-test";
     fs::remove_all(root);
     fs::create_directories(root / "src" / "geometry");
     {
-        std::ofstream{root / "kirsch.toml"} << "[package]\nname = \"a\"\nversion = \"1\"\n";
+        std::ofstream{root / "kirx.toml"} << "[package]\nname = \"a\"\nversion = \"1\"\n";
     }
-    CHECK(kirsch::driver::find_project_root(root / "src" / "geometry") == root);
-    CHECK(kirsch::driver::find_project_root(root) == root);
-    fs::remove(root / "kirsch.toml");
-    CHECK_FALSE(kirsch::driver::find_project_root(root / "src").has_value());
+    CHECK(kirx::driver::find_project_root(root / "src" / "geometry") == root);
+    CHECK(kirx::driver::find_project_root(root) == root);
+    fs::remove(root / "kirx.toml");
+    CHECK_FALSE(kirx::driver::find_project_root(root / "src").has_value());
     fs::remove_all(root);
 }

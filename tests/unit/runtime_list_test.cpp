@@ -1,6 +1,6 @@
-// ランタイムのリスト kirsch::rt::List のテスト。範囲外の panic は runtime_panic_test.cpp
+// ランタイムのリスト kirx::rt::List のテスト。範囲外の panic は runtime_panic_test.cpp
 // で確かめる。
-#include "kirsch/list.hpp"
+#include "kirx/list.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -9,8 +9,8 @@
 #include <utility>
 #include <vector>
 
-using kirsch::rt::List;
-using kirsch::rt::String;
+using kirx::rt::List;
+using kirx::rt::String;
 
 namespace {
 
@@ -33,7 +33,7 @@ TEST_CASE("リストの要素を読み書きする", "[runtime][list]") {
     CHECK_FALSE(xs.contains(2));
     xs.clear();
     CHECK(xs.empty());
-    CHECK(kirsch::rt::len(xs) == 0);
+    CHECK(kirx::rt::len(xs) == 0);
     xs.push(7);
     CHECK(items(xs) == std::vector{7});
 }
@@ -68,23 +68,23 @@ TEST_CASE("リストのリスト", "[runtime][list]") {
 
 TEST_CASE("文字列を区切る", "[runtime][list][string]") {
     const List<String> parts =
-        kirsch::rt::split(String{std::string_view{"a,,b,"}}, String{std::string_view{","}});
+        kirx::rt::split(String{std::string_view{"a,,b,"}}, String{std::string_view{","}});
     REQUIRE(parts.size() == 4);
     CHECK(parts.get(0).view() == "a");
     CHECK(parts.get(1).view().empty());
     CHECK(parts.get(2).view() == "b");
     CHECK(parts.get(3).view().empty());
-    CHECK(kirsch::rt::contains(String{std::string_view{"hello"}}, String{std::string_view{"ell"}}));
+    CHECK(kirx::rt::contains(String{std::string_view{"hello"}}, String{std::string_view{"ell"}}));
 }
 
 TEST_CASE("文字列の文字のリスト", "[runtime][list][string]") {
-    const List<char32_t> cs = kirsch::rt::chars(String{std::string_view{"aé字😀"}});
+    const List<char32_t> cs = kirx::rt::chars(String{std::string_view{"aé字😀"}});
     REQUIRE(cs.size() == 4);
     CHECK(cs.get(0) == U'a');
     CHECK(cs.get(1) == U'é');
     CHECK(cs.get(2) == U'字');
     CHECK(cs.get(3) == U'😀');
-    CHECK(kirsch::rt::chars(String{}).size() == 0);
+    CHECK(kirx::rt::chars(String{}).size() == 0);
 }
 
 TEST_CASE("コピーできない要素のリスト", "[runtime][list]") {
@@ -102,13 +102,13 @@ TEST_CASE("コピーできない要素のリスト", "[runtime][list]") {
     };
 
     Owned first{1};
-    List<Owned> list{kirsch::rt::from_values, std::move(first), Owned{2}};
+    List<Owned> list{kirx::rt::from_values, std::move(first), Owned{2}};
     list.push(Owned{3});
     CHECK(list.size() == 3);
     CHECK(list.get(1).value == 2);
     list.at_mut(0) = Owned{4};
     CHECK(list.pop().value == 3);
     CHECK(list.get(0).value == 4);
-    const List<Owned> empty{kirsch::rt::from_values};
+    const List<Owned> empty{kirx::rt::from_values};
     CHECK(empty.empty());
 }

@@ -1,0 +1,4 @@
+void main() {
+    println("Hello, kirx!"); // expect: Hello, kirx!
+    println("日本語も出せる");  // expect: 日本語も出せる
+}

@@ -1,6 +1,6 @@
 #pragma once
 
-// LSP の位置（0 始まりの行と、行内の文字位置）と、kirsch の内部で使うバイトオフセットの変換。
+// LSP の位置（0 始まりの行と、行内の文字位置）と、kirx の内部で使うバイトオフセットの変換。
 //
 // LSP の「文字位置」の単位はクライアントと決める（docs/tech-stack.md §5.1）。
 // UTF-8 ならバイト数、UTF-16 なら UTF-16 のコード単位の数（U+10000 以上の文字は 2 つ）。
@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 enum class PositionEncoding : std::uint8_t {
     Utf8,
@@ -61,4 +61,4 @@ private:
     std::vector<std::uint32_t> line_starts_;
 };
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

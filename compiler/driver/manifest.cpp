@@ -12,7 +12,7 @@
 #include <string_view>
 #include <utility>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 namespace {
 
@@ -65,19 +65,19 @@ public:
 
     std::optional<Manifest> read() {
         toml::table root;
-        // toml++ は構文の誤りを例外で知らせる。kirsch のコードは例外を使わない方針
+        // toml++ は構文の誤りを例外で知らせる。kirx のコードは例外を使わない方針
         // (docs/tech-stack.md §2.1) なので、toml++ との境界であるここでだけ受け止める
         try {
             root = toml::parse(file_.text(), std::string_view{file_.path()});
         } catch (const toml::parse_error& e) {
-            report(Diagnostic::error(
-                       Code::InvalidManifest,
-                       i18n::format("kirsch.toml の構文が正しくない: {}", e.description()))
-                       .primary(span_of(e.source())));
+            report(
+                Diagnostic::error(Code::InvalidManifest,
+                                  i18n::format("kirx.toml の構文が正しくない: {}", e.description()))
+                    .primary(span_of(e.source())));
             return std::nullopt;
         }
         Manifest manifest;
-        known_keys(root, {"package", "dependencies", "cpp", "system", "build"}, "kirsch.toml");
+        known_keys(root, {"package", "dependencies", "cpp", "system", "build"}, "kirx.toml");
         read_package(root, manifest);
         read_dependencies(root, manifest);
         read_cpp_dependencies(root, manifest);
@@ -187,7 +187,7 @@ private:
         const toml::table* package = table_value(root, "package", "package");
         if (package == nullptr) {
             if (root.get("package") == nullptr) {
-                error(nullptr, i18n::tr("kirsch.toml に [package] がない"),
+                error(nullptr, i18n::tr("kirx.toml に [package] がない"),
                       i18n::tr("`[package]` に `name = \"...\"` と `version = \"...\"` を書く"));
             }
             return;
@@ -446,7 +446,7 @@ std::optional<i18n::Language> read_manifest_language(const std::filesystem::path
 }
 
 void use_project_language(const std::optional<std::filesystem::path>& project_root) {
-    i18n::choose_language(project_root ? read_manifest_language(*project_root / "kirsch.toml")
+    i18n::choose_language(project_root ? read_manifest_language(*project_root / "kirx.toml")
                                        : std::nullopt);
 }
 
@@ -457,7 +457,7 @@ std::optional<std::filesystem::path> find_project_root(const std::filesystem::pa
         return std::nullopt;
     }
     while (true) {
-        if (std::filesystem::is_regular_file(dir / "kirsch.toml", ec)) {
+        if (std::filesystem::is_regular_file(dir / "kirx.toml", ec)) {
             return dir;
         }
         if (!dir.has_parent_path() || dir.parent_path() == dir) {
@@ -472,4 +472,4 @@ std::optional<Manifest> parse_manifest(const source::SourceFile& file,
     return ManifestReader{file, diagnostics}.read();
 }
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

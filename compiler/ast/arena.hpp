@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace kirsch::ast {
+namespace kirx::ast {
 
 class Arena {
 public:
@@ -100,4 +100,4 @@ private:
     std::size_t bytes_allocated_ = 0;
 };
 
-} // namespace kirsch::ast
+} // namespace kirx::ast

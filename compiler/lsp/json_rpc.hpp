@@ -12,7 +12,7 @@
 #include <string>
 #include <string_view>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 enum class ReadError : std::uint8_t {
     EndOfInput, // メッセージの始まる前に入力が終わった（クライアントが閉じた）
@@ -30,4 +30,4 @@ inline constexpr std::uint32_t kMaxMessageSize = 64U * 1024U * 1024U;
 // body を 1 つのメッセージとして out に書き、flush する。
 void write_message(std::ostream& out, std::string_view body);
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

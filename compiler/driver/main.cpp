@@ -1,13 +1,13 @@
-// kirsch コマンド（docs/spec.md §11）。
+// kirx コマンド（docs/spec.md §11）。
 //
-//   kirsch new   <name>
-//   kirsch build [<file.kirsch>] [-o <出力>] [--release] [--emit-cpp <path>]
-//   kirsch run   [<file.kirsch>] [--release] [-- <プログラムの引数>...]
-//   kirsch test  [<file.kirsch>] [<filter>] [--release]
-//   kirsch fmt   [<file.kirsch>...] [--check]
+//   kirx new     <name>
+//   kirx build [<file.kirx>] [-o <出力>] [--release] [--emit-cpp <path>]
+//   kirx run     [<file.kirx>] [--release] [-- <プログラムの引数>...]
+//   kirx test    [<file.kirx>] [<filter>] [--release]
+//   kirx fmt     [<file.kirx>...] [--check]
 //
-// .kirsch ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
-// 親へ kirsch.toml を探し、そのプロジェクトをビルドする（実行ファイルは target/debug/<name>、
+// .kirx ファイルを渡せば、そのファイルだけをビルドする。渡さなければ、今いるディレクトリから
+// 親へ kirx.toml を探し、そのプロジェクトをビルドする（実行ファイルは target/debug/<name>、
 // --release なら target/release/<name>）。
 //
 // 終了コード:
@@ -36,7 +36,7 @@
 #include "platform/platform.hpp"
 #include "source/source_manager.hpp"
 
-#include <kirsch/version.hpp>
+#include <kirx/version.hpp>
 
 #include <CLI/CLI.hpp>
 #include <reproc++/reproc.hpp>
@@ -60,18 +60,18 @@
 
 namespace {
 
-using kirsch::diag::Diagnostic;
-using kirsch::diag::DiagnosticEngine;
-using kirsch::source::SourceManager;
-namespace i18n = kirsch::i18n;
+using kirx::diag::Diagnostic;
+using kirx::diag::DiagnosticEngine;
+using kirx::source::SourceManager;
+namespace i18n = kirx::i18n;
 
 constexpr int kFailure = 1;
 
 void print_diagnostic(const Diagnostic& diagnostic, const SourceManager& sources) {
-    const kirsch::diag::RenderOptions options{
-        .color = kirsch::diag::should_use_color(stderr),
+    const kirx::diag::RenderOptions options{
+        .color = kirx::diag::should_use_color(stderr),
     };
-    const std::string text = kirsch::diag::render(diagnostic, sources, options);
+    const std::string text = kirx::diag::render(diagnostic, sources, options);
     std::fwrite(text.data(), 1, text.size(), stderr);
 }
 
@@ -85,7 +85,7 @@ void print_diagnostics(const DiagnosticEngine& diagnostics, const SourceManager&
 class TempDir {
 public:
     static std::expected<TempDir, std::string> create() {
-        auto dir = kirsch::platform::make_temp_dir("kirsch-");
+        auto dir = kirx::platform::make_temp_dir("kirx-");
         if (!dir) {
             return std::unexpected{std::move(dir.error())};
         }
@@ -114,7 +114,7 @@ private:
 };
 
 Diagnostic cannot_write(const std::filesystem::path& path, std::string_view reason) {
-    return Diagnostic::error(kirsch::diag::Code::CannotWriteFile,
+    return Diagnostic::error(kirx::diag::Code::CannotWriteFile,
                              i18n::format("{} を書き込めない", path.string()))
         .note(std::string{reason});
 }
@@ -141,13 +141,13 @@ struct BuildRequest {
     std::string emit_cpp;
 };
 
-// .kirsch ファイルから実行ファイルを作る。診断はすべて表示する。成功したら true。
+// .kirx ファイルから実行ファイルを作る。診断はすべて表示する。成功したら true。
 bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
-           const kirsch::driver::ProgramOptions& options = {}) {
+           const kirx::driver::ProgramOptions& options = {}) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    const std::optional<kirsch::driver::CppProgram> cpp =
-        kirsch::driver::compile_to_cpp(request.source, sources, diagnostics, options);
+    const std::optional<kirx::driver::CppProgram> cpp =
+        kirx::driver::compile_to_cpp(request.source, sources, diagnostics, options);
     print_diagnostics(diagnostics, sources);
     if (!cpp) {
         return false;
@@ -165,14 +165,14 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
         if (!cpp->bridge.empty()) {
             // C++ の関数を呼ぶラッパーは、隣の <名前>.bridge.cpp に書く
             std::filesystem::path bridge_path{request.emit_cpp};
-            bridge_path.replace_extension(kirsch::codegen::kBridgeSuffix);
+            bridge_path.replace_extension(kirx::codegen::kBridgeSuffix);
             if (auto written = write_file(bridge_path, cpp->bridge); !written) {
                 return fail(written.error());
             }
         }
     }
 
-    const auto toolchain = kirsch::driver::find_toolchain();
+    const auto toolchain = kirx::driver::find_toolchain();
     if (!toolchain) {
         return fail(toolchain.error());
     }
@@ -180,9 +180,9 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
     if (auto written = write_file(cpp_path, cpp->main); !written) {
         return fail(written.error());
     }
-    kirsch::driver::CompileOptions compile_options{
+    kirx::driver::CompileOptions compile_options{
         .release = request.release,
-        // `import cpp "mylib.hpp"` のヘッダは、.kirsch ファイルのあるディレクトリから探す
+        // `import cpp "mylib.hpp"` のヘッダは、.kirx ファイルのあるディレクトリから探す
         .include_dirs = {std::filesystem::absolute(request.source).parent_path()},
         .bridge = {},
         .exceptions = cpp->exceptions,
@@ -194,19 +194,19 @@ bool build(const BuildRequest& request, const std::filesystem::path& work_dir,
         }
     }
     const auto compiled =
-        kirsch::driver::compile_cpp(*toolchain, cpp_path, request.output, compile_options);
+        kirx::driver::compile_cpp(*toolchain, cpp_path, request.output, compile_options);
     if (!compiled) {
         return fail(compiled.error());
     }
     return true;
 }
 
-// `kirsch build` の出力先を決めていないときの既定値: ソースの拡張子を取ったもの
+// `kirx build` の出力先を決めていないときの既定値: ソースの拡張子を取ったもの
 // （拡張子がなければ .out を付ける。ソースを上書きしないため）。Windows では .exe を付ける。
 std::filesystem::path default_output(const std::string& source) {
     std::filesystem::path path{source};
-    if constexpr (!kirsch::platform::kExecutableSuffix.empty()) {
-        return path.replace_extension(kirsch::platform::kExecutableSuffix);
+    if constexpr (!kirx::platform::kExecutableSuffix.empty()) {
+        return path.replace_extension(kirx::platform::kExecutableSuffix);
     }
     if (path.has_extension()) {
         return path.replace_extension();
@@ -218,7 +218,7 @@ std::expected<TempDir, int> make_work_dir() {
     auto dir = TempDir::create();
     if (!dir) {
         const SourceManager none;
-        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotWriteFile,
+        print_diagnostic(Diagnostic::error(kirx::diag::Code::CannotWriteFile,
                                            i18n::tr("一時ディレクトリを作れない"))
                              .note(dir.error()),
                          none);
@@ -227,16 +227,16 @@ std::expected<TempDir, int> make_work_dir() {
     return std::move(*dir);
 }
 
-// ビルドするプロジェクト（kirsch.toml のあるディレクトリ）。
+// ビルドするプロジェクト（kirx.toml のあるディレクトリ）。
 struct Project {
     std::filesystem::path root;
-    kirsch::driver::Manifest manifest;
+    kirx::driver::Manifest manifest;
 
     [[nodiscard]] std::filesystem::path main_source() const {
-        return root / "src" / kirsch::source::kMainFile;
+        return root / "src" / kirx::source::kMainFile;
     }
 
-    [[nodiscard]] kirsch::driver::ProjectBuild build(bool release) const {
+    [[nodiscard]] kirx::driver::ProjectBuild build(bool release) const {
         return {
             .root = root,
             .name = manifest.name,
@@ -248,24 +248,24 @@ struct Project {
     }
 };
 
-// 今いるディレクトリから kirsch.toml を探して読む。なければ報告して nullopt。
+// 今いるディレクトリから kirx.toml を探して読む。なければ報告して nullopt。
 std::optional<Project> find_project() {
     std::error_code ec;
-    const auto root = kirsch::driver::find_project_root(std::filesystem::current_path(ec));
+    const auto root = kirx::driver::find_project_root(std::filesystem::current_path(ec));
     if (!root) {
         const SourceManager none;
         print_diagnostic(
-            Diagnostic::error(kirsch::diag::Code::ManifestNotFound,
-                              i18n::tr("kirsch.toml が見つからない（今いるディレクトリとその親）"))
-                .help(i18n::tr("`kirsch new <name>` でプロジェクトを作るか、`kirsch build "
-                               "file.kirsch` のように "
-                               ".kirsch ファイルを渡す")),
+            Diagnostic::error(kirx::diag::Code::ManifestNotFound,
+                              i18n::tr("kirx.toml が見つからない（今いるディレクトリとその親）"))
+                .help(i18n::tr("`kirx new <name>` でプロジェクトを作るか、`kirx build "
+                               "file.kirx` のように "
+                               ".kirx ファイルを渡す")),
             none);
         return std::nullopt;
     }
     SourceManager sources;
     DiagnosticEngine diagnostics;
-    auto manifest = kirsch::driver::load_manifest(*root / "kirsch.toml", sources, diagnostics);
+    auto manifest = kirx::driver::load_manifest(*root / "kirx.toml", sources, diagnostics);
     print_diagnostics(diagnostics, sources);
     if (!manifest) {
         return std::nullopt;
@@ -273,13 +273,13 @@ std::optional<Project> find_project() {
     return Project{.root = *root, .manifest = std::move(*manifest)};
 }
 
-// dir の下の .kirsch ファイルすべて（名前の順）。
+// dir の下の .kirx ファイルすべて（名前の順）。
 std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (auto it = std::filesystem::recursive_directory_iterator(dir, ec);
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
-        if (it->is_regular_file(ec) && it->path().extension() == kirsch::source::kExtension) {
+        if (it->is_regular_file(ec) && it->path().extension() == kirx::source::kExtension) {
             files.push_back(it->path());
         }
     }
@@ -287,38 +287,37 @@ std::vector<std::filesystem::path> source_files(const std::filesystem::path& dir
     return files;
 }
 
-// プロジェクトをビルドする（src/ の .kirsch を C++ にして、CMake + Ninja でビルドする）。成功したら
+// プロジェクトをビルドする（src/ の .kirx を C++ にして、CMake + Ninja でビルドする）。成功したら
 // 実行ファイルのパス。診断はすべて表示する。
 //
-// test なら `kirsch test` 用にビルドする（src/ の .kirsch
+// test なら `kirx test` 用にビルドする（src/ の .kirx
 // ファイルすべてのテストを走らせる実行ファイル を target/test/ に作る）。
 std::optional<std::filesystem::path> build_project(const Project& project, bool release,
                                                    bool test = false) {
     const SourceManager none;
-    const auto toolchain = kirsch::driver::find_toolchain();
+    const auto toolchain = kirx::driver::find_toolchain();
     if (!toolchain) {
         print_diagnostic(toolchain.error(), none);
         return std::nullopt;
     }
 
-    // 依存するパッケージを用意する（診断が kirsch.toml を指せるよう、同じ SourceManager で
+    // 依存するパッケージを用意する（診断が kirx.toml を指せるよう、同じ SourceManager で
     // 読み直す）
-    std::optional<std::vector<kirsch::driver::Package>> packages;
-    std::optional<kirsch::driver::Manifest> manifest;
+    std::optional<std::vector<kirx::driver::Package>> packages;
+    std::optional<kirx::driver::Manifest> manifest;
     {
         SourceManager sources;
         DiagnosticEngine diagnostics;
-        manifest =
-            kirsch::driver::load_manifest(project.root / "kirsch.toml", sources, diagnostics);
+        manifest = kirx::driver::load_manifest(project.root / "kirx.toml", sources, diagnostics);
         if (manifest) {
             packages =
-                kirsch::driver::resolve_packages(project.root, *manifest, sources, diagnostics);
+                kirx::driver::resolve_packages(project.root, *manifest, sources, diagnostics);
         }
         // import した同梱のライブラリ（gfx など）を加え、その C/C++ ライブラリも使う
         if (manifest && packages &&
-            !kirsch::driver::add_bundled_packages(*packages, manifest->cpp_dependencies,
-                                                  manifest->system_dependencies, sources,
-                                                  diagnostics)) {
+            !kirx::driver::add_bundled_packages(*packages, manifest->cpp_dependencies,
+                                                manifest->system_dependencies, sources,
+                                                diagnostics)) {
             packages.reset();
         }
         print_diagnostics(diagnostics, sources);
@@ -327,52 +326,52 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
         }
     }
     // C/C++ ライブラリ（[cpp.dependencies]）のための vcpkg を用意する
-    auto vcpkg = kirsch::driver::prepare_vcpkg(project.root, *manifest);
+    auto vcpkg = kirx::driver::prepare_vcpkg(project.root, *manifest);
     if (!vcpkg) {
         print_diagnostic(vcpkg.error(), none);
         return std::nullopt;
     }
 
-    kirsch::driver::ProgramOptions options;
+    kirx::driver::ProgramOptions options;
     std::filesystem::path root_file = project.main_source();
     if (test) {
         options.test = true;
         options.extra_modules = source_files(project.root / "src");
-        // ライブラリ（src/main.kirsch がなく src/lib.kirsch がある）なら lib.kirsch を入口にする
+        // ライブラリ（src/main.kirx がなく src/lib.kirx がある）なら lib.kirx を入口にする
         std::error_code ec;
         if (!std::filesystem::is_regular_file(root_file, ec) &&
-            std::filesystem::is_regular_file(project.root / "src" / kirsch::source::kLibFile, ec)) {
-            root_file = project.root / "src" / kirsch::source::kLibFile;
+            std::filesystem::is_regular_file(project.root / "src" / kirx::source::kLibFile, ec)) {
+            root_file = project.root / "src" / kirx::source::kLibFile;
         }
     }
-    const auto generate = [&] -> std::optional<std::vector<kirsch::codegen::CppFile>> {
+    const auto generate = [&] -> std::optional<std::vector<kirx::codegen::CppFile>> {
         SourceManager sources;
         DiagnosticEngine diagnostics;
-        auto files = kirsch::driver::compile_program_files(*packages, root_file, sources,
-                                                           diagnostics, options);
+        auto files = kirx::driver::compile_program_files(*packages, root_file, sources, diagnostics,
+                                                         options);
         print_diagnostics(diagnostics, sources);
         return files;
     };
-    kirsch::driver::ProjectBuild build = project.build(release);
+    kirx::driver::ProjectBuild build = project.build(release);
     if (test) {
         build.target_dir = project.root / "target" / "test";
     }
     build.source_dirs.clear();
-    for (const kirsch::driver::Package& package : *packages) {
+    for (const kirx::driver::Package& package : *packages) {
         build.source_dirs.push_back(package.src_dir);
     }
     // C++ のソースとヘッダは、入口のパッケージと同梱のライブラリの src/ から
     build.cpp_dirs.push_back(project.root / "src");
-    for (const kirsch::driver::Package& package : *packages) {
+    for (const kirx::driver::Package& package : *packages) {
         const std::optional<std::filesystem::path> bundled =
-            kirsch::driver::bundled_package(package.name);
+            kirx::driver::bundled_package(package.name);
         if (bundled && package.src_dir == *bundled / "src") {
             build.cpp_dirs.push_back(package.src_dir);
         }
     }
     build.vcpkg = std::move(*vcpkg);
     build.system_dependencies = manifest->system_dependencies;
-    const auto built = kirsch::driver::build_project(build, *toolchain, generate);
+    const auto built = kirx::driver::build_project(build, *toolchain, generate);
     if (!built) {
         print_diagnostic(built.error(), none);
         return std::nullopt;
@@ -380,7 +379,7 @@ std::optional<std::filesystem::path> build_project(const Project& project, bool 
     if (!*built) {
         return std::nullopt;
     }
-    return kirsch::driver::project_output(build);
+    return kirx::driver::project_output(build);
 }
 
 int run_build(BuildRequest request) {
@@ -403,7 +402,7 @@ int run_build(BuildRequest request) {
         if (!binary) {
             return kFailure;
         }
-        // プログラムの出力と混ざらないよう、kirsch の報告は標準エラー出力に書く
+        // プログラムの出力と混ざらないよう、kirx の報告は標準エラー出力に書く
         std::error_code ec;
         const std::filesystem::path cwd = std::filesystem::current_path(ec);
         std::println(stderr, "{}",
@@ -425,7 +424,7 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
     std::vector<std::string> command{binary.string()};
     command.insert(command.end(), args.begin(), args.end());
 
-    // kirsch 自身の出力を先に書き出しておく（プログラムの出力と順番が入れ替わらないように）
+    // kirx 自身の出力を先に書き出しておく（プログラムの出力と順番が入れ替わらないように）
     std::fflush(stdout);
     std::fflush(stderr);
 
@@ -434,7 +433,7 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
     options.redirect.parent = true;
     const SourceManager none;
     if (const std::error_code ec = process.start(command, options)) {
-        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
+        print_diagnostic(Diagnostic::error(kirx::diag::Code::CannotRunProgram,
                                            i18n::tr("ビルドしたプログラムを起動できない"))
                              .note(ec.message()),
                          none);
@@ -442,13 +441,13 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
     }
     const auto [status, ec] = process.wait(reproc::infinite);
     if (ec) {
-        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
+        print_diagnostic(Diagnostic::error(kirx::diag::Code::CannotRunProgram,
                                            i18n::tr("プログラムの終了を待てない"))
                              .note(ec.message()),
                          none);
         return kFailure;
     }
-    if (const std::optional<int> signal = kirsch::platform::terminating_signal(status)) {
+    if (const std::optional<int> signal = kirx::platform::terminating_signal(status)) {
         const std::string message = i18n::format("プログラムがシグナル {} で止まった\n", *signal);
         std::fputs(message.c_str(), stderr);
         return 128 + *signal;
@@ -457,8 +456,8 @@ int run_program(const std::filesystem::path& binary, const std::vector<std::stri
 }
 
 int run_run(std::string source, bool release, std::vector<std::string> args) {
-    if (!source.empty() && !source.ends_with(kirsch::source::kExtension)) {
-        // `kirsch run -- a b`（プロジェクトを実行する）の a は、プログラムの引数
+    if (!source.empty() && !source.ends_with(kirx::source::kExtension)) {
+        // `kirx run -- a b`（プロジェクトを実行する）の a は、プログラムの引数
         args.insert(args.begin(), std::move(source));
         source.clear();
     }
@@ -478,7 +477,7 @@ int run_run(std::string source, bool release, std::vector<std::string> args) {
         return work_dir.error();
     }
     const std::filesystem::path binary =
-        work_dir->path() / ("program" + std::string{kirsch::platform::kExecutableSuffix});
+        work_dir->path() / ("program" + std::string{kirx::platform::kExecutableSuffix});
     const BuildRequest request{
         .source = source,
         .output = binary,
@@ -496,13 +495,13 @@ int run_run(std::string source, bool release, std::vector<std::string> args) {
 int run_tests(const std::filesystem::path& binary, std::string_view filter) {
     const SourceManager none;
     const auto fail = [&](std::string note) {
-        print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotRunProgram,
+        print_diagnostic(Diagnostic::error(kirx::diag::Code::CannotRunProgram,
                                            i18n::tr("テストの実行ファイルを実行できない"))
                              .note(std::move(note)),
                          none);
         return kFailure;
     };
-    const auto listed = kirsch::driver::run_command({binary.string(), "--list"}, {});
+    const auto listed = kirx::driver::run_command({binary.string(), "--list"}, {});
     if (!listed) {
         return fail(listed.error());
     }
@@ -527,7 +526,7 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
     std::println("{}", i18n::format("{} 個のテストを走らせる", names.size()));
     std::vector<std::pair<std::string, std::string>> failures;
     for (const std::string& name : names) {
-        const auto result = kirsch::driver::run_command({binary.string(), "--run", name}, {});
+        const auto result = kirx::driver::run_command({binary.string(), "--run", name}, {});
         if (!result) {
             return fail(result.error());
         }
@@ -537,8 +536,7 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
         }
         std::println("{}", i18n::format("test {} ... 失敗", name));
         std::string output = result->output;
-        if (const std::optional<int> signal =
-                kirsch::platform::terminating_signal(result->status)) {
+        if (const std::optional<int> signal = kirx::platform::terminating_signal(result->status)) {
             output += i18n::format("（シグナル {} で止まった）", *signal);
         }
         while (output.ends_with('\n')) {
@@ -555,8 +553,8 @@ int run_tests(const std::filesystem::path& binary, std::string_view filter) {
 }
 
 int run_test(std::string source, std::string filter, bool release) {
-    if (!source.empty() && !source.ends_with(kirsch::source::kExtension)) {
-        // `kirsch test name`（プロジェクトのテストを名前で絞る）
+    if (!source.empty() && !source.ends_with(kirx::source::kExtension)) {
+        // `kirx test name`（プロジェクトのテストを名前で絞る）
         filter = std::move(source);
         source.clear();
     }
@@ -577,7 +575,7 @@ int run_test(std::string source, std::string filter, bool release) {
         return work_dir.error();
     }
     const std::filesystem::path binary =
-        work_dir->path() / ("tests" + std::string{kirsch::platform::kExecutableSuffix});
+        work_dir->path() / ("tests" + std::string{kirx::platform::kExecutableSuffix});
     const BuildRequest request{
         .source = source,
         .output = binary,
@@ -590,7 +588,7 @@ int run_test(std::string source, std::string filter, bool release) {
     return run_tests(binary, filter);
 }
 
-// .kirsch ファイルを整形する。files が空なら、プロジェクトの src/ の .kirsch ファイルすべて。check
+// .kirx ファイルを整形する。files が空なら、プロジェクトの src/ の .kirx ファイルすべて。check
 // なら 書き換えずに、整形されていないファイルを報告する。
 int run_fmt(std::vector<std::string> files, bool check) {
     std::vector<std::filesystem::path> paths(files.begin(), files.end());
@@ -615,13 +613,13 @@ int run_fmt(std::vector<std::string> files, bool check) {
         DiagnosticEngine diagnostics;
         const auto id = sources.load_file(display(path));
         if (!id) {
-            diagnostics.report(kirsch::diag::load_error_diagnostic(id.error()));
+            diagnostics.report(kirx::diag::load_error_diagnostic(id.error()));
             print_diagnostics(diagnostics, sources);
             failed = true;
             continue;
         }
         const std::optional<std::string> formatted =
-            kirsch::format::format_source(sources.file(*id), diagnostics);
+            kirx::format::format_source(sources.file(*id), diagnostics);
         print_diagnostics(diagnostics, sources);
         if (!formatted) {
             failed = true;
@@ -642,12 +640,12 @@ int run_fmt(std::vector<std::string> files, bool check) {
         std::println(stderr, "{}", i18n::format("{} を整形した", display(path)));
     }
     if (!unformatted.empty()) {
-        Diagnostic d = Diagnostic::error(kirsch::diag::Code::NotFormatted,
+        Diagnostic d = Diagnostic::error(kirx::diag::Code::NotFormatted,
                                          i18n::tr("整形されていないファイルがある"));
         for (const std::string& path : unformatted) {
             d.note(path);
         }
-        d.help(i18n::tr("`kirsch fmt` で整形する"));
+        d.help(i18n::tr("`kirx fmt` で整形する"));
         const SourceManager none;
         print_diagnostic(d, none);
         failed = true;
@@ -655,14 +653,14 @@ int run_fmt(std::vector<std::string> files, bool check) {
     return failed ? kFailure : 0;
 }
 
-// `kirsch bindgen`。C のヘッダから extern cpp の宣言の .kirsch を生成する。
-int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
+// `kirx bindgen`。C のヘッダから extern cpp の宣言の .kirx を生成する。
+int run_bindgen(kirx::bindgen::Options options, const std::string& allow_file,
                 const std::string& output) {
     const SourceManager none;
     if (!allow_file.empty()) {
         std::ifstream in{allow_file};
         if (!in) {
-            print_diagnostic(Diagnostic::error(kirsch::diag::Code::CannotReadFile,
+            print_diagnostic(Diagnostic::error(kirx::diag::Code::CannotReadFile,
                                                i18n::format("{} を読めない", allow_file)),
                              none);
             return kFailure;
@@ -682,7 +680,7 @@ int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
             }
         }
     }
-    const auto generated = kirsch::bindgen::generate(options);
+    const auto generated = kirx::bindgen::generate(options);
     if (!generated) {
         print_diagnostic(generated.error(), none);
         return kFailure;
@@ -699,8 +697,8 @@ int run_bindgen(kirsch::bindgen::Options options, const std::string& allow_file,
     return 0;
 }
 
-// `kirsch add`。今いるディレクトリのプロジェクトの kirsch.toml に依存を加える。
-int run_add(const kirsch::driver::AddRequest& request) {
+// `kirx add`。今いるディレクトリのプロジェクトの kirx.toml に依存を加える。
+int run_add(const kirx::driver::AddRequest& request) {
     const std::optional<Project> project = find_project();
     if (!project) {
         return kFailure;
@@ -708,34 +706,34 @@ int run_add(const kirsch::driver::AddRequest& request) {
     SourceManager sources;
     DiagnosticEngine diagnostics;
     const std::optional<std::string> line =
-        kirsch::driver::add_dependency(project->root, request, sources, diagnostics);
+        kirx::driver::add_dependency(project->root, request, sources, diagnostics);
     print_diagnostics(diagnostics, sources);
     if (!line) {
         return kFailure;
     }
     std::println(stderr, "{}",
-                 i18n::format("kirsch.toml の [{}] に `{}` を加えた",
+                 i18n::format("kirx.toml の [{}] に `{}` を加えた",
                               request.cpp ? "cpp.dependencies" : "dependencies", *line));
     return 0;
 }
 
 int run_new(const std::string& name) {
     const std::filesystem::path dir{name};
-    // `kirsch new path/to/myapp` なら、パッケージの名前は最後の部分
+    // `kirx new path/to/myapp` なら、パッケージの名前は最後の部分
     const std::string package = dir.filename().string();
-    if (auto created = kirsch::driver::create_project(dir, package); !created) {
+    if (auto created = kirx::driver::create_project(dir, package); !created) {
         const SourceManager none;
         print_diagnostic(created.error(), none);
         return kFailure;
     }
     std::println("{}",
-                 i18n::format("プロジェクト {} を作った（`cd {}` して `kirsch run` で実行できる）",
+                 i18n::format("プロジェクト {} を作った（`cd {}` して `kirx run` で実行できる）",
                               package, dir.string()));
     return 0;
 }
 
-int run_update_command(const kirsch::driver::UpdateRequest& request) {
-    const std::expected<int, Diagnostic> status = kirsch::driver::run_update(request);
+int run_update_command(const kirx::driver::UpdateRequest& request) {
+    const std::expected<int, Diagnostic> status = kirx::driver::run_update(request);
     if (!status) {
         const SourceManager none;
         print_diagnostic(status.error(), none);
@@ -747,21 +745,21 @@ int run_update_command(const kirsch::driver::UpdateRequest& request) {
 } // namespace
 
 // main の引数の型は規格で決まっているので const を付けられない。
-// 標準ライブラリ（std::format など）はメモリ不足などで例外を投げうるが、kirsch のコードは
+// 標準ライブラリ（std::format など）はメモリ不足などで例外を投げうるが、kirx のコードは
 // 例外を受け止めない方針なので、そのときはプログラムが終了してよい。
 // NOLINTNEXTLINE(misc-const-correctness,bugprone-exception-escape)
 int main(int argc, char** argv) {
-    kirsch::platform::init_console();
-    // メッセージの言語を決める（KIRSCH_LANG、今いるディレクトリのプロジェクトの kirsch.toml の
-    // lang、なければ英語）。kirsch.toml の誤りもその言語で報告するよう、最初に決める
+    kirx::platform::init_console();
+    // メッセージの言語を決める（KIRX_LANG、今いるディレクトリのプロジェクトの kirx.toml の
+    // lang、なければ英語）。kirx.toml の誤りもその言語で報告するよう、最初に決める
     {
         std::error_code ec;
-        kirsch::driver::use_project_language(
-            kirsch::driver::find_project_root(std::filesystem::current_path(ec)));
+        kirx::driver::use_project_language(
+            kirx::driver::find_project_root(std::filesystem::current_path(ec)));
     }
 
-    CLI::App app{"kirsch: a programming language that compiles to C++23", "kirsch"};
-    app.set_version_flag("-V,--version", std::string{"kirsch "} + std::string{kirsch::version});
+    CLI::App app{"kirx: a programming language that compiles to C++23", "kirx"};
+    app.set_version_flag("-V,--version", std::string{"kirx "} + std::string{kirx::version});
     app.require_subcommand(1);
 
     std::string new_name;
@@ -770,12 +768,12 @@ int main(int argc, char** argv) {
 
     BuildRequest build_request;
     CLI::App* build_cmd =
-        app.add_subcommand("build", "Build the project in this directory, or a .kirsch file");
+        app.add_subcommand("build", "Build the project in this directory, or a .kirx file");
     build_cmd->add_option("file", build_request.source,
-                          "The .kirsch file to build (default: the project in this directory)");
+                          "The .kirx file to build (default: the project in this directory)");
     std::string output;
     build_cmd->add_option("-o,--output", output,
-                          "Output executable (default: the file name without .kirsch)");
+                          "Output executable (default: the file name without .kirx)");
     build_cmd->add_flag("--release", build_request.release,
                         "Optimize, and wrap around on integer overflow instead of panicking");
     build_cmd->add_option("--emit-cpp", build_request.emit_cpp,
@@ -785,9 +783,9 @@ int main(int argc, char** argv) {
     bool run_release = false;
     std::vector<std::string> run_args;
     CLI::App* run_cmd =
-        app.add_subcommand("run", "Build and run the project in this directory, or a .kirsch file");
+        app.add_subcommand("run", "Build and run the project in this directory, or a .kirx file");
     run_cmd->add_option("file", run_source,
-                        "The .kirsch file to run (default: the project in this directory)");
+                        "The .kirx file to run (default: the project in this directory)");
     run_cmd->add_flag("--release", run_release,
                       "Optimize, and wrap around on integer overflow instead of panicking");
     run_cmd->add_option("args", run_args, "Arguments for the program (after --)");
@@ -796,9 +794,9 @@ int main(int argc, char** argv) {
     std::string test_filter;
     bool test_release = false;
     CLI::App* test_cmd = app.add_subcommand(
-        "test", "Run the tests in the project in this directory, or a .kirsch file");
+        "test", "Run the tests in the project in this directory, or a .kirx file");
     test_cmd->add_option("file", test_source,
-                         "The .kirsch file to test (default: the project in this directory)");
+                         "The .kirx file to test (default: the project in this directory)");
     test_cmd->add_option("filter", test_filter, "Run only the tests whose name contains this");
     test_cmd->add_flag("--release", test_release,
                        "Optimize, and wrap around on integer overflow instead of panicking");
@@ -806,14 +804,14 @@ int main(int argc, char** argv) {
     std::vector<std::string> fmt_files;
     bool fmt_check = false;
     CLI::App* fmt_cmd =
-        app.add_subcommand("fmt", "Format the .kirsch files in the project in this directory");
+        app.add_subcommand("fmt", "Format the .kirx files in the project in this directory");
     fmt_cmd->add_option("files", fmt_files,
-                        "The .kirsch files to format (default: the project's src/)");
+                        "The .kirx files to format (default: the project's src/)");
     fmt_cmd->add_flag("--check", fmt_check, "Do not write; fail if a file is not formatted");
 
-    kirsch::driver::AddRequest add_request;
+    kirx::driver::AddRequest add_request;
     CLI::App* add_cmd = app.add_subcommand(
-        "add", "Add a dependency (a kirsch package, or a C/C++ library with --cpp) to kirsch.toml");
+        "add", "Add a dependency (a kirx package, or a C/C++ library with --cpp) to kirx.toml");
     add_cmd->add_option("name", add_request.name, "The package (or library) name")->required();
     add_cmd->add_flag("--cpp", add_request.cpp, "A C/C++ library from vcpkg");
     add_cmd->add_option("--git", add_request.git, "The git repository of the package");
@@ -826,11 +824,11 @@ int main(int argc, char** argv) {
     add_cmd->add_option("--features", add_request.features, "vcpkg features (with --cpp)")
         ->delimiter(',');
 
-    kirsch::bindgen::Options bindgen_options;
+    kirx::bindgen::Options bindgen_options;
     std::string bindgen_allow;
     std::string bindgen_output;
     CLI::App* bindgen_cmd = app.add_subcommand(
-        "bindgen", "Generate extern cpp declarations (.kirsch) from a C header (needs libclang)");
+        "bindgen", "Generate extern cpp declarations (.kirx) from a C header (needs libclang)");
     bindgen_cmd
         ->add_option("header", bindgen_options.header,
                      "The header to read (\"<GLFW/glfw3.h>\" or a file path)")
@@ -849,23 +847,22 @@ int main(int argc, char** argv) {
                             "The Vulkan registry (vk.xml): add sType defaults, optional "
                             "arguments and List wrappers from it");
     bindgen_cmd->add_option("-o,--output", bindgen_output,
-                            "The .kirsch file to write (default: stdout)");
+                            "The .kirx file to write (default: stdout)");
 
     CLI::App* lsp_cmd =
         app.add_subcommand("lsp", "Run the language server (LSP) over stdin and stdout");
 
-    kirsch::driver::UpdateRequest update_request;
+    kirx::driver::UpdateRequest update_request;
     CLI::App* update_cmd = app.add_subcommand(
-        "update", "Update kirsch to the latest release, and the tools it needs (install.sh)");
+        "update", "Update kirx to the latest release, and the tools it needs (install.sh)");
     update_cmd->add_flag("--check", update_request.check,
                          "Only show whether an update is available and what is missing");
     update_cmd->add_flag("-y,--yes", update_request.yes, "Install packages without asking");
-    update_cmd->add_flag("--force", update_request.force,
-                         "Rebuild kirsch even if it is up to date");
+    update_cmd->add_flag("--force", update_request.force, "Rebuild kirx even if it is up to date");
     update_cmd->add_option("--version", update_request.version,
                            "The version to install (v0.3.0, main. default: the latest release)");
 
-    // CLI11 は解析エラーを例外で知らせる。kirsch のコードは例外を使わない方針
+    // CLI11 は解析エラーを例外で知らせる。kirx のコードは例外を使わない方針
     // (docs/tech-stack.md §2.1) なので、CLI11 との境界であるここでだけ受け止める。
     CLI11_PARSE(app, argc, argv);
 
@@ -896,7 +893,7 @@ int main(int argc, char** argv) {
     }
     if (lsp_cmd->parsed()) {
         // 標準出力は LSP のメッセージ専用。ほかのものを書かないこと
-        return kirsch::lsp::run(std::cin, std::cout);
+        return kirx::lsp::run(std::cin, std::cout);
     }
     return kFailure;
 }

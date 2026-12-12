@@ -35,7 +35,7 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "KIRSCH_ENABLE_SANITIZERS": "ON"
+        "KIRX_ENABLE_SANITIZERS": "ON"
       }
     },
     {
@@ -44,7 +44,7 @@
       "inherits": "base",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "KIRSCH_ENABLE_TSAN": "ON"
+        "KIRX_ENABLE_TSAN": "ON"
       }
     }
   ],

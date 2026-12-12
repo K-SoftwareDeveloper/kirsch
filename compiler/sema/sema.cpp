@@ -26,7 +26,7 @@
 #include <variant>
 #include <vector>
 
-namespace kirsch::sema {
+namespace kirx::sema {
 
 namespace {
 
@@ -1272,7 +1272,7 @@ private:
                         expected_file += k == 0 ? "" : "/";
                         expected_file += import.path.subspan(k, 1).front().name;
                     }
-                    expected_file += kirsch::source::kExtension;
+                    expected_file += kirx::source::kExtension;
                 } else {
                     resolved = input.imports.at(i).module;
                     expected_file = input.imports.at(i).expected_file;
@@ -3349,7 +3349,7 @@ private:
                 report(Diagnostic::error(Code::InvalidInheritance,
                                          i18n::tr("継承できる class は 1 つだけ"))
                            .primary(name.span, i18n::tr("2 つ目の基底 class"))
-                           .note(i18n::tr("kirsch の class は単一継承")));
+                           .note(i18n::tr("kirx の class は単一継承")));
                 continue;
             }
             st.base_ = &base;
@@ -10541,4 +10541,4 @@ Analysis analyze(const ast::File& file, diag::DiagnosticEngine& diagnostics) {
     return analyze(modules, diagnostics);
 }
 
-} // namespace kirsch::sema
+} // namespace kirx::sema

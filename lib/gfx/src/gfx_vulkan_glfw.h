@@ -3,7 +3,7 @@
 // いなければこの関数を宣言しないため）。
 #pragma once
 
-// volk と GLFW をこの順に読み込み、libvulkan を探す kirsch_gfx_vulkan_load を定義する
+// volk と GLFW をこの順に読み込み、libvulkan を探す kirx_gfx_vulkan_load を定義する
 #include "gfx_vulkan_loader.h"
 
 #ifdef __cplusplus

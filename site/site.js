@@ -1,9 +1,9 @@
-// kirsch サイト共通のスクリプト: ロゴの SVG、テーマ切り替え、コードの色付け、コピー、目次
+// kirx サイト共通のスクリプト: ロゴの SVG、テーマ切り替え、コードの色付け、コピー、目次
 {
   // テーマ: 保存されていれば使う（なければ OS の設定に任せる）
   const root = document.documentElement;
   try {
-    const saved = localStorage.getItem('kirsch-theme');
+    const saved = localStorage.getItem('kirx-theme');
     if (saved === 'light' || saved === 'dark') root.dataset.theme = saved;
   } catch (e) { /* 保存できない環境では何もしない */ }
 
@@ -15,7 +15,7 @@
 <radialGradient id="kShine" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF6B91" stop-opacity=".85"/><stop offset="1" stop-color="#FF6B91" stop-opacity="0"/></radialGradient>
 <linearGradient id="kBloom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3EB"/><stop offset=".55" stop-color="#FFA9C0"/><stop offset="1" stop-color="#E50943"/></linearGradient>
 <linearGradient id="kLeaf" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#8F002C"/><stop offset="1" stop-color="#E50943"/></linearGradient></defs>
-<symbol id="kirsch" viewBox="0 0 200 200">
+<symbol id="kirx" viewBox="0 0 200 200">
 <path d="M128 116 C126 86 118 58 104 36" fill="none" stroke="#C20638" stroke-width="3.2" stroke-linecap="round"/>
 <path d="M64 102 C70 72 84 52 104 36" fill="none" stroke="#E50943" stroke-width="3.2" stroke-linecap="round"/>
 <path d="M104 36 C128 12 164 14 188 30 C164 54 128 58 104 36 Z" fill="url(#kLeaf)"/>
@@ -45,12 +45,12 @@
     label();
     btn.addEventListener('click', () => {
       root.dataset.theme = isLight() ? 'dark' : 'light';
-      try { localStorage.setItem('kirsch-theme', root.dataset.theme); } catch (e) { /* 無視 */ }
+      try { localStorage.setItem('kirx-theme', root.dataset.theme); } catch (e) { /* 無視 */ }
       label();
     });
   }
 
-  // コードの色付け（kirsch と shell）
+  // コードの色付け（kirx と shell）
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const kw = new Set('auto break case class const continue default defer else enum escaping extern false fn for if import in interface match module null override panic private protected public ref return self shared static struct super this true unique unsafe virtual weak while operator'.split(' '));
   const ty = new Set('int uint i8 i16 i32 i64 u8 u16 u32 u64 isize usize f32 f64 float double bool char string void List Map Set Result Ok Err'.split(' '));

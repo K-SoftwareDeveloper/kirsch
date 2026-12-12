@@ -7,23 +7,23 @@
 //
 //   target/
 //     CMakeLists.txt      生成する（ビルドの種類に共通）
-//     kirsch-state.txt    前回のビルドの記録（入力と生成したファイルのハッシュ）
+//     kirx-state.txt      前回のビルドの記録（入力と生成したファイルのハッシュ）
 //     gen/                生成した C++（main.cpp, geometry/vec.hpp, ...）
 //     debug/
 //       cmake/            CMake のビルドディレクトリ（-DCMAKE_BUILD_TYPE=Debug）
 //       <name>            実行ファイル
 //     release/            --release のとき（debug/ と同じ形）
 //
-// .kirsch ファイルを直接ビルドするとき（`kirsch build file.kirsch`）は CMake を使わず、C++
+// .kirx ファイルを直接ビルドするとき（`kirx build file.kirx`）は CMake を使わず、C++
 // コンパイラを 直接呼ぶ（toolchain.hpp の compile_cpp）。
 //
 // ## CMake に渡すもの
 //
 //   C++ コンパイラ   Toolchain::cxx。先頭が ccache / sccache なら CMAKE_CXX_COMPILER_LAUNCHER
 //   オプション       toolchain.hpp と同じ（-std=c++23 -fno-exceptions、デバッグは -g -O0、
-//                    リリースは -O2 -DNDEBUG、環境変数 KIRSCH_CXXFLAGS）
+//                    リリースは -O2 -DNDEBUG、環境変数 KIRX_CXXFLAGS）
 //
-//   ランチャー       CXX で指定していなければ、ccache があれば使う（KIRSCH_NO_CCACHE で止める）
+//   ランチャー       CXX で指定していなければ、ccache があれば使う（KIRX_NO_CCACHE で止める）
 //   リンカ           mold → lld の順に探し、あれば -fuse-ld= で使う（なければシステムのもの）
 //
 // これらが前回と変わったら、CMake のビルドディレクトリを作り直す（CMake はキャッシュした
@@ -31,7 +31,7 @@
 //
 // ## 差分ビルド（docs/tech-stack.md §4.3）
 //
-//   1. 入力（kirsch のバージョン、kirsch.toml、ソースディレクトリの .kirsch ファイルすべて）の
+//   1. 入力（kirx のバージョン、kirx.toml、ソースディレクトリの .kirx ファイルすべて）の
 //      ハッシュ（xxHash の XXH3）が前回と同じなら、C++ への変換を省く。モジュールの間で型を
 //      共有するので、変換するときはすべてのモジュールを変換する。
 //   2. 変換したら、生成したファイルのハッシュを前回と比べ、変わったファイルだけ書き込む。
@@ -58,14 +58,14 @@
 #include <string_view>
 #include <vector>
 
-namespace kirsch::driver {
+namespace kirx::driver {
 
 struct CMakeProject {
     // パッケージの名前（実行ファイルの名前）。
     std::string name;
     // コンパイルする .cpp（target/gen/ からの相対パス）。
     std::vector<std::string> sources;
-    // kirsch/runtime.hpp のあるディレクトリ。
+    // kirx/runtime.hpp のあるディレクトリ。
     std::filesystem::path runtime_include;
     // 以下は書かなくてもよい（`= {}` は、指示付き初期化で省いたときの GCC の
     // -Wmissing-field-initializers を避けるため）
@@ -87,13 +87,13 @@ struct CMakeProject {
 [[nodiscard]] std::string generate_cmake_lists(const CMakeProject& project);
 
 struct ProjectBuild {
-    // プロジェクトのルート（kirsch.toml のあるディレクトリ）。
+    // プロジェクトのルート（kirx.toml のあるディレクトリ）。
     std::filesystem::path root;
     std::string name;
     bool release = false;
-    // .kirsch ファイルを置くディレクトリ（変更の検出に使う）。
+    // .kirx ファイルを置くディレクトリ（変更の検出に使う）。
     std::vector<std::filesystem::path> source_dirs;
-    // ビルドに使うディレクトリ。空なら target/。`kirsch test` は target/test/ を使い、普段の
+    // ビルドに使うディレクトリ。空なら target/。`kirx test` は target/test/ を使い、普段の
     // ビルドの生成物と記録を上書きしない。
     std::filesystem::path target_dir;
     // C/C++ ライブラリ（[cpp.dependencies]）を用意する vcpkg（prepare_vcpkg）。なければ nullopt。
@@ -111,7 +111,7 @@ struct ProjectBuild {
     }
 };
 
-// 前回のビルドの記録（target/kirsch-state.txt）。
+// 前回のビルドの記録（target/kirx-state.txt）。
 struct BuildState {
     // 入力のハッシュ。
     std::optional<std::uint64_t> inputs;
@@ -123,11 +123,11 @@ struct BuildState {
 
 [[nodiscard]] std::uint64_t hash_text(std::string_view text);
 
-// 入力（kirsch のバージョン、kirsch.toml、source_dirs の .kirsch ファイル）のハッシュ。読めない
+// 入力（kirx のバージョン、kirx.toml、source_dirs の .kirx ファイル）のハッシュ。読めない
 // ファイルがあれば nullopt。
 [[nodiscard]] std::optional<std::uint64_t> hash_inputs(const ProjectBuild& build);
 
-// kirsch-state.txt の読み書き。読めない行は無視する。
+// kirx-state.txt の読み書き。読めない行は無視する。
 [[nodiscard]] BuildState parse_state(std::string_view text);
 [[nodiscard]] std::string format_state(const BuildState& state);
 
@@ -143,4 +143,4 @@ using GenerateFiles = std::function<std::optional<std::vector<codegen::CppFile>>
 [[nodiscard]] std::expected<bool, diag::Diagnostic>
 build_project(const ProjectBuild& build, const Toolchain& toolchain, const GenerateFiles& generate);
 
-} // namespace kirsch::driver
+} // namespace kirx::driver

@@ -18,7 +18,7 @@
 #include <utility>
 #include <variant>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 namespace {
 
 bool contains(source::Span span, std::uint32_t offset) {
@@ -40,7 +40,7 @@ std::string type_name(sema::Type type) {
 }
 
 std::string code_block(const std::string& code) {
-    return "```kirsch\n" + code + "\n```";
+    return "```kirx\n" + code + "\n```";
 }
 
 std::string describe(const sema::Variable& var) {
@@ -565,4 +565,4 @@ std::optional<HoverInfo> hover(const driver::ProgramAnalysis& program, source::F
     return HoverInfo{.markdown = std::move(markdown), .span = hit->span};
 }
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

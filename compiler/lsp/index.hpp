@@ -20,7 +20,7 @@
 #include <variant>
 #include <vector>
 
-namespace kirsch::lsp {
+namespace kirx::lsp {
 
 // 名前の指す宣言。
 using Target = std::variant<const sema::Variable*, const sema::Function*, const sema::Field*,
@@ -63,4 +63,4 @@ private:
     std::vector<Occurrence> occurrences_;
 };
 
-} // namespace kirsch::lsp
+} // namespace kirx::lsp

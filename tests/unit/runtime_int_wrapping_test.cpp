@@ -1,18 +1,18 @@
-// ランタイムの整数演算（kirsch/int.hpp）。オーバーフローを検出しない（リリースビルドの）設定。
+// ランタイムの整数演算（kirx/int.hpp）。オーバーフローを検出しない（リリースビルドの）設定。
 // 同じプログラムに検出する設定（runtime_int_test.cpp）が混ざっていても、別のインライン
 // 名前空間に入るので互いに影響しないことも、このテストで確かめている。
 
-#define KIRSCH_OVERFLOW_CHECKS 0 // NOLINT(cppcoreguidelines-macro-usage)
+#define KIRX_OVERFLOW_CHECKS 0 // NOLINT(cppcoreguidelines-macro-usage)
 
-#include <kirsch/convert.hpp>
-#include <kirsch/int.hpp>
+#include <kirx/convert.hpp>
+#include <kirx/int.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstdint>
 #include <limits>
 
-namespace rt = kirsch::rt;
+namespace rt = kirx::rt;
 
 namespace {
 

@@ -1,4 +1,4 @@
-// フォーマッタ（kirsch fmt）のテスト。
+// フォーマッタ（kirx fmt）のテスト。
 #include "diag/diagnostic.hpp"
 #include "format/format.hpp"
 #include "source/source_manager.hpp"
@@ -14,11 +14,11 @@
 namespace {
 
 std::optional<std::string> format(std::string text) {
-    kirsch::source::SourceManager sources;
-    kirsch::diag::DiagnosticEngine diagnostics;
-    const auto id = sources.add_file("test.kirsch", std::move(text));
+    kirx::source::SourceManager sources;
+    kirx::diag::DiagnosticEngine diagnostics;
+    const auto id = sources.add_file("test.kirx", std::move(text));
     REQUIRE(id);
-    return kirsch::format::format_source(sources.file(*id), diagnostics);
+    return kirx::format::format_source(sources.file(*id), diagnostics);
 }
 
 std::string read(const std::filesystem::path& path) {
@@ -72,11 +72,11 @@ TEST_CASE("エラーのあるファイルは整形しない", "[format]") {
 }
 
 TEST_CASE("サンプルは整形済みで、整形しても変わらない", "[format]") {
-    const std::filesystem::path root{KIRSCH_SOURCE_DIR};
+    const std::filesystem::path root{KIRX_SOURCE_DIR};
     for (const auto& dir : {root / "tests" / "cases", root / "tests" / "projects"}) {
         for (const auto& entry : std::filesystem::recursive_directory_iterator(dir)) {
             const std::filesystem::path& path = entry.path();
-            if (path.extension() != ".kirsch" || path.filename().string().starts_with("error_") ||
+            if (path.extension() != ".kirx" || path.filename().string().starts_with("error_") ||
                 path.string().contains("error_")) {
                 continue;
             }

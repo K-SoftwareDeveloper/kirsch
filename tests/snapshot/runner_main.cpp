@@ -1,12 +1,12 @@
 // スナップショットテストを1件実行する。
 //
-//   kirsch_snapshot_runner <kirsch のパス> <case.kirsch>
-//   kirsch_snapshot_runner <kirsch のパス> <プロジェクトのディレクトリ>
+//   kirx_snapshot_runner <kirx のパス> <case.kirx>
+//   kirx_snapshot_runner <kirx のパス> <プロジェクトのディレクトリ>
 //
-// <case.kirsch> の期待値を読み取り、`<kirsch> run <case.kirsch>` を実行して結果と比べる。
-// ディレクトリ（kirsch.toml のあるプロジェクト）なら、一時ディレクトリに写してから、そこで
-// `<kirsch> run` を実行する（target/ をソースの木に作らないように）。期待値は src/main.kirsch と、
-// src の下のほかの .kirsch（名前の順）から読む。
+// <case.kirx> の期待値を読み取り、`<kirx> run <case.kirx>` を実行して結果と比べる。
+// ディレクトリ（kirx.toml のあるプロジェクト）なら、一時ディレクトリに写してから、そこで
+// `<kirx> run` を実行する（target/ をソースの木に作らないように）。期待値は src/main.kirx と、
+// src の下のほかの .kirx（名前の順）から読む。
 // 終了コード: 0 = 合格, 1 = 不合格, 2 = 実行できなかった（引数の誤りなど）
 
 #include "snapshot/expectation.hpp"
@@ -44,13 +44,13 @@ std::expected<std::string, std::string> read_file(const std::string& path) {
     return std::move(contents).str();
 }
 
-// プロジェクトの .kirsch の中身をつなげたもの（src/main.kirsch が先頭、残りはパスの順）。
+// プロジェクトの .kirx の中身をつなげたもの（src/main.kirx が先頭、残りはパスの順）。
 std::expected<std::string, std::string> read_project(const std::filesystem::path& root) {
     std::vector<std::filesystem::path> files;
     std::error_code ec;
     for (const auto& entry : std::filesystem::recursive_directory_iterator(root / "src", ec)) {
-        if (entry.is_regular_file() && entry.path().extension() == ".kirsch" &&
-            entry.path() != root / "src" / "main.kirsch") {
+        if (entry.is_regular_file() && entry.path().extension() == ".kirx" &&
+            entry.path() != root / "src" / "main.kirx") {
             files.push_back(entry.path());
         }
     }
@@ -59,7 +59,7 @@ std::expected<std::string, std::string> read_project(const std::filesystem::path
             std::format("{} を読めない: {}", (root / "src").string(), ec.message())};
     }
     std::ranges::sort(files);
-    files.insert(files.begin(), root / "src" / "main.kirsch");
+    files.insert(files.begin(), root / "src" / "main.kirx");
     std::string text;
     for (const auto& file : files) {
         const auto contents = read_file(file.string());
@@ -74,8 +74,8 @@ std::expected<std::string, std::string> read_project(const std::filesystem::path
     return text;
 }
 
-std::expected<kirsch::snapshot::RunResult, std::string> run(const std::vector<std::string>& args,
-                                                            const std::string& working_dir = {}) {
+std::expected<kirx::snapshot::RunResult, std::string> run(const std::vector<std::string>& args,
+                                                          const std::string& working_dir = {}) {
     reproc::process process;
     reproc::options options;
     if (!working_dir.empty()) {
@@ -89,7 +89,7 @@ std::expected<kirsch::snapshot::RunResult, std::string> run(const std::vector<st
         return std::unexpected{std::format("{} を起動できない: {}", args.front(), ec.message())};
     }
 
-    kirsch::snapshot::RunResult result;
+    kirx::snapshot::RunResult result;
     if (const std::error_code ec = reproc::drain(process, reproc::sink::string{result.out},
                                                  reproc::sink::string{result.err})) {
         return std::unexpected{std::format("出力を読めない: {}", ec.message())};
@@ -111,11 +111,10 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
     const std::span<char*> raw_args{argv, static_cast<std::size_t>(argc)};
     const std::vector<std::string> args(raw_args.begin(), raw_args.end());
     if (args.size() != 3) {
-        std::println(stderr,
-                     "[ERROR] 使い方: kirsch_snapshot_runner <kirsch のパス> <case.kirsch>");
+        std::println(stderr, "[ERROR] 使い方: kirx_snapshot_runner <kirx のパス> <case.kirx>");
         return kError;
     }
-    const std::string& kirsch = args.at(1);
+    const std::string& kirx = args.at(1);
     const std::string& case_path = args.at(2);
 
     std::error_code ec;
@@ -126,7 +125,7 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
         return kError;
     }
 
-    const auto expectations = kirsch::snapshot::parse_expectations(*source);
+    const auto expectations = kirx::snapshot::parse_expectations(*source);
     if (!expectations) {
         std::println("[FAIL] {}: 期待値の書き方が誤っている: {}", case_path, expectations.error());
         return kFail;
@@ -134,9 +133,8 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
 
     std::filesystem::path work;
     if (is_project) {
-        work =
-            std::filesystem::temp_directory_path() /
-            std::format("kirsch-project-{}", std::filesystem::path{case_path}.filename().string());
+        work = std::filesystem::temp_directory_path() /
+               std::format("kirx-project-{}", std::filesystem::path{case_path}.filename().string());
         std::filesystem::remove_all(work, ec);
         std::filesystem::copy(case_path, work, std::filesystem::copy_options::recursive, ec);
         if (ec) {
@@ -146,7 +144,7 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
         }
     }
     const auto result =
-        is_project ? run({kirsch, "run"}, work.string()) : run({kirsch, "run", case_path});
+        is_project ? run({kirx, "run"}, work.string()) : run({kirx, "run", case_path});
     if (is_project) {
         std::filesystem::remove_all(work, ec);
     }
@@ -155,12 +153,12 @@ int main(int argc, char** argv) { // NOLINT(misc-const-correctness,bugprone-exce
         return kError;
     }
 
-    if (const auto checked = kirsch::snapshot::check(*expectations, *result); !checked) {
+    if (const auto checked = kirx::snapshot::check(*expectations, *result); !checked) {
         std::print("[FAIL] {}: {}", case_path, checked.error());
         return kFail;
     }
 
-    // デバッグビルドの循環参照のリークの報告（kirsch/rc.hpp）が出たら不合格にする。サンプルは
+    // デバッグビルドの循環参照のリークの報告（kirx/rc.hpp）が出たら不合格にする。サンプルは
     // リークしないこと
     if (result->err.contains("解放されていないオブジェクト")) {
         std::print("[FAIL] {}: 循環参照のリークが報告された:\n{}", case_path, result->err);

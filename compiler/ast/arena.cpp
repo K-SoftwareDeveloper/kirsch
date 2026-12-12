@@ -5,7 +5,7 @@
 #include <cstring>
 #include <new>
 
-namespace kirsch::ast {
+namespace kirx::ast {
 
 namespace {
 
@@ -60,4 +60,4 @@ void Arena::add_block(std::size_t size) {
     end_ = cur_ + size;
 }
 
-} // namespace kirsch::ast
+} // namespace kirx::ast

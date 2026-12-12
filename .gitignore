@@ -25,4 +25,4 @@ compile_commands.json
 
 # サンプルのビルド成果物
 /examples/**/target/
-/examples/**/kirsch.lock
+/examples/**/kirx.lock

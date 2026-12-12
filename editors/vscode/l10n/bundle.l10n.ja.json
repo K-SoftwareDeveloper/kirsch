@@ -1,5 +1,5 @@
 {
-  "kirsch language server": "kirsch 言語サーバー",
-  "Could not start the kirsch language server ({0} lsp): {1}. Install kirsch, or set its location in the kirsch.path setting.": "kirsch 言語サーバーを起動できませんでした（{0} lsp）: {1}。kirsch をインストールするか、設定の kirsch.path に場所を書いてください。",
+  "kirx language server": "kirx 言語サーバー",
+  "Could not start the kirx language server ({0} lsp): {1}. Install kirx, or set its location in the kirx.path setting.": "kirx 言語サーバーを起動できませんでした（{0} lsp）: {1}。kirx をインストールするか、設定の kirx.path に場所を書いてください。",
   "Open Settings": "設定を開く"
 }

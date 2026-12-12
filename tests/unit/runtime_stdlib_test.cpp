@@ -1,6 +1,6 @@
-// 標準ライブラリの関数（kirsch/stdlib.hpp）のテスト。panic は runtime_panic_test.cpp で
+// 標準ライブラリの関数（kirx/stdlib.hpp）のテスト。panic は runtime_panic_test.cpp で
 // 確かめる。
-#include "kirsch/stdlib.hpp"
+#include "kirx/stdlib.hpp"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -10,7 +10,7 @@
 #include <string_view>
 #include <vector>
 
-namespace rt = kirsch::rt;
+namespace rt = kirx::rt;
 using rt::String;
 
 namespace {

@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace kirsch::diag {
+namespace kirx::diag {
 
 const Label* Diagnostic::primary_label() const {
     const auto it = std::ranges::find_if(labels, &Label::primary);
@@ -37,4 +37,4 @@ void DiagnosticEngine::report(Diagnostic diagnostic) {
     diagnostics_.push_back(std::move(diagnostic));
 }
 
-} // namespace kirsch::diag
+} // namespace kirx::diag
