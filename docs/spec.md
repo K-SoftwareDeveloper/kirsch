@@ -747,11 +747,11 @@ void main() {
 ### 9.5 kirx bindgen（C のヘッダから宣言を生成する）
 
 ```
-kirx bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 関数の一覧] [--clang-arg 引数]... [--import ヘッダ] [--vk-xml vk.xml] [-o 出力]
+kirx bindgen <ヘッダ> [--prefix 名前の先頭]... [--allow 宣言の一覧] [--clang-arg 引数]... [--import ヘッダ] [--vk-xml vk.xml] [-o 出力]
 ```
 
 - C のヘッダを libclang で読み、§9.4 の `extern cpp` の宣言を並べた .kirx（生の層）を生成する。libclang は実行時に読み込む（なければ E0021。環境変数 `KIRX_LIBCLANG` で場所を指定できる）。kirx をビルドしたときに libclang のヘッダがなければ、bindgen は使えない。
-- `--prefix glfw` を付けると、名前がその文字列で始まる（大文字・小文字は区別しない）関数・型・定数だけを生成する。付けなければ、システムのヘッダ以外の宣言すべて。`--allow` のファイル（1 行に 1 つの関数の名前。`#` の後はコメント）を渡すと、関数はそこにあるものだけを生成する（型と定数は prefix で選ぶ）。
+- `--prefix glfw` を付けると、名前がその文字列で始まる（大文字・小文字は区別しない）関数・型・定数だけを生成する。付けなければ、システムのヘッダ以外の宣言すべて。`--allow` のファイル（1 行に 1 つの名前。`#` の後はコメント）を渡すと、関数は一覧にあるものだけを生成する。型は関数が参照するものと一覧で明示したものを生成する。マクロ定数に加え、一覧で明示したスカラー定数も生成できる。
 - `--import` は生成する `import cpp` に書くヘッダ（書かなければ、渡したヘッダ）。`--clang-arg` は libclang に渡す引数（`-I` など）。
 - 生成する宣言はすべて `public`。型の対応は、整数・浮動小数は大きさの同じ kirx の型、enum は `u32`（負の値があれば `i32`）、構造体は `extern cpp` の struct、ポインタは生ポインタ（関数の引数の `const char*` は `string`）、関数ポインタは `extern fn`、配列のフィールドは `T[N]`。不完全型（`GLFWwindow` など）は空の struct にして、ポインタで使う。共用体も struct にする（フィールドは共用体のメンバ。リテラルでは 1 つだけ書く）。kirx の予約語と同じ名前のフィールド・ビットフィールド・可変長引数の関数は生成しない（理由のコメントを残す）。
 - 生ポインタを受け渡す関数は、§9.3 のとおり unsafe の中でだけ呼べる。生の層の上に、unsafe を使わない層を kirx で書いて使う（§11.4 の同梱のライブラリがそうしている）。
@@ -887,7 +887,10 @@ kirx と一緒に配るライブラリ。kirx.toml に書かなくても、impor
 |---|---|---|
 | `gfx` | `gfx.glfw` | 窓・キーボード・マウス（GLFW）。unsafe を書かずに使える |
 | | `gfx.vulkan` | Vulkan で描く（GPU・シェーダ・パイプライン・スワップチェーン・オフスクリーンの描画）。unsafe を書かずに使える |
-| | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（GLFW 3.3 / Vulkan 1.0 と surface・swapchain の拡張。kirx bindgen で生成した宣言） |
+| | `gfx.raw.glfw` / `gfx.raw.vk` | 生の層（GLFW 3.3 と Vulkan 1.0〜1.3 のコアおよび選択した拡張。対象は `lib/gfx/bindgen/vk.txt`） |
+| | `gfx.raw.vk_loader` | volk によるグローバル・インスタンス・デバイス関数の読み込み |
+| | `gfx.vk_handles` | Vulkan のポインタを内部に持つ型付きハンドル。リソースの寿命はアプリが管理する |
+| | `gfx.vk_calls` / `gfx.vk_glfw` | 型付きハンドル・構造体・List・ref で Vulkan の各操作を呼ぶ |
 
 ```cpp
 import gfx.glfw;
@@ -1164,4 +1167,4 @@ auto results = images.par_map((Image img) => img.resize(256, 256));
 | 17 | C の enum の扱い | 仮決め | kirx では整数（`u32` / `i32`）。境界で enum の型に変換する | §9.4 |
 | 18 | `module` の予約 | 仮決め | 予約語から外す（C のフィールド名 `module` などに使えるように） | §3 |
 | 19 | 同梱のライブラリの GLFW | 仮決め | vcpkg ではなくシステムのもの（pkg-config）。vcpkg の glfw3 は X11 一式のビルドが重く、壊れやすいため | §11.4 |
-| 20 | 生の層の範囲 | 仮決め | GLFW 3.3 / Vulkan 1.0 と surface・swapchain の関数だけ（bindgen の `--allow`）。広げるときは lib/gfx/bindgen/ の一覧を足して生成し直す | §11.4 |
+| 20 | 生の層の範囲 | 決定 | GLFW 3.3 と Vulkan 1.0〜1.3 のコアおよび選択した拡張。対象を広げるときは lib/gfx/bindgen/ の一覧を更新して生成し直す | §11.4 |

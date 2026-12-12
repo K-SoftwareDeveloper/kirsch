@@ -61,8 +61,10 @@ extern "C" {
 #define SHAPES_MAX 16
 #define SHAPES_NAME "shapes"
 #define SHAPES_ALL (~0U)
+static const uint64_t SHAPES_HIGH_BIT = 1ULL << 40;
 typedef enum ShapesKind { SHAPES_KIND_CIRCLE = 0, SHAPES_KIND_SQUARE = 1 } ShapesKind;
 typedef struct ShapesSize { float width; float height; } ShapesSize;
+typedef struct ShapesExtension { void* next; uint64_t flags; } ShapesExtension;
 typedef struct ShapesShape {
     ShapesKind kind;
     ShapesSize size;
@@ -103,6 +105,8 @@ file(WRITE "${app}/allow.txt" [=[
 shapes_area
 shapes_label_length
 shapes_visit
+ShapesExtension
+SHAPES_HIGH_BIT
 ]=])
 
 # --- 生成する -------------------------------------------------------------------
@@ -116,6 +120,8 @@ expect_contains("生成した宣言" "${generated}" "public const string SHAPES_
 expect_contains("生成した宣言" "${generated}" "public const u32 SHAPES_ALL;")
 expect_contains("生成した宣言" "${generated}" "public const u32 SHAPES_KIND_SQUARE;")
 expect_contains("生成した宣言" "${generated}" "f32[2] origin;")
+expect_contains("明示された型" "${generated}" "public struct ShapesExtension")
+expect_contains("明示されたスカラー定数" "${generated}" "public const u64 SHAPES_HIGH_BIT;")
 expect_contains("生成した宣言" "${generated}" "public i32 shapes_label_length(string label);")
 expect_contains("生成した宣言" "${generated}"
                 "extern fn(*const ShapesShape, i32) visitor")

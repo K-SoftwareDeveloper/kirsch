@@ -525,20 +525,32 @@ Result<*vk.VkRenderPass_T, string> create_render_pass(Gpu gpu, u32 format, u32 f
             colorAttachmentCount: 1,
             pColorAttachments: &color,
         };
-        vk.VkSubpassDependency dependency = vk.VkSubpassDependency {
+        vk.VkSubpassDependency begin = vk.VkSubpassDependency {
             srcSubpass: vk.VK_SUBPASS_EXTERNAL,
             dstSubpass: 0,
             srcStageMask: vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
             dstStageMask: vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
             dstAccessMask: vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
         };
+        List<vk.VkSubpassDependency> dependencies = [begin];
+        if (final_layout == vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) {
+            // The image copy must wait for the final layout transition as well as the draw.
+            dependencies.push(vk.VkSubpassDependency {
+                srcSubpass: 0,
+                dstSubpass: vk.VK_SUBPASS_EXTERNAL,
+                srcStageMask: vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                dstStageMask: vk.VK_PIPELINE_STAGE_TRANSFER_BIT,
+                srcAccessMask: vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+                dstAccessMask: vk.VK_ACCESS_TRANSFER_READ_BIT,
+            });
+        }
         vk.VkRenderPassCreateInfo info = vk.VkRenderPassCreateInfo {
             attachmentCount: 1,
             pAttachments: &attachment,
             subpassCount: 1,
             pSubpasses: &subpass,
-            dependencyCount: 1,
-            pDependencies: &dependency,
+            dependencyCount: u32(dependencies.len),
+            pDependencies: dependencies.as_ptr(),
         };
         check(vk.vkCreateRenderPass(gpu.raw_device(), &info, null, &pass), "creating the render pass")?;
     }

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KIRX Vulkan bindings</title>
+<meta name="description" content="Use Vulkan directly from KIRX with typed handles. Covers setup, dynamic rendering, synchronization, window surfaces, and API coverage.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#080a12">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/vulkan.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/vulkan.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/vulkan.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirx/vulkan.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KIRX">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="KIRX Vulkan bindings">
+<meta property="og:description" content="Use Vulkan directly from KIRX with typed handles. Covers setup, dynamic rendering, synchronization, window surfaces, and API coverage.">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/vulkan.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The KIRX programming language">
+<meta name="twitter:card" content="summary_large_image">
+<script src="site.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="KIRX home">
+<img class="logo" alt="" src="favicon.svg" width="36" height="36">
+<span>KIRX</span>
+</a>
+<nav class="site-nav" id="navigation" aria-label="Main">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
+<a href="tools.html">Tools</a>
+<a href="changelog.html">Changelog</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="ja/vulkan.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
+<button type="button" class="theme-btn" aria-label="Toggle theme">
+<svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+<svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
+</button>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
+</div>
+</header>
+
+<main id="main">
+<div class="wrap doc">
+<nav class="toc" aria-label="Contents">
+<details open>
+<summary>Contents</summary>
+<div class="outline">
+<ol>
+<li><a href="#setup">Setup and example</a></li>
+<li><a href="#modules">Choosing a module</a></li>
+<li><a href="#startup">Loader and initialization</a></li>
+<li><a href="#dynamic-rendering">Dynamic rendering</a></li>
+<li><a href="#sync">Synchronization and cleanup</a></li>
+<li><a href="#window">GLFW surfaces and presentation</a></li>
+<li><a href="#coverage">Coverage and sources</a></li>
+</ol>
+</div>
+</details>
+</nav>
+<article class="prose">
+<header class="doc-title">
+<h1>Vulkan bindings</h1>
+<p class="lead">Control draw commands, synchronization, and resource lifetimes from KIRX. The typed API handles pointer operations internally, so client code can call it without declaring pointers or writing <code>unsafe</code>.</p>
+<p><a href="stdlib.html#gfx-vulkan">Back to the standard library</a></p>
+</header>
+<section id="setup">
+<h2>Setup and example</h2>
+<p>This page covers the Vulkan bindings on the repository’s <code>main</code> branch. The example imports the bundled <code>gfx</code> package without a dependency entry in <code>kirx.toml</code>. Building requires the KIRX build tools, vcpkg, and GLFW 3.3 or newer discoverable through <code>pkg-config</code>. Running requires a Vulkan loader and driver.</p>
+<p>See <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/README.md#使うもの">gfx setup</a> for platform dependencies. Set <code>VCPKG_ROOT</code> to your vcpkg directory before configuring, then build from source and run the triangle example.</p>
+<pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirx.git
+cd kirx
+cmake --preset release
+cmake --build --preset release
+cd examples/gfx/triangle_raw
+../../../build/release/compiler/kirx run</code></pre>
+<p>The example renders offscreen, verifies the pixels, and writes <code>triangle.ppm</code>. It reports <code>Vulkan 1.3: dynamic rendering</code> on a compatible device or <code>Vulkan: render pass fallback</code> when using the legacy path.</p>
+<p><a href="https://github.com/K-SoftwareDeveloper/kirx/tree/main/examples/gfx/triangle_raw/">Triangle example source</a></p>
+</section>
+
+<section id="modules">
+<h2>Choosing a module</h2>
+<div class="table wrap-code"><table>
+<thead><tr><th scope="col">Module</th><th scope="col">Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>gfx.vk_handles</code></td><td>Typed device, image, command buffer, and other handles.</td></tr>
+<tr><td><code>gfx.vk_calls</code></td><td>Vulkan operations that take structs, <code>List</code> inputs, and <code>ref</code> outputs.</td></tr>
+<tr><td><code>gfx.vk_glfw</code></td><td>Creates a Vulkan surface from a GLFW <code>Window</code>.</td></tr>
+<tr><td><code>gfx.raw.vk</code></td><td>SDK structs and constants plus raw bindings. Calls that take raw pointers require <code>unsafe</code>.</td></tr>
+<tr><td><code>gfx.vulkan</code></td><td>The existing higher-level module for GPU setup and rendering.</td></tr>
+</tbody></table></div>
+<p>Create an empty handle such as <code>vk_handles.Device{}</code> and pass it as <code>ref device</code> for output. <code>is_empty()</code> checks whether the handle has a value. The application creates and destroys resources and waits for GPU use to complete. Destroying a resource invalidates every copy of its handle.</p>
+</section>
+
+<section id="startup">
+<h2>Loader and initialization</h2>
+<p>Initialize the loader, create an instance, and load its commands. Choose a physical device and queue family, create the logical device, and then load device commands.</p>
+<pre><code class="ks">import gfx.raw.vk;
+import gfx.vk_calls;
+import gfx.vk_handles;
+
+int main() {
+    if (!vk_calls.initialize()) {
+        return 1;
+    }
+    vk.VkApplicationInfo app = vk.VkApplicationInfo{apiVersion: 1u32 &lt;&lt; 22};
+    vk_handles.Instance instance = vk_handles.Instance{};
+    i32 result = vk_calls.vkCreateInstance(vk.VkInstanceCreateInfo{}, app, [], ref instance);
+    if (result != vk.VK_SUCCESS) {
+        println("vkCreateInstance: {result}");
+        return 1;
+    }
+    vk_calls.load_instance(instance);
+    defer vk_calls.vkDestroyInstance(instance);
+    List&lt;vk_handles.PhysicalDevice&gt; devices = vk_calls.vkEnumeratePhysicalDevices(instance).unwrap();
+    println(devices.len);
+    return 0;
+}</code></pre>
+<div class="api" id="api-initialize">
+<div class="sigs"><code class="sig">bool initialize()</code></div>
+<p>Loads global commands. Returns <code>false</code> when the Vulkan loader cannot be initialized.</p>
+</div>
+<div class="api" id="api-vkCreateInstance">
+<div class="sigs"><code class="sig">i32 vkCreateInstance(vk.VkInstanceCreateInfo input_info, vk.VkApplicationInfo app, List&lt;string&gt; extensions, ref vk_handles.Instance instance)</code></div>
+<p>Takes the names of the extensions to enable and returns a <code>VkResult</code>.</p>
+</div>
+<div class="api" id="api-vkCreateDevice">
+<div class="sigs"><code class="sig">i32 vkCreateDevice(vk_handles.PhysicalDevice physical, vk.VkDeviceCreateInfo input_info, vk.VkDeviceQueueCreateInfo input_queue_info, List&lt;f32&gt; priorities, List&lt;string&gt; extensions, ref vk_handles.Device device, vk.VkPhysicalDeviceVulkan13Features? features13 = null)</code></div>
+<p>Takes the queue family, priorities, extensions, and optional Vulkan 1.3 features. On success, call <code>load_device(device)</code>.</p>
+</div>
+<p>The wrappers use volk’s global function pointers. Applications using multiple active instances or devices need independent dispatch. The minimal example creates an instance and enumerates devices. For MoltenVK portability extensions, see the triangle example.</p>
+</section>
+
+<section id="dynamic-rendering">
+<h2>Dynamic rendering</h2>
+<p>For the Vulkan 1.3 path, check the loader and physical device versions and query <code>dynamicRendering</code> with <code>vkGetPhysicalDeviceVulkan13Features</code>. Enable the feature in the <code>VkPhysicalDeviceVulkan13Features</code> passed to <code>vkCreateDevice</code>.</p>
+<ol><li>Pass an empty <code>RenderPass</code> handle and a <code>PipelineRendering</code> descriptor to <code>vkCreateGraphicsPipeline</code>. Specify color, depth, and stencil formats as needed.</li><li>Transition each image to its rendering layout before recording the draw. Specify the view, layout, and load and store operations in each <code>RenderingAttachment</code>.</li><li>Record the draw between <code>vkCmdBeginRendering</code> and <code>vkCmdEndRendering</code>. Transition the image for its next use, such as copying or presenting.</li></ol>
+<div class="api" id="api-vkGetPhysicalDeviceVulkan13Features">
+<div class="sigs"><code class="sig">vk.VkPhysicalDeviceVulkan13Features vkGetPhysicalDeviceVulkan13Features(vk_handles.PhysicalDevice physical)</code></div>
+<p>Queries Vulkan 1.3 features. Call after loading commands for a Vulkan 1.3 instance.</p>
+</div>
+<div class="api" id="api-vkCmdBeginRendering">
+<div class="sigs"><code class="sig">void vkCmdBeginRendering(vk_handles.CommandBuffer buffer, vk.VkRenderingInfo input_info, List&lt;RenderingAttachment&gt; colors, RenderingAttachment? depth = null, RenderingAttachment? stencil = null)</code></div>
+<p>Takes the color attachments and optional depth and stencil attachments.</p>
+</div>
+<p>This recording fragment assumes the pipeline and image layout are already set up.</p>
+<pre><code class="ks">vk.VkRenderingInfo rendering = vk.VkRenderingInfo{renderArea: area, layerCount: 1};
+vk_calls.RenderingAttachment color = vk_calls.RenderingAttachment {
+    view: image_view,
+    info: vk.VkRenderingAttachmentInfo {
+        imageLayout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        loadOp: vk.VK_ATTACHMENT_LOAD_OP_CLEAR,
+        storeOp: vk.VK_ATTACHMENT_STORE_OP_STORE,
+        clearValue: clear,
+    },
+};
+vk_calls.vkCmdBeginRendering(commands, rendering, [color]);
+vk_calls.vkCmdBindPipeline(commands, vk.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+vk_calls.vkCmdDraw(commands, 3, 1, 0, 0);
+vk_calls.vkCmdEndRendering(commands);</code></pre>
+<p><a href="https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdBeginRendering.html">Vulkan reference</a></p>
+</section>
+
+<section id="sync">
+<h2>Synchronization and cleanup</h2>
+<p>The example records a copy from the color image to the readback buffer and a barrier from transfer writes to host reads. It waits for the fence passed to <code>vkQueueSubmit</code>, then uses <code>read_memory</code> on the allocated host-visible, coherent memory.</p>
+<div class="api" id="api-vkCmdPipelineBarrier">
+<div class="sigs"><code class="sig">void vkCmdPipelineBarrier(vk_handles.CommandBuffer buffer, u32 src_stage, u32 dst_stage, u32 flags, List&lt;vk.VkMemoryBarrier&gt; memory, List&lt;BufferBarrier&gt; buffers, List&lt;ImageBarrier&gt; images)</code></div>
+<p>The application specifies stages, access, image layouts, and queue families.</p>
+</div>
+<div class="api" id="api-vkQueueSubmit">
+<div class="sigs"><code class="sig">i32 vkQueueSubmit(vk_handles.Queue queue, vk.VkSubmitInfo input_submit, List&lt;vk_handles.CommandBuffer&gt; buffers, vk_handles.Fence fence, List&lt;vk_handles.Semaphore&gt; waits = [], List&lt;u32&gt; wait_stages = [], List&lt;vk_handles.Semaphore&gt; signals = [])</code></div>
+<p>Supply one wait stage per wait semaphore. A fence can signal when the submitted work completes.</p>
+</div>
+<p>Check that GPU work has completed before reusing or destroying a command buffer or resource. Destroy image views before their image, and destroy the image before freeing bound memory. Keep readback ranges within the allocation.</p>
+</section>
+
+<section id="window">
+<h2>GLFW surfaces and presentation</h2>
+<p>Open a GLFW window with <code>ClientApi.None</code> and enable the extensions from <code>g.vulkan_extensions()</code> when creating the instance. After loading instance commands, pass the window to <code>gfx.vk_glfw.create_window_surface</code>.</p>
+<ol><li>Find a queue family that supports presentation to the surface and enable <code>VK_KHR_swapchain</code> on the device.</li><li>Query surface capabilities and formats, then create the swapchain. Synchronize image acquisition, submission, and presentation.</li><li>Handle <code>VK_ERROR_OUT_OF_DATE_KHR</code> and <code>VK_SUBOPTIMAL_KHR</code> and recreate the swapchain when needed.</li></ol>
+<div class="api" id="api-vkCreateSwapchainKHR">
+<div class="sigs"><code class="sig">i32 vkCreateSwapchainKHR(vk_handles.Device device, vk.VkSwapchainCreateInfoKHR input_info, vk_handles.Surface surface, List&lt;u32&gt; families, ref vk_handles.Swapchain swapchain, vk_handles.Swapchain old_swapchain = vk_handles.Swapchain{})</code></div>
+<p>Takes the surface, queue family indices when needed, and an optional old swapchain for recreation.</p>
+</div>
+<p>You can manage present wait semaphores per swapchain image. Reuse a semaphore after reacquiring its image and waiting for acquisition.</p>
+<p><a href="https://docs.vulkan.org/guide/latest/swapchain_semaphore_reuse.html">Khronos swapchain synchronization guide</a></p>
+</section>
+
+<section id="coverage">
+<h2>Coverage and sources</h2>
+<p>The raw bindings contain selected Vulkan 1.0–1.3 core declarations and declarations for <code>VK_KHR_surface</code>, <code>VK_KHR_swapchain</code>, and <code>VK_EXT_debug_utils</code>. They are generated from Vulkan-Headers 1.4.363.0 and its <code>vk.xml</code>. The typed functions cover basic rendering, synchronization, and presentation.</p>
+<p>Use the raw bindings for custom <code>pNext</code> chains. The current generation scope excludes Vulkan 1.4 commands, <code>vkGetInstanceProcAddr</code> / <code>vkGetDeviceProcAddr</code>, and <code>vkCmdSetBlendConstants</code>.</p>
+<ul><li><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/src/vk_calls.kirx">Typed API signatures</a></li><li><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/src/vk_handles.kirx">Handle types</a></li><li><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/bindgen/vk.txt">Declaration list</a> and <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/README.md#生の層を作り直す">regeneration instructions</a></li></ul>
+</section>
+</article>
+</div>
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="KIRX home">
+<img class="logo" alt="" src="favicon.svg" width="24" height="24">
+<span>KIRX</span>
+</a>
+<nav aria-label="Footer">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
+<a href="tools.html">Tools</a>
+<a href="changelog.html">Changelog</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">Security</a>
+</nav>
+<small>KIRX is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+</div>
+</footer>
+
+</body>
+</html>

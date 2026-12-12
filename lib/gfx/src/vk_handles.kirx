@@ -1,0 +1,154 @@
+// Typed Vulkan handles. Values neither own resources nor change their lifetime.
+import gfx.raw.vk;
+
+public struct Buffer {
+    private *vk.VkBuffer_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkBuffer_T raw() const => value;
+    public static unsafe Buffer from_raw(*vk.VkBuffer_T pointer) => Buffer{value: pointer};
+}
+
+public struct CommandBuffer {
+    private *vk.VkCommandBuffer_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkCommandBuffer_T raw() const => value;
+    public static unsafe CommandBuffer from_raw(*vk.VkCommandBuffer_T pointer) => CommandBuffer{value: pointer};
+}
+
+public struct CommandPool {
+    private *vk.VkCommandPool_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkCommandPool_T raw() const => value;
+    public static unsafe CommandPool from_raw(*vk.VkCommandPool_T pointer) => CommandPool{value: pointer};
+}
+
+public struct Device {
+    private *vk.VkDevice_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkDevice_T raw() const => value;
+    public static unsafe Device from_raw(*vk.VkDevice_T pointer) => Device{value: pointer};
+}
+
+public struct DeviceMemory {
+    private *vk.VkDeviceMemory_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkDeviceMemory_T raw() const => value;
+    public static unsafe DeviceMemory from_raw(*vk.VkDeviceMemory_T pointer) => DeviceMemory{value: pointer};
+}
+
+public struct Fence {
+    private *vk.VkFence_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkFence_T raw() const => value;
+    public static unsafe Fence from_raw(*vk.VkFence_T pointer) => Fence{value: pointer};
+}
+
+public struct Framebuffer {
+    private *vk.VkFramebuffer_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkFramebuffer_T raw() const => value;
+    public static unsafe Framebuffer from_raw(*vk.VkFramebuffer_T pointer) => Framebuffer{value: pointer};
+}
+
+public struct Image {
+    private *vk.VkImage_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkImage_T raw() const => value;
+    public static unsafe Image from_raw(*vk.VkImage_T pointer) => Image{value: pointer};
+}
+
+public struct ImageView {
+    private *vk.VkImageView_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkImageView_T raw() const => value;
+    public static unsafe ImageView from_raw(*vk.VkImageView_T pointer) => ImageView{value: pointer};
+}
+
+public struct Instance {
+    private *vk.VkInstance_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkInstance_T raw() const => value;
+    public static unsafe Instance from_raw(*vk.VkInstance_T pointer) => Instance{value: pointer};
+}
+
+public struct PhysicalDevice {
+    private *vk.VkPhysicalDevice_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkPhysicalDevice_T raw() const => value;
+    public static unsafe PhysicalDevice from_raw(*vk.VkPhysicalDevice_T pointer) => PhysicalDevice{value: pointer};
+}
+
+public struct Pipeline {
+    private *vk.VkPipeline_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkPipeline_T raw() const => value;
+    public static unsafe Pipeline from_raw(*vk.VkPipeline_T pointer) => Pipeline{value: pointer};
+}
+
+public struct PipelineLayout {
+    private *vk.VkPipelineLayout_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkPipelineLayout_T raw() const => value;
+    public static unsafe PipelineLayout from_raw(*vk.VkPipelineLayout_T pointer) => PipelineLayout{value: pointer};
+}
+
+public struct Queue {
+    private *vk.VkQueue_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkQueue_T raw() const => value;
+    public static unsafe Queue from_raw(*vk.VkQueue_T pointer) => Queue{value: pointer};
+}
+
+public struct RenderPass {
+    private *vk.VkRenderPass_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkRenderPass_T raw() const => value;
+    public static unsafe RenderPass from_raw(*vk.VkRenderPass_T pointer) => RenderPass{value: pointer};
+}
+
+public struct Semaphore {
+    private *vk.VkSemaphore_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkSemaphore_T raw() const => value;
+    public static unsafe Semaphore from_raw(*vk.VkSemaphore_T pointer) => Semaphore{value: pointer};
+}
+
+public struct ShaderModule {
+    private *vk.VkShaderModule_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkShaderModule_T raw() const => value;
+    public static unsafe ShaderModule from_raw(*vk.VkShaderModule_T pointer) => ShaderModule{value: pointer};
+}
+
+public struct Surface {
+    private *vk.VkSurfaceKHR_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkSurfaceKHR_T raw() const => value;
+    public static unsafe Surface from_raw(*vk.VkSurfaceKHR_T pointer) => Surface{value: pointer};
+}
+
+public struct Swapchain {
+    private *vk.VkSwapchainKHR_T value = null;
+
+    public bool is_empty() const => value == null;
+    public unsafe *vk.VkSwapchainKHR_T raw() const => value;
+    public static unsafe Swapchain from_raw(*vk.VkSwapchainKHR_T pointer) => Swapchain{value: pointer};
+}

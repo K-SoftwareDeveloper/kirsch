@@ -114,7 +114,7 @@
 <dt>Built-ins</dt><dd class="api-index"><a href="#fn-print">print</a><a href="#fn-println">println</a><a href="#fn-convert">Conversions</a></dd>
 <dt>Types</dt><dd class="api-index"><a href="#string">string</a><a href="#char">char</a><a href="#list">List</a><a href="#array">T[N]</a><a href="#map">Map</a><a href="#set">Set</a><a href="#optional">T?</a><a href="#result">Result</a></dd>
 <dt>Modules</dt><dd class="api-index"><a href="#math">std.math</a><a href="#io">std.io</a><a href="#time">std.time</a><a href="#test">std.test</a><a href="#thread">std.thread</a></dd>
-<dt>Graphics</dt><dd class="api-index"><a href="#gfx-glfw">gfx.glfw</a><a href="#gfx-vulkan">gfx.vulkan</a></dd>
+<dt>Graphics</dt><dd class="api-index"><a href="#gfx-glfw">gfx.glfw</a><a href="#gfx-vulkan">gfx.vulkan</a><a href="vulkan.html">Vulkan bindings</a></dd>
 </dl>
 <h3>Reading a signature</h3>
 <p>Signatures are written the same way you would declare the function in KIRX.</p>
@@ -1609,6 +1609,7 @@ void main() {
 <h3>Swapchain, RenderTarget, Pipeline, Frame</h3>
 <div class="table wrap-code"><table><thead><tr><th>Method</th><th>Description</th></tr></thead><tbody><tr><td><code>Result&lt;Pipeline, string&gt; create_pipeline(Shader vertex, Shader fragment)</code></td><td>(Swapchain, RenderTarget) Create a pipeline for drawing to this surface</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>(Swapchain) Clear with <code>clear</code>, draw with <code>commands</code>, and present. If the window was resized it rebuilds and skips that frame</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>(RenderTarget) Clear, draw, and wait until finished</td></tr><tr><td><code>List&lt;u8&gt; read_pixels()</code></td><td>(RenderTarget) The last drawn pixels (RGBA, row by row from the top-left)</td></tr><tr><td><code>(u32, u32) size()</code></td><td>(Swapchain, RenderTarget, Frame) Surface size in pixels</td></tr><tr><td><code>void draw(Pipeline pipeline, u32 vertex_count)</code></td><td>(Frame) Draw vertex_count vertices with pipeline (3 for one triangle)</td></tr></tbody></table></div>
 <p><code>struct Color { f32 r; f32 g; f32 b; f32 a = 1.0; }</code> is a color with components from 0.0 to 1.0 (<code>vulkan.Color{0.1, 0.1, 0.1}</code>). Working samples are in the repository under <code>examples/gfx/</code>. For lower-level control there are raw layers, <code>gfx.raw.vk</code> and <code>gfx.raw.glfw</code> (the C functions as-is, used with unsafe).</p>
+<p>The low-level Vulkan bindings cover Vulkan 1.0–1.3 core and selected extensions. Use typed handles from <code>gfx.vk_handles</code> with <code>gfx.vk_calls</code> to record commands, synchronize work, and release resources without declaring pointers or writing <code>unsafe</code> at the call site. <a href="vulkan.html">Vulkan bindings</a></p>
 </section>
 </article>
 </div>

@@ -1,0 +1,20 @@
+/// Surface creation for a GLFW window opened with ClientApi.None.
+import cpp "gfx_vulkan_glfw.h";
+import gfx.raw.vk;
+import gfx.raw.glfw { GLFWwindow };
+import gfx.glfw { Window };
+import gfx.vk_handles;
+
+extern cpp {
+    i32 glfwCreateWindowSurface(*vk.VkInstance_T instance, *GLFWwindow window,
+        *const vk.VkAllocationCallbacks allocator, **vk.VkSurfaceKHR_T surface);
+}
+
+public i32 create_window_surface(vk_handles.Instance instance, Window window, ref vk_handles.Surface surface) {
+    unsafe {
+        *vk.VkSurfaceKHR_T handle = null;
+        i32 result = glfwCreateWindowSurface(instance.raw(), window.raw_handle(), null, &handle);
+        surface = vk_handles.Surface.from_raw(handle);
+        return result;
+    }
+}

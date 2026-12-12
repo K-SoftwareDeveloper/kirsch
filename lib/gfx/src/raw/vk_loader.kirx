@@ -1,0 +1,13 @@
+/// Load Vulkan's global commands through volk, using the bundled platform search.
+/// Call volkLoadInstanceOnly after vkCreateInstance, then volkLoadDevice after vkCreateDevice.
+import cpp "gfx_vulkan_loader.h";
+import gfx.raw.vk;
+
+extern cpp {
+    i32 kirx_gfx_vulkan_load();
+    public u32 volkGetInstanceVersion();
+    public unsafe void volkLoadInstanceOnly(*vk.VkInstance_T instance);
+    public unsafe void volkLoadDevice(*vk.VkDevice_T device);
+}
+
+public unsafe bool initialize() => kirx_gfx_vulkan_load() != 0;

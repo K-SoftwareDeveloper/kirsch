@@ -1,0 +1,452 @@
+// Render an offscreen triangle using the Vulkan API, then verify the pixels.
+import gfx.raw.vk;
+import gfx.vk_calls;
+import gfx.vk_handles;
+import std.io;
+
+u32 vulkan13() => (1u32 << 22) | (3u32 << 12);
+u32 width() => 64;
+u32 height() => 48;
+u64 image_bytes() => u64(width()) * u64(height()) * 4u64;
+
+Result<void, string> check(i32 result, string command) {
+    if (result != vk.VK_SUCCESS) {
+        return Err("{command}: VkResult {result}");
+    }
+    return Ok();
+}
+
+int memory_type(vk.VkPhysicalDeviceMemoryProperties props, u32 allowed, u32 flags) {
+    for (auto i in 0..int(props.memoryTypeCount)) {
+        if ((allowed & (1u32 << i)) != 0u32 && (props.memoryTypes[i].propertyFlags & flags) == flags) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+Result<vk_handles.ShaderModule, string> create_shader(vk_handles.Device device, string path) {
+    List<u8> bytes = io.read_bytes(path)?;
+    if (bytes.len == 0 || bytes.len % 4 != 0) {
+        return Err("invalid SPIR-V size: {path}");
+    }
+    // Vulkan expects a pointer to aligned 32-bit words.
+    List<u32> words = [];
+    for (auto i in 0..(bytes.len / 4)) {
+        int at = i * 4;
+        words.push(u32(bytes[at]) | (u32(bytes[at + 1]) << 8) |
+            (u32(bytes[at + 2]) << 16) | (u32(bytes[at + 3]) << 24));
+    }
+    vk_handles.ShaderModule shader = vk_handles.ShaderModule{};
+    check(vk_calls.vkCreateShaderModule(device, words, ref shader), "vkCreateShaderModule")?;
+    return Ok(shader);
+}
+
+Result<vk_handles.Pipeline, string> create_pipeline(vk_handles.Device device,
+    vk_handles.RenderPass pass, vk_handles.PipelineLayout layout, u32 format, bool dynamic_rendering) {
+    vk_handles.ShaderModule vertex = create_shader(device, "shaders/triangle.vert.spv")?;
+    defer vk_calls.vkDestroyShaderModule(device, vertex);
+    vk_handles.ShaderModule fragment = create_shader(device, "shaders/triangle.frag.spv")?;
+    defer vk_calls.vkDestroyShaderModule(device, fragment);
+
+    List<vk_calls.ShaderStage> stages = [
+        vk_calls.ShaderStage {
+            stage: vk.VK_SHADER_STAGE_VERTEX_BIT,
+            module: vertex,
+        },
+        vk_calls.ShaderStage {
+            stage: vk.VK_SHADER_STAGE_FRAGMENT_BIT,
+            module: fragment,
+        },
+    ];
+    vk.VkPipelineVertexInputStateCreateInfo input = vk.VkPipelineVertexInputStateCreateInfo{};
+    vk.VkPipelineInputAssemblyStateCreateInfo assembly = vk.VkPipelineInputAssemblyStateCreateInfo {
+        topology: vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
+    };
+    vk.VkViewport viewport = vk.VkViewport{width: f32(width()), height: f32(height()), maxDepth: 1.0};
+    vk.VkRect2D area = vk.VkRect2D{extent: vk.VkExtent2D{width: width(), height: height()}};
+    vk.VkPipelineRasterizationStateCreateInfo raster = vk.VkPipelineRasterizationStateCreateInfo {
+        polygonMode: vk.VK_POLYGON_MODE_FILL,
+        lineWidth: 1.0,
+    };
+    vk.VkPipelineMultisampleStateCreateInfo samples = vk.VkPipelineMultisampleStateCreateInfo {
+        rasterizationSamples: vk.VK_SAMPLE_COUNT_1_BIT,
+    };
+    vk.VkPipelineColorBlendAttachmentState channels = vk.VkPipelineColorBlendAttachmentState {
+        colorWriteMask: vk.VK_COLOR_COMPONENT_R_BIT | vk.VK_COLOR_COMPONENT_G_BIT |
+            vk.VK_COLOR_COMPONENT_B_BIT | vk.VK_COLOR_COMPONENT_A_BIT,
+    };
+    vk.VkPipelineColorBlendStateCreateInfo blend = vk.VkPipelineColorBlendStateCreateInfo {
+    };
+    vk.VkGraphicsPipelineCreateInfo info = vk.VkGraphicsPipelineCreateInfo {
+        basePipelineIndex: -1,
+    };
+    vk_handles.Pipeline pipeline = vk_handles.Pipeline{};
+    vk_calls.PipelineRendering? rendering = null;
+    if (dynamic_rendering) {
+        rendering = vk_calls.PipelineRendering{color_formats: [format]};
+    }
+    i32 result = vk_calls.vkCreateGraphicsPipeline(device, info, stages, layout, pass, "main",
+        input, assembly, [viewport], [area], raster, samples, blend, [channels], ref pipeline, rendering);
+    if (result != vk.VK_SUCCESS && !pipeline.is_empty()) {
+        vk_calls.vkDestroyPipeline(device, pipeline);
+    }
+    check(result, "vkCreateGraphicsPipelines")?;
+    return Ok(pipeline);
+}
+
+Result<vk_handles.RenderPass, string> create_render_pass(vk_handles.Device device, u32 format) {
+    vk.VkAttachmentDescription color = vk.VkAttachmentDescription {
+        format: format,
+        samples: vk.VK_SAMPLE_COUNT_1_BIT,
+        loadOp: vk.VK_ATTACHMENT_LOAD_OP_CLEAR,
+        storeOp: vk.VK_ATTACHMENT_STORE_OP_STORE,
+        stencilLoadOp: vk.VK_ATTACHMENT_LOAD_OP_DONT_CARE,
+        stencilStoreOp: vk.VK_ATTACHMENT_STORE_OP_DONT_CARE,
+        initialLayout: vk.VK_IMAGE_LAYOUT_UNDEFINED,
+        finalLayout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+    };
+    vk.VkAttachmentReference reference = vk.VkAttachmentReference {
+        attachment: 0,
+        layout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+    };
+    vk.VkSubpassDescription subpass = vk.VkSubpassDescription {
+        pipelineBindPoint: vk.VK_PIPELINE_BIND_POINT_GRAPHICS,
+    };
+    vk_handles.RenderPass pass = vk_handles.RenderPass{};
+    check(vk_calls.vkCreateRenderPass(device, color, reference, subpass, ref pass), "vkCreateRenderPass")?;
+    return Ok(pass);
+}
+
+Result<List<u8>, string> draw(vk_handles.Device device, vk_handles.Queue queue,
+    u32 family, vk.VkPhysicalDeviceMemoryProperties memory, bool dynamic_rendering) {
+    // Own the image and its allocation. Destroy the image before freeing its memory.
+    u32 format = vk.VK_FORMAT_R8G8B8A8_UNORM;
+    vk.VkExtent3D extent = vk.VkExtent3D{width: width(), height: height(), depth: 1};
+    vk.VkImageCreateInfo image_info = vk.VkImageCreateInfo {
+        imageType: vk.VK_IMAGE_TYPE_2D,
+        format: format,
+        extent: extent,
+        mipLevels: 1,
+        arrayLayers: 1,
+        samples: vk.VK_SAMPLE_COUNT_1_BIT,
+        tiling: vk.VK_IMAGE_TILING_OPTIMAL,
+        usage: vk.VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | vk.VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+    };
+    vk_handles.Image image = vk_handles.Image{};
+    vk_handles.DeviceMemory image_memory = vk_handles.DeviceMemory{};
+    check(vk_calls.vkCreateImage(device, image_info, ref image), "vkCreateImage")?;
+    defer {
+        vk_calls.vkDestroyImage(device, image);
+        vk_calls.vkFreeMemory(device, image_memory);
+    }
+    vk.VkMemoryRequirements image_req = vk.VkMemoryRequirements{};
+    vk_calls.vkGetImageMemoryRequirements(device, image, ref image_req);
+    int image_type = memory_type(memory, image_req.memoryTypeBits, vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+    if (image_type < 0) {
+        return Err("no device-local memory for the image");
+    }
+    vk.VkMemoryAllocateInfo image_alloc = vk.VkMemoryAllocateInfo {
+        allocationSize: image_req.size,
+        memoryTypeIndex: u32(image_type),
+    };
+    check(vk_calls.vkAllocateMemory(device, image_alloc, ref image_memory), "vkAllocateMemory (image)")?;
+    check(vk_calls.vkBindImageMemory(device, image, image_memory, 0), "vkBindImageMemory")?;
+
+    vk.VkImageSubresourceRange color_range = vk.VkImageSubresourceRange {
+        aspectMask: vk.VK_IMAGE_ASPECT_COLOR_BIT,
+        levelCount: 1,
+        layerCount: 1,
+    };
+    vk.VkImageViewCreateInfo view_info = vk.VkImageViewCreateInfo {
+        viewType: vk.VK_IMAGE_VIEW_TYPE_2D,
+        format: format,
+        subresourceRange: color_range,
+    };
+    vk_handles.ImageView view = vk_handles.ImageView{};
+    check(vk_calls.vkCreateImageView(device, view_info, image, ref view), "vkCreateImageView")?;
+    defer vk_calls.vkDestroyImageView(device, view);
+
+    vk_handles.RenderPass pass = vk_handles.RenderPass{};
+    vk_handles.Framebuffer framebuffer = vk_handles.Framebuffer{};
+    defer {
+        if (!framebuffer.is_empty()) {
+            vk_calls.vkDestroyFramebuffer(device, framebuffer);
+        }
+        if (!pass.is_empty()) {
+            vk_calls.vkDestroyRenderPass(device, pass);
+        }
+    }
+    if (!dynamic_rendering) {
+        pass = create_render_pass(device, format)?;
+        vk.VkFramebufferCreateInfo framebuffer_info = vk.VkFramebufferCreateInfo {
+            width: width(),
+            height: height(),
+            layers: 1,
+        };
+        check(vk_calls.vkCreateFramebuffer(device, framebuffer_info, pass, [view], ref framebuffer),
+            "vkCreateFramebuffer")?;
+    }
+
+    vk.VkPipelineLayoutCreateInfo layout_info = vk.VkPipelineLayoutCreateInfo{};
+    vk_handles.PipelineLayout layout = vk_handles.PipelineLayout{};
+    check(vk_calls.vkCreatePipelineLayout(device, layout_info, ref layout), "vkCreatePipelineLayout")?;
+    defer vk_calls.vkDestroyPipelineLayout(device, layout);
+    vk_handles.Pipeline pipeline = create_pipeline(device, pass, layout, format, dynamic_rendering)?;
+    defer vk_calls.vkDestroyPipeline(device, pipeline);
+
+    // The transfer destination is a buffer that the CPU can map.
+    vk.VkBufferCreateInfo buffer_info = vk.VkBufferCreateInfo {
+        size: image_bytes(),
+        usage: vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+    };
+    vk_handles.Buffer readback = vk_handles.Buffer{};
+    vk_handles.DeviceMemory readback_memory = vk_handles.DeviceMemory{};
+    check(vk_calls.vkCreateBuffer(device, buffer_info, ref readback), "vkCreateBuffer")?;
+    defer {
+        vk_calls.vkDestroyBuffer(device, readback);
+        vk_calls.vkFreeMemory(device, readback_memory);
+    }
+    vk.VkMemoryRequirements buffer_req = vk.VkMemoryRequirements{};
+    vk_calls.vkGetBufferMemoryRequirements(device, readback, ref buffer_req);
+    int buffer_type = memory_type(memory, buffer_req.memoryTypeBits,
+        vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    if (buffer_type < 0) {
+        return Err("no coherent host-visible memory for readback");
+    }
+    vk.VkMemoryAllocateInfo buffer_alloc = vk.VkMemoryAllocateInfo {
+        allocationSize: buffer_req.size,
+        memoryTypeIndex: u32(buffer_type),
+    };
+    check(vk_calls.vkAllocateMemory(device, buffer_alloc, ref readback_memory), "vkAllocateMemory (buffer)")?;
+    check(vk_calls.vkBindBufferMemory(device, readback, readback_memory, 0), "vkBindBufferMemory")?;
+
+    vk.VkCommandPoolCreateInfo pool_info = vk.VkCommandPoolCreateInfo{queueFamilyIndex: family};
+    vk_handles.CommandPool pool = vk_handles.CommandPool{};
+    check(vk_calls.vkCreateCommandPool(device, pool_info, ref pool), "vkCreateCommandPool")?;
+    defer vk_calls.vkDestroyCommandPool(device, pool); // Also frees the command buffer.
+    vk.VkCommandBufferAllocateInfo allocate = vk.VkCommandBufferAllocateInfo {
+        level: vk.VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+    };
+    vk_handles.CommandBuffer commands = vk_handles.CommandBuffer{};
+    check(vk_calls.vkAllocateCommandBuffer(device, allocate, pool, ref commands), "vkAllocateCommandBuffers")?;
+
+    vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo {
+        flags: vk.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+    };
+    check(vk_calls.vkBeginCommandBuffer(commands, begin), "vkBeginCommandBuffer")?;
+    vk.VkClearValue clear = vk.VkClearValue{color: vk.VkClearColorValue{float32: [0.0, 0.0, 0.0, 1.0]}};
+    vk.VkRect2D render_area = vk.VkRect2D{extent: vk.VkExtent2D{width: width(), height: height()}};
+    if (dynamic_rendering) {
+        // Dynamic rendering leaves layout transitions to the application.
+        vk.VkImageMemoryBarrier to_color = vk.VkImageMemoryBarrier {
+            dstAccessMask: vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+            oldLayout: vk.VK_IMAGE_LAYOUT_UNDEFINED,
+            newLayout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            srcQueueFamilyIndex: vk.VK_QUEUE_FAMILY_IGNORED,
+            dstQueueFamilyIndex: vk.VK_QUEUE_FAMILY_IGNORED,
+            subresourceRange: color_range,
+        };
+        vk_calls.vkCmdPipelineBarrier(commands, vk.VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+            vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, [], [],
+            [vk_calls.ImageBarrier{info: to_color, image: image}]);
+        vk.VkRenderingAttachmentInfo color = vk.VkRenderingAttachmentInfo {
+            imageLayout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            loadOp: vk.VK_ATTACHMENT_LOAD_OP_CLEAR,
+            storeOp: vk.VK_ATTACHMENT_STORE_OP_STORE,
+            clearValue: clear,
+        };
+        vk.VkRenderingInfo rendering = vk.VkRenderingInfo{renderArea: render_area, layerCount: 1};
+        vk_calls.vkCmdBeginRendering(commands, rendering, [vk_calls.RenderingAttachment{info: color, view: view}]);
+    } else {
+        vk.VkRenderPassBeginInfo render = vk.VkRenderPassBeginInfo{renderArea: render_area};
+        vk_calls.vkCmdBeginRenderPass(commands, render, pass, framebuffer, [clear], vk.VK_SUBPASS_CONTENTS_INLINE);
+    }
+    vk_calls.vkCmdBindPipeline(commands, vk.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+    vk_calls.vkCmdDraw(commands, 3, 1, 0, 0);
+    if (dynamic_rendering) {
+        vk_calls.vkCmdEndRendering(commands);
+    } else {
+        vk_calls.vkCmdEndRenderPass(commands);
+    }
+
+    vk.VkImageMemoryBarrier to_transfer = vk.VkImageMemoryBarrier {
+        srcAccessMask: vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+        dstAccessMask: vk.VK_ACCESS_TRANSFER_READ_BIT,
+        oldLayout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        newLayout: vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+        srcQueueFamilyIndex: vk.VK_QUEUE_FAMILY_IGNORED,
+        dstQueueFamilyIndex: vk.VK_QUEUE_FAMILY_IGNORED,
+        subresourceRange: color_range,
+    };
+    vk_calls.vkCmdPipelineBarrier(commands, vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        vk.VK_PIPELINE_STAGE_TRANSFER_BIT, 0, [], [], [vk_calls.ImageBarrier{info: to_transfer, image: image}]);
+    vk.VkBufferImageCopy copy = vk.VkBufferImageCopy {
+        imageSubresource: vk.VkImageSubresourceLayers{aspectMask: vk.VK_IMAGE_ASPECT_COLOR_BIT, layerCount: 1},
+        imageExtent: extent,
+    };
+    vk_calls.vkCmdCopyImageToBuffer(commands, image, vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback, [copy]);
+    vk.VkBufferMemoryBarrier to_host = vk.VkBufferMemoryBarrier {
+        srcAccessMask: vk.VK_ACCESS_TRANSFER_WRITE_BIT,
+        dstAccessMask: vk.VK_ACCESS_HOST_READ_BIT,
+        srcQueueFamilyIndex: vk.VK_QUEUE_FAMILY_IGNORED,
+        dstQueueFamilyIndex: vk.VK_QUEUE_FAMILY_IGNORED,
+        size: image_bytes(),
+    };
+    vk_calls.vkCmdPipelineBarrier(commands, vk.VK_PIPELINE_STAGE_TRANSFER_BIT, vk.VK_PIPELINE_STAGE_HOST_BIT,
+        0, [], [vk_calls.BufferBarrier{info: to_host, buffer: readback}], []);
+    check(vk_calls.vkEndCommandBuffer(commands), "vkEndCommandBuffer")?;
+
+    vk.VkFenceCreateInfo fence_info = vk.VkFenceCreateInfo{};
+    vk_handles.Fence fence = vk_handles.Fence{};
+    check(vk_calls.vkCreateFence(device, fence_info, ref fence), "vkCreateFence")?;
+    defer vk_calls.vkDestroyFence(device, fence);
+    vk.VkSubmitInfo submit = vk.VkSubmitInfo{};
+    check(vk_calls.vkQueueSubmit(queue, submit, [commands], fence), "vkQueueSubmit")?;
+    i32 completed = vk_calls.vkWaitForFences(device, [fence], vk.VK_TRUE, 0xFFFFFFFFFFFFFFFFu64);
+    if (completed != vk.VK_SUCCESS) {
+        vk_calls.vkDeviceWaitIdle(device);
+        check(completed, "vkWaitForFences")?;
+    }
+
+    Result<List<u8>, i32> mapped = vk_calls.read_memory(device, readback_memory, 0, int(image_bytes()));
+    if (mapped.is_err()) {
+        i32 code = mapped.unwrap_err();
+        return Err("vkMapMemory: {code}");
+    }
+    return Ok(mapped.unwrap());
+}
+
+Result<List<u8>, string> render_triangle() {
+    if (!vk_calls.initialize()) {
+        return Err("cannot find the Vulkan loader");
+    }
+
+    // MoltenVK requires opting in to portability devices when the loader advertises them.
+    Result<List<vk.VkExtensionProperties>, i32> queried = vk_calls.vkEnumerateInstanceExtensionProperties();
+    if (queried.is_err()) {
+        i32 code = queried.unwrap_err();
+        return Err("vkEnumerateInstanceExtensionProperties: {code}");
+    }
+    List<vk.VkExtensionProperties> extensions = queried.unwrap();
+    List<string> enabled = [];
+    u32 instance_flags = 0;
+    for (auto extension in extensions) {
+        string name = vk_calls.extension_name(extension);
+        if (name == vk.VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME) {
+            enabled.push(name);
+            instance_flags = vk.VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
+        } else if (name == vk.VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME) {
+            enabled.push(name);
+        }
+    }
+    u32 api = 1u32 << 22;
+    if (vk_calls.instance_version() >= vulkan13()) {
+        api = vulkan13();
+    }
+    vk.VkApplicationInfo app = vk.VkApplicationInfo{apiVersion: api};
+    vk.VkInstanceCreateInfo instance_info = vk.VkInstanceCreateInfo {
+        flags: instance_flags,
+    };
+    vk_handles.Instance instance = vk_handles.Instance{};
+    check(vk_calls.vkCreateInstance(instance_info, app, enabled, ref instance), "vkCreateInstance")?;
+    vk_calls.load_instance(instance);
+    defer vk_calls.vkDestroyInstance(instance);
+
+    Result<List<vk_handles.PhysicalDevice>, i32> queried_devices = vk_calls.vkEnumeratePhysicalDevices(instance);
+    if (queried_devices.is_err()) {
+        i32 code = queried_devices.unwrap_err();
+        return Err("vkEnumeratePhysicalDevices: {code}");
+    }
+    vk_handles.PhysicalDevice fallback = vk_handles.PhysicalDevice{};
+    u32 fallback_family = 0;
+    for (auto physical in queried_devices.unwrap()) {
+        bool dynamic_rendering = false;
+        if (api >= vulkan13() && vk_calls.vkGetPhysicalDeviceProperties(physical).apiVersion >= vulkan13()) {
+            dynamic_rendering = vk_calls.vkGetPhysicalDeviceVulkan13Features(physical).dynamicRendering == vk.VK_TRUE;
+        }
+        List<vk.VkQueueFamilyProperties> families = vk_calls.vkGetPhysicalDeviceQueueFamilyProperties(physical);
+        for (auto family in 0..families.len) {
+            if ((families[family].queueFlags & vk.VK_QUEUE_GRAPHICS_BIT) != 0u32) {
+                if (dynamic_rendering) {
+                    return create_device_and_draw(physical, u32(family), true);
+                }
+                if (fallback.is_empty()) {
+                    fallback = physical;
+                    fallback_family = u32(family);
+                }
+                break;
+            }
+        }
+    }
+    if (!fallback.is_empty()) {
+        return create_device_and_draw(fallback, fallback_family, false);
+    }
+    return Err("no Vulkan graphics queue");
+}
+
+Result<List<u8>, string> create_device_and_draw(vk_handles.PhysicalDevice physical, u32 family,
+    bool dynamic_rendering) {
+    Result<List<vk.VkExtensionProperties>, i32> queried = vk_calls.vkEnumerateDeviceExtensionProperties(physical);
+    if (queried.is_err()) {
+        i32 code = queried.unwrap_err();
+        return Err("vkEnumerateDeviceExtensionProperties: {code}");
+    }
+    List<vk.VkExtensionProperties> extensions = queried.unwrap();
+    List<string> enabled = [];
+    for (auto extension in extensions) {
+        if (vk_calls.extension_name(extension) == "VK_KHR_portability_subset") {
+            enabled.push("VK_KHR_portability_subset");
+        }
+    }
+
+    vk.VkDeviceQueueCreateInfo queue_info = vk.VkDeviceQueueCreateInfo {
+        queueFamilyIndex: family,
+    };
+    vk.VkDeviceCreateInfo device_info = vk.VkDeviceCreateInfo{};
+    vk_handles.Device device = vk_handles.Device{};
+    vk.VkPhysicalDeviceVulkan13Features? features = null;
+    if (dynamic_rendering) {
+        features = vk.VkPhysicalDeviceVulkan13Features{dynamicRendering: vk.VK_TRUE};
+    }
+    check(vk_calls.vkCreateDevice(physical, device_info, queue_info, [1.0f32], enabled, ref device, features),
+        "vkCreateDevice")?;
+    vk_calls.load_device(device);
+    defer vk_calls.vkDestroyDevice(device);
+
+    vk_handles.Queue queue = vk_handles.Queue{};
+    vk_calls.vkGetDeviceQueue(device, family, 0, ref queue);
+    vk.VkPhysicalDeviceMemoryProperties memory = vk.VkPhysicalDeviceMemoryProperties{};
+    vk_calls.vkGetPhysicalDeviceMemoryProperties(physical, ref memory);
+    List<u8> pixels = draw(device, queue, family, memory, dynamic_rendering)?;
+    if (dynamic_rendering) {
+        io.eprintln("Vulkan 1.3: dynamic rendering");
+    } else {
+        io.eprintln("Vulkan: render pass fallback");
+    }
+    return Ok(pixels);
+}
+
+int main() {
+    List<u8> rgba = render_triangle().unwrap();
+    int top = (13 * int(width()) + 32) * 4;
+    int right = (33 * int(width()) + 42) * 4;
+    int left = (33 * int(width()) + 21) * 4;
+    bool correct = rgba.len == int(image_bytes()) && rgba[0] == 0 && rgba[1] == 0 &&
+        rgba[2] == 0 && rgba[3] == 255 && rgba[top] > 200 && rgba[right + 1] > 128 &&
+        rgba[left + 2] > 128;
+    if (!correct) {
+        io.eprintln("the Vulkan readback does not match the expected triangle");
+        return 1;
+    }
+    List<u8> ppm = "P6\n{width()} {height()}\n255\n".c_bytes();
+    ppm.pop();
+    for (auto i in 0..(rgba.len / 4)) {
+        ppm.push(rgba[i * 4]);
+        ppm.push(rgba[i * 4 + 1]);
+        ppm.push(rgba[i * 4 + 2]);
+    }
+    io.write_bytes("triangle.ppm", ppm).unwrap();
+    println("Vulkan triangle verified"); // expect: Vulkan triangle verified
+    return 0;
+}

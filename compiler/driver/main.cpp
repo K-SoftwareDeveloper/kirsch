@@ -836,7 +836,7 @@ int main(int argc, char** argv) {
     bindgen_cmd->add_option("--prefix", bindgen_options.prefixes,
                             "Only names starting with this (case-insensitive. repeatable)");
     bindgen_cmd->add_option("--allow", bindgen_allow,
-                            "A file listing the functions to generate (one per line)");
+                            "A file listing functions and optional types and constants (one per line)");
     bindgen_cmd
         ->add_option("--clang-arg", bindgen_options.clang_args,
                      "An option for libclang, such as -I<dir> (repeatable)")

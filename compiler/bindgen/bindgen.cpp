@@ -365,14 +365,15 @@ private:
 
     std::vector<Emitted> emitted_;
 
-    struct Macro {
+    struct Constant {
         std::string name;
         std::string type;
     };
 
     std::vector<CXCursor> functions_;
     std::set<std::string> function_names_;
-    std::vector<Macro> macros_;
+    std::vector<Constant> constants_;
+    std::vector<CXCursor> allowed_constants_;
     std::set<std::string> constant_names_;
     // 正規の型の綴り → typedef の名前（名前のない struct / enum に名前を付ける）
     std::map<std::string, std::string> typedef_names_;
@@ -400,6 +401,10 @@ private:
                                    [&](const std::string& p) { return starts_with_ci(name, p); });
     }
 
+    [[nodiscard]] bool explicitly_allowed(std::string_view name) const {
+        return std::ranges::find(options_.allow, name) != options_.allow.end();
+    }
+
     std::string spelling(CXCursor c) { return clang_.str(clang_.clang_getCursorSpelling(c)); }
 
     std::string type_key(CXType t) {
@@ -413,8 +418,7 @@ private:
                 case CXCursor_FunctionDecl: {
                     const std::string name = spelling(c);
                     const bool allowed =
-                        options_.allow.empty() ||
-                        std::ranges::find(options_.allow, name) != options_.allow.end();
+                        options_.allow.empty() || explicitly_allowed(name);
                     if (wanted(name, c) && allowed && function_names_.insert(name).second) {
                         functions_.push_back(c);
                     }
@@ -425,6 +429,15 @@ private:
                         macro(c);
                     }
                     break;
+                case CXCursor_VarDecl: {
+                    const std::string name = spelling(c);
+                    const CXType type = clang_.clang_getCursorType(c);
+                    if (explicitly_allowed(name) && wanted(name, c) &&
+                        clang_.clang_isConstQualifiedType(type) != 0) {
+                        allowed_constants_.push_back(c);
+                    }
+                    break;
+                }
                 case CXCursor_TypedefDecl: {
                     const CXType under = clang_.clang_getTypedefDeclUnderlyingType(c);
                     const std::string key = type_key(under);
@@ -511,7 +524,7 @@ private:
         }
         const std::optional<std::string> type = literal_type(text.front(), negative);
         if (type && constant_names_.insert(name).second) {
-            macros_.push_back({.name = name, .type = *type});
+            constants_.push_back({.name = name, .type = *type});
         }
     }
 
@@ -1095,19 +1108,26 @@ private:
         for (const CXCursor c : functions_) {
             functions += function(c);
         }
-        if (options_.allow.empty()) {
-            // 名前で選んだ型も書き出す
-            for (const CXCursor c : records_) {
-                if (const std::optional<std::string> name = decl_name(c);
-                    name && wanted(*name, c)) {
-                    use_record(type_key(clang_.clang_getCursorType(c)));
-                }
+        // pNext などで渡される型は関数のシグネチャに現れないため、名前で選べる。
+        for (const CXCursor c : records_) {
+            if (const std::optional<std::string> name = decl_name(c);
+                name && wanted(*name, c) && (options_.allow.empty() || explicitly_allowed(*name))) {
+                use_record(type_key(clang_.clang_getCursorType(c)));
             }
-            for (const CXCursor c : enums_) {
-                if (const std::optional<std::string> name = decl_name(c);
-                    name && wanted(*name, c)) {
-                    map(clang_.clang_getCursorType(c), {});
-                }
+        }
+        for (const CXCursor c : enums_) {
+            if (const std::optional<std::string> name = decl_name(c);
+                name && wanted(*name, c) && (options_.allow.empty() || explicitly_allowed(*name))) {
+                map(clang_.clang_getCursorType(c), {});
+            }
+        }
+        for (const CXCursor c : allowed_constants_) {
+            // Vulkan の VkFlags64 のフラグなど、明示されたスカラー定数を公開する。
+            const auto type = map(clang_.clang_getCursorType(c), {});
+            const std::string name = spelling(c);
+            if (type && (is_integer(*type) || *type == "bool" || *type == "f32" || *type == "f64") &&
+                constant_names_.insert(name).second) {
+                constants_.push_back({.name = name, .type = *type});
             }
         }
         // struct を書くと、そのフィールドの型が増えることがある
@@ -1137,7 +1157,7 @@ private:
             };
             visit_children(it->second, visit);
         }
-        for (const Macro& m : macros_) {
+        for (const Constant& m : constants_) {
             constants += std::format("    public const {} {};\n", m.type, m.name);
         }
         const std::string import =

@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KIRX Vulkan バインディング</title>
+<meta name="description" content="KIRX の低レベル Vulkan バインディング。準備、型付きハンドル、Dynamic Rendering、同期、ウィンドウ描画、API の対応範囲を確認できます。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#080a12">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/ja/vulkan.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/vulkan.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/vulkan.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirx/vulkan.html">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KIRX">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="KIRX Vulkan バインディング">
+<meta property="og:description" content="KIRX の低レベル Vulkan バインディング。準備、型付きハンドル、Dynamic Rendering、同期、ウィンドウ描画、API の対応範囲を確認できます。">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/ja/vulkan.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="プログラミング言語 KIRX">
+<meta name="twitter:card" content="summary_large_image">
+<script src="../site.js"></script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<a class="skip" href="#main">本文へ移動</a>
+
+<header class="site-head">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="KIRX トップページ">
+<img class="logo" alt="" src="../favicon.svg" width="36" height="36">
+<span>KIRX</span>
+</a>
+<nav class="site-nav" id="navigation" aria-label="メイン">
+<a href="guide.html">入門ガイド</a>
+<a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
+<a href="tools.html">ツール</a>
+<a href="changelog.html">変更履歴</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="../vulkan.html" hreflang="en" lang="en"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
+<button type="button" class="theme-btn" aria-label="テーマを切り替える">
+<svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+<svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
+</button>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="メニュー" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
+</div>
+</header>
+
+<main id="main">
+<div class="wrap doc">
+<nav class="toc" aria-label="目次">
+<details open>
+<summary>目次</summary>
+<div class="outline">
+<ol>
+<li><a href="#setup">準備とサンプル</a></li>
+<li><a href="#modules">モジュールの選び方</a></li>
+<li><a href="#startup">読み込みと初期化</a></li>
+<li><a href="#dynamic-rendering">Dynamic Rendering</a></li>
+<li><a href="#sync">同期とリソース解放</a></li>
+<li><a href="#window">GLFW のサーフェスと提示</a></li>
+<li><a href="#coverage">対応範囲とソース</a></li>
+</ol>
+</div>
+</details>
+</nav>
+<article class="prose">
+<header class="doc-title">
+<h1>Vulkan バインディング</h1>
+<p class="lead">Vulkan の型とコマンドを使い、描画・同期・リソースの寿命をアプリ側で制御できます。通常の操作は型付きハンドルで呼び出せるため、クライアントに <code>unsafe</code> やポインタ型の宣言は要りません。</p>
+<p><a href="stdlib.html#gfx-vulkan">標準ライブラリへ戻る</a></p>
+</header>
+<section id="setup">
+<h2>準備とサンプル</h2>
+<p>このページはリポジトリの <code>main</code> にある Vulkan バインディングを対象としています。サンプルは <code>kirx.toml</code> に <code>gfx</code> の依存を追加せずに使えます。ビルドには KIRX のビルド環境、vcpkg、<code>pkg-config</code> で見つかる GLFW 3.3 以上が必要です。実行には Vulkan ローダーとドライバが必要です。</p>
+<p>OS ごとの依存は <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/README.md#使うもの">gfx のセットアップ</a>を参照してください。<code>VCPKG_ROOT</code> に vcpkg のディレクトリを設定し、ソースからビルドして三角形サンプルを実行します。</p>
+<pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirx.git
+cd kirx
+cmake --preset release
+cmake --build --preset release
+cd examples/gfx/triangle_raw
+../../../build/release/compiler/kirx run</code></pre>
+<p>サンプルは画面なしで三角形を描き、ピクセルを検証して <code>triangle.ppm</code> を保存します。対応 GPU では <code>Vulkan 1.3: dynamic rendering</code>、それ以外では <code>Vulkan: render pass fallback</code> と表示します。</p>
+<p><a href="https://github.com/K-SoftwareDeveloper/kirx/tree/main/examples/gfx/triangle_raw/">三角形サンプルのソース</a></p>
+</section>
+
+<section id="modules">
+<h2>モジュールの選び方</h2>
+<div class="table wrap-code"><table>
+<thead><tr><th scope="col">モジュール</th><th scope="col">役割</th></tr></thead>
+<tbody>
+<tr><td><code>gfx.vk_handles</code></td><td>デバイス、画像、コマンドバッファなどの型付きハンドル。</td></tr>
+<tr><td><code>gfx.vk_calls</code></td><td>Vulkan の呼び出し。引数には構造体・<code>List</code>・<code>ref</code> を使います。</td></tr>
+<tr><td><code>gfx.vk_glfw</code></td><td>GLFW の <code>Window</code> からサーフェスを作ります。</td></tr>
+<tr><td><code>gfx.raw.vk</code></td><td>SDK の構造体・定数と生バインディング。生ポインタを渡す呼び出しには <code>unsafe</code> が必要です。</td></tr>
+<tr><td><code>gfx.vulkan</code></td><td>GPU や描画処理をまとめた既存の高レベルモジュール。</td></tr>
+</tbody></table></div>
+<p>出力には <code>vk_handles.Device{}</code> のような空のハンドルを用意し、<code>ref device</code> を渡します。<code>is_empty()</code> はハンドルが未設定かどうかを示します。リソースの作成・破棄や GPU が使い終わるまで待つ処理は、アプリが指定します。同じハンドルをコピーしていても、リソースの破棄後はどのコピーも使えなくなります。</p>
+</section>
+
+<section id="startup">
+<h2>読み込みと初期化</h2>
+<p>ローダーを初期化してからインスタンスを作り、その後にインスタンス関数を読み込みます。物理デバイスとキューファミリーを選んで論理デバイスを作ったら、デバイス関数を読み込みます。</p>
+<pre><code class="ks">import gfx.raw.vk;
+import gfx.vk_calls;
+import gfx.vk_handles;
+
+int main() {
+    if (!vk_calls.initialize()) {
+        return 1;
+    }
+    vk.VkApplicationInfo app = vk.VkApplicationInfo{apiVersion: 1u32 &lt;&lt; 22};
+    vk_handles.Instance instance = vk_handles.Instance{};
+    i32 result = vk_calls.vkCreateInstance(vk.VkInstanceCreateInfo{}, app, [], ref instance);
+    if (result != vk.VK_SUCCESS) {
+        println("vkCreateInstance: {result}");
+        return 1;
+    }
+    vk_calls.load_instance(instance);
+    defer vk_calls.vkDestroyInstance(instance);
+    List&lt;vk_handles.PhysicalDevice&gt; devices = vk_calls.vkEnumeratePhysicalDevices(instance).unwrap();
+    println(devices.len);
+    return 0;
+}</code></pre>
+<div class="api" id="api-initialize">
+<div class="sigs"><code class="sig">bool initialize()</code></div>
+<p>グローバル関数を読み込みます。<code>false</code> は Vulkan ローダーを初期化できなかった場合に返ります。</p>
+</div>
+<div class="api" id="api-vkCreateInstance">
+<div class="sigs"><code class="sig">i32 vkCreateInstance(vk.VkInstanceCreateInfo input_info, vk.VkApplicationInfo app, List&lt;string&gt; extensions, ref vk_handles.Instance instance)</code></div>
+<p>有効にする拡張を名前で指定します。戻り値は <code>VkResult</code> です。</p>
+</div>
+<div class="api" id="api-vkCreateDevice">
+<div class="sigs"><code class="sig">i32 vkCreateDevice(vk_handles.PhysicalDevice physical, vk.VkDeviceCreateInfo input_info, vk.VkDeviceQueueCreateInfo input_queue_info, List&lt;f32&gt; priorities, List&lt;string&gt; extensions, ref vk_handles.Device device, vk.VkPhysicalDeviceVulkan13Features? features13 = null)</code></div>
+<p>キューファミリー、優先度、拡張、必要に応じて Vulkan 1.3 の機能を指定します。成功したら <code>load_device(device)</code> を呼びます。</p>
+</div>
+<p>volk のグローバルな関数ポインタを使用します。複数のインスタンスやデバイスを並行して扱う場合は独立したディスパッチが必要です。上の最小例はインスタンス生成と物理デバイス列挙だけを行います。MoltenVK の portability 拡張を含む処理は三角形サンプルにあります。</p>
+</section>
+
+<section id="dynamic-rendering">
+<h2>Dynamic Rendering</h2>
+<p>Vulkan 1.3 の経路では、ローダーと物理デバイスの API バージョンを確認し、<code>vkGetPhysicalDeviceVulkan13Features</code> で <code>dynamicRendering</code> の対応を確認します。使用する機能は <code>vkCreateDevice</code> に渡す <code>VkPhysicalDeviceVulkan13Features</code> で有効にします。</p>
+<ol><li>空の <code>RenderPass</code> ハンドルと <code>PipelineRendering</code> を <code>vkCreateGraphicsPipeline</code> に渡します。カラー・深度・ステンシルのフォーマットを指定できます。</li><li>描画前に各画像を描画に使うレイアウトへ遷移させます。各 <code>RenderingAttachment</code> でビュー、レイアウト、ロード・ストア操作を指定します。</li><li><code>vkCmdBeginRendering</code> と <code>vkCmdEndRendering</code> の間に描画コマンドを記録します。描画後はコピーや提示に必要なレイアウトに遷移させます。</li></ol>
+<div class="api" id="api-vkGetPhysicalDeviceVulkan13Features">
+<div class="sigs"><code class="sig">vk.VkPhysicalDeviceVulkan13Features vkGetPhysicalDeviceVulkan13Features(vk_handles.PhysicalDevice physical)</code></div>
+<p>Vulkan 1.3 の物理デバイス機能を取得します。1.3 のインスタンス関数を読み込んだ状態で呼び出します。</p>
+</div>
+<div class="api" id="api-vkCmdBeginRendering">
+<div class="sigs"><code class="sig">void vkCmdBeginRendering(vk_handles.CommandBuffer buffer, vk.VkRenderingInfo input_info, List&lt;RenderingAttachment&gt; colors, RenderingAttachment? depth = null, RenderingAttachment? stencil = null)</code></div>
+<p>カラーの一覧と、必要なら深度・ステンシルのアタッチメントを渡します。</p>
+</div>
+<p>初期化と画像のレイアウト遷移を終えた後の記録部分です。</p>
+<pre><code class="ks">vk.VkRenderingInfo rendering = vk.VkRenderingInfo{renderArea: area, layerCount: 1};
+vk_calls.RenderingAttachment color = vk_calls.RenderingAttachment {
+    view: image_view,
+    info: vk.VkRenderingAttachmentInfo {
+        imageLayout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        loadOp: vk.VK_ATTACHMENT_LOAD_OP_CLEAR,
+        storeOp: vk.VK_ATTACHMENT_STORE_OP_STORE,
+        clearValue: clear,
+    },
+};
+vk_calls.vkCmdBeginRendering(commands, rendering, [color]);
+vk_calls.vkCmdBindPipeline(commands, vk.VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+vk_calls.vkCmdDraw(commands, 3, 1, 0, 0);
+vk_calls.vkCmdEndRendering(commands);</code></pre>
+<p><a href="https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdBeginRendering.html">Vulkan 公式リファレンス</a></p>
+</section>
+
+<section id="sync">
+<h2>同期とリソース解放</h2>
+<p>サンプルではカラー画像から読み戻し用バッファへのコピーを記録し、転送書き込みからホスト読み取りへのバリアを入れます。<code>vkQueueSubmit</code> に渡したフェンスを待った後、確保済みのホスト可視・コヒーレントなメモリから <code>read_memory</code> で画素を読み出します。</p>
+<div class="api" id="api-vkCmdPipelineBarrier">
+<div class="sigs"><code class="sig">void vkCmdPipelineBarrier(vk_handles.CommandBuffer buffer, u32 src_stage, u32 dst_stage, u32 flags, List&lt;vk.VkMemoryBarrier&gt; memory, List&lt;BufferBarrier&gt; buffers, List&lt;ImageBarrier&gt; images)</code></div>
+<p>ステージ、アクセス、画像レイアウト、キューファミリーの指定はアプリ側で行います。</p>
+</div>
+<div class="api" id="api-vkQueueSubmit">
+<div class="sigs"><code class="sig">i32 vkQueueSubmit(vk_handles.Queue queue, vk.VkSubmitInfo input_submit, List&lt;vk_handles.CommandBuffer&gt; buffers, vk_handles.Fence fence, List&lt;vk_handles.Semaphore&gt; waits = [], List&lt;u32&gt; wait_stages = [], List&lt;vk_handles.Semaphore&gt; signals = [])</code></div>
+<p>待機セマフォごとに待機ステージを指定します。完了を待つフェンスを渡せます。</p>
+</div>
+<p>コマンドバッファやリソースを再利用・破棄する前に、関連する GPU 処理の完了を確認します。画像ビューを先に破棄し、画像を破棄してからバインドしたメモリを解放します。読み戻し範囲は割り当て内に収めてください。</p>
+</section>
+
+<section id="window">
+<h2>GLFW のサーフェスと提示</h2>
+<p>GLFW の <code>ClientApi.None</code> でウィンドウを開き、<code>g.vulkan_extensions()</code> の拡張をインスタンス作成時に有効にします。インスタンス関数を読み込んでから <code>gfx.vk_glfw.create_window_surface</code> にウィンドウを渡します。</p>
+<ol><li>サーフェスへ提示できるキューファミリーを確認し、デバイスで <code>VK_KHR_swapchain</code> を有効にします。</li><li>サーフェスの対応範囲とフォーマットを照会し、スワップチェーンを作ります。画像の取得、描画の送信、提示を同期させます。</li><li><code>VK_ERROR_OUT_OF_DATE_KHR</code> や <code>VK_SUBOPTIMAL_KHR</code> を扱い、必要なときにスワップチェーンを作り直します。</li></ol>
+<div class="api" id="api-vkCreateSwapchainKHR">
+<div class="sigs"><code class="sig">i32 vkCreateSwapchainKHR(vk_handles.Device device, vk.VkSwapchainCreateInfoKHR input_info, vk_handles.Surface surface, List&lt;u32&gt; families, ref vk_handles.Swapchain swapchain, vk_handles.Swapchain old_swapchain = vk_handles.Swapchain{})</code></div>
+<p>サーフェス、必要なキューファミリー、再作成時の旧スワップチェーンを渡せます。</p>
+</div>
+<p>提示で待つセマフォはスワップチェーン画像ごとに管理できます。再取得の待機が済んだ画像に対応するセマフォは再利用できます。</p>
+<p><a href="https://docs.vulkan.org/guide/latest/swapchain_semaphore_reuse.html">Khronos のスワップチェーン同期ガイド</a></p>
+</section>
+
+<section id="coverage">
+<h2>対応範囲とソース</h2>
+<p>生バインディングは Vulkan 1.0〜1.3 のコアと <code>VK_KHR_surface</code>、<code>VK_KHR_swapchain</code>、<code>VK_EXT_debug_utils</code> の選択した宣言を含みます。Vulkan-Headers 1.4.363.0 のヘッダと <code>vk.xml</code> が生成元です。型付きの関数は、このうち基本的な描画・同期・提示を扱います。</p>
+<p>任意の <code>pNext</code> チェーンは生バインディングで扱えます。Vulkan 1.4 のコマンド、<code>vkGetInstanceProcAddr</code> / <code>vkGetDeviceProcAddr</code>、<code>vkCmdSetBlendConstants</code> は現行の生成対象外です。</p>
+<ul><li><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/src/vk_calls.kirx">型付き API のシグネチャ</a></li><li><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/src/vk_handles.kirx">ハンドル型</a></li><li><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/bindgen/vk.txt">生成宣言の一覧</a>と<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/lib/gfx/README.md#生の層を作り直す">再生成手順</a></li></ul>
+</section>
+</article>
+</div>
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="KIRX トップページ">
+<img class="logo" alt="" src="../favicon.svg" width="24" height="24">
+<span>KIRX</span>
+</a>
+<nav aria-label="フッター">
+<a href="guide.html">入門ガイド</a>
+<a href="reference.html">リファレンス</a>
+<a href="stdlib.html">ライブラリ</a>
+<a href="tools.html">ツール</a>
+<a href="changelog.html">変更履歴</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">セキュリティ</a>
+</nav>
+<small>KIRX は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+</div>
+</footer>
+
+</body>
+</html>

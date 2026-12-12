@@ -114,7 +114,7 @@
 <dt>組み込み関数</dt><dd class="api-index"><a href="#fn-print">print</a><a href="#fn-println">println</a><a href="#fn-convert">型変換</a></dd>
 <dt>型</dt><dd class="api-index"><a href="#string">string</a><a href="#char">char</a><a href="#list">List</a><a href="#array">T[N]</a><a href="#map">Map</a><a href="#set">Set</a><a href="#optional">T?</a><a href="#result">Result</a></dd>
 <dt>モジュール</dt><dd class="api-index"><a href="#math">std.math</a><a href="#io">std.io</a><a href="#time">std.time</a><a href="#test">std.test</a><a href="#thread">std.thread</a></dd>
-<dt>描画</dt><dd class="api-index"><a href="#gfx-glfw">gfx.glfw</a><a href="#gfx-vulkan">gfx.vulkan</a></dd>
+<dt>描画</dt><dd class="api-index"><a href="#gfx-glfw">gfx.glfw</a><a href="#gfx-vulkan">gfx.vulkan</a><a href="vulkan.html">Vulkan バインディング</a></dd>
 </dl>
 <h3>形（シグネチャ）の読み方</h3>
 <p>関数の形は、KIRX で関数を書くときと同じ並びで書いています。</p>
@@ -1609,6 +1609,7 @@ void main() {
 <h3>Swapchain・RenderTarget・Pipeline・Frame</h3>
 <div class="table wrap-code"><table><thead><tr><th>メソッド</th><th>説明</th></tr></thead><tbody><tr><td><code>Result&lt;Pipeline, string&gt; create_pipeline(Shader vertex, Shader fragment)</code></td><td>（Swapchain・RenderTarget）この面に描くための「描き方」を作る</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>（Swapchain）<code>clear</code> の色で塗ってから <code>commands</code> で描き、窓に出す。窓の大きさが変わったときは作り直して、その 1 枚は描かない</td></tr><tr><td><code>Result&lt;void, string&gt; render(Color clear, fn(Frame) commands)</code></td><td>（RenderTarget）塗ってから描き、描き終わるまで待つ</td></tr><tr><td><code>List&lt;u8&gt; read_pixels()</code></td><td>（RenderTarget）最後に描いた画素（RGBA、左上から行の順）</td></tr><tr><td><code>(u32, u32) size()</code></td><td>（Swapchain・RenderTarget・Frame）描く面の大きさ（画素）</td></tr><tr><td><code>void draw(Pipeline pipeline, u32 vertex_count)</code></td><td>（Frame）pipeline で頂点を vertex_count 個描く（三角形 1 つなら 3）</td></tr></tbody></table></div>
 <p><code>struct Color { f32 r; f32 g; f32 b; f32 a = 1.0; }</code> は 0.0〜1.0 の色です（<code>vulkan.Color{0.1, 0.1, 0.1}</code>）。動くサンプルは、リポジトリの <code>examples/gfx/</code> にあります。もっと細かく Vulkan を使いたいときは、生の層 <code>gfx.raw.vk</code> / <code>gfx.raw.glfw</code>（unsafe で使う、C の関数そのまま）も使えます。</p>
+<p>Vulkan の低レベルバインディングは、1.0〜1.3 のコアと選択した拡張を公開します。<code>gfx.vk_calls</code> と <code>gfx.vk_handles</code> を使うと、型付きハンドルで描画・同期・リソース解放を指定できます。クライアントに <code>unsafe</code> やポインタ型の宣言は要りません。 <a href="vulkan.html">Vulkan バインディング</a></p>
 </section>
 </article>
 </div>

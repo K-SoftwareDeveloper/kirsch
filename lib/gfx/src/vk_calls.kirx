@@ -1,0 +1,704 @@
+// Vulkan calls with borrowed inputs and explicit output arguments.
+import gfx.raw.vk;
+import gfx.raw.vk_loader;
+import gfx.vk_handles;
+
+public struct ShaderStage {
+    u32 stage;
+    vk_handles.ShaderModule module;
+    u32 flags = 0;
+}
+
+public struct BufferBarrier {
+    vk.VkBufferMemoryBarrier info;
+    vk_handles.Buffer buffer;
+}
+
+public struct ImageBarrier {
+    vk.VkImageMemoryBarrier info;
+    vk_handles.Image image;
+}
+
+public struct PipelineRendering {
+    List<u32> color_formats;
+    u32 depth_format = vk.VK_FORMAT_UNDEFINED;
+    u32 stencil_format = vk.VK_FORMAT_UNDEFINED;
+    u32 view_mask = 0;
+}
+
+public struct RenderingAttachment {
+    vk.VkRenderingAttachmentInfo info;
+    vk_handles.ImageView view;
+    vk_handles.ImageView resolve_view = vk_handles.ImageView{};
+}
+
+public bool initialize() {
+    unsafe { return vk_loader.initialize(); }
+}
+
+public u32 instance_version() => vk_loader.volkGetInstanceVersion();
+
+public void load_instance(vk_handles.Instance instance) {
+    unsafe { vk_loader.volkLoadInstanceOnly(instance.raw()); }
+}
+
+public void load_device(vk_handles.Device device) {
+    unsafe { vk_loader.volkLoadDevice(device.raw()); }
+}
+
+public i32 vkCreateImage(vk_handles.Device device, vk.VkImageCreateInfo pCreateInfo, ref vk_handles.Image pImage) {
+    unsafe {
+        *vk.VkImage_T pImage_raw = null;
+        i32 result = vk.vkCreateImage(device.raw(), &pCreateInfo, null, &pImage_raw);
+        pImage = vk_handles.Image.from_raw(pImage_raw);
+        return result;
+    }
+}
+
+public i32 vkBindImageMemory(vk_handles.Device device, vk_handles.Image image, vk_handles.DeviceMemory memory, u64 memoryOffset) {
+    unsafe { return vk.vkBindImageMemory(device.raw(), image.raw(), memory.raw(), memoryOffset); }
+}
+
+public i32 vkCreateImageView(vk_handles.Device device, vk.VkImageViewCreateInfo input_info, vk_handles.Image image, ref vk_handles.ImageView pView) {
+    vk.VkImageViewCreateInfo pCreateInfo = input_info;
+    unsafe {
+        pCreateInfo.image = image.raw();
+        *vk.VkImageView_T pView_raw = null;
+        i32 result = vk.vkCreateImageView(device.raw(), &pCreateInfo, null, &pView_raw);
+        pView = vk_handles.ImageView.from_raw(pView_raw);
+        return result;
+    }
+}
+
+public i32 vkCreatePipelineLayout(vk_handles.Device device, vk.VkPipelineLayoutCreateInfo pCreateInfo, ref vk_handles.PipelineLayout pPipelineLayout) {
+    unsafe {
+        *vk.VkPipelineLayout_T pPipelineLayout_raw = null;
+        i32 result = vk.vkCreatePipelineLayout(device.raw(), &pCreateInfo, null, &pPipelineLayout_raw);
+        pPipelineLayout = vk_handles.PipelineLayout.from_raw(pPipelineLayout_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateBuffer(vk_handles.Device device, vk.VkBufferCreateInfo pCreateInfo, ref vk_handles.Buffer pBuffer) {
+    unsafe {
+        *vk.VkBuffer_T pBuffer_raw = null;
+        i32 result = vk.vkCreateBuffer(device.raw(), &pCreateInfo, null, &pBuffer_raw);
+        pBuffer = vk_handles.Buffer.from_raw(pBuffer_raw);
+        return result;
+    }
+}
+
+public i32 vkBindBufferMemory(vk_handles.Device device, vk_handles.Buffer buffer, vk_handles.DeviceMemory memory, u64 memoryOffset) {
+    unsafe { return vk.vkBindBufferMemory(device.raw(), buffer.raw(), memory.raw(), memoryOffset); }
+}
+
+public i32 vkAllocateMemory(vk_handles.Device device, vk.VkMemoryAllocateInfo pAllocateInfo, ref vk_handles.DeviceMemory pMemory) {
+    unsafe {
+        *vk.VkDeviceMemory_T pMemory_raw = null;
+        i32 result = vk.vkAllocateMemory(device.raw(), &pAllocateInfo, null, &pMemory_raw);
+        pMemory = vk_handles.DeviceMemory.from_raw(pMemory_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateCommandPool(vk_handles.Device device, vk.VkCommandPoolCreateInfo pCreateInfo, ref vk_handles.CommandPool pCommandPool) {
+    unsafe {
+        *vk.VkCommandPool_T pCommandPool_raw = null;
+        i32 result = vk.vkCreateCommandPool(device.raw(), &pCreateInfo, null, &pCommandPool_raw);
+        pCommandPool = vk_handles.CommandPool.from_raw(pCommandPool_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateFence(vk_handles.Device device, vk.VkFenceCreateInfo pCreateInfo, ref vk_handles.Fence pFence) {
+    unsafe {
+        *vk.VkFence_T pFence_raw = null;
+        i32 result = vk.vkCreateFence(device.raw(), &pCreateInfo, null, &pFence_raw);
+        pFence = vk_handles.Fence.from_raw(pFence_raw);
+        return result;
+    }
+}
+
+public i32 vkBeginCommandBuffer(vk_handles.CommandBuffer commandBuffer, vk.VkCommandBufferBeginInfo pBeginInfo) {
+    unsafe { return vk.vkBeginCommandBuffer(commandBuffer.raw(), &pBeginInfo); }
+}
+
+public void vkDestroyImage(vk_handles.Device device, vk_handles.Image image) {
+    unsafe { vk.vkDestroyImage(device.raw(), image.raw(), null); }
+}
+
+public void vkFreeMemory(vk_handles.Device device, vk_handles.DeviceMemory memory) {
+    unsafe { vk.vkFreeMemory(device.raw(), memory.raw(), null); }
+}
+
+public void vkDestroyImageView(vk_handles.Device device, vk_handles.ImageView imageView) {
+    unsafe { vk.vkDestroyImageView(device.raw(), imageView.raw(), null); }
+}
+
+public void vkDestroyRenderPass(vk_handles.Device device, vk_handles.RenderPass renderPass) {
+    unsafe { vk.vkDestroyRenderPass(device.raw(), renderPass.raw(), null); }
+}
+
+public void vkDestroyFramebuffer(vk_handles.Device device, vk_handles.Framebuffer framebuffer) {
+    unsafe { vk.vkDestroyFramebuffer(device.raw(), framebuffer.raw(), null); }
+}
+
+public void vkDestroyPipelineLayout(vk_handles.Device device, vk_handles.PipelineLayout pipelineLayout) {
+    unsafe { vk.vkDestroyPipelineLayout(device.raw(), pipelineLayout.raw(), null); }
+}
+
+public void vkDestroyPipeline(vk_handles.Device device, vk_handles.Pipeline pipeline) {
+    unsafe { vk.vkDestroyPipeline(device.raw(), pipeline.raw(), null); }
+}
+
+public void vkDestroyBuffer(vk_handles.Device device, vk_handles.Buffer buffer) {
+    unsafe { vk.vkDestroyBuffer(device.raw(), buffer.raw(), null); }
+}
+
+public void vkDestroyCommandPool(vk_handles.Device device, vk_handles.CommandPool commandPool) {
+    unsafe { vk.vkDestroyCommandPool(device.raw(), commandPool.raw(), null); }
+}
+
+public void vkCmdBindPipeline(vk_handles.CommandBuffer commandBuffer, u32 pipelineBindPoint, vk_handles.Pipeline pipeline) {
+    unsafe { vk.vkCmdBindPipeline(commandBuffer.raw(), pipelineBindPoint, pipeline.raw()); }
+}
+
+public void vkCmdDraw(vk_handles.CommandBuffer commandBuffer, u32 vertexCount, u32 instanceCount, u32 firstVertex, u32 firstInstance) {
+    unsafe { vk.vkCmdDraw(commandBuffer.raw(), vertexCount, instanceCount, firstVertex, firstInstance); }
+}
+
+public void vkCmdEndRenderPass(vk_handles.CommandBuffer commandBuffer) {
+    unsafe { vk.vkCmdEndRenderPass(commandBuffer.raw()); }
+}
+
+public i32 vkEndCommandBuffer(vk_handles.CommandBuffer commandBuffer) {
+    unsafe { return vk.vkEndCommandBuffer(commandBuffer.raw()); }
+}
+
+public void vkDestroyFence(vk_handles.Device device, vk_handles.Fence fence) {
+    unsafe { vk.vkDestroyFence(device.raw(), fence.raw(), null); }
+}
+
+public i32 vkDeviceWaitIdle(vk_handles.Device device) {
+    unsafe { return vk.vkDeviceWaitIdle(device.raw()); }
+}
+
+public void vkDestroyInstance(vk_handles.Instance instance) {
+    unsafe { vk.vkDestroyInstance(instance.raw(), null); }
+}
+
+public void vkDestroyDevice(vk_handles.Device device) {
+    unsafe { vk.vkDestroyDevice(device.raw(), null); }
+}
+
+public void vkDestroyShaderModule(vk_handles.Device device, vk_handles.ShaderModule shaderModule) {
+    unsafe { vk.vkDestroyShaderModule(device.raw(), shaderModule.raw(), null); }
+}
+
+public void vkGetImageMemoryRequirements(vk_handles.Device device, vk_handles.Image image, ref vk.VkMemoryRequirements pMemoryRequirements) {
+    unsafe { vk.vkGetImageMemoryRequirements(device.raw(), image.raw(), &pMemoryRequirements); }
+}
+
+public void vkGetBufferMemoryRequirements(vk_handles.Device device, vk_handles.Buffer buffer, ref vk.VkMemoryRequirements pMemoryRequirements) {
+    unsafe { vk.vkGetBufferMemoryRequirements(device.raw(), buffer.raw(), &pMemoryRequirements); }
+}
+
+public void vkGetDeviceQueue(vk_handles.Device device, u32 queueFamilyIndex, u32 queueIndex, ref vk_handles.Queue pQueue) {
+    unsafe {
+        *vk.VkQueue_T pQueue_raw = null;
+        vk.vkGetDeviceQueue(device.raw(), queueFamilyIndex, queueIndex, &pQueue_raw);
+        pQueue = vk_handles.Queue.from_raw(pQueue_raw);
+    }
+}
+
+public void vkGetPhysicalDeviceMemoryProperties(vk_handles.PhysicalDevice physicalDevice, ref vk.VkPhysicalDeviceMemoryProperties pMemoryProperties) {
+    unsafe { vk.vkGetPhysicalDeviceMemoryProperties(physicalDevice.raw(), &pMemoryProperties); }
+}
+
+public vk.VkPhysicalDeviceProperties vkGetPhysicalDeviceProperties(vk_handles.PhysicalDevice physical) {
+    vk.VkPhysicalDeviceProperties properties = vk.VkPhysicalDeviceProperties{};
+    unsafe { vk.vkGetPhysicalDeviceProperties(physical.raw(), &properties); }
+    return properties;
+}
+
+/// Use after loading an instance whose API version and physical device both support Vulkan 1.3.
+public vk.VkPhysicalDeviceVulkan13Features vkGetPhysicalDeviceVulkan13Features(vk_handles.PhysicalDevice physical) {
+    vk.VkPhysicalDeviceVulkan13Features features = vk.VkPhysicalDeviceVulkan13Features{};
+    unsafe {
+        vk.VkPhysicalDeviceFeatures2 info = vk.VkPhysicalDeviceFeatures2{pNext: cast<*void>(&features)};
+        vk.vkGetPhysicalDeviceFeatures2(physical.raw(), &info);
+    }
+    return features;
+}
+
+class ExtensionNames {
+    List<List<u8>> bytes = [];
+    List<*const u8> pointers = [];
+
+    public ExtensionNames(List<string> names) {
+        for (auto name in names) {
+            bytes.push(name.c_bytes());
+        }
+        for (auto i in 0..bytes.len) {
+            pointers.push(bytes[i].as_ptr());
+        }
+    }
+
+    public u32 count() const => u32(pointers.len);
+    public *const *const u8 data() const => pointers.as_ptr();
+}
+
+public string extension_name(vk.VkExtensionProperties extension) {
+    List<u8> bytes = [];
+    for (auto byte in extension.extensionName) {
+        if (byte == 0u8) {
+            break;
+        }
+        bytes.push(byte);
+    }
+    return bytes.utf8() ?? "";
+}
+
+public Result<List<vk.VkExtensionProperties>, i32> vkEnumerateInstanceExtensionProperties() {
+    unsafe { return vk.vkEnumerateInstanceExtensionPropertiesList(""); }
+}
+
+public Result<List<vk.VkExtensionProperties>, i32> vkEnumerateDeviceExtensionProperties(vk_handles.PhysicalDevice physical) {
+    unsafe { return vk.vkEnumerateDeviceExtensionPropertiesList(physical.raw(), ""); }
+}
+
+public i32 vkCreateInstance(vk.VkInstanceCreateInfo input_info, vk.VkApplicationInfo app,
+    List<string> extensions, ref vk_handles.Instance instance) {
+    vk.VkInstanceCreateInfo info = input_info;
+    ExtensionNames names = ExtensionNames(extensions);
+    unsafe {
+        info.pApplicationInfo = &app;
+        info.enabledExtensionCount = names.count();
+        info.ppEnabledExtensionNames = names.data();
+        *vk.VkInstance_T instance_raw = null;
+        i32 result = vk.vkCreateInstance(&info, null, &instance_raw);
+        instance = vk_handles.Instance.from_raw(instance_raw);
+        return result;
+    }
+}
+
+public Result<List<vk_handles.PhysicalDevice>, i32> vkEnumeratePhysicalDevices(vk_handles.Instance instance) {
+    unsafe {
+        Result<List<*vk.VkPhysicalDevice_T>, i32> result = vk.vkEnumeratePhysicalDevicesList(instance.raw());
+        if (result.is_err()) {
+            return Err(result.unwrap_err());
+        }
+        List<vk_handles.PhysicalDevice> handles = [];
+        for (auto handle in result.unwrap()) {
+            handles.push(vk_handles.PhysicalDevice.from_raw(handle));
+        }
+        return Ok(handles);
+    }
+}
+
+public List<vk.VkQueueFamilyProperties> vkGetPhysicalDeviceQueueFamilyProperties(vk_handles.PhysicalDevice physical) {
+    unsafe { return vk.vkGetPhysicalDeviceQueueFamilyPropertiesList(physical.raw()); }
+}
+
+public i32 vkCreateDevice(vk_handles.PhysicalDevice physical, vk.VkDeviceCreateInfo input_info,
+    vk.VkDeviceQueueCreateInfo input_queue_info, List<f32> priorities, List<string> extensions,
+    ref vk_handles.Device device, vk.VkPhysicalDeviceVulkan13Features? features13 = null) {
+    vk.VkDeviceCreateInfo info = input_info;
+    vk.VkDeviceQueueCreateInfo queue_info = input_queue_info;
+    ExtensionNames names = ExtensionNames(extensions);
+    unsafe {
+        vk.VkPhysicalDeviceVulkan13Features features = vk.VkPhysicalDeviceVulkan13Features{};
+        if (vk.VkPhysicalDeviceVulkan13Features requested = features13) {
+            features = requested;
+            features.pNext = cast<*void>(info.pNext);
+            info.pNext = cast<*const void>(&features);
+        }
+        queue_info.queueCount = u32(priorities.len);
+        queue_info.pQueuePriorities = priorities.as_ptr();
+        info.queueCreateInfoCount = 1;
+        info.pQueueCreateInfos = &queue_info;
+        info.enabledExtensionCount = names.count();
+        info.ppEnabledExtensionNames = names.data();
+        *vk.VkDevice_T device_raw = null;
+        i32 result = vk.vkCreateDevice(physical.raw(), &info, null, &device_raw);
+        device = vk_handles.Device.from_raw(device_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateShaderModule(vk_handles.Device device, List<u32> words, ref vk_handles.ShaderModule shader) {
+    vk.VkShaderModuleCreateInfo info = vk.VkShaderModuleCreateInfo {
+        codeSize: usize(words.len) * 4,
+        pCode: words.as_ptr(),
+    };
+    unsafe {
+        *vk.VkShaderModule_T shader_raw = null;
+        i32 result = vk.vkCreateShaderModule(device.raw(), &info, null, &shader_raw);
+        shader = vk_handles.ShaderModule.from_raw(shader_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateRenderPass(vk_handles.Device device, vk.VkAttachmentDescription color,
+    vk.VkAttachmentReference reference, vk.VkSubpassDescription input_subpass, ref vk_handles.RenderPass pass) {
+    vk.VkSubpassDescription subpass = input_subpass;
+    unsafe {
+        subpass.colorAttachmentCount = 1;
+        subpass.pColorAttachments = &reference;
+        vk.VkRenderPassCreateInfo info = vk.VkRenderPassCreateInfo {
+            attachmentCount: 1,
+            pAttachments: &color,
+            subpassCount: 1,
+            pSubpasses: &subpass,
+        };
+        *vk.VkRenderPass_T pass_raw = null;
+        i32 result = vk.vkCreateRenderPass(device.raw(), &info, null, &pass_raw);
+        pass = vk_handles.RenderPass.from_raw(pass_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateFramebuffer(vk_handles.Device device, vk.VkFramebufferCreateInfo input_info,
+    vk_handles.RenderPass pass, List<vk_handles.ImageView> attachments, ref vk_handles.Framebuffer framebuffer) {
+    unsafe {
+        List<*vk.VkImageView_T> attachments_raw = [];
+        for (auto handle in attachments) {
+            attachments_raw.push(handle.raw());
+        }
+
+        vk.VkFramebufferCreateInfo info = input_info;
+        info.renderPass = pass.raw();
+        info.attachmentCount = u32(attachments.len);
+        info.pAttachments = attachments_raw.as_ptr();
+
+        *vk.VkFramebuffer_T framebuffer_raw = null;
+        i32 result = vk.vkCreateFramebuffer(device.raw(), &info, null, &framebuffer_raw);
+        framebuffer = vk_handles.Framebuffer.from_raw(framebuffer_raw);
+        return result;
+    }
+}
+
+public i32 vkCreateGraphicsPipeline(vk_handles.Device device, vk.VkGraphicsPipelineCreateInfo input_info,
+    List<ShaderStage> stages, vk_handles.PipelineLayout layout, vk_handles.RenderPass pass, string entry_point,
+    vk.VkPipelineVertexInputStateCreateInfo input, vk.VkPipelineInputAssemblyStateCreateInfo assembly,
+    List<vk.VkViewport> viewports, List<vk.VkRect2D> scissors,
+    vk.VkPipelineRasterizationStateCreateInfo raster, vk.VkPipelineMultisampleStateCreateInfo samples,
+    vk.VkPipelineColorBlendStateCreateInfo input_blend, List<vk.VkPipelineColorBlendAttachmentState> colors,
+    ref vk_handles.Pipeline pipeline, PipelineRendering? rendering = null) {
+    vk.VkGraphicsPipelineCreateInfo info = input_info;
+    vk.VkPipelineColorBlendStateCreateInfo blend = input_blend;
+    List<u8> entry = entry_point.c_bytes();
+    vk.VkPipelineViewportStateCreateInfo viewport_state = vk.VkPipelineViewportStateCreateInfo {
+        viewportCount: u32(viewports.len),
+        pViewports: viewports.as_ptr(),
+        scissorCount: u32(scissors.len),
+        pScissors: scissors.as_ptr(),
+    };
+    blend.attachmentCount = u32(colors.len);
+    blend.pAttachments = colors.as_ptr();
+    unsafe {
+        vk.VkPipelineRenderingCreateInfo rendering_info = vk.VkPipelineRenderingCreateInfo{};
+        // Keep the list alive through the native call, outside the conditional scope.
+        List<u32> color_formats = [];
+        if (PipelineRendering description = rendering) {
+            if (!pass.is_empty()) {
+                return vk.VK_ERROR_INITIALIZATION_FAILED;
+            }
+            color_formats = description.color_formats;
+            rendering_info.pNext = info.pNext;
+            rendering_info.viewMask = description.view_mask;
+            rendering_info.colorAttachmentCount = u32(color_formats.len);
+            rendering_info.pColorAttachmentFormats = color_formats.as_ptr();
+            rendering_info.depthAttachmentFormat = description.depth_format;
+            rendering_info.stencilAttachmentFormat = description.stencil_format;
+            info.pNext = cast<*const void>(&rendering_info);
+        }
+        List<vk.VkPipelineShaderStageCreateInfo> shader_stages = [];
+        for (auto stage in stages) {
+            shader_stages.push(vk.VkPipelineShaderStageCreateInfo {
+                stage: stage.stage,
+                flags: stage.flags,
+                module: stage.module.raw(),
+                pName: entry.as_ptr(),
+            });
+        }
+        info.layout = layout.raw();
+        info.renderPass = pass.raw();
+        info.stageCount = u32(shader_stages.len);
+        info.pStages = shader_stages.as_ptr();
+        info.pVertexInputState = &input;
+        info.pInputAssemblyState = &assembly;
+        info.pViewportState = &viewport_state;
+        info.pRasterizationState = &raster;
+        info.pMultisampleState = &samples;
+        info.pColorBlendState = &blend;
+        *vk.VkPipeline_T pipeline_raw = null;
+        i32 result = vk.vkCreateGraphicsPipelines(device.raw(), null, 1, &info, null, &pipeline_raw);
+        pipeline = vk_handles.Pipeline.from_raw(pipeline_raw);
+        return result;
+    }
+}
+
+public i32 vkAllocateCommandBuffer(vk_handles.Device device, vk.VkCommandBufferAllocateInfo input_info,
+    vk_handles.CommandPool pool, ref vk_handles.CommandBuffer buffer) {
+    vk.VkCommandBufferAllocateInfo info = input_info;
+    info.commandBufferCount = 1;
+    unsafe {
+        info.commandPool = pool.raw();
+        *vk.VkCommandBuffer_T buffer_raw = null;
+        i32 result = vk.vkAllocateCommandBuffers(device.raw(), &info, &buffer_raw);
+        buffer = vk_handles.CommandBuffer.from_raw(buffer_raw);
+        return result;
+    }
+}
+
+public void vkCmdBeginRenderPass(vk_handles.CommandBuffer buffer, vk.VkRenderPassBeginInfo input_info,
+    vk_handles.RenderPass pass, vk_handles.Framebuffer framebuffer, List<vk.VkClearValue> clears, u32 contents) {
+    vk.VkRenderPassBeginInfo info = input_info;
+    info.clearValueCount = u32(clears.len);
+    info.pClearValues = clears.as_ptr();
+    unsafe {
+        info.renderPass = pass.raw();
+        info.framebuffer = framebuffer.raw();
+        vk.vkCmdBeginRenderPass(buffer.raw(), &info, contents);
+    }
+}
+
+unsafe vk.VkRenderingAttachmentInfo native_attachment(RenderingAttachment attachment) {
+    vk.VkRenderingAttachmentInfo info = attachment.info;
+    info.imageView = attachment.view.raw();
+    info.resolveImageView = attachment.resolve_view.raw();
+    return info;
+}
+
+public void vkCmdBeginRendering(vk_handles.CommandBuffer buffer, vk.VkRenderingInfo input_info,
+    List<RenderingAttachment> colors, RenderingAttachment? depth = null, RenderingAttachment? stencil = null) {
+    vk.VkRenderingInfo info = input_info;
+    unsafe {
+        List<vk.VkRenderingAttachmentInfo> color_infos = [];
+        for (auto color in colors) {
+            color_infos.push(native_attachment(color));
+        }
+        info.colorAttachmentCount = u32(color_infos.len);
+        info.pColorAttachments = color_infos.as_ptr();
+        vk.VkRenderingAttachmentInfo depth_info = vk.VkRenderingAttachmentInfo{};
+        vk.VkRenderingAttachmentInfo stencil_info = vk.VkRenderingAttachmentInfo{};
+        info.pDepthAttachment = null;
+        info.pStencilAttachment = null;
+        if (RenderingAttachment attachment = depth) {
+            depth_info = native_attachment(attachment);
+            info.pDepthAttachment = &depth_info;
+        }
+        if (RenderingAttachment attachment = stencil) {
+            stencil_info = native_attachment(attachment);
+            info.pStencilAttachment = &stencil_info;
+        }
+        vk.vkCmdBeginRendering(buffer.raw(), &info);
+    }
+}
+
+public void vkCmdEndRendering(vk_handles.CommandBuffer buffer) {
+    unsafe { vk.vkCmdEndRendering(buffer.raw()); }
+}
+
+public void vkCmdPipelineBarrier(vk_handles.CommandBuffer buffer, u32 src_stage, u32 dst_stage,
+    u32 flags, List<vk.VkMemoryBarrier> memory, List<BufferBarrier> buffers,
+    List<ImageBarrier> images) {
+    unsafe {
+        List<vk.VkBufferMemoryBarrier> native_buffers = [];
+        for (auto barrier in buffers) {
+            vk.VkBufferMemoryBarrier info = barrier.info;
+            info.buffer = barrier.buffer.raw();
+            native_buffers.push(info);
+        }
+        List<vk.VkImageMemoryBarrier> native_images = [];
+        for (auto barrier in images) {
+            vk.VkImageMemoryBarrier info = barrier.info;
+            info.image = barrier.image.raw();
+            native_images.push(info);
+        }
+        vk.vkCmdPipelineBarrierList(buffer.raw(), src_stage, dst_stage, flags, memory, native_buffers, native_images);
+    }
+}
+
+public void vkCmdCopyImageToBuffer(vk_handles.CommandBuffer commands, vk_handles.Image image, u32 layout,
+    vk_handles.Buffer buffer, List<vk.VkBufferImageCopy> regions) {
+    unsafe { vk.vkCmdCopyImageToBufferList(commands.raw(), image.raw(), layout, buffer.raw(), regions); }
+}
+
+public i32 vkQueueSubmit(vk_handles.Queue queue, vk.VkSubmitInfo input_submit,
+    List<vk_handles.CommandBuffer> buffers, vk_handles.Fence fence,
+    List<vk_handles.Semaphore> waits = [], List<u32> wait_stages = [],
+    List<vk_handles.Semaphore> signals = []) {
+    if (waits.len != wait_stages.len) {
+        return vk.VK_ERROR_INITIALIZATION_FAILED;
+    }
+    unsafe {
+        List<*vk.VkSemaphore_T> signals_raw = [];
+        for (auto handle in signals) {
+            signals_raw.push(handle.raw());
+        }
+
+        List<*vk.VkSemaphore_T> waits_raw = [];
+        for (auto handle in waits) {
+            waits_raw.push(handle.raw());
+        }
+
+        List<*vk.VkCommandBuffer_T> buffers_raw = [];
+        for (auto handle in buffers) {
+            buffers_raw.push(handle.raw());
+        }
+
+        vk.VkSubmitInfo submit = input_submit;
+        submit.waitSemaphoreCount = u32(waits.len);
+        submit.pWaitSemaphores = waits_raw.as_ptr();
+        submit.pWaitDstStageMask = wait_stages.as_ptr();
+        submit.signalSemaphoreCount = u32(signals.len);
+        submit.pSignalSemaphores = signals_raw.as_ptr();
+        submit.commandBufferCount = u32(buffers.len);
+        submit.pCommandBuffers = buffers_raw.as_ptr();
+        return vk.vkQueueSubmit(queue.raw(), 1, &submit, fence.raw());
+    }
+}
+
+public i32 vkWaitForFences(vk_handles.Device device, List<vk_handles.Fence> fences, u32 wait_all, u64 timeout) {
+    unsafe {
+        List<*vk.VkFence_T> fences_raw = [];
+        for (auto handle in fences) {
+            fences_raw.push(handle.raw());
+        }
+        return vk.vkWaitForFencesList(device.raw(), fences_raw, wait_all, timeout);
+    }
+}
+
+public Result<List<u8>, i32> read_memory(vk_handles.Device device, vk_handles.DeviceMemory memory,
+    u64 offset, int size) {
+    if (size <= 0) {
+        return Err(vk.VK_ERROR_MEMORY_MAP_FAILED);
+    }
+    unsafe {
+        *void mapped = null;
+        i32 result = vk.vkMapMemory(device.raw(), memory.raw(), offset, u64(size), 0, &mapped);
+        if (result != vk.VK_SUCCESS) {
+            return Err(result);
+        }
+        defer vk.vkUnmapMemory(device.raw(), memory.raw());
+        *const u8 pixels = cast<*const u8>(mapped);
+        List<u8> bytes = [];
+        for (auto i in 0..size) {
+            bytes.push(*(pixels + i));
+        }
+        return Ok(bytes);
+    }
+}
+
+public i32 vkGetPhysicalDeviceSurfaceSupportKHR(vk_handles.PhysicalDevice physical, u32 family,
+    vk_handles.Surface surface, ref u32 supported) {
+    unsafe { return vk.vkGetPhysicalDeviceSurfaceSupportKHR(physical.raw(), family, surface.raw(), &supported); }
+}
+
+public i32 vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk_handles.PhysicalDevice physical,
+    vk_handles.Surface surface, ref vk.VkSurfaceCapabilitiesKHR capabilities) {
+    unsafe { return vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical.raw(), surface.raw(), &capabilities); }
+}
+
+public Result<List<vk.VkSurfaceFormatKHR>, i32> vkGetPhysicalDeviceSurfaceFormatsKHR(
+    vk_handles.PhysicalDevice physical, vk_handles.Surface surface) {
+    unsafe { return vk.vkGetPhysicalDeviceSurfaceFormatsKHRList(physical.raw(), surface.raw()); }
+}
+
+public Result<List<u32>, i32> vkGetPhysicalDeviceSurfacePresentModesKHR(
+    vk_handles.PhysicalDevice physical, vk_handles.Surface surface) {
+    unsafe { return vk.vkGetPhysicalDeviceSurfacePresentModesKHRList(physical.raw(), surface.raw()); }
+}
+
+public void vkDestroySurfaceKHR(vk_handles.Instance instance, vk_handles.Surface surface) {
+    unsafe { vk.vkDestroySurfaceKHR(instance.raw(), surface.raw(), null); }
+}
+
+public i32 vkCreateSwapchainKHR(vk_handles.Device device, vk.VkSwapchainCreateInfoKHR input_info,
+    vk_handles.Surface surface, List<u32> families, ref vk_handles.Swapchain swapchain, vk_handles.Swapchain old_swapchain = vk_handles.Swapchain{}) {
+    vk.VkSwapchainCreateInfoKHR info = input_info;
+    info.queueFamilyIndexCount = u32(families.len);
+    info.pQueueFamilyIndices = families.as_ptr();
+    unsafe {
+        info.surface = surface.raw();
+        info.oldSwapchain = old_swapchain.raw();
+        *vk.VkSwapchainKHR_T swapchain_raw = null;
+        i32 result = vk.vkCreateSwapchainKHR(device.raw(), &info, null, &swapchain_raw);
+        swapchain = vk_handles.Swapchain.from_raw(swapchain_raw);
+        return result;
+    }
+}
+
+public Result<List<vk_handles.Image>, i32> vkGetSwapchainImagesKHR(vk_handles.Device device,
+    vk_handles.Swapchain swapchain) {
+    unsafe {
+        Result<List<*vk.VkImage_T>, i32> result = vk.vkGetSwapchainImagesKHRList(device.raw(), swapchain.raw());
+        if (result.is_err()) {
+            return Err(result.unwrap_err());
+        }
+        List<vk_handles.Image> handles = [];
+        for (auto handle in result.unwrap()) {
+            handles.push(vk_handles.Image.from_raw(handle));
+        }
+        return Ok(handles);
+    }
+}
+
+public void vkDestroySwapchainKHR(vk_handles.Device device, vk_handles.Swapchain swapchain) {
+    unsafe { vk.vkDestroySwapchainKHR(device.raw(), swapchain.raw(), null); }
+}
+
+public i32 vkCreateSemaphore(vk_handles.Device device, vk.VkSemaphoreCreateInfo info,
+    ref vk_handles.Semaphore semaphore) {
+    unsafe {
+        *vk.VkSemaphore_T semaphore_raw = null;
+        i32 result = vk.vkCreateSemaphore(device.raw(), &info, null, &semaphore_raw);
+        semaphore = vk_handles.Semaphore.from_raw(semaphore_raw);
+        return result;
+    }
+}
+
+public void vkDestroySemaphore(vk_handles.Device device, vk_handles.Semaphore semaphore) {
+    unsafe { vk.vkDestroySemaphore(device.raw(), semaphore.raw(), null); }
+}
+
+public i32 vkAcquireNextImageKHR(vk_handles.Device device, vk_handles.Swapchain swapchain,
+    u64 timeout, vk_handles.Semaphore semaphore, vk_handles.Fence fence, ref u32 index) {
+    unsafe { return vk.vkAcquireNextImageKHR(device.raw(), swapchain.raw(), timeout, semaphore.raw(), fence.raw(), &index); }
+}
+
+public i32 vkQueuePresentKHR(vk_handles.Queue queue, vk_handles.Swapchain swapchain,
+    u32 image_index, List<vk_handles.Semaphore> waits) {
+    unsafe {
+        List<*vk.VkSemaphore_T> waits_raw = [];
+        for (auto handle in waits) {
+            waits_raw.push(handle.raw());
+        }
+
+        *vk.VkSwapchainKHR_T swapchain_raw = swapchain.raw();
+        vk.VkPresentInfoKHR info = vk.VkPresentInfoKHR {
+            waitSemaphoreCount: u32(waits.len),
+            pWaitSemaphores: waits_raw.as_ptr(),
+            swapchainCount: 1,
+            pSwapchains: &swapchain_raw,
+            pImageIndices: &image_index,
+        };
+        return vk.vkQueuePresentKHR(queue.raw(), &info);
+    }
+}
+
+public i32 vkResetFences(vk_handles.Device device, List<vk_handles.Fence> fences) {
+    unsafe {
+        List<*vk.VkFence_T> fences_raw = [];
+        for (auto handle in fences) {
+            fences_raw.push(handle.raw());
+        }
+        return vk.vkResetFencesList(device.raw(), fences_raw);
+    }
+}
+
+public i32 vkResetCommandBuffer(vk_handles.CommandBuffer buffer, u32 flags) {
+    unsafe { return vk.vkResetCommandBuffer(buffer.raw(), flags); }
+}

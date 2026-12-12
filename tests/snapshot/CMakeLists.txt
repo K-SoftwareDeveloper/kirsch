@@ -1,5 +1,4 @@
 # スナップショットテスト（docs/tech-stack.md §2.5）
-#
 # tests/cases/*.kirx を1ファイル1テストとして CTest に登録する。
 # 各テストは kirx_snapshot_runner が `kirx run <file>` を実行し、
 # ファイル中の `// expect:` / `// expect-error:` と比べる。書き方は tests/cases/README.md。
@@ -168,13 +167,20 @@ if(CMAKE_TOOLCHAIN_FILE MATCHES "/scripts/buildsystems/vcpkg\\.cmake$")
         foreach(manifest IN LISTS example_manifests)
             get_filename_component(project_dir ${manifest} DIRECTORY)
             get_filename_component(name ${project_dir} NAME)
-            add_test(NAME example-gfx/${name}
-                COMMAND ${CMAKE_COMMAND}
-                    -DKIRX=$<TARGET_FILE:kirx>
-                    -DPROJECT=${project_dir}
-                    -DWORK=${CMAKE_CURRENT_BINARY_DIR}/example-gfx-${name}
-                    -P ${CMAKE_CURRENT_SOURCE_DIR}/build_example.cmake
-            )
+            if(name STREQUAL "triangle_raw")
+                # The offscreen sample checks its own pixels and needs no window system.
+                add_test(NAME example-gfx/${name}
+                    COMMAND kirx_snapshot_runner $<TARGET_FILE:kirx> ${project_dir}
+                )
+            else()
+                add_test(NAME example-gfx/${name}
+                    COMMAND ${CMAKE_COMMAND}
+                        -DKIRX=$<TARGET_FILE:kirx>
+                        -DPROJECT=${project_dir}
+                        -DWORK=${CMAKE_CURRENT_BINARY_DIR}/example-gfx-${name}
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/build_example.cmake
+                )
+            endif()
             set_tests_properties(example-gfx/${name} PROPERTIES
                 LABELS "vcpkg;gfx"
                 TIMEOUT 900
