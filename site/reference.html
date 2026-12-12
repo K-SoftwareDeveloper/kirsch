@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KIRX language reference</title>
-<meta name="description" content="The KIRX language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
+<meta name="description" content="The KIRX language reference: lexical rules, strings, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, error handling, generics, lambdas, modules, memory, concurrency, C/C++ interop, and unsafe—with complete runnable examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#080a12">
@@ -18,7 +18,7 @@
 <meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="KIRX language reference">
-<meta property="og:description" content="The KIRX language reference: lexical rules, strings and formatting, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, errors, generics, lambdas, modules, memory, concurrency, C++/C interop and unsafe, with examples.">
+<meta property="og:description" content="The KIRX language reference: lexical rules, strings, types, conversions, operators, control flow, functions, struct, class, unique struct, interface, enum, match, null safety, error handling, generics, lambdas, modules, memory, concurrency, C/C++ interop, and unsafe—with complete runnable examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/reference.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
@@ -114,27 +114,27 @@
 <article class="prose">
 <header class="doc-title">
 <h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg>Language reference</h1>
-<p class="lead">Syntax and semantics of KIRX. For a walkthrough, start with the <a href="guide.html">guide</a>. For individual functions, see the <a href="stdlib.html">standard library</a>.</p>
+<p class="lead">A systematic reference to KIRX syntax and semantics, paired with complete runnable examples. If you are new to KIRX, start with the <a href="guide.html">getting started guide</a>; for individual functions and methods, see the <a href="stdlib.html">standard library</a>.</p>
 </header>
 <section id="lexical">
 <h2>Lexical structure</h2>
-<p>The smallest rules for writing code. KIRX is designed to look very much like C++.</p>
+<p>The basic rules for writing KIRX source code. Its syntax is intentionally close to C++ for familiarity and clarity.</p>
 <h3>Files and statements</h3>
-<ul><li>Source files are UTF-8 and end in <code>.kirx</code>.</li><li>Statements end with <code>;</code>. Statements grouped in <code>{ }</code> form a block.</li><li>A program starts running at <code>void main() { ... }</code>.</li><li>Spaces, line breaks and indentation carry no meaning (they only help readability). <code>kirx fmt</code> tidies them.</li></ul>
+<ul><li>Source files use UTF-8 encoding and the <code>.kirx</code> extension.</li><li>Statements end with a semicolon <code>;</code>. Statements grouped inside <code>{ }</code> form a block.</li><li>Execution begins at <code>void main() { ... }</code> (or <code>int main()</code> to return an exit code).</li><li>Whitespace, line breaks, and indentation have no syntactic meaning; run <code>kirx fmt</code> to format files consistently.</li></ul>
 <h3>Comments</h3>
-<pre><code class="ks">// a comment to the end of the line
-/* a comment between the markers.
-   /* they can be nested */ */
-/// a doc comment (describes a declaration; shown in editor hovers)
+<pre><code class="ks">// A single-line comment
+/* A block comment.
+   /* Block comments can be nested */ */
+/// A doc comment (documents the following declaration; shown in editor hovers)
 int answer() =&gt; 42;</code></pre>
-<h3>Names (identifiers)</h3>
-<p>Names of variables, functions and types use letters, digits and <code>_</code>, and cannot start with a digit. Case matters. By convention, variables and functions are <code>snake_case</code> and types are <code>PascalCase</code>.</p>
+<h3>Identifiers</h3>
+<p>Names for variables, functions, and types may contain letters, digits, and <code>_</code>, and cannot start with a digit. Identifiers are case-sensitive. By convention, variables and functions use <code>snake_case</code>, while types use <code>PascalCase</code>.</p>
 <h3>Reserved words</h3>
-<p>These words cannot be used as names.</p>
+<p>The following keywords are reserved and cannot be used as identifiers:</p>
 <pre><code>auto break case class const continue default defer else enum escaping extern false fn for if import in interface match null override panic private protected public ref return self shared static struct super this true unique unsafe virtual weak while</code></pre>
 <h3>Number literals</h3>
-<div class="table"><table><thead><tr><th>Form</th><th>Example</th><th>Meaning</th></tr></thead><tbody><tr><td>Decimal</td><td><code>42</code></td><td>An ordinary integer</td></tr><tr><td>Hex</td><td><code>0xFF</code></td><td>255</td></tr><tr><td>Binary</td><td><code>0b1010</code></td><td>10</td></tr><tr><td>Separators</td><td><code>1_000_000</code></td><td><code>_</code> is only for readability</td></tr><tr><td>Float</td><td><code>3.14</code>, <code>1e-9</code>, <code>2.5e3</code></td><td>A decimal point or exponent makes it a float</td></tr><tr><td>Type suffix</td><td><code>10u8</code>, <code>7i64</code>, <code>2.0f32</code></td><td>A type name after the number gives it that type</td></tr></tbody></table></div>
-<p>A number without a suffix takes the type of where it is used (the 10 in <code>i64 x = 10;</code> is an <code>i64</code>; the 1.5 in <code>f32 y = 1.5;</code> is an <code>f32</code>). Otherwise integers are <code>int</code> and floats are <code>f64</code>. A value that does not fit is a compile error (<code>u8 b = 300;</code>).</p>
+<div class="table"><table><thead><tr><th>Form</th><th>Example</th><th>Meaning</th></tr></thead><tbody><tr><td>Decimal</td><td><code>42</code></td><td>Standard integer</td></tr><tr><td>Hexadecimal</td><td><code>0xFF</code></td><td>255</td></tr><tr><td>Binary</td><td><code>0b1010</code></td><td>10</td></tr><tr><td>Digit separators</td><td><code>1_000_000</code></td><td><code>_</code> improves readability without changing the value</td></tr><tr><td>Floating-point</td><td><code>3.14</code>, <code>1e-9</code>, <code>2.5e3</code></td><td>A decimal point or exponent <code>e</code> produces a float</td></tr><tr><td>Type suffix</td><td><code>10u8</code>, <code>7i64</code>, <code>2.0f32</code></td><td>Appends a type name to force that exact type</td></tr></tbody></table></div>
+<p>A literal without a suffix adapts to the expected type where it appears (<code>10</code> in <code>i64 x = 10;</code> is <code>i64</code>; <code>1.5</code> in <code>f32 y = 1.5;</code> is <code>f32</code>). Otherwise, integers default to <code>int</code> and floats default to <code>f64</code>. Values outside the target type’s range cause a compile error (for example, <code>u8 b = 300;</code>).</p>
 <pre><code class="ks">println(0xFF + 0b11 + 1_000);
 i64 big = 10_000_000_000;
 println(big);
@@ -142,31 +142,31 @@ println(2.5e3);</code></pre><div class="run-out"><b>Output</b><samp>1258
 10000000000
 2500.0</samp></div>
 <h3>Character literals</h3>
-<p>Wrap one character in <code>' '</code>, as in <code>'a'</code>. Japanese characters and emoji are one character too (<code>'あ'</code>). Escapes (table below) work. The type is <code>char</code>.</p>
+<p>Enclose a single Unicode character in single quotes <code>' '</code>, such as <code>'a'</code> or <code>'あ'</code>. Escape sequences (see below) also work. The type is <code>char</code>.</p>
 </section>
 
 <section id="strings">
 <h2>String literals, interpolation and formatting</h2>
-<p>Text in <code>"..."</code> is a string. For string methods, see the <a href="stdlib.html#string">standard library</a>.</p>
-<h3>Escapes</h3>
-<p>Inside strings and characters, <code>\</code> followed by a letter makes a special character.</p>
-<div class="table"><table><thead><tr><th>Escape</th><th>Meaning</th></tr></thead><tbody><tr><td><code>\n</code></td><td>Newline</td></tr><tr><td><code>\r</code></td><td>Carriage return</td></tr><tr><td><code>\t</code></td><td>Tab</td></tr><tr><td><code>\0</code></td><td>The zero character</td></tr><tr><td><code>\\</code></td><td><code>\</code></td></tr><tr><td><code>\"</code></td><td><code>"</code></td></tr><tr><td><code>\'</code></td><td><code>'</code></td></tr><tr><td><code>\{</code> / <code>\}</code></td><td>A literal <code>{</code> / <code>}</code> (not interpolation)</td></tr><tr><td><code>\u{1F600}</code></td><td>A character by its Unicode number (hex)</td></tr></tbody></table></div>
+<p>Text enclosed in double quotes <code>"..."</code> has type <code>string</code>. See the <a href="stdlib.html#string">standard library</a> for string methods.</p>
+<h3>Escape sequences</h3>
+<p>Inside string and character literals, a backslash <code>\</code> introduces special characters:</p>
+<div class="table"><table><thead><tr><th>Escape</th><th>Meaning</th></tr></thead><tbody><tr><td><code>\n</code></td><td>Newline (LF)</td></tr><tr><td><code>\r</code></td><td>Carriage return (CR)</td></tr><tr><td><code>\t</code></td><td>Tab</td></tr><tr><td><code>\0</code></td><td>Null character (value 0)</td></tr><tr><td><code>\\</code></td><td>Backslash <code>\</code></td></tr><tr><td><code>\"</code></td><td>Double quote <code>"</code></td></tr><tr><td><code>\'</code></td><td>Single quote <code>'</code></td></tr><tr><td><code>\{</code> / <code>\}</code></td><td>Literal <code>{</code> / <code>}</code> (disables interpolation)</td></tr><tr><td><code>\u{1F600}</code></td><td>Unicode scalar value in hexadecimal</td></tr></tbody></table></div>
 <pre><code class="ks">println("tab:\tend");
 println("quote: \" and brace: \{x\}");
 println("\u{3042}");</code></pre><div class="run-out"><b>Output</b><samp>tab:	end
 quote: " and brace: {x}
 あ</samp></div>
-<h3>Interpolation</h3>
-<p>Writing <code>{expression}</code> inside a string inserts its value. Any expression works: variables, arithmetic, method calls. The value must be a number, <code>bool</code>, <code>char</code> or <code>string</code> (lists and others give E0334).</p>
+<h3>String interpolation</h3>
+<p>Write <code>{expression}</code> inside a string literal to insert its evaluated value. Variables, arithmetic, and method calls are all allowed. Supported types are numbers, <code>bool</code>, <code>char</code>, and <code>string</code> (other types like lists produce E0334).</p>
 <pre><code class="ks">string name = "Kiki";
 int age = 12;
 println("{name} is {age} years old, next year {age + 1}.");
 println("upper: {name.to_upper()}");</code></pre><div class="run-out"><b>Output</b><samp>Kiki is 12 years old, next year 13.
 upper: KIKI</samp></div>
 <h3>Format specifiers</h3>
-<p>Add a format after <code>:</code>, as in <code>{value:format}</code>, to control width and digits. The parts below are all optional, in this order.</p>
+<p>Add a format specifier after <code>:</code>, as in <code>{value:format}</code>, to control padding, alignment, and precision. All parts are optional, in this order:</p>
 <pre><code>[fill][align][sign][0][width][.precision][type]</code></pre>
-<div class="table"><table><thead><tr><th>Part</th><th>Values</th><th>Meaning</th></tr></thead><tbody><tr><td>align</td><td><code>&lt;</code> <code>&gt;</code> <code>^</code></td><td>Left, right, center within the width. A fill character may come first (<code>*^9</code>)</td></tr><tr><td>sign</td><td><code>+</code> <code>-</code> <code>␣</code></td><td><code>+</code> also shows + for positive numbers (numbers only)</td></tr><tr><td><code>0</code></td><td><code>0</code></td><td>Pad with zeros (numbers only)</td></tr><tr><td>width</td><td>number (up to 3 digits)</td><td>Minimum number of characters</td></tr><tr><td>precision</td><td><code>.2</code></td><td>Digits after the point (floats only)</td></tr><tr><td>type</td><td>Integers: <code>d x X b o</code><br>Floats: <code>f e E g G</code></td><td>Integers: decimal, hex (lower/upper), binary, octal. Floats: fixed, exponent, general</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Part</th><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td>align</td><td><code>&lt;</code> <code>&gt;</code> <code>^</code></td><td>Left, right, or center align within width; an optional fill char may precede it (<code>*^9</code>)</td></tr><tr><td>sign</td><td><code>+</code> <code>-</code> <code>␣</code></td><td><code>+</code> forces a plus sign on positive numbers (numbers only)</td></tr><tr><td><code>0</code></td><td><code>0</code></td><td>Zero-pads numbers up to width (numbers only)</td></tr><tr><td>width</td><td>integer (up to 3 digits)</td><td>Minimum character width</td></tr><tr><td>precision</td><td><code>.2</code></td><td>Digits after the decimal point (floats only)</td></tr><tr><td>type</td><td>Integers: <code>d x X b o</code><br>Floats: <code>f e E g G</code></td><td>Integers: decimal, hex (lower/upper), binary, octal. Floats: fixed, exponent, general</td></tr></tbody></table></div>
 <pre><code class="ks">f64 pi = 3.14159;
 println("[{pi:.2}]");
 println("[{42:&gt;6}]");
@@ -183,9 +183,9 @@ println("[{1234.5:e}]");</code></pre><div class="run-out"><b>Output</b><samp>[3.
 [ff] [FF] [101]
 [+3]
 [1.234500e+03]</samp></div>
-<p>A format that does not fit the value’s type is a compile error (E0109), for example <code>{"a":.2}</code>.</p>
+<p>Using a specifier incompatible with the value’s type is a compile error (E0109), such as <code>{"a":.2}</code>.</p>
 <h3>Raw and multi-line strings</h3>
-<ul><li><code>r"..."</code> is a raw string: <code>\</code> is not an escape. Handy for Windows paths.</li><li><code>"""..."""</code> is a multi-line string that can contain line breaks directly.</li></ul>
+<ul><li><code>r"..."</code> creates a raw string where <code>\</code> is kept verbatim—ideal for Windows file paths or regexes.</li><li><code>"""..."""</code> creates a multi-line string that preserves line breaks directly.</li></ul>
 <pre><code class="ks">string path = r"C:\Users\kiki";
 println(path);
 string poem = """roses
@@ -196,28 +196,41 @@ println(poem.lines().len);</code></pre><div class="run-out"><b>Output</b><samp>C
 
 <section id="types">
 <h2>Types</h2>
-<p>Every value has a type. KIRX checks types when compiling, so type mistakes are found before the program runs.</p>
+<p>Every expression in KIRX has a static type checked at compile time, catching type mismatches before your code ever executes.</p>
 <h3>Built-in types</h3>
-<div class="table"><table><thead><tr><th>Type</th><th>Holds</th><th>Range / notes</th></tr></thead><tbody><tr><td><code>i8 i16 i32 i64</code></td><td>Signed integers (8/16/32/64-bit)</td><td><code>i32</code>: about ±2.1 billion; <code>i64</code>: about ±9.2×10<sup>18</sup></td></tr><tr><td><code>u8 u16 u32 u64</code></td><td>Unsigned integers (0 and up)</td><td><code>u8</code> is 0–255 (used for bytes)</td></tr><tr><td><code>int</code> / <code>uint</code></td><td>Aliases for <code>i32</code> / <code>u32</code></td><td>When unsure, use <code>int</code></td></tr><tr><td><code>isize</code> / <code>usize</code></td><td>Pointer-sized integers</td><td>For C interop</td></tr><tr><td><code>f32</code> / <code>f64</code></td><td>Floating-point numbers</td><td><code>float</code> = f32, <code>double</code> = f64. Use <code>f64</code> normally</td></tr><tr><td><code>bool</code></td><td><code>true</code> or <code>false</code></td><td></td></tr><tr><td><code>char</code></td><td>One Unicode character</td><td></td></tr><tr><td><code>string</code></td><td>Text (UTF-8, immutable)</td><td></td></tr><tr><td><code>void</code></td><td>“Nothing”</td><td>Return type of functions that return nothing</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Type</th><th>Holds</th><th>Range / guidance</th></tr></thead><tbody><tr><td><code>i8 i16 i32 i64</code></td><td>Signed integers (8/16/32/64-bit)</td><td><code>i32</code>: approx. ±2.1 billion; <code>i64</code>: approx. ±9.2×10<sup>18</sup></td></tr><tr><td><code>u8 u16 u32 u64</code></td><td>Unsigned integers (0 and up)</td><td><code>u8</code> is 0–255 (used for raw bytes)</td></tr><tr><td><code>int</code> / <code>uint</code></td><td>Aliases for <code>i32</code> / <code>u32</code></td><td>Default choice for general integers: <code>int</code></td></tr><tr><td><code>isize</code> / <code>usize</code></td><td>Pointer-sized integers</td><td>Used for sizes and C interop</td></tr><tr><td><code>f32</code> / <code>f64</code></td><td>Floating-point numbers</td><td><code>float</code> = <code>f32</code>, <code>double</code> = <code>f64</code>. Prefer <code>f64</code> by default</td></tr><tr><td><code>bool</code></td><td><code>true</code> or <code>false</code></td><td>Boolean logic</td></tr><tr><td><code>char</code></td><td>One Unicode scalar character</td><td></td></tr><tr><td><code>string</code></td><td>Text (UTF-8, immutable)</td><td></td></tr><tr><td><code>void</code></td><td>Absence of a value</td><td>Return type for functions that return nothing</td></tr></tbody></table></div>
 <h3>Compound types</h3>
-<div class="table"><table><thead><tr><th>Type</th><th>Meaning</th><th>More</th></tr></thead><tbody><tr><td><code>List&lt;T&gt;</code></td><td>A growable sequence of T</td><td><a href="stdlib.html#list">List</a></td></tr><tr><td><code>Map&lt;K, V&gt;</code></td><td>Key → value</td><td><a href="stdlib.html#map">Map</a></td></tr><tr><td><code>Set&lt;T&gt;</code></td><td>Unique values</td><td><a href="stdlib.html#set">Set</a></td></tr><tr><td><code>T[N]</code></td><td>Fixed-size array of N</td><td><a href="stdlib.html#array">T[N]</a></td></tr><tr><td><code>(A, B, …)</code></td><td>A tuple</td><td><a href="#tuples">§</a></td></tr><tr><td><code>T?</code></td><td>T or null</td><td><a href="#optional">§</a></td></tr><tr><td><code>Result&lt;T, E&gt;</code></td><td>Success (T) or failure (E)</td><td><a href="#errors">§</a></td></tr><tr><td><code>fn(A, B) -&gt; R</code></td><td>Function type</td><td><a href="#lambda">§</a></td></tr><tr><td><code>*T</code> / <code>*const T</code></td><td>Raw pointers</td><td><a href="#unsafe">§</a></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Type</th><th>Meaning</th><th>Details</th></tr></thead><tbody><tr><td><code>List&lt;T&gt;</code></td><td>Growable sequence of <code>T</code></td><td><a href="stdlib.html#list">List</a></td></tr><tr><td><code>Map&lt;K, V&gt;</code></td><td>Key → value dictionary</td><td><a href="stdlib.html#map">Map</a></td></tr><tr><td><code>Set&lt;T&gt;</code></td><td>Unique values</td><td><a href="stdlib.html#set">Set</a></td></tr><tr><td><code>T[N]</code></td><td>Fixed-size array of length <code>N</code></td><td><a href="stdlib.html#array">T[N]</a></td></tr><tr><td><code>(A, B, …)</code></td><td>Tuple of heterogeneous values</td><td><a href="#tuples">§</a></td></tr><tr><td><code>T?</code></td><td><code>T</code> or <code>null</code></td><td><a href="#optional">§</a></td></tr><tr><td><code>Result&lt;T, E&gt;</code></td><td>Success (<code>T</code>) or failure (<code>E</code>)</td><td><a href="#errors">§</a></td></tr><tr><td><code>fn(A, B) -&gt; R</code></td><td>Function type</td><td><a href="#lambda">§</a></td></tr><tr><td><code>*T</code> / <code>*const T</code></td><td>Raw pointers</td><td><a href="#unsafe">§</a></td></tr></tbody></table></div>
 <h3>Value types and reference types</h3>
-<p>Types fall into two kinds. Knowing which is which tells you what assignment does.</p>
-<div class="table"><table><thead><tr><th>Feature</th><th>Value types</th><th>Reference types</th></tr></thead><tbody><tr><td>Which</td><td>Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, collections, <code>struct</code>, <code>enum</code>, tuples</td><td><code>class</code></td></tr><tr><td>Assignment</td><td>Copies (they become independent)</td><td>Shares the same object</td></tr><tr><td>Freed</td><td>At the end of the variable’s scope</td><td>The moment the last reference is gone</td></tr></tbody></table></div>
-<pre><code class="ks">Point a = Point{1, 2};
-Point b = a;
-b.x = 100;
-println(a.x);
-Box c = Box(1);
-Box d = c;
-d.v = 100;
-println(c.v);</code></pre><div class="run-out"><b>Output</b><samp>1
+<p>All types in KIRX belong to one of two categories. Understanding this distinction makes assignment and lifetime behavior completely predictable.</p>
+<div class="table"><table><thead><tr><th>Feature</th><th>Value types</th><th>Reference types</th></tr></thead><tbody><tr><td>Types</td><td>Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, collections, <code>struct</code>, <code>enum</code>, tuples</td><td><code>class</code></td></tr><tr><td>On assignment</td><td>Copied (variables remain independent)</td><td>Shared (both point to the same instance)</td></tr><tr><td>Lifetime</td><td>Freed at the end of the variable’s scope</td><td>Freed immediately when the last reference drops (ARC)</td></tr></tbody></table></div>
+<pre><code class="ks">struct Point {
+    int x;
+    int y;
+};
+
+class Box {
+    public int v;
+    public Box(int v) { this.v = v; }
+};
+
+void main() {
+    Point a = Point{1, 2};
+    Point b = a;     // struct is copied by value
+    b.x = 100;
+    println(a.x);
+
+    Box c = Box(1);
+    Box d = c;       // class shares the same instance
+    d.v = 100;
+    println(c.v);
+}</code></pre><div class="run-out"><b>Output</b><samp>1
 100</samp></div>
 </section>
 
 <section id="conversions">
 <h2>Conversions and arithmetic</h2>
-<p>KIRX <b>never converts types silently</b>. Even putting an <code>int</code> into an <code>i64</code> needs <code>i64(x)</code>. This stops small oversights from becoming big bugs.</p>
+<p>KIRX <strong>never performs implicit numeric conversions</strong>. Even assigning an <code>int</code> to an <code>i64</code> requires an explicit cast <code>i64(x)</code>, preventing silent precision loss or sign bugs.</p>
 <pre><code class="ks">int a = 7;
 int b = 2;
 println(a / b);
@@ -226,7 +239,7 @@ i64 total = i64(a) * 1_000_000_000;
 println(total);</code></pre><div class="run-out"><b>Output</b><samp>3
 3.5
 7000000000</samp></div>
-<ul><li>Conversion rules (truncation, when it panics) are in <a href="stdlib.html#fn-convert">type conversions in the standard library</a>.</li><li>Integer division cuts toward zero (<code>-7 / 2</code> is -3). The result of <code>%</code> has the sign of the left number (<code>-7 % 3</code> is -1).</li><li><b>Dividing by zero</b> always panics for integers; floats give <code>inf</code> or <code>nan</code>.</li><li><b>Overflow</b> (a result too big for the type) panics in normal builds so you notice. <code>--release</code> builds skip the check and wrap around.</li></ul>
+<ul><li>Exact conversion rules (truncation, overflow panics) are documented under <a href="stdlib.html#fn-convert">type conversions</a>.</li><li>Integer division truncates toward zero (<code>-7 / 2</code> is <code>-3</code>). The remainder <code>%</code> takes the sign of the left operand (<code>-7 % 3</code> is <code>-1</code>).</li><li><strong>Dividing by zero</strong> always panics for integers; floats produce <code>inf</code> or <code>nan</code> per IEEE 754.</li><li><strong>Integer overflow</strong> panics in debug builds so bugs surface immediately. In <code>--release</code> builds, overflow checks are omitted and two’s-complement wraparound occurs.</li></ul>
 <pre><code class="ks">int x = 2147483647;
 x += 1;</code></pre><div class="run-out"><b>Output</b><samp>panic: integer addition overflowed
   --&gt; main.kirx:2</samp></div>
@@ -234,14 +247,14 @@ x += 1;</code></pre><div class="run-out"><b>Output</b><samp>panic: integer addit
 
 <section id="variables">
 <h2>Variables and constants</h2>
-<p>Declare a variable with “type name = value;”. With <code>auto</code>, the type comes from the value.</p>
+<p>Declare a variable with “<code>type name = value;</code>”. Use <code>auto</code> when the type can be inferred from the initializer.</p>
 <pre><code class="ks">int count = 10;
 auto ratio = 0.5;
 auto names = ["a", "b"];
 const string app = "KIRX";
 count = count + 1;
 println("{count} {ratio} {names.len} {app}");</code></pre><div class="run-out"><b>Output</b><samp>11 0.5 2 KIRX</samp></div>
-<ul><li>With <code>auto</code>: integer literals become <code>int</code>, floats <code>f64</code>, <code>[1, 2]</code> a <code>List&lt;int&gt;</code>.</li><li><code>const</code> variables cannot be reassigned (they need an initial value). For value types, methods that modify (like <code>push</code>) cannot be called either.</li><li>A <code>const</code> class variable cannot point to another object, but the object’s contents can still change.</li><li>You may declare without a value, but it must be assigned before it is read; the compiler checks every path (E0310).</li><li>Variables exist only inside their block <code>{ }</code> (scope). There are no global variables (use <code>static</code> members of a class / struct instead).</li></ul>
+<ul><li><code>auto</code> inference: integer literals infer as <code>int</code>, floats as <code>f64</code>, and <code>[1, 2]</code> as <code>List&lt;int&gt;</code>.</li><li><code>const</code> variables require an initializer and cannot be reassigned. On value types, mutating methods (such as <code>push</code>) cannot be called on a <code>const</code> variable either.</li><li>For a <code>const</code> <code>class</code> variable, the reference itself cannot be reassigned to another object, though the object’s fields can still be mutated.</li><li>You may declare a variable without an initializer, provided every execution path assigns it before it is read (checked statically via E0310).</li><li>Variables are scoped to their enclosing <code>{ }</code> block. Global variables do not exist; use <code>static</code> members on a <code>struct</code> or <code>class</code> instead.</li></ul>
 <pre><code class="ks">int grade;
 int score = 72;
 if (score &gt;= 80) {
@@ -254,9 +267,9 @@ println(grade);</code></pre><div class="run-out"><b>Output</b><samp>2</samp></di
 
 <section id="operators">
 <h2>Operators</h2>
-<div class="table"><table><thead><tr><th>Kind</th><th>Operators</th><th>Notes</th></tr></thead><tbody><tr><td>Arithmetic</td><td><code>+ - * / %</code></td><td><code>+</code> also joins strings</td></tr><tr><td>Comparison</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Result is <code>bool</code></td></tr><tr><td>Logical</td><td><code>&amp;&amp; || !</code></td><td><code>&amp;&amp;</code> and <code>||</code> skip the right side when the left decides</td></tr><tr><td>Bitwise</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td><td>Integers only</td></tr><tr><td>Assignment</td><td><code>= += -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code></td><td><code>a += b</code> means <code>a = a + b</code></td></tr><tr><td>Increment</td><td><code>++ --</code></td><td><code>i++</code> / <code>++i</code></td></tr><tr><td>null</td><td><code>?? ?.</code></td><td><a href="#optional">T?</a></td></tr><tr><td>Range</td><td><code>a..b</code></td><td>From a up to (not including) b. Only inside <code>for</code></td></tr><tr><td>Error</td><td><code>expr?</code></td><td><a href="#errors">Error handling</a></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Kind</th><th>Operators</th><th>Notes</th></tr></thead><tbody><tr><td>Arithmetic</td><td><code>+ - * / %</code></td><td><code>+</code> also concatenates strings</td></tr><tr><td>Comparison</td><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>Evaluates to <code>bool</code></td></tr><tr><td>Logical</td><td><code>&amp;&amp; || !</code></td><td><code>&amp;&amp;</code> and <code>||</code> short-circuit when the left operand decides the result</td></tr><tr><td>Bitwise</td><td><code>&amp; | ^ ~ &lt;&lt; &gt;&gt;</code></td><td>Integers only</td></tr><tr><td>Assignment</td><td><code>= += -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code></td><td><code>a += b</code> is equivalent to <code>a = a + b</code></td></tr><tr><td>Increment / decrement</td><td><code>++ --</code></td><td>Prefix <code>++i</code> / postfix <code>i++</code></td></tr><tr><td>Null</td><td><code>?? ?.</code></td><td><a href="#optional">Null safety (T?)</a></td></tr><tr><td>Range</td><td><code>a..b</code></td><td>From <code>a</code> up to (excluding) <code>b</code>; usable only in <code>for</code> loops</td></tr><tr><td>Propagation</td><td><code>expr?</code></td><td><a href="#errors">Error handling</a> / <a href="#optional">T?</a></td></tr></tbody></table></div>
 <h3>Precedence</h3>
-<p>Higher rows bind tighter (same as C++). When in doubt, use <code>( )</code>. Assignment and <code>??</code> group from the right; the rest from the left.</p>
+<p>Higher rows bind tighter (matching C++). Use parentheses <code>( )</code> whenever precedence isn’t obvious. Assignment and <code>??</code> associate right-to-left; all others associate left-to-right.</p>
 <div class="table"><table><thead><tr><th>Level</th><th>Operators</th></tr></thead><tbody><tr><td>1</td><td>Postfix: <code>f(x)</code> <code>a[i]</code> <code>a.b</code> <code>a?.b</code> <code>x++</code> <code>x--</code> <code>x?</code></td></tr><tr><td>2</td><td>Prefix: <code>-x</code> <code>!x</code> <code>~x</code> <code>++x</code> <code>--x</code></td></tr><tr><td>3</td><td><code>* / %</code></td></tr><tr><td>4</td><td><code>+ -</code></td></tr><tr><td>5</td><td><code>&lt;&lt; &gt;&gt;</code></td></tr><tr><td>6</td><td><code>&lt; &lt;= &gt; &gt;=</code></td></tr><tr><td>7</td><td><code>== !=</code></td></tr><tr><td>8</td><td><code>&amp;</code></td></tr><tr><td>9</td><td><code>^</code></td></tr><tr><td>10</td><td><code>|</code></td></tr><tr><td>11</td><td><code>&amp;&amp;</code></td></tr><tr><td>12</td><td><code>||</code></td></tr><tr><td>13</td><td><code>??</code></td></tr><tr><td>14</td><td><code>= += -= …</code></td></tr></tbody></table></div>
 <pre><code class="ks">println(1 + 2 * 3);
 println((1 + 2) * 3);
@@ -265,14 +278,25 @@ println(5 &amp; 3 | 8);</code></pre><div class="run-out"><b>Output</b><samp>7
 9
 3
 9</samp></div>
-<h3>Defining operators for your types</h3>
-<p>Structs can define <code>operator+</code> and friends: <code>+ - * / %</code> (and unary <code>-</code>) and <code>== != &lt; &lt;= &gt; &gt;=</code>. Comparisons return <code>bool</code>. <code>!=</code> is not derived from <code>==</code>; define it if you need it.</p>
-<pre><code class="ks">Vec2 a = Vec2{1.0, 2.0};
-Vec2 b = Vec2{3.0, 4.0};
-Vec2 c = a + b;
-println("{c.x}, {c.y}");
-println((-a).x);
-println(a == Vec2{1.0, 2.0});</code></pre><div class="run-out"><b>Output</b><samp>4.0, 6.0
+<h3>Operator overloading</h3>
+<p>A <code>struct</code> may overload arithmetic operators (<code>+ - * / %</code> and unary <code>-</code>) and comparison operators (<code>== != &lt; &lt;= &gt; &gt;=</code>, returning <code>bool</code>). Note that <code>!=</code> is not synthesized from <code>==</code>; define it explicitly if needed.</p>
+<pre><code class="ks">struct Vec2 {
+    f64 x;
+    f64 y;
+
+    Vec2 operator+(Vec2 o) const =&gt; Vec2{x + o.x, y + o.y};
+    Vec2 operator-() const =&gt; Vec2{-x, -y};
+    bool operator==(Vec2 o) const =&gt; x == o.x &amp;&amp; y == o.y;
+};
+
+void main() {
+    Vec2 a = Vec2{1.0, 2.0};
+    Vec2 b = Vec2{3.0, 4.0};
+    Vec2 c = a + b;
+    println("{c.x}, {c.y}");
+    println((-a).x);
+    println(a == Vec2{1.0, 2.0});
+}</code></pre><div class="run-out"><b>Output</b><samp>4.0, 6.0
 -1.0
 true</samp></div>
 </section>
@@ -288,9 +312,9 @@ if (t &gt;= 25) {
 } else {
     println("cold");
 }</code></pre><div class="run-out"><b>Output</b><samp>mild</samp></div>
-<p>Conditions must be <code>bool</code> (write <code>if (n != 0)</code>, not <code>if (n)</code>). The braces are required.</p>
-<h3>if with unwrapping</h3>
-<p><code>if (T x = expr)</code> runs the block with the value in x when expr (a <code>T?</code>) is not null.</p>
+<p>Conditions must have type <code>bool</code> (write <code>if (n != 0)</code> rather than <code>if (n)</code>). Braces <code>{ }</code> are always required.</p>
+<h3>if with optional unwrapping</h3>
+<p><code>if (T x = expr)</code> evaluates a <code>T?</code> expression and, if non-null, binds the unwrapped value to <code>x</code> inside the block.</p>
 <pre><code class="ks">string input = "42";
 if (int n = input.parse_int()) {
     println(n * 2);
@@ -304,7 +328,7 @@ while (n &lt; 100) {
 }
 println(n);</code></pre><div class="run-out"><b>Output</b><samp>243</samp></div>
 <h3>for</h3>
-<div class="table"><table><thead><tr><th>Form</th><th>Meaning</th></tr></thead><tbody><tr><td><code>for (int i = 0; i &lt; n; i++)</code></td><td>C style (init; condition; update)</td></tr><tr><td><code>for (auto x in list)</code></td><td>Each element of a list, array or set</td></tr><tr><td><code>for (auto i in 0..10)</code></td><td>0 to 9 (end excluded; no iterations if start ≥ end)</td></tr><tr><td><code>for (auto (k, v) in map)</code></td><td>Keys and values of a map</td></tr><tr><td><code>for (auto (a, b) in pairs)</code></td><td>Unpack a list of 2-tuples</td></tr><tr><td><code>for (auto c in s.chars())</code></td><td>Each character of a string</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Form</th><th>Meaning</th></tr></thead><tbody><tr><td><code>for (int i = 0; i &lt; n; i++)</code></td><td>C-style loop (init; condition; update)</td></tr><tr><td><code>for (auto x in list)</code></td><td>Iterates over elements of a list, array, or set</td></tr><tr><td><code>for (auto i in 0..10)</code></td><td>Iterates 0 through 9 (end excluded; 0 iterations if start ≥ end)</td></tr><tr><td><code>for (auto (k, v) in map)</code></td><td>Destructures key–value pairs of a map</td></tr><tr><td><code>for (auto (a, b) in pairs)</code></td><td>Destructures a list of 2-tuples</td></tr><tr><td><code>for (auto c in s.chars())</code></td><td>Iterates over each Unicode <code>char</code> of a string</td></tr></tbody></table></div>
 <pre><code class="ks">for (int i = 0; i &lt; 3; i++) {
     print(i);
 }
@@ -316,7 +340,7 @@ for (auto i in 1..4) {
 println("");</code></pre><div class="run-out"><b>Output</b><samp>012
 1 4 9 </samp></div>
 <h3>break / continue</h3>
-<p><code>break</code> leaves the loop; <code>continue</code> goes on to the next iteration. Both affect the innermost loop.</p>
+<p><code>break</code> exits the innermost loop; <code>continue</code> skips to the next iteration of the innermost loop.</p>
 <pre><code class="ks">for (auto i in 0..10) {
     if (i % 2 == 0) {
         continue;
@@ -328,7 +352,7 @@ println("");</code></pre><div class="run-out"><b>Output</b><samp>012
 }
 println("");</code></pre><div class="run-out"><b>Output</b><samp>1357</samp></div>
 <h3>defer</h3>
-<p><code>defer statement;</code> delays the statement until the block is exited, even by return or break. Several defers run in <b>reverse order</b>. You can write cleanup right next to setup.</p>
+<p><code>defer statement;</code> schedules a statement to run right before the enclosing block exits—even via <code>return</code> or <code>break</code>. Multiple <code>defer</code> statements run in <strong>reverse order</strong> (LIFO), keeping cleanup right beside resource setup.</p>
 <pre><code class="ks">{
     println("open");
     defer println("close");
@@ -342,69 +366,153 @@ close</samp></div>
 
 <section id="functions">
 <h2>Functions</h2>
-<p>Write “return-type name(parameters) { body }”. If the body is one expression, use the short <code>=&gt;</code> form. Functions can be called before or after their declaration.</p>
-<pre><code class="ks">println(add(2, 3));
-println(square(7));
-greet("Kiki");</code></pre><div class="run-out"><b>Output</b><samp>5
+<p>Declare a function with “<code>return_type name(parameters) { body }</code>”. If the body is a single expression, you can write <code>=&gt; expr;</code>. Top-level functions can be called before or after their declaration without forward declarations.</p>
+<pre><code class="ks">int add(int a, int b) {
+    return a + b;
+}
+
+int square(int x) =&gt; x * x;
+
+void greet(string name) {
+    println("hello, {name}");
+}
+
+void main() {
+    println(add(2, 3));
+    println(square(7));
+    greet("Kiki");
+}</code></pre><div class="run-out"><b>Output</b><samp>5
 49
 hello, Kiki</samp></div>
 <h3>Default and named arguments</h3>
-<p>A parameter with <code>= value</code> may be left out. At the call, <code>name: value</code> lets you skip over parameters.</p>
-<pre><code class="ks">connect("example.com");
-connect("example.com", 8080);
-connect("example.com", tls: true);</code></pre><div class="run-out"><b>Output</b><samp>example.com:80 tls=false
+<p>Parameters with <code>= value</code> can be omitted at call sites. Named arguments (<code>name: value</code>) let you specify arguments without filling every preceding default.</p>
+<pre><code class="ks">void connect(string host, int port = 80, bool tls = false) {
+    println("{host}:{port} tls={tls}");
+}
+
+void main() {
+    connect("example.com");
+    connect("example.com", 8080);
+    connect("example.com", tls: true);
+}</code></pre><div class="run-out"><b>Output</b><samp>example.com:80 tls=false
 example.com:8080 tls=false
 example.com:80 tls=true</samp></div>
 <h3>Overloading</h3>
-<p>Functions may share a name if their parameter types or counts differ. The call’s argument types pick one (no implicit conversion, so the exact match wins).</p>
-<pre><code class="ks">println(describe(3));
-println(describe("x"));</code></pre><div class="run-out"><b>Output</b><samp>int 3
+<p>Functions can share a name as long as their parameter types or counts differ. Because KIRX has no implicit conversions, overload resolution is exact and unambiguous.</p>
+<pre><code class="ks">string describe(int x) =&gt; "int {x}";
+string describe(string s) =&gt; "string {s}";
+
+void main() {
+    println(describe(3));
+    println(describe("x"));
+}</code></pre><div class="run-out"><b>Output</b><samp>int 3
 string x</samp></div>
-<h3>How parameters are passed</h3>
-<div class="table"><table><thead><tr><th>Form</th><th>Meaning</th></tr></thead><tbody><tr><td><code>T x</code></td><td>The normal way. Read-only inside the function. The compiler decides whether to copy, so even big lists are cheap</td></tr><tr><td><code>ref T x</code></td><td>Modifies the caller’s variable. The caller writes <code>f(ref a)</code> too, so the change is visible</td></tr><tr><td><code>const ref T x</code></td><td>Borrow read-only; mainly to pass a <a href="#unique">unique struct</a> without moving it</td></tr></tbody></table></div>
-<pre><code class="ks">List&lt;int&gt; nums = [];
-add_twice(ref nums, 5);
-println(nums.len);</code></pre><div class="run-out"><b>Output</b><samp>2</samp></div>
+<h3>Parameter passing modes</h3>
+<div class="table"><table><thead><tr><th>Syntax</th><th>Behavior and use case</th></tr></thead><tbody><tr><td><code>T x</code></td><td>Default mode. Read-only inside the function; the compiler decides whether to copy or pass by const reference, keeping large lists fast</td></tr><tr><td><code>ref T x</code></td><td>Mutates the caller’s variable directly. Both declaration and call site (<code>f(ref a)</code>) require <code>ref</code> so side effects are explicit</td></tr><tr><td><code>const ref T x</code></td><td>Read-only borrow without transferring ownership (primarily for <a href="#unique">unique struct</a>)</td></tr></tbody></table></div>
+<pre><code class="ks">void add_twice(ref List&lt;int&gt; xs, int v) {
+    xs.push(v);
+    xs.push(v);
+}
+
+void main() {
+    List&lt;int&gt; nums = [];
+    add_twice(ref nums, 5);
+    println(nums.len);
+}</code></pre><div class="run-out"><b>Output</b><samp>2</samp></div>
 <h3>The main function</h3>
-<p>A program starts at <code>void main()</code>. When <code>main</code> returns the program ends with exit code 0. There is no way to read command-line arguments yet.</p>
+<p>Execution starts at <code>void main()</code> (or <code>int main()</code> when returning a status code). Reaching the end of <code>void main()</code> exits with code 0.</p>
 </section>
 
 <section id="struct">
 <h2>struct</h2>
-<p>A <code>struct</code> is a <b>value type</b> that groups several values. Use it for data like coordinates or colors. Assigning copies it.</p>
-<pre><code class="ks">Vec2 v = Vec2{3.0, 4.0};
-Vec2 w = Vec2{y: 1.0};
-println(v.length());
-println(w.x);
-v.scale(2.0);
-println(v.x);
-println(Vec2.count_axes());</code></pre><div class="run-out"><b>Output</b><samp>5.0
+<p>A <code>struct</code> is a <strong>value type</strong> bundling multiple fields together—ideal for plain data like points, colors, or options. Assigning or passing a struct produces an independent value.</p>
+<pre><code class="ks">import std.math;
+
+struct Vec2 {
+    f64 x = 0.0;
+    f64 y = 0.0;
+
+    static int count_axes() =&gt; 2;
+    f64 length() const =&gt; math.sqrt(x * x + y * y);
+    void scale(f64 k) {
+        x *= k;
+        y *= k;
+    }
+};
+
+void main() {
+    Vec2 v = Vec2{3.0, 4.0};
+    Vec2 w = Vec2{y: 1.0};    // named fields (omitted x uses default 0.0)
+    println(v.length());
+    println(w.x);
+    v.scale(2.0);
+    println(v.x);
+    println(Vec2.count_axes());
+}</code></pre><div class="run-out"><b>Output</b><samp>5.0
 0.0
 6.0
 2</samp></div>
-<ul><li>Create with <code>Vec2{3.0, 4.0}</code> (field order) or <code>Vec2{y: 1.0}</code> (by name). Omitted fields use their default; fields without a default must be given.</li><li>Members are <code>public</code> unless marked otherwise.</li><li>Mark methods that do not modify the struct with <code>const</code>. Modifying a field in a <code>const</code> method is an error, and <code>const</code> variables can only call <code>const</code> methods.</li><li><code>static</code> members belong to the type itself and are used through its name: <code>Vec2.count_axes()</code>.</li><li>Inside methods, fields can be used by name alone, or as <code>this.x</code>.</li><li>Structs cannot have destructors or inherit (they can implement interfaces).</li><li>Read fields without <code>()</code>, as in <code>v.x</code>, and change them with <code>v.x = 1.0;</code>. Call methods with <code>()</code>, as in <code>v.length()</code>. Read-only members read without <code>()</code>, such as <code>s.len</code> (<b>properties</b>), exist only on standard library types; you cannot define them on your own types (see <a href="stdlib.html#properties">methods and properties</a>).</li></ul>
+<ul><li>Construct with positional fields <code>Vec2{3.0, 4.0}</code> or named fields <code>Vec2{y: 1.0}</code>. Omitted fields take their default values; fields without defaults are required.</li><li>Members are <code>public</code> by default.</li><li>Mark non-mutating methods with <code>const</code>. Modifying a field inside a <code>const</code> method is a compile error, and <code>const</code> variables can only call <code>const</code> methods.</li><li><code>static</code> members belong to the type itself and are accessed via the type name (<code>Vec2.count_axes()</code>).</li><li>Inside methods, fields can be accessed directly by name or as <code>this.x</code>.</li><li>Structs cannot have destructors or inherit from other types (they can implement interfaces).</li><li>Fields are accessed without <code>()</code> (<code>v.x</code>, <code>v.x = 1.0;</code>) and methods with <code>()</code> (<code>v.length()</code>). Custom read-only properties are not supported on user-defined types (see <a href="stdlib.html#properties">methods and properties</a>).</li></ul>
 </section>
 
 <section id="class">
 <h2>class</h2>
-<p>A <code>class</code> is a <b>reference type</b>: assignment shares the same object. Use it for things with an identity (a window, a file, a game character) or that need cleanup. Create objects with <code>TypeName(args)</code>; there is no <code>new</code>.</p>
-<pre><code class="ks">Shape s = Circle(2.0);
-println(s.area());
-println(s.describe());</code></pre><div class="run-out"><b>Output</b><samp>12.56636
+<p>A <code>class</code> is a <strong>reference type</strong>: assignment shares the same underlying instance rather than copying it. Use classes for entities with identity (windows, files, game characters) or objects requiring destructor cleanup. Instantiate with <code>TypeName(args)</code>—no <code>new</code> keyword is used.</p>
+<pre><code class="ks">class Shape {
+    protected string label;
+
+    public Shape(string label) {
+        this.label = label;
+    }
+
+    public virtual f64 area() const =&gt; 0.0;
+    public string describe() const =&gt; "{label}: {area()}";
+};
+
+class Circle : Shape {
+    f64 r;
+
+    public Circle(f64 r) {
+        super("circle");
+        this.r = r;
+    }
+
+    public override f64 area() const =&gt; 3.14159 * r * r;
+    ~Circle() { println("bye {label}"); }
+};
+
+void main() {
+    Shape s = Circle(2.0);
+    println(s.area());
+    println(s.describe());
+}</code></pre><div class="run-out"><b>Output</b><samp>12.56636
 circle: 12.56636
 bye circle</samp></div>
 <h3>Access modifiers</h3>
-<div class="table"><table><thead><tr><th>Modifier</th><th>Visible to</th></tr></thead><tbody><tr><td><code>public</code></td><td>Everyone</td></tr><tr><td><code>protected</code></td><td>The class and its subclasses</td></tr><tr><td><code>private</code></td><td>Only the class itself (<b>the default for class members</b>)</td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>Modifier</th><th>Visibility</th></tr></thead><tbody><tr><td><code>public</code></td><td>Accessible everywhere</td></tr><tr><td><code>protected</code></td><td>Accessible within the class and its subclasses</td></tr><tr><td><code>private</code></td><td>Accessible only within the class itself (<strong>default for class members</strong>)</td></tr></tbody></table></div>
 <h3>Constructors</h3>
-<ul><li>A method named after the class is a constructor. You can write several with different parameters.</li><li>Without one, a constructor taking the fields in order is generated (fields with defaults are optional; you can also pass everything by name, as in <code>Item(name: "ink", count: 3)</code>, but not mix positions and names).</li><li>A subclass constructor calls <code>super(...)</code> as its first statement to initialize the parent.</li><li>Fields without defaults must be set in the constructor (<code>T?</code> fields start as null).</li></ul>
-<pre><code class="ks">Item a = Item("pen");
-Item b = Item(name: "ink", count: 3);
-println("{a.name} {a.count} {b.count}");</code></pre><div class="run-out"><b>Output</b><samp>pen 1 3</samp></div>
+<ul><li>A method with the same name as the class is a constructor. You may overload multiple constructors.</li><li>If you define no constructor, one accepting all fields in declaration order is generated automatically (fields with defaults are optional; you may also pass all arguments by name, e.g. <code>Item(name: "ink", count: 3)</code>, though positional and named arguments cannot be mixed).</li><li>A subclass constructor must invoke <code>super(...)</code> as its first statement to initialize the parent class.</li><li>Fields without default values must be initialized in every constructor (<code>T?</code> fields default to <code>null</code>).</li></ul>
+<pre><code class="ks">class Item {
+    public string name;
+    public int count = 1;
+};
+
+void main() {
+    Item a = Item("pen");
+    Item b = Item(name: "ink", count: 3);
+    println("{a.name} {a.count} {b.count}");
+}</code></pre><div class="run-out"><b>Output</b><samp>pen 1 3</samp></div>
 <h3>Inheritance and virtual</h3>
-<ul><li><code>class B : A</code> inherits from A (one parent only).</li><li>Methods are non-virtual by default. Mark overridable methods <code>virtual</code> and overrides <code>override</code> (forgetting either is an error, so nothing is overridden by accident).</li><li>A subclass object can be stored in a parent-typed variable; virtual calls then go to the real (child) type.</li><li>Calling the parent implementation with <code>super.method()</code> is not available yet.</li></ul>
+<ul><li><code>class B : A</code> inherits from a single parent class <code>A</code>.</li><li>Methods are non-virtual by default. Mark overridable methods <code>virtual</code> and overriding methods <code>override</code>; omitting either is a compile error, preventing accidental overrides.</li><li>A subclass instance held in a parent-typed variable dispatches <code>virtual</code> calls to the actual runtime subclass.</li><li>Calling the parent method via <code>super.method()</code> is not supported yet.</li></ul>
 <h3>Destructors and lifetime</h3>
-<p><code>~Name() { ... }</code> is the destructor. It always runs <b>the moment</b> the last variable referring to the object goes away (reference counting, ARC). The timing is predictable, so it is safe for cleanup like closing files.</p>
-<pre><code class="ks">{
+<p><code>~Name() { ... }</code> defines a destructor. Because KIRX uses automatic reference counting (ARC), the destructor runs deterministically <strong>the exact moment</strong> the last reference leaves scope, making it reliable for closing files or releasing resources.</p>
+<pre><code class="ks">class Res {
+    string name;
+    public Res(string name) { this.name = name; }
+    ~Res() { println("free {name}"); }
+};
+
+void main() {
     Res a = Res("A");
     {
         Res b = Res("B");
@@ -416,56 +524,115 @@ free B
 outer end
 free A</samp></div>
 <h3>static</h3>
-<pre><code class="ks">Counter.add();
-Counter.add();
-println(Counter.total);</code></pre><div class="run-out"><b>Output</b><samp>2</samp></div>
-<h3>Cycles and weak</h3>
-<p>If A points to B and B points back to A, the counts never reach 0 and neither is freed (a cycle). Make back-pointers, like child → parent, <code>weak T?</code>. A weak reference is not counted and becomes null automatically when the target goes away. Debug builds report objects that were never freed when the program ends (see <a href="tools.html#leak">tools</a>).</p>
-<pre><code class="ks">Node parent = Node("root");
-Node child = Node("leaf");
-child.parent = parent;
-println(child.parent?.name ?? "none");</code></pre><div class="run-out"><b>Output</b><samp>root</samp></div>
+<pre><code class="ks">class Counter {
+    public static int total = 0;
+    public static void add() { total += 1; }
+};
+
+void main() {
+    Counter.add();
+    Counter.add();
+    println(Counter.total);
+}</code></pre><div class="run-out"><b>Output</b><samp>2</samp></div>
+<h3>Cycles and weak references</h3>
+<p>If object A references B and B references A, their reference counts never reach zero and neither is freed (a reference cycle). Mark back-references—such as child → parent—as <code>weak T?</code>. A <code>weak</code> reference does not increment the reference count and automatically becomes <code>null</code> once the target is destroyed. Debug builds report leaked cycle objects by type on exit (see <a href="tools.html#leak">tools</a>).</p>
+<pre><code class="ks">class Node {
+    public string name;
+    public weak Node? parent;
+    public Node(string name) { this.name = name; }
+};
+
+void main() {
+    Node parent = Node("root");
+    Node child = Node("leaf");
+    child.parent = parent;
+    println(child.parent?.name ?? "none");
+}</code></pre><div class="run-out"><b>Output</b><samp>root</samp></div>
 </section>
 
 <section id="unique">
 <h2>unique struct</h2>
-<p>A <code>unique struct</code> is a value type that <b>cannot be copied</b>. It can have a destructor, so it represents things that must be cleaned up exactly once (file handles, GPU resources) without reference counting.</p>
-<pre><code class="ks">Token a = Token{1};
-Token b = a;
-take(b);
-println("end");</code></pre><div class="run-out"><b>Output</b><samp>took 1
+<p>A <code>unique struct</code> is a <strong>non-copyable value type</strong>. Because it supports a destructor, it models resources that must be cleaned up exactly once (OS file descriptors, GPU handles) without reference-counting overhead.</p>
+<pre><code class="ks">unique struct Token {
+    int id;
+    ~Token() { println("drop {id}"); }
+};
+
+void take(Token t) {
+    println("took {t.id}");
+}
+
+void main() {
+    Token a = Token{1};
+    Token b = a;     // ownership moves from a to b
+    take(b);         // ownership moves into parameter t
+    println("end");
+}</code></pre><div class="run-out"><b>Output</b><samp>took 1
 drop 1
 end</samp></div>
-<ul><li>Assignment, passing and return <b>move ownership</b> out of a variable that is not used afterward (no <code>std::move</code>). Using a moved-from variable is an error (E0356).</li><li>By-value parameters (<code>Token t</code>) take ownership. To borrow, use <code>ref</code> or <code>const ref</code>.</li><li>The destructor runs once, at the end of life, only for values that were not moved away.</li><li>No constructors; create with <code>Token{...}</code>.</li><li>Only unique structs and classes can hold one as a field. <code>List&lt;Token&gt;</code> works too (that list becomes non-copyable, with only <code>len</code>, <code>push</code>, <code>pop</code>, <code>clear</code> and indexing).</li></ul>
+<ul><li>On assignment, argument passing, or <code>return</code>, the compiler automatically <strong>moves ownership</strong> from a variable that is not used afterward (no <code>std::move</code> needed). Using a moved-from variable is a compile error (E0356).</li><li>By-value parameters (<code>Token t</code>) take ownership. To borrow without moving, use <code>ref</code> or <code>const ref</code>.</li><li>The destructor runs exactly once at the end of the final owner’s lifetime—never for moved-from values.</li><li><code>unique struct</code> cannot define constructors; construct with <code>Token{...}</code>.</li><li>Only <code>unique struct</code> and <code>class</code> may contain a <code>unique struct</code> field. <code>List&lt;Token&gt;</code> is supported too (the list itself becomes non-copyable, exposing only <code>len</code>, <code>push</code>, <code>pop</code>, <code>clear</code>, and indexing).</li></ul>
 </section>
 
 <section id="interface">
 <h2>interface</h2>
-<p>An <code>interface</code> is a promise that certain methods exist. Classes and structs can implement it. Interface-typed variables and lists accept anything implementing it, and calls go to the real type’s method.</p>
-<pre><code class="ks">List&lt;Drawable&gt; items = [Sprite("cat"), Text{"hi"}];
-for (auto d in items) {
-    d.draw();
+<p>An <code>interface</code> declares a contract of required methods. Both <code>class</code> and <code>struct</code> types can implement interfaces, allowing values of different concrete types to be stored and dispatched uniformly.</p>
+<pre><code class="ks">interface Drawable {
+    void draw() const;
+};
+
+class Sprite : Drawable {
+    string name;
+    public Sprite(string name) { this.name = name; }
+    public void draw() const { println("sprite {name}"); }
+};
+
+struct Text : Drawable {
+    string body;
+    public void draw() const { println("text {body}"); }
+};
+
+void main() {
+    List&lt;Drawable&gt; items = [Sprite("cat"), Text{"hi"}];
+    for (auto d in items) {
+        d.draw();
+    }
 }</code></pre><div class="run-out"><b>Output</b><samp>sprite cat
 text hi</samp></div>
-<ul><li>A class lists at most one parent class and any number of interfaces (<code>class A : Base, I1, I2</code>).</li><li>Missing any interface method is an error (E0344).</li><li>Interfaces also work as <a href="#generics">generic constraints</a>.</li></ul>
+<ul><li>A class can inherit one parent class followed by any number of interfaces (<code>class A : Base, I1, I2</code>).</li><li>Failing to implement every required method is a compile error (E0344).</li><li>Interfaces can also be used as <a href="#generics">generic constraints</a>.</li></ul>
 </section>
 
 <section id="enum">
 <h2>enum</h2>
-<p>An <code>enum</code> is a value type that is exactly one of a fixed set of cases. Cases can carry values.</p>
-<pre><code class="ks">Color c = Color.Green;
-println(c == Color.Green);
-Shape s = Shape.Rect(2.0, 3.0);
-println(area(s));
-println(area(Shape.Dot));</code></pre><div class="run-out"><b>Output</b><samp>true
+<p>An <code>enum</code> is a value type representing one of a fixed set of variants (cases). Each variant can optionally carry its own typed payload.</p>
+<pre><code class="ks">enum Color { Red, Green, Blue };
+
+enum Shape {
+    Dot,
+    Circle(f64 r),
+    Rect(f64 w, f64 h),
+};
+
+f64 area(Shape s) =&gt; match (s) {
+    Dot =&gt; 0.0,
+    Circle(r) =&gt; 3.14 * r * r,
+    Rect(w, h) =&gt; w * h,
+};
+
+void main() {
+    Color c = Color.Green;
+    println(c == Color.Green);
+    Shape s = Shape.Rect(2.0, 3.0);
+    println(area(s));
+    println(area(Shape.Dot));
+}</code></pre><div class="run-out"><b>Output</b><samp>true
 6.0
 0.0</samp></div>
-<ul><li>Write cases as <code>Type.Case</code> (<code>Color.Red</code>, <code>Shape.Rect(2.0, 3.0)</code>).</li><li>Payload-free enums can be compared with <code>==</code> and used as map keys. Read payloads with <a href="#match">match</a>.</li><li>A case may hold the enum itself (e.g. expression trees).</li></ul>
+<ul><li>Qualify variants with the enum name: <code>Color.Red</code>, <code>Shape.Rect(2.0, 3.0)</code>.</li><li>Payload-free enums support <code>==</code> comparison and can serve as <code>Map</code> keys or <code>Set</code> elements. Variants with payloads are inspected using <a href="#match">match</a>.</li><li>Variants may recursively hold the enum’s own type, making trees and ASTs natural to represent.</li></ul>
 </section>
 
 <section id="match">
 <h2>match</h2>
-<p><code>match</code> compares a value with patterns from top to bottom and runs the first arm that fits. It works as an expression or a statement.</p>
+<p><code>match</code> tests a value against patterns from top to bottom and executes the first matching arm. It can be used both as an expression returning a value and as a statement.</p>
 <pre><code class="ks">int code = 2;
 string word = match (code) {
     0 =&gt; "zero",
@@ -473,6 +640,7 @@ string word = match (code) {
     _ =&gt; "many",
 };
 println(word);
+
 match (code) {
     2 =&gt; println("two!"),
     _ =&gt; {
@@ -481,32 +649,62 @@ match (code) {
 }</code></pre><div class="run-out"><b>Output</b><samp>many
 two!</samp></div>
 <h3>Patterns</h3>
-<div class="table"><table><thead><tr><th>Pattern</th><th>Matches</th></tr></thead><tbody><tr><td><code>Circle(r)</code> / <code>Shape.Circle(r)</code></td><td>That case; binds its value to r (the type name is optional)</td></tr><tr><td><code>Dot</code></td><td>A case without a payload (no <code>()</code>)</td></tr><tr><td><code>Ok(v)</code> / <code>Err(e)</code></td><td>Success / failure of a <code>Result</code></td></tr><tr><td><code>42</code>, <code>-1</code>, <code>'a'</code>, <code>"yes"</code>, <code>true</code></td><td>That exact value (integer, char, string, bool)</td></tr><tr><td><code>x</code></td><td>Anything; binds it to x</td></tr><tr><td><code>_</code></td><td>Anything (value discarded)</td></tr><tr><td><code>Add(Num(0), x)</code></td><td>Nested patterns</td></tr></tbody></table></div>
-<ul><li>The compiler checks that <b>every case is covered</b>; if not, it reports an example of what is missing (E0348). Adding a new enum case reveals every place to update.</li><li>Arms that can never be reached are a warning (W0001).</li><li>An arm is <code>pattern =&gt; expression</code> or <code>pattern =&gt; { statements }</code>; expression arms are followed by <code>,</code>.</li><li>In an expression match, block arms have no value, so they must leave with <code>return</code> or similar.</li><li>“Or” patterns like <code>1 | 2 =&gt;</code> and float patterns are not available yet.</li></ul>
-<pre><code class="ks">println(eval(Expr.Add(Expr.Num(2), Expr.Mul(Expr.Num(3), Expr.Num(4)))));</code></pre><div class="run-out"><b>Output</b><samp>14</samp></div>
+<div class="table"><table><thead><tr><th>Pattern</th><th>Matches</th></tr></thead><tbody><tr><td><code>Circle(r)</code> / <code>Shape.Circle(r)</code></td><td>That variant; binds its payload to <code>r</code> (the enum prefix is optional)</td></tr><tr><td><code>Dot</code></td><td>A payload-free variant (no <code>()</code>)</td></tr><tr><td><code>Ok(v)</code> / <code>Err(e)</code></td><td>Success or error payload of a <code>Result</code></td></tr><tr><td><code>42</code>, <code>-1</code>, <code>'a'</code>, <code>"yes"</code>, <code>true</code></td><td>Exact literal values (integers, chars, strings, booleans)</td></tr><tr><td><code>x</code></td><td>Matches anything and binds it to <code>x</code></td></tr><tr><td><code>_</code></td><td>Wildcard matching anything (discards the value)</td></tr><tr><td><code>Add(Num(0), x)</code></td><td>Nested structural patterns</td></tr></tbody></table></div>
+<ul><li><strong>Exhaustiveness check</strong>: the compiler verifies that every possible value is covered. Missing cases trigger E0348 with an example of an unhandled case.</li><li>Unreachable arms covered by earlier patterns trigger warning W0001.</li><li>Arms take the form <code>pattern =&gt; expr</code> or <code>pattern =&gt; { statements }</code>; expression arms end with a comma <code>,</code>.</li><li>In an expression <code>match</code>, block arms do not yield a value and must exit via <code>return</code> or similar.</li><li>OR patterns (<code>1 | 2 =&gt;</code>) and floating-point patterns are not supported yet.</li></ul>
+<pre><code class="ks">enum Expr {
+    Num(int v),
+    Add(Expr a, Expr b),
+    Mul(Expr a, Expr b),
+};
+
+int eval(Expr e) =&gt; match (e) {
+    Num(v) =&gt; v,
+    Add(a, b) =&gt; eval(a) + eval(b),
+    Mul(a, b) =&gt; eval(a) * eval(b),
+};
+
+void main() {
+    println(eval(Expr.Add(Expr.Num(2), Expr.Mul(Expr.Num(3), Expr.Num(4)))));
+}</code></pre><div class="run-out"><b>Output</b><samp>14</samp></div>
 </section>
 
 <section id="optional">
 <h2>Null safety (T?)</h2>
-<p>Variables in KIRX are never null by default. Add <code>?</code> to the type only when a value may be missing (<code>string?</code>). A <code>T?</code> cannot be used directly as a T, so forgetting about null is caught at compile time.</p>
-<pre><code class="ks">string? found = find_user(2);
-println(found ?? "nobody");
-println(find_user(1)?.len ?? 0);
-if (string name = find_user(1)) {
-    println("found {name}");
+<p>Ordinary variables in KIRX can never hold <code>null</code>. Append <code>?</code> to a type only when a value may legitimately be absent (for instance, <code>string?</code>). Because a <code>T?</code> cannot be used directly as a <code>T</code>, forgotten null checks are caught at compile time.</p>
+<pre><code class="ks">string? find_user(int id) {
+    if (id == 1) {
+        return "ann";
+    }
+    return null;
+}
+
+void main() {
+    string? found = find_user(2);
+    println(found ?? "nobody");
+    println(find_user(1)?.len ?? 0);
+    if (string name = find_user(1)) {
+        println("found {name}");
+    }
 }</code></pre><div class="run-out"><b>Output</b><samp>nobody
 3
 found ann</samp></div>
-<p>See <a href="stdlib.html#optional">T? in the standard library</a> for <code>??</code>, <code>?.</code>, <code>if (T x = …)</code>, <code>unwrap()</code> and <code>expect()</code>. In a function returning <code>U?</code>, <code>expr?</code> returns null early when expr is null.</p>
-<pre><code class="ks">println(first_even_doubled([1, 4, 5]) ?? -1);
-println(first_even_doubled([1, 3]) ?? -1);</code></pre><div class="run-out"><b>Output</b><samp>8
+<p>See <a href="stdlib.html#optional">T? in the standard library</a> for details on <code>??</code>, <code>?.</code>, <code>if (T x = …)</code>, <code>unwrap()</code>, and <code>expect()</code>. Inside a function returning <code>U?</code>, postfix <code>expr?</code> propagates <code>null</code> early.</p>
+<pre><code class="ks">int? first_even_doubled(List&lt;int&gt; xs) {
+    int n = xs.find((x) =&gt; x % 2 == 0)?;
+    return n * 2;
+}
+
+void main() {
+    println(first_even_doubled([1, 4, 5]) ?? -1);
+    println(first_even_doubled([1, 3]) ?? -1);
+}</code></pre><div class="run-out"><b>Output</b><samp>8
 -1</samp></div>
 </section>
 
 <section id="errors">
 <h2>Error handling</h2>
-<p>KIRX has no exceptions (throw / try / catch). Failures come in two kinds.</p>
-<div class="table"><table><thead><tr><th>Kind</th><th>Examples</th><th>How</th></tr></thead><tbody><tr><td>Expected failures</td><td>A missing file, input that is not a number</td><td>Return a <code>Result&lt;T, E&gt;</code> or <code>T?</code>; the caller handles it</td></tr><tr><td>Bugs</td><td>Out-of-range index, division by zero, overflow, a failed <code>unwrap()</code></td><td>Panic and stop (shows the reason and line; exit code 101)</td></tr></tbody></table></div>
+<p>KIRX has no exceptions (<code>throw</code> / <code>try</code> / <code>catch</code>). Instead, failures are split cleanly into expected errors and program bugs:</p>
+<div class="table"><table><thead><tr><th>Category</th><th>Examples</th><th>Mechanism</th></tr></thead><tbody><tr><td>Expected failures</td><td>Missing file, invalid user input</td><td>Return <code>Result&lt;T, E&gt;</code> or <code>T?</code> for the caller to handle</td></tr><tr><td>Program bugs</td><td>Out-of-bounds index, division by zero, overflow, failed <code>unwrap()</code></td><td>Panic immediately (prints reason and line; exit code 101)</td></tr></tbody></table></div>
 <pre><code class="ks">import std.io;
 
 Result&lt;int, string&gt; load_port(string path) {
@@ -523,69 +721,113 @@ void main() {
         Err(e) =&gt; println("could not load: {e}"),
     }
 }</code></pre><div class="run-out"><b>Output</b><samp>could not load: cannot open file `port.txt`: No such file or directory</samp></div>
-<ul><li><code>expr?</code> returns the same <code>Err</code> immediately, or unwraps the <code>Ok</code>. It works in functions returning a <code>Result</code> with the same error type (errors are not converted).</li><li>Discarding a returned Result gives warning W0002.</li><li>Result methods are listed in <a href="stdlib.html#result">the standard library</a>.</li><li>There is no <code>panic("...")</code> statement yet; use <code>expect(reason)</code> instead.</li></ul>
+<ul><li><code>expr?</code> returns the <code>Err</code> immediately if the expression failed, or unwraps the <code>Ok</code> value. The enclosing function must return a <code>Result</code> with the exact same error type <code>E</code> (no implicit error conversion).</li><li>Discarding a returned <code>Result</code> produces warning W0002.</li><li>See <a href="stdlib.html#result">Result in the standard library</a> for available methods.</li><li>There is no <code>panic("...")</code> statement yet; use <code>expect("reason")</code> when an unexpected failure should abort.</li></ul>
 </section>
 
 <section id="generics">
 <h2>Generics</h2>
-<p>You can write functions and types whose types are decided later. The T in <code>&lt;T&gt;</code> is a type parameter, filled in at each use. Specialized code is generated for each type, so there is no runtime cost.</p>
-<pre><code class="ks">println(largest([3, 9, 2]));
-println(largest(["pear", "apple"]));
-Pair&lt;int, string&gt; p = Pair{1, "one"};
-println(p.second);
-Stack&lt;int&gt; s = Stack();
-s.push(5);
-println(s.size());</code></pre><div class="run-out"><b>Output</b><samp>9
+<p>Write reusable functions and types parameterized over types. The compiler monomorphizes each concrete type at compile time, yielding zero runtime overhead.</p>
+<pre><code class="ks">T largest&lt;T: Comparable&gt;(List&lt;T&gt; xs) {
+    T best = xs[0];
+    for (auto x in xs) {
+        if (x &gt; best) {
+            best = x;
+        }
+    }
+    return best;
+}
+
+struct Pair&lt;A, B&gt; {
+    A first;
+    B second;
+};
+
+class Stack&lt;T&gt; {
+    List&lt;T&gt; items = [];
+    public void push(T v) { items.push(v); }
+    public int size() const =&gt; items.len;
+};
+
+void main() {
+    println(largest([3, 9, 2]));
+    println(largest(["pear", "apple"]));
+    Pair&lt;int, string&gt; p = Pair{1, "one"};
+    println(p.second);
+    Stack&lt;int&gt; s = Stack();
+    s.push(5);
+    println(s.size());
+}</code></pre><div class="run-out"><b>Output</b><samp>9
 pear
 one
 1</samp></div>
 <h3>Constraints</h3>
-<p><code>T: Constraint</code> lets you do more with T (and only types meeting it can be passed). Constraints are checked at the declaration, so there are no long C++-template-style errors. Combine with <code>T: A + B</code>.</p>
-<div class="table"><table><thead><tr><th>Constraint</th><th>Allows</th><th>Satisfied by</th></tr></thead><tbody><tr><td><code>Equatable</code></td><td><code>== !=</code></td><td>Numbers, bool, char, string, payload-free enums, structs with <code>operator==</code></td></tr><tr><td><code>Comparable</code></td><td><code>&lt; &lt;= &gt; &gt;= == !=</code></td><td>Numbers, char, string, structs with <code>operator&lt;</code> and <code>operator==</code></td></tr><tr><td>An interface</td><td>Call that interface’s methods</td><td>Types implementing it</td></tr></tbody></table></div>
-<ul><li>Type arguments are inferred from the values (<code>largest([3, 9])</code> is <code>largest&lt;int&gt;</code>); you may also write <code>largest&lt;i64&gt;(…)</code>.</li><li>Type annotations must spell them out (<code>Stack&lt;int&gt; s</code>).</li><li>Classes satisfy neither <code>Equatable</code> nor <code>Comparable</code>.</li><li>Not yet: overloading generic functions, generic interfaces and enums, inheritance / static members / operators on generic types.</li></ul>
+<p>Adding <code>T: Constraint</code> enables operations on <code>T</code> while rejecting incompatible types at the call site—avoiding long C++-template-style diagnostics. Combine constraints with <code>T: A + B</code>.</p>
+<div class="table"><table><thead><tr><th>Constraint</th><th>Enables</th><th>Satisfied by</th></tr></thead><tbody><tr><td><code>Equatable</code></td><td><code>== !=</code></td><td>Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, payload-free enums, structs with <code>operator==</code></td></tr><tr><td><code>Comparable</code></td><td><code>&lt; &lt;= &gt; &gt;= == !=</code></td><td>Numbers, <code>char</code>, <code>string</code>, structs with <code>operator&lt;</code> and <code>operator==</code></td></tr><tr><td>An interface</td><td>That interface’s methods</td><td>Any struct or class implementing the interface</td></tr></tbody></table></div>
+<ul><li>Function type arguments are inferred from call arguments (<code>largest([3, 9])</code> infers <code>largest&lt;int&gt;</code>), or specified explicitly (<code>largest&lt;i64&gt;(…)</code>).</li><li>Type annotations must specify type arguments explicitly (<code>Stack&lt;int&gt; s</code>).</li><li>Classes satisfy neither <code>Equatable</code> nor <code>Comparable</code>.</li><li>Not yet supported: overloading generic functions, generic interfaces/enums, and inheritance, static members, or operators on generic types.</li></ul>
 </section>
 
 <section id="lambda">
 <h2>Lambdas and function types</h2>
-<p>A lambda is an unnamed function written in place. You can pass it to list methods or store it in a variable.</p>
-<div class="table"><table><thead><tr><th>Form</th><th>Example</th></tr></thead><tbody><tr><td>Expression body</td><td><code>(int x) =&gt; x * 2</code></td></tr><tr><td>Types inferred</td><td><code>(x) =&gt; x * 2</code></td></tr><tr><td>Block body</td><td><code>(string m) { println(m); }</code></td></tr><tr><td>No parameters</td><td><code>() =&gt; 42</code></td></tr></tbody></table></div>
-<pre><code class="ks">fn(int) -&gt; int twice = (x) =&gt; x * 2;
-println(twice(21));
-println(apply(square, 7));
-println(apply((x) =&gt; x + 1, 7));</code></pre><div class="run-out"><b>Output</b><samp>42
+<p>A lambda is an anonymous function written inline—ideal for passing to list methods or storing in variables.</p>
+<div class="table"><table><thead><tr><th>Form</th><th>Example</th></tr></thead><tbody><tr><td>Expression body</td><td><code>(int x) =&gt; x * 2</code></td></tr><tr><td>Inferred parameter types</td><td><code>(x) =&gt; x * 2</code></td></tr><tr><td>Block body</td><td><code>(string m) { println(m); }</code></td></tr><tr><td>No parameters</td><td><code>() =&gt; 42</code></td></tr></tbody></table></div>
+<pre><code class="ks">int square(int x) =&gt; x * x;
+int apply(fn(int) -&gt; int f, int x) =&gt; f(x);
+
+void main() {
+    fn(int) -&gt; int twice = (x) =&gt; x * 2;
+    println(twice(21));
+    println(apply(square, 7));
+    println(apply((x) =&gt; x + 1, 7));
+}</code></pre><div class="run-out"><b>Output</b><samp>42
 49
 8</samp></div>
-<ul><li>Function types are <code>fn(param types…) -&gt; return type</code>; void returns are <code>fn(string)</code>, and no parameters is <code>fn()</code>.</li><li>Top-level functions (not overloaded, not generic, no ref parameters) can be passed by name. Wrap methods in a lambda.</li><li>Function values cannot be compared with <code>==</code>.</li></ul>
-<h3>Using outer variables (captures)</h3>
-<p>Using an outer variable inside a lambda captures it automatically. Value types are <b>copied when the lambda is made</b> and are read-only inside (to avoid “I changed a copy by mistake”). Classes are shared, so changes to their contents are visible outside.</p>
-<p>To modify the outer variable itself, write <code>[ref name]</code>.</p>
+<ul><li>Function types are written <code>fn(param_types…) -&gt; return_type</code> (<code>fn(string)</code> for <code>void</code> return; <code>fn()</code> for zero parameters).</li><li>Non-overloaded, non-generic top-level functions without <code>ref</code> parameters can be passed directly by name; wrap methods in a lambda.</li><li>Function values cannot be compared with <code>==</code>.</li></ul>
+<h3>Captures</h3>
+<p>Referencing an outer local variable inside a lambda captures it automatically. Value types are <strong>copied at lambda creation</strong> and read-only inside (preventing accidental mutation of stale copies), while <code>class</code> instances are shared by reference.</p>
+<p>To mutate an outer variable directly, list it in <code>[ref name]</code>:</p>
 <pre><code class="ks">int total = 0;
 [1, 2, 3].for_each([ref total](int x) { total += x; });
 println(total);</code></pre><div class="run-out"><b>Output</b><samp>6</samp></div>
 <h3>escaping</h3>
-<p>A <code>[ref x]</code> lambda must not outlive x. So function parameters are assumed to be used only during the call, and parameters that are stored (in a field, or for later) are marked <code>escaping</code>. <code>[ref x]</code> lambdas cannot be passed to <code>escaping</code> parameters. Violations are compile errors, so dangling references cannot happen.</p>
-<pre><code class="ks">Button b = Button();
-b.on_click(() =&gt; println("clicked"));
-b.click();</code></pre><div class="run-out"><b>Output</b><samp>clicked</samp></div>
+<p>A <code>[ref x]</code> lambda must never outlive <code>x</code>. Therefore, function parameters default to non-escaping (used only during the call). Any parameter stored in a field or invoked later must be marked <code>escaping</code>, and the compiler rejects passing <code>[ref x]</code> lambdas to <code>escaping</code> parameters—eliminating dangling references at compile time.</p>
+<pre><code class="ks">class Button {
+    List&lt;fn()&gt; handlers = [];
+    public void on_click(escaping fn() cb) { handlers.push(cb); }
+    public void click() {
+        for (auto cb in handlers) {
+            cb();
+        }
+    }
+};
+
+void main() {
+    Button b = Button();
+    b.on_click(() =&gt; println("clicked"));
+    b.click();
+}</code></pre><div class="run-out"><b>Output</b><samp>clicked</samp></div>
 </section>
 
 <section id="tuples">
 <h2>Tuples</h2>
-<p>A tuple bundles several values of possibly different types. Handy for returning more than one value. The type is <code>(int, string)</code>, the value <code>(1, "a")</code>, and elements are read as <code>t.0</code>, <code>t.1</code>.</p>
-<pre><code class="ks">(int, int) q = div_mod(17, 5);
-println("{q.0} {q.1}");
-List&lt;(string, int)&gt; scores = [("ann", 90), ("bob", 75)];
-for (auto (name, s) in scores) {
-    println("{name}={s}");
+<p>A tuple groups a fixed number of values of potentially different types—handy for returning multiple results from a function. Write the type as <code>(int, string)</code>, values as <code>(1, "a")</code>, and access elements with <code>t.0</code>, <code>t.1</code>.</p>
+<pre><code class="ks">(int, int) div_mod(int a, int b) =&gt; (a / b, a % b);
+
+void main() {
+    (int, int) q = div_mod(17, 5);
+    println("{q.0} {q.1}");
+    List&lt;(string, int)&gt; scores = [("ann", 90), ("bob", 75)];
+    for (auto (name, s) in scores) {
+        println("{name}={s}");
+    }
 }</code></pre><div class="run-out"><b>Output</b><samp>3 2
 ann=90
 bob=75</samp></div>
-<ul><li>At least two elements. Elements cannot be changed individually (replace the whole tuple).</li><li>Comparing with <code>==</code> and interpolating tuples are not supported yet.</li></ul>
+<ul><li>Tuples require at least two elements. Individual elements cannot be mutated in place (replace the whole tuple instead).</li><li>Comparing tuples with <code>==</code> and interpolating tuples directly into strings are not supported yet.</li></ul>
 </section>
 
 <section id="modules">
 <h2>Modules and import</h2>
-<p>Each file is a module; there are no header files. <code>src/geometry/vec.kirx</code> in a project is the module <code>geometry.vec</code>.</p>
+<p>Each <code>.kirx</code> file is a module; there are no header files. Inside a project, <code>src/geometry/vec.kirx</code> corresponds to the module <code>geometry.vec</code>.</p>
 <div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
@@ -593,9 +835,9 @@ bob=75</samp></div>
 
 public f64 dot(Vec2 a, Vec2 b) =&gt; a.x * b.x + a.y * b.y;
 
-f64 helper() =&gt; 1.0;      // no public: usable only in this file</code></pre>
-<div class="code-title">src/main.kirx</div><pre><code class="ks">import geometry.vec;                 // use as vec.Vec2, vec.dot(...)
-import geometry.vec { Vec2, dot };   // use as Vec2, dot(...)
+f64 helper() =&gt; 1.0;      // private to this file without public</code></pre>
+<div class="code-title">src/main.kirx</div><pre><code class="ks">import geometry.vec;                 // access as vec.Vec2, vec.dot(...)
+import geometry.vec { Vec2, dot };   // import directly as Vec2, dot(...)
 
 void main() {
     Vec2 a = Vec2{1.0, 2.0};
@@ -603,22 +845,22 @@ void main() {
     println(dot(a, a));
 }</code></pre><div class="run-out"><b>Output</b><samp>5.0
 5.0</samp></div>
-<ul><li>After <code>import a.b;</code>, use <code>b.name</code>. Picking names with <code>{ }</code> lets you use them directly.</li><li>Only declarations marked <code>public</code> are visible to other modules (E0358).</li><li>Imports go at the top. Cycles (a imports b, b imports a) are an error (E0014); move shared parts to another module.</li><li>Imports starting with <code>std.</code> are the standard library; those starting with a dependency’s name refer to that package (<code>import mathlib;</code> loads its <code>src/lib.kirx</code>); <code>gfx.</code> is the bundled library.</li></ul>
+<ul><li><code>import a.b;</code> binds the last path segment so items are accessed via <code>b.name</code>; importing with <code>{ }</code> brings the named symbols directly into scope.</li><li>Only <code>public</code> declarations are visible to other modules (E0358).</li><li>Imports belong at the top of the file. Circular imports are an error (E0014); extract shared code into a separate module.</li><li><code>std.</code> modules come from the standard library, dependency package names refer to that package’s <code>src/lib.kirx</code> (e.g. <code>import mathlib;</code>), and <code>gfx.</code> refers to the bundled graphics library.</li></ul>
 </section>
 
 <section id="memory">
 <h2>Memory and lifetimes</h2>
-<p>In KIRX you never write code to allocate or free memory (there is no <code>new</code> or <code>delete</code>). Yet unlike a garbage collector, you always know when things are freed.</p>
-<dl class="term"><dt>Value types</dt><dd>Freed at the end of the variable’s scope. <code>string</code>, <code>List</code>, <code>Map</code> and others copy only when written to (copy-on-write), so assignment is cheap.</dd><dt>class</dt><dd>Managed with reference counting (ARC). The destructor runs the moment the last reference disappears.</dd><dt>unique struct</dt><dd>A non-copyable value type. Ownership moves; it is cleaned up once at the end of the final owner’s scope.</dd><dt>weak</dt><dd>A reference that is not counted. Use it to break cycles; it becomes null when the target is gone.</dd><dt>Copy vs. move</dt><dd>There is no <code>std::move</code> and no copy constructors. The compiler moves out of variables that are not used afterward.</dd></dl>
-<p>Debug builds report, by type, class objects left unfreed by cycles when the program ends (disable with <code>KIRX_LEAK_CHECK=0</code>; not counted in <code>--release</code>).</p>
+<p>KIRX requires no manual <code>new</code> or <code>delete</code>, while still keeping resource cleanup deterministic—without garbage-collector pauses.</p>
+<dl class="term"><dt>Value types</dt><dd>Freed when their variable leaves scope. Large value types like <code>string</code>, <code>List</code>, and <code>Map</code> use copy-on-write, making assignment fast.</dd><dt>class</dt><dd>Managed with automatic reference counting (ARC). Destructors run immediately when the last reference disappears.</dd><dt>unique struct</dt><dd>Non-copyable value type with move semantics; cleaned up once at the end of its final owner’s scope.</dd><dt>weak</dt><dd>Non-owning reference that does not affect the reference count, used to break cycles; turns <code>null</code> when the target is freed.</dd><dt>Copy vs. move</dt><dd>No <code>std::move</code> or copy constructors needed; the compiler automatically moves from variables that are never used again.</dd></dl>
+<p>Debug builds report any <code>class</code> objects leaked by reference cycles upon exit, grouped by type (disable with <code>KIRX_LEAK_CHECK=0</code>; disabled in <code>--release</code> builds).</p>
 </section>
 
 <section id="threads">
 <h2>Concurrency and parallelism</h2>
-<p>Threads are started inside <code>thread.scope</code>, which waits for all of them when it ends (structured concurrency). The compiler checks what may cross threads, so data races cannot happen. Per-function details are in <a href="stdlib.html#thread">std.thread in the standard library</a>.</p>
-<div class="table"><table><thead><tr><th>Type</th><th>Can go to another thread</th></tr></thead><tbody><tr><td>Numbers, bool, char, string, structs, enums, tuples, collections</td><td>Yes, if their contents can (they are copied)</td></tr><tr><td>unique struct</td><td>Yes (ownership moves)</td></tr><tr><td>Ordinary class</td><td><b>No</b> (E0362)</td></tr><tr><td>shared class</td><td>Yes</td></tr><tr><td>Mutex&lt;T&gt; / Atomic&lt;T&gt; / Channel&lt;T&gt;</td><td>Yes</td></tr><tr><td>Interfaces, function values, raw pointers, C++ types</td><td>No</td></tr></tbody></table></div>
+<p>Threads are spawned inside <code>thread.scope</code>, which waits for all child threads to finish before returning (structured concurrency). The compiler restricts which types may cross thread boundaries, preventing data races statically. See <a href="stdlib.html#thread">std.thread</a> for API details.</p>
+<div class="table"><table><thead><tr><th>Type</th><th>Safe to pass across threads?</th></tr></thead><tbody><tr><td>Numbers, <code>bool</code>, <code>char</code>, <code>string</code>, structs, enums, tuples, collections</td><td>Yes, if their contents are sendable (copied)</td></tr><tr><td><code>unique struct</code></td><td>Yes (ownership moves)</td></tr><tr><td>Ordinary <code>class</code></td><td><strong>No</strong> (E0362)</td></tr><tr><td><code>shared class</code></td><td>Yes</td></tr><tr><td><code>Mutex&lt;T&gt;</code> / <code>Atomic&lt;T&gt;</code> / <code>Channel&lt;T&gt;</code></td><td>Yes</td></tr><tr><td>Interfaces, function values, raw pointers, C++ types</td><td>No</td></tr></tbody></table></div>
 <h3>shared class</h3>
-<p>Objects shared by several threads are <code>shared class</code>es. Their fields must be <code>const</code> (never changed after construction) or a <code>Mutex</code>, <code>Atomic</code>, <code>Channel</code> or another shared class (E0363). That way shared data can never be corrupted by simultaneous writes.</p>
+<p>Use <code>shared class</code> for objects shared concurrently across threads. Every field must be <code>const</code> or a thread-safe synchronization type (<code>Mutex</code>, <code>Atomic</code>, <code>Channel</code>, or another <code>shared class</code>; E0363), ensuring shared state cannot be corrupted without synchronization.</p>
 <pre><code class="ks">import std.thread;
 
 shared class Stats {
@@ -638,12 +880,12 @@ void main() {
     });
     println("{st.name}: {st.hits.load()}");
 }</code></pre><div class="run-out"><b>Output</b><samp>page: 4</samp></div>
-<p>For heavy per-element work, the <a href="stdlib.html#parallel">parallel list methods</a> such as <code>par_map</code> use every core without writing threads yourself.</p>
+<p>For data-parallel list transformations, <a href="stdlib.html#parallel">parallel list methods</a> like <code>par_map</code> utilize every CPU core without managing threads manually.</p>
 </section>
 
 <section id="cpp">
 <h2>Using C++ libraries</h2>
-<p>KIRX compiles to C++, so it can call C++ libraries directly. Include the header with <code>import cpp</code> and declare what you use in <code>extern cpp</code> (KIRX trusts these declarations when checking types).</p>
+<p>Because KIRX compiles to C++23, calling C++ libraries requires no FFI glue. Include headers with <code>import cpp</code> and declare the functions or types you use in <code>extern cpp</code> (KIRX trusts these signatures for type checking).</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -653,7 +895,7 @@ extern cpp "std" {
 void main() {
     println(hypot(3.0, 4.0));
 }</code></pre><div class="run-out"><b>Output</b><samp>5.0</samp></div>
-<ul><li><code>import cpp "&lt;…&gt;"</code> is a system header; <code>import cpp "a.hpp"</code> is a header in the project’s <code>src/</code>.</li><li>Inside <code>extern cpp "namespace"</code>, write functions without bodies and structs representing C++ types (fields, constructors, methods, statics).</li><li>Types that can cross: numbers, <code>bool</code>, <code>char</code>, <code>string</code> (works with <code>std::string</code>, <code>std::string_view</code>, <code>const char*</code>), raw pointers, and <code>extern cpp</code> structs.</li><li>Exceptions thrown by C++ are caught at the boundary and turned into a panic (KIRX has no exceptions).</li><li><code>.cpp</code> files in the project’s <code>src/</code> are compiled along. For template-heavy libraries, write thin concrete wrappers there.</li><li>Add vcpkg libraries with <code>kirx add --cpp fmt</code> (see <a href="tools.html#add">tools</a>).</li></ul>
+<ul><li><code>import cpp "&lt;…&gt;"</code> includes system or library headers; <code>import cpp "a.hpp"</code> includes headers inside your project’s <code>src/</code>.</li><li>Inside <code>extern cpp "namespace"</code>, declare bodyless functions and <code>struct</code> bindings for C++ types (fields, constructors, methods, static members).</li><li>Supported boundary types: numbers, <code>bool</code>, <code>char</code>, <code>string</code> (interoperates with <code>std::string</code>, <code>std::string_view</code>, and <code>const char*</code>), raw pointers, and <code>extern cpp</code> structs.</li><li>Any C++ exception thrown across the boundary is caught and converted into a KIRX panic.</li><li><code>.cpp</code> files placed in <code>src/</code> are compiled automatically; for template-heavy libraries, write thin concrete wrapper functions there.</li><li>Install vcpkg dependencies with <code>kirx add --cpp fmt</code> (see <a href="tools.html#add">tools</a>).</li></ul>
 <pre><code class="ks">import cpp "&lt;fmt/format.h&gt;";
 
 extern cpp "fmt" {
@@ -670,14 +912,14 @@ void main() {
 
 <section id="c-libs">
 <h2>Using C libraries</h2>
-<p>For C libraries such as GLFW and Vulkan, <code>extern cpp</code> also accepts the items below. Instead of writing them by hand, generate them from a C header with <code>kirx bindgen</code> (see <a href="tools.html#bindgen">tools</a>).</p>
-<div class="table"><table><thead><tr><th>Item</th><th>Example</th><th>Meaning</th></tr></thead><tbody><tr><td>Constant</td><td><code>const i32 GLFW_KEY_ESCAPE;</code></td><td>A C macro or enum value</td></tr><tr><td>C struct</td><td><code>struct Event { u32 mode; f32[2] pos; }</code></td><td>Create with <code>Event{mode: 1}</code> (omitted fields are 0)</td></tr><tr><td>Function pointer</td><td><code>extern fn(i32) -&gt; i32</code></td><td>Pass a top-level function as a C callback (no lambdas)</td></tr><tr><td>C enum</td><td><code>u32</code></td><td>Treated as an integer</td></tr></tbody></table></div>
-<p>Exchange bytes and pointers with <a href="stdlib.html#pointers"><code>as_ptr()</code>, <code>c_bytes()</code> and <code>read_c_string()</code></a>.</p>
+<p>For C APIs such as GLFW or Vulkan, <code>extern cpp</code> also supports the declarations below. Rather than writing them manually, generate bindings from C headers using <code>kirx bindgen</code> (see <a href="tools.html#bindgen">tools</a>).</p>
+<div class="table"><table><thead><tr><th>Item</th><th>Example</th><th>Meaning</th></tr></thead><tbody><tr><td>Constant</td><td><code>const i32 GLFW_KEY_ESCAPE;</code></td><td>Imports a C macro or enum constant</td></tr><tr><td>C struct</td><td><code>struct Event { u32 mode; f32[2] pos; }</code></td><td>Construct with <code>Event{mode: 1}</code> (omitted fields default to 0)</td></tr><tr><td>Function pointer</td><td><code>extern fn(i32) -&gt; i32</code></td><td>Pass a top-level function as a C callback (lambdas not allowed)</td></tr><tr><td>C enum</td><td><code>u32</code></td><td>Treated as its underlying integer type</td></tr></tbody></table></div>
+<p>Exchange byte buffers and pointers using <a href="stdlib.html#pointers"><code>as_ptr()</code>, <code>c_bytes()</code>, and <code>read_c_string()</code></a>.</p>
 </section>
 
 <section id="unsafe">
 <h2>unsafe and raw pointers</h2>
-<p>Inside <code>unsafe { }</code> some safety checks are lifted and raw pointers can be used directly. It is for low-level work like C interop, not everyday code. Searching for <code>unsafe</code> finds every risky spot.</p>
+<p>Inside an <code>unsafe { }</code> block, certain memory-safety restrictions are relaxed so you can manipulate raw pointers directly—intended strictly for low-level C interop. Searching your codebase for <code>unsafe</code> locates every block requiring manual safety review.</p>
 <pre><code class="ks">unsafe {
     i32 x = 10;
     *i32 p = &amp;x;
@@ -687,21 +929,21 @@ void main() {
     println(addr != 0);
 }</code></pre><div class="run-out"><b>Output</b><samp>20
 true</samp></div>
-<div class="table"><table><thead><tr><th>Allowed anywhere</th><th>Only inside unsafe</th></tr></thead><tbody><tr><td>Declare and pass pointer variables; compare with null (<code>==</code> <code>!=</code>)</td><td><code>&amp;x</code> (address), <code>*p</code> (dereference), <code>p + n</code> (arithmetic), <code>cast&lt;T&gt;(x)</code>, ordering comparisons, calling <code>unsafe</code> functions and pointer-taking C++ functions</td></tr></tbody></table></div>
-<ul><li><code>*T</code> is writable; <code>*const T</code> is read-only. Cast <code>*void</code> before use.</li><li>Access struct fields as <code>(*p).x</code> (there is no <code>p-&gt;x</code>).</li><li>Pointers do not take part in reference counting; keeping the target alive is your responsibility.</li><li>Marking a function <code>unsafe</code> makes its body unsafe, and callers must be inside unsafe too.</li></ul>
+<div class="table"><table><thead><tr><th>Allowed everywhere</th><th>Only inside unsafe</th></tr></thead><tbody><tr><td>Declaring/passing pointer variables and comparing with <code>null</code> (<code>==</code> <code>!=</code>)</td><td><code>&amp;x</code> (address-of), <code>*p</code> (dereference), <code>p + n</code> (pointer arithmetic), <code>cast&lt;T&gt;(x)</code>, pointer ordering, calling <code>unsafe</code> functions or pointer-taking C++ functions</td></tr></tbody></table></div>
+<ul><li><code>*T</code> is a mutable pointer; <code>*const T</code> is read-only. Cast <code>*void</code> before dereferencing.</li><li>Access struct fields via <code>(*p).x</code> (the <code>-&gt;</code> operator does not exist).</li><li>Raw pointers do not participate in reference counting; you must ensure the pointee outlives the pointer.</li><li>Marking a function <code>unsafe</code> makes its body unsafe and requires callers to invoke it inside an <code>unsafe</code> block.</li></ul>
 </section>
 
 <section id="panics">
 <h2>When programs panic</h2>
-<p>In these cases the program prints the reason and line, then stops (exit code 101). Panics cannot be caught.</p>
-<ul><li>List or array index out of range / <code>pop()</code> on an empty list</li><li>Reading a missing key with <code>m[k]</code></li><li>Integer division by zero (always) / integer overflow (not in <code>--release</code>)</li><li>Converting a number that does not fit (<code>u8(300)</code>) / <code>char(x)</code> with an invalid code point</li><li>A failed <code>unwrap()</code>, <code>expect()</code> or <code>unwrap_err()</code></li><li>Invalid arguments to <code>slice</code>, <code>repeat</code>, <code>split</code> or <code>replace</code></li><li>Sending on a closed Channel / joining a thread twice</li><li>A C++ function threw an exception</li><li>A <code>std.test</code> check failed</li></ul>
-<p>A panic on any thread stops the whole program.</p>
+<p>In the situations below, the program prints the reason and source location and aborts immediately (exit code 101). Panics cannot be caught.</p>
+<ul><li>Out-of-bounds list/array indexing, or calling <code>pop()</code> on an empty list</li><li>Reading a missing key via <code>m[k]</code></li><li>Integer division by zero (always) or integer overflow (in non-<code>--release</code> builds)</li><li>Out-of-range numeric casts (<code>u8(300)</code>) or invalid code points passed to <code>char(x)</code></li><li>Failed <code>unwrap()</code>, <code>expect()</code>, or <code>unwrap_err()</code></li><li>Invalid arguments passed to <code>slice</code>, <code>repeat</code>, <code>split</code>, or <code>replace</code></li><li>Sending on a closed <code>Channel</code>, or calling <code>join()</code> twice on the same thread handle</li><li>An uncaught C++ exception thrown across an <code>extern cpp</code> call</li><li>A failed assertion in <code>std.test</code></li></ul>
+<p>A panic on any thread terminates the entire program.</p>
 </section>
 
 <section id="not-yet">
 <h2>Not available yet</h2>
-<p>These are part of the design but not available yet.</p>
-<ul><li>Reading declarations from C++ headers automatically (using <code>import cpp</code> alone) and using C++ templates directly</li><li>match <code>|</code> patterns (<code>1 | 2 =&gt;</code>) and float patterns</li><li>A <code>panic("...")</code> statement / calling a parent method with <code>super.method()</code></li><li>String indexing (<code>s[i]</code>) and <code>==</code> on lists and tuples</li><li>Reading command-line arguments</li><li>async / await</li></ul>
+<p>The following features are part of the language design but not yet implemented:</p>
+<ul><li>Automatic declaration extraction from C++ headers (<code>import cpp</code> without <code>extern cpp</code>) and direct use of C++ templates</li><li>OR patterns in <code>match</code> (<code>1 | 2 =&gt;</code>) and floating-point patterns</li><li><code>panic("...")</code> statements and calling parent methods with <code>super.method()</code></li><li>String indexing (<code>s[i]</code>) and <code>==</code> comparison on lists and tuples</li><li>Reading command-line arguments</li><li><code>async</code> / <code>await</code></li></ul>
 </section>
 </article>
 </div>

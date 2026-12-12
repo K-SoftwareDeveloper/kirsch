@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KIRX 入門ガイド</title>
-<meta name="description" content="プログラミング言語 KIRX の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
+<meta name="description" content="プログラミング言語 KIRX の入門ガイド。インストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・ウィンドウ描画までを、動く例つきでわかりやすく解説します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#080a12">
@@ -18,7 +18,7 @@
 <meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="KIRX 入門ガイド">
-<meta property="og:description" content="プログラミング言語 KIRX の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
+<meta property="og:description" content="プログラミング言語 KIRX の入門ガイド。インストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・ウィンドウ描画までを、動く例つきでわかりやすく解説します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og-ja.png">
 <meta property="og:image:width" content="1200">
@@ -99,7 +99,7 @@
 <ol>
 <li><a href="#cpp">C++ のライブラリを使う</a></li>
 <li><a href="#parallel">並列に動かす</a></li>
-<li><a href="#window">窓を開いて絵を描く</a></li>
+<li><a href="#window">ウィンドウを開いて絵を描く</a></li>
 <li><a href="#next">次に読むもの</a></li>
 </ol>
 </div>
@@ -109,62 +109,112 @@
 <article class="prose">
 <header class="doc-title">
 <h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>入門ガイド</h1>
-<p class="lead"><a href="#install">インストール</a>から<a href="#hello">最初のプログラム</a>、テスト、ウィンドウへの描画までを順に試します。</p>
+<p class="lead">プログラミング言語 KIRX（キルクス） の基本から実践までを、実際に動くコード例とともに順を追って学びます。<a href="#install">インストール</a>から<a href="#hello">最初のプログラム</a>、データの扱い方、エラー処理、テスト、さらにはウィンドウ描画まで、このガイドひとつで一通り身につけられます。</p>
 </header>
 <section id="about">
 <h2>KIRX とは</h2>
-<p>KIRX（キルクス）は、メモリを自動で管理する静的型付け言語です。書いたプログラムは C++23 に変換され、C++ コンパイラがネイティブの実行ファイルを生成します。</p>
-<div class="table"><table><thead><tr><th>C++ の面倒なところ</th><th>KIRX では</th></tr></thead><tbody><tr><td>new / delete、スマートポインタの使い分け</td><td>書かない。値型と参照カウント（ARC）で自動</td></tr><tr><td>std::move、コピーコンストラクタ、Rule of Five</td><td>ない。コンパイラが判断する</td></tr><tr><td>ヘッダファイル、#include</td><td>ない。1 ファイル = 1 モジュール</td></tr><tr><td>CMake の設定</td><td><code>kirx</code> コマンド 1 つと <code>kirx.toml</code></td></tr><tr><td>null による落ち方</td><td><code>T?</code> と書いた所だけ null になる</td></tr><tr><td>例外と長いテンプレートのエラー</td><td><code>Result</code> と <code>?</code>。制約は宣言の時点で確かめる</td></tr></tbody></table></div>
+<p>KIRX（キルクス）は、<strong>C++ のような圧倒的な実行速度</strong>と、<strong>モダンな言語の書きやすさ・安全性</strong>を両立したプログラミング言語です。</p>
+<p>書いたコードは内部で最新の C++23 に変換され、C++ コンパイラによってパソコンやサーバーで直接動く高速な実行ファイル（ネイティブコード）になります。</p>
+<ul>
+<li><strong>実行前にミスを防げる（静的型付け）</strong>: データの種類の間違いは、プログラムを動かす前にコンパイラがすべて見つけて教えてくれます。</li>
+<li><strong>メモリの片付けは全自動</strong>: 使い終わったメモリは「参照カウント（ARC）」という仕組みで自動的に解放されます。手動でメモリを解放する手間も、ガベージコレクタによる突然の処理の一時停止もありません。</li>
+<li><strong>C++ の資産をそのまま使える</strong>: 変換やラッパーを書かずに、既存の豊富な C++ ライブラリを直接呼び出せます。</li>
+</ul>
+<div class="table"><table>
+<thead><tr><th>C++ で負担になりやすい点</th><th>KIRX の解決策</th></tr></thead>
+<tbody>
+<tr><td><code>new</code> / <code>delete</code> やスマートポインタの使い分け</td><td>書かずに済みます。値型と参照カウント（ARC）が自動で管理します</td></tr>
+<tr><td><code>std::move</code>、コピーコンストラクタ、Rule of Five</td><td>不要です。値を使う範囲を見てコンパイラが自動で最適化します</td></tr>
+<tr><td>ヘッダファイルと <code>#include</code> の管理</td><td>不要です。1 つのファイルがそのまま 1 つのモジュールになります</td></tr>
+<tr><td>複雑な <code>CMakeLists.txt</code> の記述</td><td><code>kirx</code> コマンドとシンプルな設定ファイル <code>kirx.toml</code> だけで完結します</td></tr>
+<tr><td>どのポインタも <code>null</code> になりうる不安定さ</td><td><code>T?</code> と明示した型だけが <code>null</code> になれるため、意図しないクラッシュを防げます</td></tr>
+<tr><td>例外処理と読みにくいテンプレートエラー</td><td><code>Result</code> と <code>?</code> で失敗を安全に扱い、わかりやすい行番号とヒントを表示します</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="need">
 <h2>準備するもの</h2>
-<p>KIRX は、変換した C++ をコンパイルするために、パソコンの C++ コンパイラなどを使います。次の節のインストールのスクリプトを使えば、まとめて入るので、自分で用意する必要はありません。</p>
-<div class="table"><table><thead><tr><th>もの</th><th>バージョン</th><th>何に使うか</th></tr></thead><tbody><tr><td>C++ コンパイラ</td><td>Clang 19 以上 / GCC 14 以上（macOS は Apple Clang 17 以上でもよい）</td><td>KIRX が作った C++ をコンパイルする</td></tr><tr><td>CMake</td><td>3.25 以上</td><td>プロジェクトをビルドする</td></tr><tr><td>Ninja</td><td>—</td><td>CMake と組み合わせてビルドする</td></tr><tr><td>git</td><td>—</td><td>ソースやパッケージを取ってくる</td></tr><tr><td>vcpkg</td><td>—</td><td>C/C++ のライブラリを用意する</td></tr><tr><td>GLFW・Vulkan のドライバ（なくてもよい）</td><td>—</td><td>窓を開いて描く（gfx）</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>OS</th><th>対応</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64。apt・pacman・dnf・zypper のディストリビューション</td></tr><tr><td>macOS</td><td>Apple Silicon。Homebrew を使う</td></tr><tr><td>Windows</td><td>MSYS2 の UCRT64 のシェルで使う（Visual Studio / MSVC にはまだ対応していません）</td></tr></tbody></table></div>
+<p>KIRX は変換した C++23 コードをビルドするため、OS に備わった C++ コンパイラなどのツールを利用します。</p>
+<p>次の節で紹介するインストールスクリプトを実行すれば、足りないツールもまとめて自動で導入されるため、あらかじめ手動で全部そろえる必要はありません。仕組みを知りたい方のために、内部で使われるツール一覧を載せておきます。</p>
+<div class="table"><table>
+<thead><tr><th>ツール</th><th>推奨バージョン</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td>C++ コンパイラ</td><td>Clang 19 以上 / GCC 14 以上（macOS は Apple Clang 17 以上）</td><td>KIRX が生成した C++ コードを機械語にコンパイルします</td></tr>
+<tr><td>CMake</td><td>3.25 以上</td><td>複数ファイルからなるプロジェクトをビルドします</td></tr>
+<tr><td>Ninja</td><td>—</td><td>CMake と連携して高速にビルドを進めます</td></tr>
+<tr><td>git</td><td>—</td><td>KIRX 本体や外部パッケージを取得します</td></tr>
+<tr><td>vcpkg</td><td>—</td><td>外部の C/C++ ライブラリを自動で導入します</td></tr>
+<tr><td>GLFW・Vulkan ドライバ（任意）</td><td>—</td><td>ウィンドウを開いて絵を描く（<code>gfx</code> 利用時のみ必要）</td></tr>
+</tbody></table></div>
+<div class="table"><table>
+<thead><tr><th>OS</th><th>対応環境</th></tr></thead>
+<tbody>
+<tr><td>Linux</td><td>x86_64（apt / pacman / dnf / zypper に対応）</td></tr>
+<tr><td>macOS</td><td>Apple Silicon（<a href="https://brew.sh/ja/">Homebrew</a> を利用）</td></tr>
+<tr><td>Windows</td><td>MSYS2 の UCRT64 シェル（Visual Studio / MSVC にはまだ対応していません）</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="install">
 <h2>インストール</h2>
-<p>ターミナル（Windows は「MSYS2 UCRT64」）で、次の 1 行を実行します。</p>
+<p>ターミナル（Windows の場合は「MSYS2 UCRT64」）を開き、次の 1 行を実行してください。</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
-<ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。KIRX もこのシェルから使います。</li></ul>
-<p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirx/vcpkg</code> に入れ、KIRX をソースからビルドし、<code>~/.local/bin/kirx</code> に入れます。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
+<ul>
+<li><strong>macOS の方</strong>: 先に <a href="https://brew.sh/ja/">Homebrew</a> を入れておいてください。C++ コンパイラには Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li>
+<li><strong>Windows の方</strong>: <a href="https://www.msys2.org/">MSYS2</a> をインストールしたあと、スタートメニューから「MSYS2 UCRT64」を開いて実行します（<code>curl</code> が入っていない場合は先に <code>pacman -S curl</code> を実行してください）。今後の KIRX の実行もこのシェルから行います。</li>
+</ul>
+<p>インストーラーは不足しているツールを各 OS のパッケージマネージャーで入れたあと、vcpkg を <code>~/.kirx/vcpkg</code> に用意し、KIRX 本体をビルドして <code>~/.local/bin/kirx</code> に配置します。何かをインストールする前には必ず一覧を表示して確認を求めるので安心してください。</p>
+<p>インストールが終わったら、<strong>新しいターミナルを開き直して</strong>、バージョンが表示されるか確かめましょう。</p>
 <pre><code class="sh">kirx --version</code></pre>
-<h3>更新する</h3>
-<pre><code class="sh">kirx update              # 新しい版があれば入れ直す
-kirx update --check      # 調べるだけ</code></pre>
-<h3>自分でビルドする</h3>
+<h3>アップデートする</h3>
+<p>新しいバージョンが公開されたときは、次のコマンドで簡単に更新できます。</p>
+<pre><code class="sh">kirx update              # 新しい版があれば再ビルドして入れ直す
+kirx update --check      # 更新があるか調べるだけ</code></pre>
+<h3>自分でソースからビルドする</h3>
+<p>GitHub からソースコードを取得して手動でビルドしたい場合は、次の手順を実行します。</p>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirx.git
 cd kirx
-cmake --preset release                             # ビルドの準備
-cmake --build --preset release                     # ビルド
-cmake --install build/release --prefix ~/.local    # ~/.local に入れる</code></pre>
-<p><code>~/.local/bin</code> がコマンドの検索先（PATH）になければ、<code>~/.bashrc</code> などに <code>export PATH="$HOME/.local/bin:$PATH"</code> を足します。</p>
-<h3>C++ コンパイラを選ぶ</h3>
-<p>KIRX は環境変数 <code>CXX</code> のコンパイラを使います。なければ <code>clang++</code> → <code>g++</code> → <code>c++</code> の順に探します。例: <code>CXX=g++ kirx run hello.kirx</code>。</p>
-<h3>メッセージを日本語にする</h3>
-<p>エラーなどのメッセージは、ふだんは英語です。日本語にするには、環境変数 <code>KIRX_LANG=ja</code> を設定するか（<code>export KIRX_LANG=ja</code> をシェルの設定に書くと楽です）、プロジェクトの <code>kirx.toml</code> に <code>lang = "ja"</code> と書きます。</p>
+cmake --preset release                             # ビルド設定を作る
+cmake --build --preset release                     # コンパイルする
+cmake --install build/release --prefix ~/.local    # ~/.local に配置する</code></pre>
+<div class="note"><b>「kirx コマンドが見つかりません」と表示される場合</b><p><code>~/.local/bin</code> がコマンドの検索パス（<code>PATH</code>）に登録されていません。お使いのシェルの設定ファイル（<code>~/.bashrc</code> や <code>~/.zshrc</code>）に次の 1 行を追記し、ターミナルを開き直してください。</p></div>
+<pre><code class="sh">export PATH="$HOME/.local/bin:$PATH"</code></pre>
+<h3>使う C++ コンパイラを指定する</h3>
+<p>環境変数 <code>CXX</code> が設定されていればそのコンパイラを使い、設定されていなければ <code>clang++</code> → <code>g++</code> → <code>c++</code> の順に自動で探します。特定のコンパイラを使いたい場合は <code>CXX=g++ kirx run hello.kirx</code> のように指定できます。</p>
+<h3>エラーメッセージを日本語にする</h3>
+<p>コンパイラのエラーや警告は、初期設定では英語で表示されます。日本語で読みたい場合は、環境変数 <code>KIRX_LANG=ja</code> を設定するか（シェルの設定ファイルに <code>export KIRX_LANG=ja</code> と書いておくと便利です）、プロジェクトの設定ファイル <code>kirx.toml</code> に <code>lang = "ja"</code> と追記してください。</p>
 </section>
 
 <section id="editor">
 <h2>エディタを用意する</h2>
-<p>VS Code を使うなら、KIRX の拡張を入れると、色付け・書き間違いの波線・型のホバー・補完・定義へ移動・名前の変更・保存時の整形が使えます。Neovim・Helix・Emacs の設定もあります。くわしくは <a href="tools.html#editor">ツールのページ</a> を見てください。</p>
+<p>より快適にコードを書くために、エディタ用の拡張機能を入れましょう。VS Code 向けの拡張機能を入れると、構文の色付けに加えて、次のような機能が使えるようになります。</p>
+<ul>
+<li>入力中のリアルタイムなエラー表示</li>
+<li>マウスを重ねたときの型確認（ホバー表示）</li>
+<li>入力補完と定義元へのジャンプ</li>
+<li>変数や関数の一括名前変更</li>
+<li>ファイル保存時の自動コード整形</li>
+</ul>
+<p>Neovim・Helix・Emacs 向けの設定も用意しています。導入手順は <a href="tools.html#editor">ツールのページ</a> をご覧ください。</p>
 </section>
 
 <section id="hello">
 <h2>はじめてのプログラム</h2>
-<p>好きな場所に <code>hello.kirx</code> というファイルを作って、次のように書きます。</p>
+<p>まずは 1 ファイルだけの小さなプログラムを動かしてみましょう。好きなフォルダに <code>hello.kirx</code> という名前のファイルを作り、次の 3 行を書いて保存します。</p>
 <div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
     println("Hello, KIRX!");
 }</code></pre><div class="run-out"><b>実行結果</b><samp>Hello, KIRX!</samp></div>
-<p>保存したら、同じ場所のターミナルで実行します。</p>
-<pre><code class="sh">kirx run hello.kirx          # ビルドして、すぐに実行する
-kirx build hello.kirx        # 実行ファイル ./hello を作るだけ（Windows は hello.exe）</code></pre>
-<h3>この 3 行で起きていること</h3>
-<ul><li><code>void main() { … }</code> は、プログラムが動き始める場所（入口）です。<code>void</code> は「何も返さない」という意味です。終了コードを返したいときは <code>int main()</code> にして <code>return 1;</code> などと書きます。</li><li><code>println(…)</code> は、値を画面に書いて改行します。改行しないのは <code>print</code> です。</li><li>文の終わりには <code>;</code> を付けます。</li></ul>
-<h3>エラーを読んでみる</h3>
-<p>わざと間違えてみましょう。<code>;</code> を消して実行すると、どこがどう違うかを教えてくれます。</p>
+<p>保存したら、そのフォルダでターミナルを開き、次のコマンドを実行してみてください。</p>
+<pre><code class="sh">kirx run hello.kirx          # コンパイルして、そのまま実行する
+kirx build hello.kirx        # 実行ファイル ./hello を作る（Windows は hello.exe）</code></pre>
+<h3>この 3 行の意味</h3>
+<ul>
+<li><code>void main() { … }</code>: プログラムが最初に動き出す「入口」です。<code>void</code> は「処理が終わったあとに値を返さない」という意味です。プログラムの終了コードを OS に返したいときは <code>int main()</code> にして <code>return 1;</code> のように書きます。</li>
+<li><code>println(…)</code>: カッコの中の文字や値を画面に出力して、最後に改行します。改行せずに続けて出力したいときは <code>print(…)</code> を使います。</li>
+<li><code>;</code>（セミコロン）: 1 つの命令（文）の終わりを表す印です。</li>
+</ul>
+<h3>エラーメッセージの読み方</h3>
+<p>プログラムに書き間違いがあっても心配いりません。わざと 2 行目の <code>;</code> を消して <code>kirx run hello.kirx</code> を実行すると、コンパイラが「どこが、なぜ間違っているか」を丁寧に教えてくれます。</p>
 <pre><code>error[E0200]: `;` が必要なところに `}` がある
  --&gt; hello.kirx:2:30
   |
@@ -172,65 +222,78 @@ kirx build hello.kirx        # 実行ファイル ./hello を作るだけ（Wind
   |                              ^ ここに `;` が必要
 3 | }
   | -</code></pre>
-<p><code>E0200</code> はエラーの番号です。番号ごとの意味は <a href="tools.html#errors">ツールのページの一覧</a> にあります。</p>
+<p><code>hello.kirx:2:30</code> は「<code>hello.kirx</code> の 2 行目、30 文字目あたり」という意味です。<code>E0200</code> はエラー番号で、詳しい解説と直し方は <a href="tools.html#errors">ツールのページ</a> にまとめています。</p>
 </section>
 
 <section id="values">
 <h2>値と変数</h2>
-<p>値を入れておく箱が変数です。「型 名前 = 値;」で作ります。型は値の種類です。</p>
+<p>データを一時的に入れておく「名前付きの箱」が<strong>変数</strong>です。KIRX では「<code>型 名前 = 値;</code>」の形で宣言します。<strong>型（かた）</strong>とは、「整数」「小数」「文字列」など、その箱に入れられるデータの種類のことです。</p>
 <pre><code class="ks">int age = 12;
 f64 height = 145.5;
 string name = "Kiki";
 bool likes_cats = true;
 char initial = 'K';
+
 println(name);
 println(age + 1);</code></pre><div class="run-out"><b>実行結果</b><samp>Kiki
 13</samp></div>
-<div class="table"><table><thead><tr><th>型</th><th>入るもの</th><th>例</th></tr></thead><tbody><tr><td><code>int</code></td><td>整数</td><td><code>42</code>, <code>-7</code></td></tr><tr><td><code>f64</code></td><td>小数</td><td><code>3.14</code></td></tr><tr><td><code>string</code></td><td>文字列</td><td><code>"hello"</code></td></tr><tr><td><code>bool</code></td><td>はい・いいえ</td><td><code>true</code>, <code>false</code></td></tr><tr><td><code>char</code></td><td>1 文字</td><td><code>'a'</code></td></tr></tbody></table></div>
-<p><code>auto</code> と書くと、型は値から決まります。書き換えたくない値には <code>const</code> を付けます。</p>
-<pre><code class="ks">auto count = 3;
-const f64 rate = 0.1;
+<div class="table"><table>
+<thead><tr><th>よく使う型</th><th>表すもの</th><th>書き方の例</th></tr></thead>
+<tbody>
+<tr><td><code>int</code></td><td>整数（32 ビット）</td><td><code>42</code>, <code>-7</code></td></tr>
+<tr><td><code>f64</code></td><td>小数（64 ビット浮動小数）</td><td><code>3.14</code></td></tr>
+<tr><td><code>string</code></td><td>文字列（二重引用符 " で囲む）</td><td><code>"hello"</code></td></tr>
+<tr><td><code>bool</code></td><td>真偽値（正しい / 誤り）</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td><code>char</code></td><td>1 文字（一重引用符 ' で囲む）</td><td><code>'a'</code>, <code>'あ'</code></td></tr>
+</tbody></table></div>
+<p>右側の値から型が明らかなときは、型の代わりに <code>auto</code> と書いて省略できます。また、あとから値を書き換えたくない定数には <code>const</code> を付けます。</p>
+<pre><code class="ks">auto count = 3;          // 右辺が整数なので自動的に int になる
+const f64 rate = 0.1;    // const を付けた変数はあとから変更できない
+
 count = count + 1;
-count += 2;
+count += 2;              // count = count + 2; と同じ意味
 println(count);</code></pre><div class="run-out"><b>実行結果</b><samp>6</samp></div>
-<h3>計算</h3>
+<h3>計算と型の変換</h3>
+<p>四則演算は普通の算数と同じ記号を使いますが、整数どうしの割り算は小数点以下が切り捨てられる点に注意してください。</p>
 <pre><code class="ks">println(7 + 2);
 println(7 - 2);
 println(7 * 2);
-println(7 / 2);
-println(7 % 2);
-println(7.0 / 2.0);</code></pre><div class="run-out"><b>実行結果</b><samp>9
+println(7 / 2);      // 整数どうしの割り算は小数点以下を切り捨てる
+println(7 % 2);      // % は割った余りを求める
+println(7.0 / 2.0);  // 小数どうしなら小数で返る</code></pre><div class="run-out"><b>実行結果</b><samp>9
 5
 14
 3
 1
 3.5</samp></div>
-<p>整数どうしの <code>/</code> は小数点以下を切り捨てます。<code>%</code> は割った余りです。</p>
-<div class="note"><b>型は自分で変換します</b><p>KIRX は型を勝手に変えません。<code>int</code> と <code>f64</code> を混ぜて計算するとエラーになるので、<code>f64(n)</code> のように変換します。最初は面倒に感じますが、「気づかないうちに値が丸められていた」というバグがなくなります。</p></div>
+<div class="note"><b>型の変換は明示的に書きます</b><p>KIRX は安全のため、異なる型を暗黙に変換しません。<code>int</code> と <code>f64</code> をそのまま混ぜて計算するとコンパイルエラーになるため、<code>f64(total)</code> のように変換したい型を明記します。「知らないうちに小数が切り捨てられて計算が狂っていた」というバグを根本から防ぐためのルールです。</p></div>
 <pre><code class="ks">int total = 7;
 int people = 2;
 f64 each = f64(total) / f64(people);
 println(each);</code></pre><div class="run-out"><b>実行結果</b><samp>3.5</samp></div>
-<h3>文字列と補間</h3>
-<p>文字列の中に <code>{式}</code> と書くと、その値が入ります（文字列補間）。<code>:</code> の後ろに書式を書くと、桁数をそろえられます。</p>
+<h3>文字列への埋め込み（文字列補間）</h3>
+<p>文字列の中に <code>{式}</code> と書くと、変数や計算結果をそのまま文字列に埋め込めます。<code>:</code> の後ろに書式（<code>.1</code> で小数点以下 1 桁まで表示など）を添えることもできます。</p>
 <pre><code class="ks">string name = "Kiki";
 f64 score = 92.456;
+
 println("Hello, {name}!");
 println("score: {score:.1}");
 println("name has {name.len} bytes");</code></pre><div class="run-out"><b>実行結果</b><samp>Hello, Kiki!
 score: 92.5
 name has 4 bytes</samp></div>
-<p><code>name.len</code> は文字列の長さです。<code>len</code> は <code>()</code> を付けずに読む<b>プロパティ</b>で、値が持っている情報をそのまま読みます（<code>name.trim()</code> のように <code>()</code> を付けて呼ぶのは<b>メソッド</b>）。<code>len</code> は<b>バイト数</b>なので、英数字は 1 文字 1 バイトですが、日本語は 1 文字が 3 バイトです。文字の数は <code>name.chars().len</code> で数えます。くわしくは <a href="stdlib.html#properties">メソッドとプロパティ</a>。</p>
+<p><code>name.len</code> のように <code>()</code> を付けずにデータを読むものを<strong>プロパティ</strong>、<code>name.trim()</code> のように <code>()</code> を付けて処理を実行するものを<strong>メソッド</strong>と呼びます。</p>
+<p>なお、UTF-8 では英数字が 1 文字 1 バイト、日本語は 1 文字 3 バイトになります。日本語などの「見た目上の文字数」を数えたいときは <code>chars().len</code> を使ってください。詳しくは <a href="stdlib.html#properties">メソッドとプロパティ</a> で解説しています。</p>
 <pre><code class="ks">string jp = "さくら";
-println(jp.len);
-println(jp.chars().len);</code></pre><div class="run-out"><b>実行結果</b><samp>9
+println(jp.len);          // UTF-8 のバイト数（3文字 × 3バイト = 9）
+println(jp.chars().len);  // 見た目上の文字数（3）</code></pre><div class="run-out"><b>実行結果</b><samp>9
 3</samp></div>
-<p>文字列のメソッド（<code>trim</code>・<code>split</code>・<code>replace</code> など）は <a href="stdlib.html#string">標準ライブラリ</a> にまとめています。</p>
+<p>前後空白の削除（<code>trim</code>）、分割（<code>split</code>）、置換（<code>replace</code>）など便利な文字列メソッドは <a href="stdlib.html#string">標準ライブラリ</a> にまとめています。</p>
 </section>
 
 <section id="control">
 <h2>条件と繰り返し</h2>
-<h3>if: 条件で分ける</h3>
+<p>状況に応じて処理を分けたり、同じ作業を何度も繰り返したりするための基本構文です。</p>
+<h3>if: 条件によって処理を分ける</h3>
 <pre><code class="ks">int score = 75;
 if (score &gt;= 80) {
     println("great");
@@ -239,19 +302,25 @@ if (score &gt;= 80) {
 } else {
     println("keep going");
 }</code></pre><div class="run-out"><b>実行結果</b><samp>good</samp></div>
-<p>比べる演算子は <code>==</code>（等しい）、<code>!=</code>（違う）、<code>&lt;</code>、<code>&lt;=</code>、<code>&gt;</code>、<code>&gt;=</code>。条件をつなぐのは <code>&amp;&amp;</code>（かつ）、<code>||</code>（または）、<code>!</code>（ではない）です。</p>
-<h3>for: 決まった回数繰り返す</h3>
+<ul>
+<li><strong>値の比較</strong>: <code>==</code>（等しい）、<code>!=</code>（等しくない）、<code>&lt;</code>（より小さい）、<code>&lt;=</code>（以下）、<code>&gt;</code>（より大きい）、<code>&gt;=</code>（以上）</li>
+<li><strong>条件の組み合わせ</strong>: <code>&amp;&amp;</code>（かつ）、<code>||</code>（または）、<code>!</code>（〜ではない）</li>
+</ul>
+<h3>for: 範囲やリストを順に繰り返す</h3>
+<p>繰り返す回数や、取り出す対象が決まっているときは <code>for</code> を使います。</p>
 <pre><code class="ks">for (auto i in 0..5) {
     print(i);
 }
 println("");
+
 for (auto fruit in ["apple", "cherry"]) {
     println(fruit);
 }</code></pre><div class="run-out"><b>実行結果</b><samp>01234
 apple
 cherry</samp></div>
-<p><code>0..5</code> は 0 から 4 まで（5 は含みません）。C と同じ <code>for (int i = 0; i &lt; 5; i++)</code> も書けます。</p>
-<h3>while: 条件のあいだ繰り返す</h3>
+<p><code>0..5</code> は「0 以上 5 未満」（0, 1, 2, 3, 4）の範囲を表します。C や C++ と同じ <code>for (int i = 0; i &lt; 5; i++)</code> の書き方も使えます。</p>
+<h3>while: 条件を満たすあいだ繰り返す</h3>
+<p>「何回繰り返せば終わるか事前には決まらない」ときは <code>while</code> を使います。ループの途中で強制終了したいときは <code>break</code>、その回の残りの処理を飛ばして次の周回へ進みたいときは <code>continue</code> を使います。</p>
 <pre><code class="ks">int n = 27;
 int steps = 0;
 while (n != 1) {
@@ -263,30 +332,63 @@ while (n != 1) {
     steps++;
 }
 println("steps: {steps}");</code></pre><div class="run-out"><b>実行結果</b><samp>steps: 111</samp></div>
-<p><code>break</code> でループを抜け、<code>continue</code> で次の周回へ進みます。</p>
 </section>
 
 <section id="functions">
 <h2>関数</h2>
-<p>同じ処理に名前を付けて、何度も使えるようにしたものが関数です。「戻り値の型 名前(引数) { … }」で書きます。</p>
-<pre><code class="ks">println(area(3, 4));
-println(is_even(7));
-greet("Kiki");
-greet("Momo", times: 2);</code></pre><div class="run-out"><b>実行結果</b><samp>12
+<p>よく使うまとまった処理に名前を付けて、何度でも呼び出せるようにしたものが<strong>関数</strong>です。「<code>戻り値の型 名前(引数の並び) { 本体 }</code>」の形で定義します。値を返さない関数の戻り値の型は <code>void</code> にします。</p>
+<pre><code class="ks">int area(int width, int height) {
+    return width * height;
+}
+
+// 本体が式 1 つだけのときは =&gt; で短く書ける
+bool is_even(int n) =&gt; n % 2 == 0;
+
+// = 1 のように初期値（デフォルト値）を書いた引数は省略できる
+void greet(string name, int times = 1) {
+    for (auto i in 0..times) {
+        println("hi, {name}");
+    }
+}
+
+void main() {
+    println(area(3, 4));
+    println(is_even(7));
+    greet("Kiki");
+    greet("Momo", times: 2);   // 引数名を指定して渡すこともできる
+}</code></pre><div class="run-out"><b>実行結果</b><samp>12
 false
 hi, Kiki
 hi, Momo
 hi, Momo</samp></div>
-<ul><li><code>=&gt;</code> を使うと、式 1 つの関数を短く書けます。</li><li><code>int times = 1</code> のように書いた引数は省略できます。呼ぶときに <code>times: 2</code> と名前で渡すこともできます。</li><li>引数は関数の中では書き換えられません。呼んだ側の変数を書き換えたいときは <code>ref</code> を使います（<a href="reference.html#functions">リファレンス</a>）。</li></ul>
+<h3>引数の書き換え（ref）</h3>
+<p>初期設定では、関数の中で引数の値を書き換えることはできません（読み取り専用）。呼び出し元の変数を直接書き換えたいときだけ、定義側と呼び出し側の両方に <code>ref</code> を付けます。こうすることで「この関数を呼ぶと変数が書き換わるかもしれない」ことが、コードを読む側からもひと目で分かります。</p>
+<pre><code class="ks">void add_bonus(ref int score, int bonus) {
+    score += bonus;
+}
+
+void main() {
+    int my_score = 80;
+    add_bonus(ref my_score, 15);
+    println(my_score);
+}</code></pre><div class="run-out"><b>実行結果</b><samp>95</samp></div>
+<p>同じ名前で引数が違う関数を作る機能（オーバーロード）など、詳しい規則は <a href="reference.html#functions">リファレンス</a> にまとめています。</p>
 </section>
 
 <section id="collections">
 <h2>リストと辞書</h2>
+<p>複数のデータをまとめて扱うための入れ物（コレクション型）が最初から用意されています。用途に合わせて次の 3 つを使い分けます。</p>
+<ul>
+<li><code>List&lt;T&gt;</code>: 順番に並んだデータの集まり（配列・リスト）</li>
+<li><code>Map&lt;K, V&gt;</code>: 名前（キー）から値を引きたいとき（辞書・連想配列）</li>
+<li><code>Set&lt;T&gt;</code>: 重複のないデータの集まり（集合）</li>
+</ul>
 <h3>List: 順番に並べる</h3>
 <pre><code class="ks">List&lt;int&gt; scores = [70, 85, 90];
-scores.push(60);
-println(scores.len);
-println(scores[0]);
+scores.push(60);              // 末尾に 1 つ追加する
+println(scores.len);          // 要素数を読む（プロパティ）
+println(scores[0]);           // 最初の要素（番号は 0 から数える）
+
 int total = 0;
 for (auto s in scores) {
     total += s;
@@ -294,15 +396,17 @@ for (auto s in scores) {
 println(total / scores.len);</code></pre><div class="run-out"><b>実行結果</b><samp>4
 70
 76</samp></div>
-<p><code>scores.len</code> は要素の数を読むプロパティです（<code>()</code> は付けません）。<code>push</code> で足すと増えます。</p>
-<p><code>[i]</code> の番号は 0 から数えます。範囲の外を読むと、プログラムはその場で止まり（panic）、どの行かを教えてくれます。</p>
-<h3>関数を渡すメソッド</h3>
-<p>リストには、関数（ラムダ）を受け取って新しいリストを作るメソッドがあります。<code>(x) =&gt; x * 2</code> は「x を受け取って x * 2 を返す」小さな関数です。</p>
+<p><code>scores[i]</code> の番号（インデックス）は 0 から数えます。もし要素数の範囲外にアクセスすると、不正なメモリを読まないようプログラムはその場で安全に停止（<code>panic</code>）し、エラーが起きた行を教えてくれます。</p>
+<h3>ラムダを渡してリストを加工する</h3>
+<p><code>(x) =&gt; x * 2</code> のようにその場で書ける小さな無名関数を<strong>ラムダ</strong>と呼びます。<code>map</code>（全要素の変換）、<code>filter</code>（条件に合うものだけ抽出）、<code>reduce</code>（1 つの値に集計）などのメソッドに渡すと、<code>for</code> ループを書かずにすっきりデータを加工できます。</p>
 <pre><code class="ks">List&lt;int&gt; nums = [5, 2, 8, 1];
 List&lt;int&gt; doubled = nums.map((x) =&gt; x * 2);
 List&lt;int&gt; big = nums.filter((x) =&gt; x &gt; 3);
 List&lt;int&gt; sorted = nums.sort();
+
+// reduce(初期値, (ここまでの結果, 次の要素) =&gt; 新しい結果)
 int sum = nums.reduce(0, (acc, x) =&gt; acc + x);
+
 println(doubled.map((x) =&gt; "{x}").join(","));
 println(big.len);
 println(sorted[0]);
@@ -310,12 +414,14 @@ println(sum);</code></pre><div class="run-out"><b>実行結果</b><samp>10,4,16,
 2
 1
 16</samp></div>
-<div class="note"><b>元のリストは変わりません</b><p><code>map</code>・<code>filter</code>・<code>sort</code> は新しいリストを返します。並べ替えたいときは <code>nums = nums.sort();</code> のように受け取ります。</p></div>
-<h3>Map: 名前で引く</h3>
+<div class="note"><b>元のリストは書き換わりません</b><p><code>map</code>・<code>filter</code>・<code>sort</code> は元のリストをそのまま残し、加工後の<strong>新しいリスト</strong>を返します。元の変数を並べ替えたいときは <code>nums = nums.sort();</code> のように代入し直してください。</p></div>
+<h3>Map: キーで値を引く</h3>
 <pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "cherry": 12];
 stock["melon"] = 1;
-println(stock["cherry"]);
-println(stock.get("grape") ?? 0);
+
+println(stock["cherry"]);               // キーがある前提で読む（なければ panic）
+println(stock.get("grape") ?? 0);       // ないかもしれないので get() で安全に読む
+
 for (auto (fruit, n) in stock) {
     println("{fruit}: {n}");
 }</code></pre><div class="run-out"><b>実行結果</b><samp>12
@@ -323,53 +429,114 @@ for (auto (fruit, n) in stock) {
 apple: 3
 cherry: 12
 melon: 1</samp></div>
-<p><code>Set</code>（重ならない値の集まり）もあります。メソッドの一覧は <a href="stdlib.html#list">標準ライブラリ</a> にあります。</p>
+<p>すべてのメソッドは <a href="stdlib.html#list">標準ライブラリのページ</a> にまとめています。</p>
 </section>
 
 <section id="struct-class">
 <h2>自分の型を作る: struct と class</h2>
-<p>いくつかの値をまとめて、自分の型を作れます。KIRX には 2 種類あります。</p>
-<div class="table"><table><thead><tr><th>項目</th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>どんなもの</td><td>データ（座標・色・設定）</td><td>ひとつしかないもの（キャラクター・窓・ファイル）</td></tr><tr><td>代入すると</td><td>コピー</td><td>同じものを共有</td></tr><tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
-<pre><code class="ks">Point a = Point{1, 2};
-Point b = a;
-b.x = 10;
-println("a.x = {a.x}, b.x = {b.x}");
-println(a.dist2());</code></pre><div class="run-out"><b>実行結果</b><samp>a.x = 1, b.x = 10
+<p>複数のデータや処理を 1 つにまとめて、自分だけの新しい型を定義できます。KIRX には目的の違う <code>struct</code>（構造体）と <code>class</code>（クラス）の 2 つがあります。</p>
+<p>イメージとしては、<code>struct</code> は「紙のメモをコピーして渡す」仕組み、<code>class</code> は「1 枚のホワイトボードをみんなで一緒に見る」仕組みです。</p>
+<div class="table"><table>
+<thead><tr><th>項目</th><th>struct（値型）</th><th>class（参照型）</th></tr></thead>
+<tbody>
+<tr><td>向いている用途</td><td>座標・色・設定などの「純粋なデータ」</td><td>キャラクター・ウィンドウ・ファイルなど「実体を共有するもの」</td></tr>
+<tr><td>代入したとき</td><td>独立したコピーが作られる（片方を変えてももう片方は変わらない）</td><td>同じ実体を共有する（片方を変えるともう片方も変わる）</td></tr>
+<tr><td>メモリ解放</td><td>変数の有効範囲（スコープ）を抜けると消える</td><td>どこからも参照されなくなった瞬間に自動解放（ARC）</td></tr>
+<tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr>
+</tbody></table></div>
+<h3>struct: 値としてコピーされる型</h3>
+<pre><code class="ks">struct Point {
+    int x;
+    int y;
+
+    // フィールドを書き換えないメソッドには const を付ける
+    int dist2() const =&gt; x * x + y * y;
+};
+
+void main() {
+    Point a = Point{1, 2};
+    Point b = a;     // コピーされるので b と a は別物になる
+    b.x = 10;
+    println("a.x = {a.x}, b.x = {b.x}");
+    println(a.dist2());
+}</code></pre><div class="run-out"><b>実行結果</b><samp>a.x = 1, b.x = 10
 5</samp></div>
-<p><code>const</code> の付いたメソッドは「自分を書き換えない」という印です。</p>
-<pre><code class="ks">Player p = Player("Kiki");
-Player same = p;
-same.damage(30);
-println(p.hp);
-println(p.alive());</code></pre><div class="run-out"><b>実行結果</b><samp>70
+<h3>class: 同じ実体を共有する型</h3>
+<pre><code class="ks">class Player {
+    public string name;
+    public int hp = 100;
+
+    // コンストラクタ（作られたときに最初に動く初期化処理）
+    public Player(string name) {
+        this.name = name;
+    }
+
+    public void damage(int amount) {
+        hp -= amount;
+    }
+
+    public bool alive() const =&gt; hp &gt; 0;
+};
+
+void main() {
+    Player p = Player("Kiki");
+    Player same = p;     // same と p は同じキャラクターを指す
+    same.damage(30);
+    println(p.hp);
+    println(p.alive());
+}</code></pre><div class="run-out"><b>実行結果</b><samp>70
 true</samp></div>
-<ul><li>class のメンバは、何も書かなければ <code>private</code>（外から使えない）です。外から使うものに <code>public</code> を付けます。</li><li><code>Player(…)</code> を呼ぶとコンストラクタが動きます。<code>new</code> も <code>delete</code> も書きません。最後に使われなくなった瞬間に自動で片付けられます。</li><li>継承・virtual・デストラクタ・interface などは <a href="reference.html#class">リファレンス</a> にあります。</li></ul>
+<ul>
+<li><code>class</code> のデータ（フィールド）やメソッドは、何も書かなければ <code>private</code>（外から触れない）になります。外から使いたいものには <code>public</code> を付けます。</li>
+<li><code>new</code> や <code>delete</code> は不要で、<code>Player("Kiki")</code> のように書くだけで生成できます。どこからも使われなくなった瞬間に、自動でメモリが片付けられます。</li>
+<li>継承・<code>virtual</code>・デストラクタ・<code>interface</code> などの機能は <a href="reference.html#class">リファレンス</a> にまとめています。</li>
+</ul>
 </section>
 
 <section id="null">
 <h2>値がないかもしれないとき（T?）</h2>
-<p>「見つからないかもしれない」値は、型の後ろに <code>?</code> を付けて表します。<code>int?</code> は「int か、値がない（null）」です。ふつうの型には null が入らないので、null を確かめ忘れることがありません。</p>
+<p>「検索したけれど見つからなかった」「文字列を数値に直そうとしたけれど数字ではなかった」のように、値が入っていない可能性がある場合は、型の後ろに <code>?</code> を付けます。たとえば <code>int?</code> は「<code>int</code> または <code>null</code>（値なし）」を表す型です。</p>
+<p>KIRX では、<code>?</code> を付けない普通の型（<code>int</code> や <code>string</code>）には絶対に <code>null</code> が入りません。そのため、「空っぽの箱の中身を取り出そうとしてアプリが突然落ちる」というよくあるバグをコンパイル時に完全に防げます。</p>
 <pre><code class="ks">int? n = "42".parse_int();
 int? bad = "abc".parse_int();
-println(n ?? 0);
+
+println(n ?? 0);      // null なら ?? の右側の値を使う
 println(bad ?? 0);
-if (int value = n) {
+
+if (int value = n) {  // null でなければ value に中身を取り出す
     println("got {value}");
 }</code></pre><div class="run-out"><b>実行結果</b><samp>42
 0
 got 42</samp></div>
-<ul><li><code>a ?? b</code>: a が null なら b を使う</li><li><code>if (int v = a) { … }</code>: null でなければ取り出して使う</li><li><code>a?.len</code>: a が null なら null のまま、そうでなければ <code>a.len</code></li></ul>
+<ul>
+<li><code>a ?? b</code>: <code>a</code> が <code>null</code> なら代わりの値 <code>b</code> を使い、そうでなければ <code>a</code> の中身を取り出します。</li>
+<li><code>if (int v = a) { … }</code>: <code>a</code> が <code>null</code> でないときだけ、安全な変数 <code>v</code> に中身を入れて <code>{ … }</code> を実行します。</li>
+<li><code>a?.len</code>: <code>a</code> が <code>null</code> なら結果もそのまま <code>null</code> になり、そうでなければ <code>a.len</code> を読みます。</li>
+</ul>
 </section>
 
 <section id="enum">
 <h2>場合分け: enum と match</h2>
-<p><code>enum</code> は「いくつかの決まった場合のどれか」を表します。場合ごとに値を持たせられます。<code>match</code> で場合ごとに処理を分けます。</p>
-<pre><code class="ks">List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
-for (auto s in shapes) {
-    println(area(s));
+<p><code>enum</code>（列挙型）は「決まったいくつかの候補のどれか 1 つ」を表す型です。候補ごとにデータを持たせることもでき、<code>match</code> を使って候補ごとに処理を分岐させます。</p>
+<pre><code class="ks">enum Shape {
+    Circle(f64 radius),
+    Rect(f64 w, f64 h),
+};
+
+f64 area(Shape s) =&gt; match (s) {
+    Circle(r) =&gt; 3.14 * r * r,
+    Rect(w, h) =&gt; w * h,
+};
+
+void main() {
+    List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
+    for (auto s in shapes) {
+        println(area(s));
+    }
 }</code></pre><div class="run-out"><b>実行結果</b><samp>3.14
 6.0</samp></div>
-<p>match は<b>すべての場合を書いたか</b>をコンパイラが確かめます。あとで <code>Triangle</code> を足すと、直すべき match がすべてエラーで見つかります。数や文字列でも match できます（<code>_</code> は「それ以外ぜんぶ」）。</p>
+<p><code>match</code> の最大の強みは、<strong>すべてのパターンを漏れなく書いたか</strong>をコンパイラがチェックしてくれる点です。あとから <code>Shape</code> に <code>Triangle</code>（三角形）を追加すると、書き足すべき <code>match</code> をすべてコンパイルエラーで教えてくれるため、分岐の書き忘れが起きません。</p>
+<p>整数や文字列でも <code>match</code> を使えます（<code>_</code> は「それ以外すべて」を表すワイルドカードです）。</p>
 <pre><code class="ks">int day = 6;
 string kind = match (day) {
     6 =&gt; "weekend",
@@ -381,34 +548,60 @@ println(kind);</code></pre><div class="run-out"><b>実行結果</b><samp>weekend
 
 <section id="errors">
 <h2>失敗を扱う</h2>
-<p>ファイルがない、入力が数でない、といった「起こりうる失敗」は、<code>Result&lt;T, E&gt;</code> で返します。成功なら <code>Ok(値)</code>、失敗なら <code>Err(理由)</code> です。KIRX には例外（try / catch）はありません。</p>
-<pre><code class="ks">match (parse_age("12")) {
-    Ok(a) =&gt; println("age {a}"),
-    Err(e) =&gt; println("error: {e}"),
+<p>KIRX には、他の言語によくある例外（<code>try</code> / <code>catch</code>）がありません。代わりに失敗の種類を次の 2 つにはっきり分けて扱います。</p>
+<ul>
+<li><strong>日常的に起こりうる失敗</strong>（ファイルが存在しない、ユーザーの入力が数値ではないなど）: <code>Result&lt;T, E&gt;</code> という型を返して安全に対処する</li>
+<li><strong>プログラム自体のバグ</strong>（配列の範囲外アクセス、0 での割り算など）: その場で緊急停止（<code>panic</code>）して原因と行番号を表示する</li>
+</ul>
+<h3>Result と ? で失敗を伝える</h3>
+<p><code>Result&lt;T, E&gt;</code> は、成功したときの値 <code>Ok(値)</code> か、失敗したときの理由 <code>Err(理由)</code> のどちらかが入る型です。</p>
+<p>関数の中で失敗が起きたとき、その失敗をそのまま呼び出し元に返したい場合は、式の後ろに <code>?</code> を付けるだけで済みます。</p>
+<pre><code class="ks">Result&lt;int, string&gt; parse_age(string text) {
+    if (int v = text.parse_int()) {
+        if (v &lt; 0) {
+            return Err("too small: {v}");
+        }
+        return Ok(v);
+    }
+    return Err("not a number: {text}");
 }
-match (parse_age("-3")) {
-    Ok(a) =&gt; println("age {a}"),
-    Err(e) =&gt; println("error: {e}"),
+
+Result&lt;int, string&gt; total_age(string a, string b) {
+    int x = parse_age(a)?;   // Err ならここで処理を中断し、そのまま Err を返す
+    int y = parse_age(b)?;
+    return Ok(x + y);
+}
+
+void main() {
+    match (parse_age("12")) {
+        Ok(a) =&gt; println("age {a}"),
+        Err(e) =&gt; println("error: {e}"),
+    }
+    match (parse_age("-3")) {
+        Ok(a) =&gt; println("age {a}"),
+        Err(e) =&gt; println("error: {e}"),
+    }
+    println(total_age("12", "30").unwrap());
+    println(total_age("12", "x").unwrap_err());
 }</code></pre><div class="run-out"><b>実行結果</b><samp>age 12
-error: too small: -3</samp></div>
-<h3>? で失敗をそのまま上に返す</h3>
-<pre><code class="ks">println(total_age("12", "30").unwrap());
-println(total_age("12", "x").unwrap_err());</code></pre><div class="run-out"><b>実行結果</b><samp>42
+error: too small: -3
+42
 not a number: x</samp></div>
-<p><code>式?</code> は「失敗ならここで同じ失敗を返す、成功なら中身を使う」という意味です。失敗の確かめを 1 文字で書けます。</p>
-<h3>panic</h3>
-<p>リストの範囲の外を読む、0 で割る、といった<b>バグ</b>のときは、プログラムがその場で止まって、理由と行を表示します（panic）。「ここで失敗するのはおかしい」ときは <code>expect("理由")</code> で止められます。</p>
+<h3>panic と expect</h3>
+<p><code>unwrap()</code> は「ここは絶対に成功するはず」という前提で中身を取り出しますが、万が一失敗するとプログラムが <code>panic</code> して停止します。「ここが失敗するのは明らかにおかしい」という場所にメッセージを残したいときは、<code>expect("理由")</code> を使うと原因を追いやすくなります。</p>
 </section>
 
 <section id="std">
 <h2>入力・ファイル・数学</h2>
-<p>標準ライブラリは <code>import</code> で取り込みます。全部の関数は <a href="stdlib.html">標準ライブラリのページ</a> にあります。ここでは、キーボードから数を読んで合計する小さなプログラムを作ります。</p>
+<p>標準ライブラリの機能は <code>import</code> で読み込んで使います。すべての機能は <a href="stdlib.html">標準ライブラリのページ</a> にまとめています。</p>
+<p>ここでは、キーボードから数値を読み込んで合計と平方根を計算する小さなプログラムを見てみましょう。</p>
 <pre><code class="ks">import std.io;
 import std.math;
 
 void main() {
     println("numbers (empty line to finish):");
     List&lt;f64&gt; nums = [];
+
     while (true) {
         string line = (io.read_line() ?? "").trim();
         if (line.is_empty()) {
@@ -420,18 +613,20 @@ void main() {
             io.eprintln("not a number: {line}");
         }
     }
+
     f64 sum = nums.reduce(0.0, (acc, x) =&gt; acc + x);
     println("sum: {sum}");
     println("sqrt: {math.sqrt(sum):.3}");
-}</code></pre><div class="run-out"><b>実行結果</b><samp>numbers (empty line to finish):
+}</code></pre><div class="run-out"><b>実行結果（例: 4 と 6 を入力して空行で終えた場合）</b><samp>numbers (empty line to finish):
 sum: 10.0
 sqrt: 3.162</samp></div>
-<p>ファイルの読み書きは <code>io.read_file</code> / <code>io.write_file</code> です。失敗するかもしれないので <code>Result</code> が返ります。</p>
+<p>ファイルの読み書きには <code>io.read_file</code> と <code>io.write_file</code> を使います。どちらもディスクの空き容量不足やファイル不在などで失敗する可能性があるため、<code>Result</code> を返します。</p>
 <pre><code class="ks">import std.io;
 
 void main() {
     io.write_file("memo.txt", "milk\neggs\n").expect("cannot write");
     string text = io.read_file("memo.txt").expect("cannot read");
+
     for (auto (i, line) in text.lines().enumerate()) {
         println("{i + 1}. {line}");
     }
@@ -441,17 +636,19 @@ void main() {
 
 <section id="project">
 <h2>プロジェクトに分ける</h2>
-<p>ファイルが増えてきたら、プロジェクトにまとめます。<code>kirx new</code> でひな形ができます。</p>
+<p>プログラムが大きくなってきたら、複数のファイルに分けて管理しましょう。<code>kirx new</code> コマンドを使うと、標準的なプロジェクトのひな形を一瞬で作れます。</p>
 <pre><code class="sh">kirx new myapp
 cd myapp
 kirx run</code></pre>
+<p>作成されるフォルダの中身は次の通りです。</p>
 <pre><code>myapp/
-  kirx.toml        名前・版・使うパッケージ
-  .gitignore       target/ を git に入れない
+  kirx.toml        名前・バージョン・依存関係の設定
+  .gitignore       target/ を git 管理から外す
   src/
     main.kirx      プログラムの入口
-  target/          ビルドしたもの（自動でできる）</code></pre>
-<p>1 つのファイルが 1 つのモジュールです。<code>src/geometry/vec.kirx</code> は <code>geometry.vec</code> というモジュールになり、ほかのファイルから import できます。ほかのモジュールから使えるのは <code>public</code> を付けたものだけです。</p>
+  target/          ビルド生成物（自動で作られる）</code></pre>
+<p>KIRX では <strong>1 つのファイルがそのまま 1 つのモジュール</strong>になります。たとえば <code>src/geometry/vec.kirx</code> というファイルを作ると、自動的に <code>geometry.vec</code> モジュールになり、他のファイルから <code>import geometry.vec;</code> で読み込めます。</p>
+<p>他のファイルから使わせたい型や関数には、必ず <code>public</code> を付けてください。</p>
 <div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
@@ -464,15 +661,16 @@ void main() {
     vec.Vec2 v = vec.Vec2{1.0, 2.0};
     println(vec.dot(v, v));
 }</code></pre><div class="run-out"><b>実行結果</b><samp>5.0</samp></div>
-<p><code>kirx build</code> は変わったモジュールだけをコンパイルし直すので、2 回目からは速く終わります。実行ファイルは <code>target/debug/myapp</code>（<code>--release</code> なら <code>target/release/myapp</code>）にできます。</p>
+<p><code>import geometry.vec;</code> と書いた場合は、モジュール名の最後の部分（<code>vec.</code>）を付けて呼び出します。<code>import geometry.vec { Vec2, dot };</code> と名前を指定して読み込めば、<code>vec.</code> を付けずにそのまま使えます。</p>
+<p><code>kirx build</code> は変更されたファイルだけを再コンパイルするため、2 回目以降のビルドは高速です。完成した実行ファイルは <code>target/debug/myapp</code>（本番向けの <code>--release</code> 指定時は <code>target/release/myapp</code>）に出力されます。</p>
 </section>
 
 <section id="packages">
 <h2>ほかのパッケージを使う</h2>
-<p>ほかの人が作った KIRX のパッケージや、C/C++ のライブラリは、<code>kirx add</code> で加えます。<code>kirx.toml</code> に 1 行足されます。</p>
+<p>外部の KIRX パッケージや C/C++ ライブラリは、<code>kirx add</code> コマンドで簡単に追加できます。設定ファイル <code>kirx.toml</code> に必要な記述が自動で追記されます。</p>
 <pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
 kirx add mathlib --path ../mathlib
-kirx add --cpp fmt                       # vcpkg の C++ ライブラリ</code></pre>
+kirx add --cpp fmt                       # vcpkg の C++ ライブラリを追加</code></pre>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
@@ -483,12 +681,12 @@ mathlib = { path = "../mathlib" }
 
 [cpp.dependencies]
 fmt = "12.2.1"</code></pre>
-<p>使ったコミットや版は <code>kirx.lock</code> に記録されるので、ほかの人のパソコンでも同じものでビルドできます。<code>kirx.toml</code> の書き方は <a href="tools.html#toml">ツールのページ</a> にあります。</p>
+<p>実際に導入された Git コミットやライブラリの正確なバージョンは <code>kirx.lock</code> に記録されます。これにより、別のパソコンやチームメンバーの環境でもまったく同じ構成でビルドを再現できます。設定の詳細は <a href="tools.html#toml">ツールのページ</a> をご覧ください。</p>
 </section>
 
 <section id="test">
 <h2>テストを書く</h2>
-<p><code>test_</code> で始まる名前の関数がテストです。<code>kirx test</code> で全部を走らせます。</p>
+<p>プログラムが正しく動き続けるか確認するためのテストも、特別なライブラリなしで書けます。<code>test_</code> で始まる引数なしの関数を書くと、それがそのままテストとして認識されます。<code>kirx test</code> を実行するとプロジェクト内のテストをまとめて実行します。</p>
 <pre><code class="ks">import std.test;
 
 int add(int a, int b) =&gt; a + b;
@@ -500,21 +698,22 @@ void test_add() {
 void test_negative() {
     test.assert_eq(add(-2, -3), -5);
 }</code></pre>
-<pre><code class="sh">kirx test              # すべてのテスト
-kirx test add          # 名前に add を含むテストだけ</code></pre>
-<p>テストは 1 つずつ別に動くので、1 つが失敗しても残りは続けます。失敗したときは、比べた 2 つの値と行を表示します。</p>
+<pre><code class="sh">kirx test              # すべてのテストを実行
+kirx test add          # 名前に add を含むテストだけを実行</code></pre>
+<p>各テストは独立したプロセスで実行されるため、1 つのテストが途中で失敗（<code>panic</code>）しても他のテストは最後まで実行されます。失敗時には「期待した値」と「実際の値」、そして失敗した行番号がわかりやすく表示されます。</p>
 </section>
 
 <section id="fmt-debug">
 <h2>整形とデバッグ</h2>
-<pre><code class="sh">kirx fmt              # src/ のファイルの見た目を整える
-kirx fmt --check      # 整っていなければ失敗する（CI 向け）</code></pre>
-<p>ふだんのビルドの実行ファイルは、gdb や lldb で <code>.kirx</code> の行のまま 1 行ずつ動かせます。やり方は <a href="tools.html#debug">ツールのページ</a> にあります。</p>
+<p>コードをきれいに保つためのフォーマッタや、不具合の原因を調べるデバッガもそのまま使えます。</p>
+<pre><code class="sh">kirx fmt              # src/ 以下のコードを公式スタイルに自動整形
+kirx fmt --check      # 整形漏れがないか確認（CI での自動チェック向け）</code></pre>
+<p>通常のデバッグビルドで作成した実行ファイルには <code>.kirx</code> ファイルの行情報が埋め込まれているため、<code>gdb</code> や <code>lldb</code> といった標準的なデバッガで <code>.kirx</code> のコードを見ながら 1 行ずつステップ実行できます。詳しい手順は <a href="tools.html#debug">ツールのページ</a> にまとめています。</p>
 </section>
 
 <section id="cpp">
 <h2>C++ のライブラリを使う</h2>
-<p>KIRX は C++ に変換されるので、C++ の関数をそのまま呼べます。ヘッダを <code>import cpp</code> し、使うものを <code>extern cpp</code> に書きます。</p>
+<p>KIRX は C++23 に変換されるため、C++ の標準ライブラリや既存の豊富な資産を直接呼び出せます。<code>import cpp</code> でヘッダを読み込み、使いたい関数や型を <code>extern cpp</code> で宣言するだけです。</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -524,27 +723,32 @@ extern cpp "std" {
 void main() {
     println(hypot(5.0, 12.0));
 }</code></pre><div class="run-out"><b>実行結果</b><samp>13.0</samp></div>
-<p>くわしくは <a href="reference.html#cpp">リファレンス</a> を見てください。</p>
+<p>クラスや構造体、C 言語のライブラリとの連携など、より詳しい使い方は <a href="reference.html#cpp">リファレンス</a> で解説しています。</p>
 </section>
 
 <section id="parallel">
 <h2>並列に動かす</h2>
-<p>重い計算は、<code>par_map</code> を使うだけで CPU のコアを全部使って並列に動きます。</p>
+<p>パソコンの複数の CPU コアを活かして、時間のかかる計算を高速化するのも簡単です。リストの処理を <code>par_map</code> に切り替えるだけで、自動的に並列実行されます。結果の並び順は元のリストと同じまま保たれます。</p>
 <pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4, 5, 6];
 List&lt;int&gt; squares = xs.par_map((int x) =&gt; x * x);
 println(squares.map((x) =&gt; "{x}").join(" "));</code></pre><div class="run-out"><b>実行結果</b><samp>1 4 9 16 25 36</samp></div>
-<p>自分でスレッドを動かすときは <code>thread.scope</code> を使います。共有してはいけない値をほかのスレッドに渡そうとすると、コンパイルの時点でエラーになるので、データ競合は起きません。</p>
-<pre><code class="ks">int total = thread.scope((s) {
-    auto a = s.spawn(() =&gt; 20);
-    auto b = s.spawn(() =&gt; 22);
-    return a.join() + b.join();
-});
-println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>42</samp></div>
+<p>自分でスレッドを起動して並列処理を組み立てたいときは、<code>std.thread</code> の <code>thread.scope</code> を使います。スレッド間で安全に共有できない型を渡そうとするとコンパイル時にエラーになるため、マルチスレッド特有の厄介なバグ（データ競合）を未然に防げます。</p>
+<pre><code class="ks">import std.thread;
+
+void main() {
+    int total = thread.scope((s) {
+        auto a = s.spawn(() =&gt; 20);
+        auto b = s.spawn(() =&gt; 22);
+        return a.join() + b.join();
+    });
+    println(total);
+}</code></pre><div class="run-out"><b>実行結果</b><samp>42</samp></div>
 </section>
 
 <section id="window">
-<h2>窓を開いて絵を描く</h2>
-<p>KIRX には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。プロジェクトの中で <code>import</code> すれば、kirx.toml に書かなくても使えます。先に GLFW を入れておきます（install.sh を使った場合は入っています）。</p>
+<h2>ウィンドウを開いて絵を描く</h2>
+<p>KIRX にはグラフィックス用の同梱ライブラリ <code>gfx</code> が付いています。プロジェクト内であれば <code>kirx.toml</code> に追記しなくても <code>import</code> するだけで使えます。</p>
+<p>あらかじめ OS に GLFW を入れておきましょう（<code>install.sh</code> でセットアップした場合はすでに入っています）。</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
 brew install glfw pkgconf                  # macOS</code></pre>
@@ -552,23 +756,29 @@ brew install glfw pkgconf                  # macOS</code></pre>
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW を初期化できない");
-    glfw.Window w = g.open_window(640, 480, "KIRX の窓").expect("窓を開けない");
+    glfw.Window w = g.open_window(640, 480, "KIRX のウィンドウ").expect("ウィンドウを開けない");
+
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
             w.set_should_close(true);
         }
-        w.clear(0.1, 0.1, 0.12);   // 背景を塗る
-        w.swap_buffers();          // 描いたものを窓に出す
+        w.clear(0.1, 0.1, 0.12);   // 背景色で塗りつぶす
+        w.swap_buffers();          // 描いた内容をウィンドウに表示する
     }
 }</code></pre>
-<p>Vulkan で三角形を描くサンプルは、リポジトリの <code>examples/gfx/triangle/</code> にあります。そのフォルダで <code>kirx run</code> すると窓が開きます。使える関数は <a href="stdlib.html#gfx-glfw">標準ライブラリの gfx</a> にあります。</p>
+<p>Vulkan を使って三角形を描画する本格的なサンプルは、リポジトリの <code>examples/gfx/triangle/</code> に用意されています。そのフォルダで <code>kirx run</code> を実行するとウィンドウが開きます。API の詳細は <a href="stdlib.html#gfx-glfw">標準ライブラリの gfx</a> をご覧ください。</p>
 </section>
 
 <section id="next">
 <h2>次に読むもの</h2>
-<p>おつかれさまでした。ここまでで、KIRX のふつうのプログラムが書けるようになりました。</p>
-<div class="next"><a href="reference.html">言語リファレンス<span>書き方をひとつずつ、くわしく</span></a><a href="stdlib.html">標準ライブラリ<span>すべての関数とメソッド</span></a><a href="tools.html">ツール<span>コマンド・設定・エラーの一覧</span></a><a href="changelog.html">変更履歴<span>バージョンごとの新機能と修正</span></a></div>
+<p>おつかれさまでした！これで KIRX の基本的なプログラムからプロジェクト開発、並列処理、ウィンドウ描画まで一通り書けるようになりました。目的に合わせて次のページも活用してください。</p>
+<div class="next">
+<a href="reference.html">言語リファレンス<span>すべての構文とルールの詳細</span></a>
+<a href="stdlib.html">標準ライブラリ<span>すべての関数・メソッド・引数仕様</span></a>
+<a href="tools.html">ツール<span>CLI コマンド・設定・エラー番号一覧</span></a>
+<a href="changelog.html">変更履歴<span>バージョンごとの新機能と修正内容</span></a>
+</div>
 </section>
 </article>
 </div>

@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const text = ja
     ? { dark: 'ダークモードに切り替える', light: 'ライトモードに切り替える', copy: 'コピー', copied: 'コピーしました', failed: 'コピーできませんでした' }
     : { dark: 'Switch to dark mode', light: 'Switch to light mode', copy: 'Copy', copied: 'Copied', failed: 'Could not copy' };
+  if (document.body.dataset.copyLabel) text.copy = document.body.dataset.copyLabel;
 
   // テーマ切り替えボタン
   const theme = document.querySelector('.theme-btn');

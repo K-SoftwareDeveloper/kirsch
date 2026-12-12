@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>KIRX getting started</title>
-<meta name="description" content="Getting started with KIRX: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
+<meta name="description" content="Getting started with KIRX: installing on Linux, macOS, and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism, and graphics—with complete, runnable examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#080a12">
@@ -18,7 +18,7 @@
 <meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="KIRX getting started">
-<meta property="og:description" content="Getting started with KIRX: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
+<meta property="og:description" content="Getting started with KIRX: installing on Linux, macOS, and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism, and graphics—with complete, runnable examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
@@ -86,7 +86,7 @@
 <li><a href="#null">Maybe-missing values (T?)</a></li>
 <li><a href="#enum">Cases: enum and match</a></li>
 <li><a href="#errors">Handling failure</a></li>
-<li><a href="#std">Input, files and math</a></li>
+<li><a href="#std">Input, files, and math</a></li>
 </ol>
 <b>Projects</b>
 <ol>
@@ -109,62 +109,112 @@
 <article class="prose">
 <header class="doc-title">
 <h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>Getting started</h1>
-<p class="lead"><a href="#install">Install KIRX</a>, write your <a href="#hello">first program</a>, then build a project, run tests and draw in a window.</p>
+<p class="lead">Learn KIRX from the ground up with complete, runnable examples—from <a href="#install">installing the toolchain</a> and writing your <a href="#hello">first program</a> to working with data types, handling errors, writing tests, and rendering graphics in a window.</p>
 </header>
 <section id="about">
 <h2>What is KIRX?</h2>
-<p>KIRX is a statically typed language with automatic memory management. The compiler translates your code to C++23, then uses a C++ compiler to build a native executable.</p>
-<div class="table"><table><thead><tr><th>C++ hassle</th><th>In KIRX</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirx</code> command and <code>kirx.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
+<p>KIRX is a statically typed programming language designed to combine <strong>C++-level execution speed</strong> with <strong>modern ergonomics and safety</strong>.</p>
+<p>Your source code is translated into modern C++23 and compiled by a native C++ compiler into a fast, standalone executable.</p>
+<ul>
+<li><strong>Catch mistakes before running (Static typing)</strong>: Type mismatches are caught at compile time before your program ever executes.</li>
+<li><strong>Fully automatic memory cleanup</strong>: Memory is freed automatically via Automatic Reference Counting (ARC)—with no manual <code>new</code> / <code>delete</code> and no garbage-collector pauses.</li>
+<li><strong>Direct access to C++ libraries</strong>: Call existing C++ standard and third-party libraries directly without writing wrapper code.</li>
+</ul>
+<div class="table"><table>
+<thead><tr><th>C++ pain point</th><th>How KIRX solves it</th></tr></thead>
+<tbody>
+<tr><td><code>new</code> / <code>delete</code> and choosing smart pointers</td><td>No manual memory management—value types and ARC handle cleanup automatically</td></tr>
+<tr><td><code>std::move</code>, copy constructors, Rule of Five</td><td>Gone—the compiler optimizes moves and copies based on usage</td></tr>
+<tr><td>Header files and <code>#include</code> management</td><td>Gone—every <code>.kirx</code> file is a self-contained module</td></tr>
+<tr><td>Writing <code>CMakeLists.txt</code> by hand</td><td>Just the <code>kirx</code> CLI and a clean, declarative <code>kirx.toml</code></td></tr>
+<tr><td>Any raw pointer potentially being <code>null</code></td><td>Only types explicitly marked <code>T?</code> can be <code>null</code>, preventing unexpected crashes</td></tr>
+<tr><td>Exceptions and cryptic template errors</td><td>Explicit <code>Result</code> and <code>?</code> error propagation, plus clear line numbers and fix hints</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="need">
 <h2>What you need</h2>
-<p>KIRX uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
-<div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that KIRX generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
-<div class="table"><table><thead><tr><th>OS</th><th>Support</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64 with apt, pacman, dnf or zypper</td></tr><tr><td>macOS</td><td>Apple Silicon, using Homebrew</td></tr><tr><td>Windows</td><td>Inside the MSYS2 UCRT64 shell (Visual Studio / MSVC is not supported yet)</td></tr></tbody></table></div>
+<p>Because KIRX builds generated C++23 code, it relies on your system’s C++ compiler and build tools.</p>
+<p>When you run the install script in the next section, any missing tools are installed automatically, so you do not need to set them up beforehand. Here is what runs under the hood:</p>
+<div class="table"><table>
+<thead><tr><th>Tool</th><th>Recommended version</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++23 code generated by KIRX into machine code</td></tr>
+<tr><td>CMake</td><td>3.25+</td><td>Orchestrates builds for multi-file projects</td></tr>
+<tr><td>Ninja</td><td>—</td><td>Works with CMake for fast incremental builds</td></tr>
+<tr><td>git</td><td>—</td><td>Fetches KIRX and external package dependencies</td></tr>
+<tr><td>vcpkg</td><td>—</td><td>Automatically installs third-party C/C++ libraries</td></tr>
+<tr><td>GLFW &amp; Vulkan driver (optional)</td><td>—</td><td>Window creation and GPU rendering (only needed for <code>gfx</code>)</td></tr>
+</tbody></table></div>
+<div class="table"><table>
+<thead><tr><th>OS</th><th>Supported environment</th></tr></thead>
+<tbody>
+<tr><td>Linux</td><td>x86_64 with apt, pacman, dnf, or zypper</td></tr>
+<tr><td>macOS</td><td>Apple Silicon using <a href="https://brew.sh">Homebrew</a></td></tr>
+<tr><td>Windows</td><td>Inside the MSYS2 UCRT64 shell (Visual Studio / MSVC is not supported yet)</td></tr>
+</tbody></table></div>
 </section>
 
 <section id="install">
 <h2>Installing</h2>
-<p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
+<p>Open a terminal (on Windows, open the “MSYS2 UCRT64” shell) and run this command:</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
-<ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use KIRX from this shell too.</li></ul>
-<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds KIRX from source and installs it to <code>~/.local/bin/kirx</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
+<ul>
+<li><strong>macOS</strong>: Install <a href="https://brew.sh">Homebrew</a> first. For the C++ compiler, use Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li>
+<li><strong>Windows</strong>: Install <a href="https://www.msys2.org">MSYS2</a>, launch “MSYS2 UCRT64” from the Start menu, and run the command there (install <code>curl</code> via <code>pacman -S curl</code> if needed). Always run <code>kirx</code> commands inside this shell.</li>
+</ul>
+<p>The installer checks your system, installs missing tools via your OS package manager, sets up vcpkg in <code>~/.kirx/vcpkg</code>, builds KIRX from source, and places the binary at <code>~/.local/bin/kirx</code>. It always lists what it plans to install and asks for confirmation before making changes.</p>
+<p>Once finished, <strong>open a new terminal window</strong> and verify your installation:</p>
 <pre><code class="sh">kirx --version</code></pre>
 <h3>Updating</h3>
-<pre><code class="sh">kirx update              # reinstall if a new version exists
-kirx update --check      # only check</code></pre>
-<h3>Building it yourself</h3>
+<p>When a new version of KIRX is released, update with a single command:</p>
+<pre><code class="sh">kirx update              # rebuild and reinstall if a newer release is available
+kirx update --check      # check for updates without installing</code></pre>
+<h3>Building from source yourself</h3>
+<p>If you prefer to clone and build KIRX manually from GitHub:</p>
 <pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirx.git
 cd kirx
-cmake --preset release                             # configure
-cmake --build --preset release                     # build
+cmake --preset release                             # configure the build
+cmake --build --preset release                     # compile KIRX
 cmake --install build/release --prefix ~/.local    # install into ~/.local</code></pre>
-<p>If <code>~/.local/bin</code> is not on your PATH, add <code>export PATH="$HOME/.local/bin:$PATH"</code> to <code>~/.bashrc</code> or similar.</p>
-<h3>Choosing the C++ compiler</h3>
-<p>KIRX uses the compiler in the <code>CXX</code> environment variable, or else looks for <code>clang++</code>, <code>g++</code>, then <code>c++</code>. Example: <code>CXX=g++ kirx run hello.kirx</code>.</p>
-<h3>Messages in Japanese</h3>
-<p>Messages are in English by default. For Japanese, set <code>KIRX_LANG=ja</code> (put <code>export KIRX_LANG=ja</code> in your shell config), or write <code>lang = "ja"</code> in a project’s <code>kirx.toml</code>.</p>
+<div class="note"><b>If your terminal says kirx: command not found</b><p><code>~/.local/bin</code> is not in your <code>PATH</code> yet. Add the following line to your shell configuration file (<code>~/.bashrc</code> or <code>~/.zshrc</code>) and open a new terminal:</p></div>
+<pre><code class="sh">export PATH="$HOME/.local/bin:$PATH"</code></pre>
+<h3>Choosing a C++ compiler</h3>
+<p>KIRX uses the compiler specified in the <code>CXX</code> environment variable; otherwise, it searches for <code>clang++</code>, <code>g++</code>, and <code>c++</code> in that order. For example: <code>CXX=g++ kirx run hello.kirx</code>.</p>
+<h3>Switching message language</h3>
+<p>Compiler diagnostics are in English by default. To switch to Japanese, set <code>KIRX_LANG=ja</code> (for example, <code>export KIRX_LANG=ja</code> in your shell config) or add <code>lang = "ja"</code> to your project’s <code>kirx.toml</code>.</p>
 </section>
 
 <section id="editor">
 <h2>Setting up an editor</h2>
-<p>With VS Code, the KIRX extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
+<p>Install an editor extension for a smoother coding experience. The official VS Code extension provides syntax highlighting along with:</p>
+<ul>
+<li>Live error squiggles as you type</li>
+<li>Type information on hover</li>
+<li>Autocompletion and go-to-definition</li>
+<li>Project-wide symbol renaming</li>
+<li>Automatic formatting on save</li>
+</ul>
+<p>Configurations for Neovim, Helix, and Emacs are also available. See the <a href="tools.html#editor">tools page</a> for setup instructions.</p>
 </section>
 
 <section id="hello">
 <h2>Your first program</h2>
-<p>Create a file named <code>hello.kirx</code> anywhere and write:</p>
+<p>Let’s start with a minimal single-file program. Create a file named <code>hello.kirx</code> in any folder and add these three lines:</p>
 <div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
     println("Hello, KIRX!");
 }</code></pre><div class="run-out"><b>Output</b><samp>Hello, KIRX!</samp></div>
-<p>Save it and run it from a terminal in the same folder:</p>
-<pre><code class="sh">kirx run hello.kirx          # build and run right away
-kirx build hello.kirx        # just make the executable ./hello (hello.exe on Windows)</code></pre>
-<h3>What these three lines do</h3>
-<ul><li><code>void main() { … }</code> is where the program starts. <code>void</code> means it returns nothing. To return an exit code, write <code>int main()</code> and <code>return 1;</code> or similar.</li><li><code>println(…)</code> writes a value and a newline. <code>print</code> does not add the newline.</li><li>Statements end with <code>;</code>.</li></ul>
-<h3>Reading an error</h3>
-<p>Let’s make a mistake on purpose. Remove the <code>;</code> and run it; KIRX tells you where and what is wrong.</p>
+<p>Save the file, open a terminal in that folder, and run:</p>
+<pre><code class="sh">kirx run hello.kirx          # compile and run immediately
+kirx build hello.kirx        # build an executable ./hello (hello.exe on Windows)</code></pre>
+<h3>How these three lines work</h3>
+<ul>
+<li><code>void main() { … }</code>: The entry point where your program starts running. <code>void</code> indicates that <code>main</code> does not return a value. To return an exit status code to the OS, declare <code>int main()</code> and use <code>return 1;</code>.</li>
+<li><code>println(…)</code>: Prints the value inside the parentheses followed by a newline. Use <code>print(…)</code> if you want to stay on the same line.</li>
+<li><code>;</code> (semicolon): Marks the end of each statement.</li>
+</ul>
+<h3>Reading an error message</h3>
+<p>Don’t worry about making typos. Try deleting the <code>;</code> on line 2 and running <code>kirx run hello.kirx</code>—the compiler pinpoints the exact location and explains how to fix it:</p>
 <pre><code>error[E0200]: expected `;`, found `}`
  --&gt; hello.kirx:2:30
   |
@@ -172,65 +222,78 @@ kirx build hello.kirx        # just make the executable ./hello (hello.exe on Wi
   |                              ^ `;` is needed here
 3 | }
   | -</code></pre>
-<p><code>E0200</code> is the error code. All codes are listed on the <a href="tools.html#errors">tools page</a>.</p>
+<p><code>hello.kirx:2:30</code> means line 2, column 30. <code>E0200</code> is the diagnostic error code; a full reference of codes and fixes is available on the <a href="tools.html#errors">tools page</a>.</p>
 </section>
 
 <section id="values">
 <h2>Values and variables</h2>
-<p>A variable is a box that holds a value. Make one with “type name = value;”. The type is the kind of value.</p>
+<p>A <strong>variable</strong> is a named container for storing data, declared using the pattern “<code>type name = value;</code>”. A <strong>type</strong> defines what kind of data—such as an integer, decimal number, or text string—the variable can hold.</p>
 <pre><code class="ks">int age = 12;
 f64 height = 145.5;
 string name = "Kiki";
 bool likes_cats = true;
 char initial = 'K';
+
 println(name);
 println(age + 1);</code></pre><div class="run-out"><b>Output</b><samp>Kiki
 13</samp></div>
-<div class="table"><table><thead><tr><th>Type</th><th>Holds</th><th>Example</th></tr></thead><tbody><tr><td><code>int</code></td><td>Whole numbers</td><td><code>42</code>, <code>-7</code></td></tr><tr><td><code>f64</code></td><td>Decimals</td><td><code>3.14</code></td></tr><tr><td><code>string</code></td><td>Text</td><td><code>"hello"</code></td></tr><tr><td><code>bool</code></td><td>Yes / no</td><td><code>true</code>, <code>false</code></td></tr><tr><td><code>char</code></td><td>One character</td><td><code>'a'</code></td></tr></tbody></table></div>
-<p>With <code>auto</code> the type comes from the value. Add <code>const</code> to values that must not change.</p>
-<pre><code class="ks">auto count = 3;
-const f64 rate = 0.1;
+<div class="table"><table>
+<thead><tr><th>Common types</th><th>What it holds</th><th>Examples</th></tr></thead>
+<tbody>
+<tr><td><code>int</code></td><td>Whole numbers (32-bit integer)</td><td><code>42</code>, <code>-7</code></td></tr>
+<tr><td><code>f64</code></td><td>Decimal numbers (64-bit floating-point)</td><td><code>3.14</code></td></tr>
+<tr><td><code>string</code></td><td>Text (enclosed in double quotes ")</td><td><code>"hello"</code></td></tr>
+<tr><td><code>bool</code></td><td>Boolean truth values</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td><code>char</code></td><td>A single character (enclosed in single quotes ')</td><td><code>'a'</code>, <code>'あ'</code></td></tr>
+</tbody></table></div>
+<p>When the type is obvious from the right-hand value, write <code>auto</code> to let the compiler infer it. Use <code>const</code> to prevent a variable from being modified after initialization.</p>
+<pre><code class="ks">auto count = 3;          // inferred automatically as int
+const f64 rate = 0.1;    // const variables cannot be reassigned
+
 count = count + 1;
-count += 2;
+count += 2;              // shorthand for count = count + 2;
 println(count);</code></pre><div class="run-out"><b>Output</b><samp>6</samp></div>
-<h3>Arithmetic</h3>
+<h3>Arithmetic and type conversions</h3>
+<p>Standard math operators work as expected, though keep in mind that dividing two integers discards any fractional remainder.</p>
 <pre><code class="ks">println(7 + 2);
 println(7 - 2);
 println(7 * 2);
-println(7 / 2);
-println(7 % 2);
-println(7.0 / 2.0);</code></pre><div class="run-out"><b>Output</b><samp>9
+println(7 / 2);      // integer division truncates the decimal part
+println(7 % 2);      // % computes the remainder
+println(7.0 / 2.0);  // floating-point division preserves decimals</code></pre><div class="run-out"><b>Output</b><samp>9
 5
 14
 3
 1
 3.5</samp></div>
-<p>Integer <code>/</code> drops the fraction; <code>%</code> gives the remainder.</p>
-<div class="note"><b>Convert types yourself</b><p>KIRX never changes types on its own. Mixing <code>int</code> and <code>f64</code> is an error, so convert with <code>f64(n)</code>. It feels strict at first, but it removes bugs where values got rounded without you noticing.</p></div>
+<div class="note"><b>Type conversions are always explicit</b><p>For safety, KIRX never implicitly converts between numeric types. Mixing <code>int</code> and <code>f64</code> directly in an expression is a compile error; convert explicitly with <code>f64(total)</code>. This eliminates subtle bugs where numbers get silently truncated.</p></div>
 <pre><code class="ks">int total = 7;
 int people = 2;
 f64 each = f64(total) / f64(people);
 println(each);</code></pre><div class="run-out"><b>Output</b><samp>3.5</samp></div>
 <h3>Strings and interpolation</h3>
-<p>Put <code>{expression}</code> inside a string to insert its value (interpolation). A format after <code>:</code> controls digits.</p>
+<p>Place <code>{expression}</code> inside a string to embed variables or expressions directly (string interpolation). You can also append a format specifier after <code>:</code>—such as <code>.1</code> to round to one decimal place.</p>
 <pre><code class="ks">string name = "Kiki";
 f64 score = 92.456;
+
 println("Hello, {name}!");
 println("score: {score:.1}");
 println("name has {name.len} bytes");</code></pre><div class="run-out"><b>Output</b><samp>Hello, Kiki!
 score: 92.5
 name has 4 bytes</samp></div>
-<p><code>name.len</code> is the length of the string. <code>len</code> is a <b>property</b>: you read it without <code>()</code>, and it gives information the value already has (things you call with <code>()</code>, like <code>name.trim()</code>, are <b>methods</b>). <code>len</code> counts <b>bytes</b>: a letter or digit is 1 byte, but a Japanese character is 3. Count characters with <code>name.chars().len</code>. See <a href="stdlib.html#properties">methods and properties</a>.</p>
+<p><code>name.len</code> is a <strong>property</strong> (accessed without <code>()</code>) that reads data stored on the value, while operations called with <code>()</code>—such as <code>name.trim()</code>—are <strong>methods</strong>.</p>
+<p>Because KIRX strings are UTF-8 encoded, <code>.len</code> returns the byte count (1 byte per ASCII character, 3 bytes per Japanese character). To count actual Unicode characters, use <code>chars().len</code>. See <a href="stdlib.html#properties">methods and properties</a> for details.</p>
 <pre><code class="ks">string jp = "さくら";
-println(jp.len);
-println(jp.chars().len);</code></pre><div class="run-out"><b>Output</b><samp>9
+println(jp.len);          // UTF-8 byte count (3 chars × 3 bytes)
+println(jp.chars().len);  // character count</code></pre><div class="run-out"><b>Output</b><samp>9
 3</samp></div>
-<p>String methods (<code>trim</code>, <code>split</code>, <code>replace</code> and more) are listed in the <a href="stdlib.html#string">standard library</a>.</p>
+<p>Additional string helpers (<code>trim</code>, <code>split</code>, <code>replace</code>, and more) are documented in the <a href="stdlib.html#string">standard library</a>.</p>
 </section>
 
 <section id="control">
 <h2>Conditions and loops</h2>
-<h3>if: choosing</h3>
+<p>Control structures let your program make decisions and repeat actions efficiently.</p>
+<h3>if: branching on a condition</h3>
 <pre><code class="ks">int score = 75;
 if (score &gt;= 80) {
     println("great");
@@ -239,19 +302,25 @@ if (score &gt;= 80) {
 } else {
     println("keep going");
 }</code></pre><div class="run-out"><b>Output</b><samp>good</samp></div>
-<p>Comparisons are <code>==</code> (equal), <code>!=</code> (not equal), <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>. Combine conditions with <code>&amp;&amp;</code> (and), <code>||</code> (or), <code>!</code> (not).</p>
-<h3>for: repeating</h3>
+<ul>
+<li><strong>Comparison operators</strong>: <code>==</code> (equal), <code>!=</code> (not equal), <code>&lt;</code> (less than), <code>&lt;=</code> (less than or equal), <code>&gt;</code> (greater than), <code>&gt;=</code> (greater than or equal)</li>
+<li><strong>Logical operators</strong>: <code>&amp;&amp;</code> (and), <code>||</code> (or), <code>!</code> (not)</li>
+</ul>
+<h3>for: iterating over a range or collection</h3>
+<p>Use <code>for</code> when looping across a known range of numbers or every element in a collection.</p>
 <pre><code class="ks">for (auto i in 0..5) {
     print(i);
 }
 println("");
+
 for (auto fruit in ["apple", "cherry"]) {
     println(fruit);
 }</code></pre><div class="run-out"><b>Output</b><samp>01234
 apple
 cherry</samp></div>
-<p><code>0..5</code> means 0 through 4 (5 is not included). The C-style <code>for (int i = 0; i &lt; 5; i++)</code> works too.</p>
-<h3>while: repeating while true</h3>
+<p><code>0..5</code> represents a half-open range from 0 up to—but excluding—5 (0, 1, 2, 3, 4). Traditional C-style loops like <code>for (int i = 0; i &lt; 5; i++)</code> are also supported.</p>
+<h3>while: repeating until a condition changes</h3>
+<p>Use <code>while</code> when you do not know beforehand how many iterations a loop will need. Use <code>break</code> to exit a loop immediately, or <code>continue</code> to skip straight to the next iteration.</p>
 <pre><code class="ks">int n = 27;
 int steps = 0;
 while (n != 1) {
@@ -263,30 +332,63 @@ while (n != 1) {
     steps++;
 }
 println("steps: {steps}");</code></pre><div class="run-out"><b>Output</b><samp>steps: 111</samp></div>
-<p><code>break</code> leaves a loop; <code>continue</code> skips to the next round.</p>
 </section>
 
 <section id="functions">
 <h2>Functions</h2>
-<p>A function names a piece of work so you can reuse it. Write “return-type name(parameters) { … }”.</p>
-<pre><code class="ks">println(area(3, 4));
-println(is_even(7));
-greet("Kiki");
-greet("Momo", times: 2);</code></pre><div class="run-out"><b>Output</b><samp>12
+<p>A <strong>function</strong> packages reusable logic under a descriptive name. Declare one using “<code>return_type name(parameters) { body }</code>”, or use <code>void</code> if the function returns nothing.</p>
+<pre><code class="ks">int area(int width, int height) {
+    return width * height;
+}
+
+// Single-expression functions can use the =&gt; shorthand
+bool is_even(int n) =&gt; n % 2 == 0;
+
+// Parameters with default values (= 1) can be omitted when calling
+void greet(string name, int times = 1) {
+    for (auto i in 0..times) {
+        println("hi, {name}");
+    }
+}
+
+void main() {
+    println(area(3, 4));
+    println(is_even(7));
+    greet("Kiki");
+    greet("Momo", times: 2);   // optional parameters can be passed by name
+}</code></pre><div class="run-out"><b>Output</b><samp>12
 false
 hi, Kiki
 hi, Momo
 hi, Momo</samp></div>
-<ul><li><code>=&gt;</code> writes a one-expression function briefly.</li><li>A parameter like <code>int times = 1</code> can be left out, and you can pass it by name: <code>times: 2</code>.</li><li>Parameters are read-only inside the function. To change the caller’s variable, use <code>ref</code> (see the <a href="reference.html#functions">reference</a>).</li></ul>
+<h3>Modifying caller variables with ref</h3>
+<p>By default, function parameters are read-only. To modify a caller’s variable directly, mark the parameter with <code>ref</code> in both the function signature and the call site—making side effects immediately visible wherever the function is called.</p>
+<pre><code class="ks">void add_bonus(ref int score, int bonus) {
+    score += bonus;
+}
+
+void main() {
+    int my_score = 80;
+    add_bonus(ref my_score, 15);
+    println(my_score);
+}</code></pre><div class="run-out"><b>Output</b><samp>95</samp></div>
+<p>See the <a href="reference.html#functions">language reference</a> for details on function overloading and parameter passing modes.</p>
 </section>
 
 <section id="collections">
 <h2>Lists and maps</h2>
-<h3>List: values in order</h3>
+<p>KIRX provides built-in generic collection types for organizing multiple values:</p>
+<ul>
+<li><code>List&lt;T&gt;</code>: An ordered, resizable sequence of items</li>
+<li><code>Map&lt;K, V&gt;</code>: Key–value pairs for fast lookup by key</li>
+<li><code>Set&lt;T&gt;</code>: An unordered collection of unique values</li>
+</ul>
+<h3>List: ordered sequences</h3>
 <pre><code class="ks">List&lt;int&gt; scores = [70, 85, 90];
-scores.push(60);
-println(scores.len);
-println(scores[0]);
+scores.push(60);              // append an item to the end
+println(scores.len);          // read the length property
+println(scores[0]);           // access the first item (0-indexed)
+
 int total = 0;
 for (auto s in scores) {
     total += s;
@@ -294,15 +396,17 @@ for (auto s in scores) {
 println(total / scores.len);</code></pre><div class="run-out"><b>Output</b><samp>4
 70
 76</samp></div>
-<p><code>scores.len</code> is a property holding the number of elements (no <code>()</code>). It grows when you <code>push</code>.</p>
-<p>Positions in <code>[i]</code> start at 0. Reading outside the list stops the program (a panic) and shows the line.</p>
-<h3>Methods that take functions</h3>
-<p>Lists have methods that take a function (a lambda) and build a new list. <code>(x) =&gt; x * 2</code> is a tiny function that takes x and returns x * 2.</p>
+<p>List indices in <code>scores[i]</code> are 0-based. Accessing an out-of-bounds index triggers a safe immediate stop (<code>panic</code>) showing the exact line number, preventing invalid memory reads.</p>
+<h3>Transforming lists with lambdas</h3>
+<p>Compact inline functions like <code>(x) =&gt; x * 2</code> are called <strong>lambdas</strong>. Pass them to <code>map</code> (transform every element), <code>filter</code> (keep matching elements), and <code>reduce</code> (fold into a single value) instead of writing verbose loops.</p>
 <pre><code class="ks">List&lt;int&gt; nums = [5, 2, 8, 1];
 List&lt;int&gt; doubled = nums.map((x) =&gt; x * 2);
 List&lt;int&gt; big = nums.filter((x) =&gt; x &gt; 3);
 List&lt;int&gt; sorted = nums.sort();
+
+// reduce(initial_value, (accumulator, item) =&gt; next_value)
 int sum = nums.reduce(0, (acc, x) =&gt; acc + x);
+
 println(doubled.map((x) =&gt; "{x}").join(","));
 println(big.len);
 println(sorted[0]);
@@ -310,12 +414,14 @@ println(sum);</code></pre><div class="run-out"><b>Output</b><samp>10,4,16,2
 2
 1
 16</samp></div>
-<div class="note"><b>The original list stays the same</b><p><code>map</code>, <code>filter</code> and <code>sort</code> return new lists. To sort in place, write <code>nums = nums.sort();</code>.</p></div>
-<h3>Map: look up by key</h3>
+<div class="note"><b>The original list remains unchanged</b><p><code>map</code>, <code>filter</code>, and <code>sort</code> do not mutate the original list—they return a <strong>new list</strong>. To replace the original variable with the sorted version, reassign it: <code>nums = nums.sort();</code>.</p></div>
+<h3>Map: key–value lookup</h3>
 <pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "cherry": 12];
 stock["melon"] = 1;
-println(stock["cherry"]);
-println(stock.get("grape") ?? 0);
+
+println(stock["cherry"]);               // assumes the key exists (panics if missing)
+println(stock.get("grape") ?? 0);       // safe lookup returning null if missing
+
 for (auto (fruit, n) in stock) {
     println("{fruit}: {n}");
 }</code></pre><div class="run-out"><b>Output</b><samp>12
@@ -323,53 +429,114 @@ for (auto (fruit, n) in stock) {
 apple: 3
 cherry: 12
 melon: 1</samp></div>
-<p>There is also <code>Set</code> (unique values). All methods are listed in the <a href="stdlib.html#list">standard library</a>.</p>
+<p>All collection methods are documented in the <a href="stdlib.html#list">standard library</a>.</p>
 </section>
 
 <section id="struct-class">
 <h2>Your own types: struct and class</h2>
-<p>You can group values into your own types. KIRX has two kinds.</p>
-<div class="table"><table><thead><tr><th>Feature</th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>What</td><td>Data (points, colors, settings)</td><td>Things with identity (characters, windows, files)</td></tr><tr><td>On assignment</td><td>Copied</td><td>Shared</td></tr><tr><td>Creating</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
-<pre><code class="ks">Point a = Point{1, 2};
-Point b = a;
-b.x = 10;
-println("a.x = {a.x}, b.x = {b.x}");
-println(a.dist2());</code></pre><div class="run-out"><b>Output</b><samp>a.x = 1, b.x = 10
+<p>You can group related fields and methods into custom types. KIRX offers two constructs depending on whether values should be copied or shared:</p>
+<p>Think of <code>struct</code> as handing someone a photocopy of a note, whereas <code>class</code> is like sharing a single whiteboard that everyone looks at together.</p>
+<div class="table"><table>
+<thead><tr><th>Feature</th><th>struct (value type)</th><th>class (reference type)</th></tr></thead>
+<tbody>
+<tr><td>Best suited for</td><td>Plain data (coordinates, colors, configuration)</td><td>Entities with identity (players, windows, file handles)</td></tr>
+<tr><td>On assignment</td><td>Creates an independent copy (modifying one leaves the other untouched)</td><td>Shares the same underlying object (changes affect all references)</td></tr>
+<tr><td>Memory cleanup</td><td>Freed automatically when the variable leaves scope</td><td>Freed automatically the instant the last reference disappears (ARC)</td></tr>
+<tr><td>Instantiation</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr>
+</tbody></table></div>
+<h3>struct: copied by value</h3>
+<pre><code class="ks">struct Point {
+    int x;
+    int y;
+
+    // Methods that do not modify fields are marked const
+    int dist2() const =&gt; x * x + y * y;
+};
+
+void main() {
+    Point a = Point{1, 2};
+    Point b = a;     // b receives an independent copy
+    b.x = 10;
+    println("a.x = {a.x}, b.x = {b.x}");
+    println(a.dist2());
+}</code></pre><div class="run-out"><b>Output</b><samp>a.x = 1, b.x = 10
 5</samp></div>
-<p>A method marked <code>const</code> promises not to change the struct.</p>
-<pre><code class="ks">Player p = Player("Kiki");
-Player same = p;
-same.damage(30);
-println(p.hp);
-println(p.alive());</code></pre><div class="run-out"><b>Output</b><samp>70
+<h3>class: shared by reference</h3>
+<pre><code class="ks">class Player {
+    public string name;
+    public int hp = 100;
+
+    // Constructor
+    public Player(string name) {
+        this.name = name;
+    }
+
+    public void damage(int amount) {
+        hp -= amount;
+    }
+
+    public bool alive() const =&gt; hp &gt; 0;
+};
+
+void main() {
+    Player p = Player("Kiki");
+    Player same = p;     // same and p point to the exact same Player
+    same.damage(30);
+    println(p.hp);
+    println(p.alive());
+}</code></pre><div class="run-out"><b>Output</b><samp>70
 true</samp></div>
-<ul><li>Class members are <code>private</code> by default; mark what others may use as <code>public</code>.</li><li><code>Player(…)</code> runs the constructor. There is no <code>new</code> or <code>delete</code>; the object is cleaned up the moment it is no longer used.</li><li>Inheritance, virtual, destructors and interfaces are in the <a href="reference.html#class">reference</a>.</li></ul>
+<ul>
+<li><code>class</code> fields and methods are <code>private</code> by default; mark them <code>public</code> (or <code>protected</code>) to expose them.</li>
+<li>Instantiate classes with <code>Player("Kiki")</code>—there is no <code>new</code> or <code>delete</code>. Memory is reclaimed immediately when nothing references the object anymore.</li>
+<li>Inheritance, <code>virtual</code> methods, destructors, and interfaces are detailed in the <a href="reference.html#class">language reference</a>.</li>
+</ul>
 </section>
 
 <section id="null">
 <h2>Maybe-missing values (T?)</h2>
-<p>A value that might not exist has <code>?</code> after its type. <code>int?</code> means “an int, or nothing (null)”. Ordinary types can never be null, so you cannot forget to check.</p>
+<p>When a value might not exist—such as a failed search or invalid user input—append <code>?</code> to its type. For example, <code>int?</code> holds either an <code>int</code> or <code>null</code>.</p>
+<p>Regular types like <code>int</code> and <code>string</code> can never hold <code>null</code> in KIRX, meaning the compiler guarantees you handle missing cases explicitly and prevents <code>null</code>-pointer crashes at compile time.</p>
 <pre><code class="ks">int? n = "42".parse_int();
 int? bad = "abc".parse_int();
-println(n ?? 0);
+
+println(n ?? 0);      // use the fallback on the right if null
 println(bad ?? 0);
-if (int value = n) {
+
+if (int value = n) {  // unwrap into value only when not null
     println("got {value}");
 }</code></pre><div class="run-out"><b>Output</b><samp>42
 0
 got 42</samp></div>
-<ul><li><code>a ?? b</code>: use b when a is null</li><li><code>if (int v = a) { … }</code>: unwrap it when it is not null</li><li><code>a?.len</code>: null stays null, otherwise <code>a.len</code></li></ul>
+<ul>
+<li><code>a ?? b</code>: Evaluates to <code>a</code>’s unwrapped value if present, or <code>b</code> if <code>a</code> is <code>null</code>.</li>
+<li><code>if (int v = a) { … }</code>: Safely unwraps <code>a</code> into <code>v</code> inside the block only when <code>a</code> is non-null.</li>
+<li><code>a?.len</code>: Evaluates to <code>null</code> if <code>a</code> is <code>null</code>; otherwise accesses <code>a.len</code>.</li>
+</ul>
 </section>
 
 <section id="enum">
 <h2>Cases: enum and match</h2>
-<p>An <code>enum</code> is one of a fixed set of cases, which can carry values. <code>match</code> handles each case.</p>
-<pre><code class="ks">List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
-for (auto s in shapes) {
-    println(area(s));
+<p>An <code>enum</code> represents one choice from a fixed set of variants, where each variant can optionally carry associated data. Use <code>match</code> to branch cleanly on every variant.</p>
+<pre><code class="ks">enum Shape {
+    Circle(f64 radius),
+    Rect(f64 w, f64 h),
+};
+
+f64 area(Shape s) =&gt; match (s) {
+    Circle(r) =&gt; 3.14 * r * r,
+    Rect(w, h) =&gt; w * h,
+};
+
+void main() {
+    List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
+    for (auto s in shapes) {
+        println(area(s));
+    }
 }</code></pre><div class="run-out"><b>Output</b><samp>3.14
 6.0</samp></div>
-<p>The compiler checks that a match <b>covers every case</b>. Add <code>Triangle</code> later and every match to update shows up as an error. You can match numbers and strings too (<code>_</code> means “everything else”).</p>
+<p>The biggest advantage of <code>match</code> is <strong>exhaustiveness checking</strong>: the compiler verifies that every variant is handled. If you later add a <code>Triangle</code> variant to <code>Shape</code>, every <code>match</code> expression that needs updating is flagged at compile time.</p>
+<p>You can also <code>match</code> on integers or strings, using <code>_</code> as a wildcard catch-all arm:</p>
 <pre><code class="ks">int day = 6;
 string kind = match (day) {
     6 =&gt; "weekend",
@@ -381,34 +548,60 @@ println(kind);</code></pre><div class="run-out"><b>Output</b><samp>weekend</samp
 
 <section id="errors">
 <h2>Handling failure</h2>
-<p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. KIRX has no exceptions (try / catch).</p>
-<pre><code class="ks">match (parse_age("12")) {
-    Ok(a) =&gt; println("age {a}"),
-    Err(e) =&gt; println("error: {e}"),
+<p>KIRX does not use exceptions (<code>try</code> / <code>catch</code>). Instead, failures are separated into two clear categories:</p>
+<ul>
+<li><strong>Expected failures</strong> (missing files, invalid user input): Return <code>Result&lt;T, E&gt;</code> so callers handle them explicitly.</li>
+<li><strong>Program bugs</strong> (out-of-bounds indexing, division by zero): Halt immediately with a <code>panic</code> showing the cause and line number.</li>
+</ul>
+<h3>Returning Result and propagating with ?</h3>
+<p><code>Result&lt;T, E&gt;</code> holds either <code>Ok(value)</code> on success or <code>Err(reason)</code> on failure.</p>
+<p>Place <code>?</code> after a function call to immediately return any <code>Err</code> to the caller without repetitive boilerplate:</p>
+<pre><code class="ks">Result&lt;int, string&gt; parse_age(string text) {
+    if (int v = text.parse_int()) {
+        if (v &lt; 0) {
+            return Err("too small: {v}");
+        }
+        return Ok(v);
+    }
+    return Err("not a number: {text}");
 }
-match (parse_age("-3")) {
-    Ok(a) =&gt; println("age {a}"),
-    Err(e) =&gt; println("error: {e}"),
+
+Result&lt;int, string&gt; total_age(string a, string b) {
+    int x = parse_age(a)?;   // returns Err immediately if parse_age fails
+    int y = parse_age(b)?;
+    return Ok(x + y);
+}
+
+void main() {
+    match (parse_age("12")) {
+        Ok(a) =&gt; println("age {a}"),
+        Err(e) =&gt; println("error: {e}"),
+    }
+    match (parse_age("-3")) {
+        Ok(a) =&gt; println("age {a}"),
+        Err(e) =&gt; println("error: {e}"),
+    }
+    println(total_age("12", "30").unwrap());
+    println(total_age("12", "x").unwrap_err());
 }</code></pre><div class="run-out"><b>Output</b><samp>age 12
-error: too small: -3</samp></div>
-<h3>Pass failures up with ?</h3>
-<pre><code class="ks">println(total_age("12", "30").unwrap());
-println(total_age("12", "x").unwrap_err());</code></pre><div class="run-out"><b>Output</b><samp>42
+error: too small: -3
+42
 not a number: x</samp></div>
-<p><code>expr?</code> means “if it failed, return that failure right here; otherwise use the value”. Error checking in one character.</p>
-<h3>panic</h3>
-<p>For <b>bugs</b>, such as reading outside a list or dividing by zero, the program stops immediately and shows the reason and line (a panic). When failure “should never happen”, stop with <code>expect("reason")</code>.</p>
+<h3>panic and expect</h3>
+<p><code>unwrap()</code> extracts an <code>Ok</code> value when you are certain an operation succeeded, panicking if it returned <code>Err</code>. When an error truly indicates an unrecoverable bug, prefer <code>expect("reason")</code> so any failure prints a clear diagnostic message.</p>
 </section>
 
 <section id="std">
-<h2>Input, files and math</h2>
-<p>Bring in the standard library with <code>import</code>. Every function is on the <a href="stdlib.html">standard library page</a>. Here is a small program that reads numbers from the keyboard and adds them up.</p>
+<h2>Input, files, and math</h2>
+<p>Import standard library modules with <code>import</code>. Every module and function is documented on the <a href="stdlib.html">standard library page</a>.</p>
+<p>Here is a short program that reads numbers from standard input and prints their sum and square root:</p>
 <pre><code class="ks">import std.io;
 import std.math;
 
 void main() {
     println("numbers (empty line to finish):");
     List&lt;f64&gt; nums = [];
+
     while (true) {
         string line = (io.read_line() ?? "").trim();
         if (line.is_empty()) {
@@ -420,18 +613,20 @@ void main() {
             io.eprintln("not a number: {line}");
         }
     }
+
     f64 sum = nums.reduce(0.0, (acc, x) =&gt; acc + x);
     println("sum: {sum}");
     println("sqrt: {math.sqrt(sum):.3}");
-}</code></pre><div class="run-out"><b>Output</b><samp>numbers (empty line to finish):
+}</code></pre><div class="run-out"><b>Output (for inputs 4 and 6, followed by an empty line)</b><samp>numbers (empty line to finish):
 sum: 10.0
 sqrt: 3.162</samp></div>
-<p>Read and write files with <code>io.read_file</code> / <code>io.write_file</code>. They can fail, so they return a <code>Result</code>.</p>
+<p>Read and write files using <code>io.read_file</code> and <code>io.write_file</code>. Both return a <code>Result</code> because file I/O can fail due to permissions or missing paths.</p>
 <pre><code class="ks">import std.io;
 
 void main() {
     io.write_file("memo.txt", "milk\neggs\n").expect("cannot write");
     string text = io.read_file("memo.txt").expect("cannot read");
+
     for (auto (i, line) in text.lines().enumerate()) {
         println("{i + 1}. {line}");
     }
@@ -441,17 +636,19 @@ void main() {
 
 <section id="project">
 <h2>Splitting into a project</h2>
-<p>As your program grows, make it a project. <code>kirx new</code> creates the skeleton.</p>
+<p>Once your program grows beyond a single file, organize it into a project with <code>kirx new</code>:</p>
 <pre><code class="sh">kirx new myapp
 cd myapp
 kirx run</code></pre>
+<p>This generates a standard directory layout:</p>
 <pre><code>myapp/
-  kirx.toml        name, version, dependencies
-  .gitignore       keeps target/ out of git
+  kirx.toml        package name, version, and dependencies
+  .gitignore       ignores target/ in git
   src/
-    main.kirx      the entry point
-  target/          build output (created automatically)</code></pre>
-<p>Each file is a module. <code>src/geometry/vec.kirx</code> becomes the module <code>geometry.vec</code>, importable from other files. Only <code>public</code> declarations are visible to other modules.</p>
+    main.kirx      program entry point
+  target/          build outputs (generated automatically)</code></pre>
+<p>In KIRX, <strong>every file is a module</strong>: <code>src/geometry/vec.kirx</code> becomes the <code>geometry.vec</code> module and can be imported anywhere in the project.</p>
+<p>Mark functions, structs, or classes with <code>public</code> to make them accessible from other modules:</p>
 <div class="code-title">src/geometry/vec.kirx</div><pre><code class="ks">public struct Vec2 {
     f64 x;
     f64 y;
@@ -464,15 +661,16 @@ void main() {
     vec.Vec2 v = vec.Vec2{1.0, 2.0};
     println(vec.dot(v, v));
 }</code></pre><div class="run-out"><b>Output</b><samp>5.0</samp></div>
-<p><code>kirx build</code> recompiles only changed modules, so later builds are fast. The executable is <code>target/debug/myapp</code> (<code>target/release/myapp</code> with <code>--release</code>).</p>
+<p>When using <code>import geometry.vec;</code>, access exported items via the final segment of the module path (<code>vec.</code>). You can also import specific items directly without a prefix using <code>import geometry.vec { Vec2, dot };</code>.</p>
+<p><code>kirx build</code> recompiles only modified modules for fast incremental builds, outputting binaries to <code>target/debug/myapp</code> (or <code>target/release/myapp</code> with <code>--release</code>).</p>
 </section>
 
 <section id="packages">
 <h2>Using other packages</h2>
-<p>Add other KIRX packages and C/C++ libraries with <code>kirx add</code>, which appends a line to <code>kirx.toml</code>.</p>
+<p>Add third-party KIRX packages or C/C++ libraries using <code>kirx add</code>, which updates <code>kirx.toml</code> automatically:</p>
 <pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
 kirx add mathlib --path ../mathlib
-kirx add --cpp fmt                       # a C++ library from vcpkg</code></pre>
+kirx add --cpp fmt                       # add a C++ library via vcpkg</code></pre>
 <pre><code class="toml">[package]
 name = "myapp"
 version = "0.1.0"
@@ -483,12 +681,12 @@ mathlib = { path = "../mathlib" }
 
 [cpp.dependencies]
 fmt = "12.2.1"</code></pre>
-<p>The exact commits and versions are recorded in <code>kirx.lock</code>, so others build with the same ones. See the <a href="tools.html#toml">tools page</a> for <code>kirx.toml</code>.</p>
+<p>Exact Git commit hashes and vcpkg baselines are locked in <code>kirx.lock</code> so every developer and CI environment builds with identical dependency versions. See the <a href="tools.html#toml">tools page</a> for all manifest options.</p>
 </section>
 
 <section id="test">
 <h2>Writing tests</h2>
-<p>Functions whose names start with <code>test_</code> are tests. <code>kirx test</code> runs them all.</p>
+<p>KIRX includes a built-in test runner—no external test framework required. Any parameterless function starting with <code>test_</code> is automatically discovered as a test when you run <code>kirx test</code>:</p>
 <pre><code class="ks">import std.test;
 
 int add(int a, int b) =&gt; a + b;
@@ -500,21 +698,22 @@ void test_add() {
 void test_negative() {
     test.assert_eq(add(-2, -3), -5);
 }</code></pre>
-<pre><code class="sh">kirx test              # every test
-kirx test add          # only tests with "add" in the name</code></pre>
-<p>Each test runs separately, so one failure does not stop the rest. Failures show both compared values and the line.</p>
+<pre><code class="sh">kirx test              # run all tests in the project
+kirx test add          # run only tests whose names contain "add"</code></pre>
+<p>Each test runs in its own isolated process, so a <code>panic</code> in one test will not prevent other tests from running. Failed assertions report both the expected and actual values alongside the exact source line.</p>
 </section>
 
 <section id="fmt-debug">
 <h2>Formatting and debugging</h2>
-<pre><code class="sh">kirx fmt              # tidy the files in src/
-kirx fmt --check      # fail if anything is untidy (for CI)</code></pre>
-<p>Executables from normal builds can be stepped through line by line in gdb or lldb, showing <code>.kirx</code> lines. See the <a href="tools.html#debug">tools page</a>.</p>
+<p>Keep your codebase consistently formatted and inspect runtime behavior with standard debugging tools:</p>
+<pre><code class="sh">kirx fmt              # format all source files under src/
+kirx fmt --check      # verify formatting without modifying files (ideal for CI)</code></pre>
+<p>Debug builds embed <code>.kirx</code> source line mappings directly into the executable, allowing you to set breakpoints and step through <code>.kirx</code> lines in <code>gdb</code> or <code>lldb</code>. See the <a href="tools.html#debug">tools page</a> for setup details.</p>
 </section>
 
 <section id="cpp">
 <h2>Using C++ libraries</h2>
-<p>Since KIRX becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
+<p>Because KIRX compiles to C++23, calling existing C++ standard or third-party libraries is straightforward. Include a C++ header with <code>import cpp</code> and declare the functions or types you want to use inside an <code>extern cpp</code> block:</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -524,27 +723,32 @@ extern cpp "std" {
 void main() {
     println(hypot(5.0, 12.0));
 }</code></pre><div class="run-out"><b>Output</b><samp>13.0</samp></div>
-<p>See the <a href="reference.html#cpp">reference</a> for details.</p>
+<p>See the <a href="reference.html#cpp">language reference</a> for binding C++ classes, structs, C libraries, and vcpkg packages.</p>
 </section>
 
 <section id="parallel">
 <h2>Running in parallel</h2>
-<p>Heavy work runs on every CPU core just by using <code>par_map</code>.</p>
+<p>Take advantage of multi-core CPUs by switching <code>map</code> to <code>par_map</code>. Computations are distributed automatically across worker threads while preserving the original list order:</p>
 <pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4, 5, 6];
 List&lt;int&gt; squares = xs.par_map((int x) =&gt; x * x);
 println(squares.map((x) =&gt; "{x}").join(" "));</code></pre><div class="run-out"><b>Output</b><samp>1 4 9 16 25 36</samp></div>
-<p>To run threads yourself, use <code>thread.scope</code>. Passing a value that must not be shared to another thread is a compile error, so data races cannot happen.</p>
-<pre><code class="ks">int total = thread.scope((s) {
-    auto a = s.spawn(() =&gt; 20);
-    auto b = s.spawn(() =&gt; 22);
-    return a.join() + b.join();
-});
-println(total);</code></pre><div class="run-out"><b>Output</b><samp>42</samp></div>
+<p>To spawn structured threads manually, use <code>thread.scope</code> from <code>std.thread</code>. The compiler prevents non-thread-safe values from crossing thread boundaries, eliminating data races at compile time:</p>
+<pre><code class="ks">import std.thread;
+
+void main() {
+    int total = thread.scope((s) {
+        auto a = s.spawn(() =&gt; 20);
+        auto b = s.spawn(() =&gt; 22);
+        return a.join() + b.join();
+    });
+    println(total);
+}</code></pre><div class="run-out"><b>Output</b><samp>42</samp></div>
 </section>
 
 <section id="window">
 <h2>Opening a window and drawing</h2>
-<p>KIRX ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirx.toml entry needed. Install GLFW first (install.sh already did).</p>
+<p>KIRX bundles the <code>gfx</code> module for window management and GPU graphics. Inside any project, simply import it—no <code>kirx.toml</code> entry required.</p>
+<p>Make sure GLFW is installed on your system (<code>install.sh</code> installs it automatically):</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
 brew install glfw pkgconf                  # macOS</code></pre>
@@ -553,22 +757,28 @@ brew install glfw pkgconf                  # macOS</code></pre>
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("cannot start GLFW");
     glfw.Window w = g.open_window(640, 480, "KIRX window").expect("cannot open window");
+
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
             w.set_should_close(true);
         }
-        w.clear(0.1, 0.1, 0.12);   // paint the background
-        w.swap_buffers();          // show what was drawn
+        w.clear(0.1, 0.1, 0.12);   // clear the background color
+        w.swap_buffers();          // present the rendered frame
     }
 }</code></pre>
-<p>A Vulkan triangle sample is in the repository at <code>examples/gfx/triangle/</code>; run <code>kirx run</code> there to open it. The functions are listed under <a href="stdlib.html#gfx-glfw">gfx in the standard library</a>.</p>
+<p>A complete Vulkan triangle rendering example is included in <code>examples/gfx/triangle/</code> in the repository—run <code>kirx run</code> inside that directory to see it in action. See <a href="stdlib.html#gfx-glfw">gfx in the standard library</a> for the full API.</p>
 </section>
 
 <section id="next">
 <h2>Where to go next</h2>
-<p>Well done! You can now write everyday KIRX programs.</p>
-<div class="next"><a href="reference.html">Language reference<span>Every part of the language in detail</span></a><a href="stdlib.html">Standard library<span>Every function and method</span></a><a href="tools.html">Tools<span>Commands, settings, error codes</span></a><a href="changelog.html">Changelog<span>New features and fixes by version</span></a></div>
+<p>Well done! You now have the foundation to build, test, and structure real-world programs in KIRX. Explore the remaining documentation whenever you need deeper details:</p>
+<div class="next">
+<a href="reference.html">Language reference<span>Complete syntax rules and language semantics</span></a>
+<a href="stdlib.html">Standard library<span>Built-in functions, methods, and module APIs</span></a>
+<a href="tools.html">Tools<span>CLI commands, kirx.toml configuration, and error codes</span></a>
+<a href="changelog.html">Changelog<span>New features and fixes in each release</span></a>
+</div>
 </section>
 </article>
 </div>

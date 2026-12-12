@@ -711,7 +711,7 @@ println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>6</sam
 </section>
 
 <section id="array">
-<h2>固定長の配列 T[N]</h2>
+<h2>固定長の配列 <code>T[N]</code></h2>
 <p><code>f32[3]</code> は「<code>f32</code> がちょうど 3 個」の配列です。長さは型の一部なので、あとから変えられません（<code>push</code> などはありません）。主に C の構造体の配列のフィールドを読み書きするためにあります。ふだんは <code>List</code> を使えば十分です。</p>
 <div class="table"><table><thead><tr><th>使えるもの</th><th>意味</th></tr></thead><tbody><tr><td><code>T[N] v = [a, b, …];</code></td><td>作る（要素の数は N と同じにする）</td></tr><tr><td><code>v[i]</code> / <code>v[i] = x</code></td><td>読む・書き換える（範囲の外なら panic）</td></tr><tr><td><code>v.len</code></td><td>要素の数 N</td></tr><tr><td><code>for (auto x in v)</code></td><td>順に読む</td></tr><tr><td><code>v.as_ptr()</code> / <code>v.as_mut_ptr()</code></td><td>先頭を指すポインタ（<a href="#pointers">ポインタとバイト列</a>）</td></tr></tbody></table></div>
 <p>配列は値型です。代入するとコピーになります。</p>
@@ -733,7 +733,7 @@ println(w[1]);</code></pre><div class="run-out"><b>実行結果</b><samp>3
 <p><code>Map&lt;K, V&gt;</code> は「キー → 値」の組を集めたものです。キーから値をすばやく引けます。<code>["apple": 3, "pear": 5]</code> のように書いて作り、<code>[]</code> は空の辞書です。</p>
 <nav class="api-index" aria-label="map API"><a href="#map-len">len</a><a href="#map-get">get</a><a href="#map-contains">contains</a><a href="#map-remove">remove</a><a href="#map-clear">clear</a><a href="#map-keys">keys</a><a href="#map-values">values</a></nav>
 <ul><li>キーにできる型: 整数・<code>char</code>・<code>bool</code>・<code>string</code>・値を持たない enum（それ以外は E0345）。</li><li>for で回したときや <code>keys()</code> の順番は、<b>キーの小さい順</b>です（書いた順ではありません）。毎回同じ順になります。</li><li>リテラルに同じキーを 2 回書くと、後ろの値が使われます。</li><li>リストと同じく値型です。</li></ul>
-<h3>読む・書く（[k]）</h3>
+<h3>読む・書く（<code>[k]</code>）</h3>
 <div class="table"><table><thead><tr><th>書き方</th><th>意味</th></tr></thead><tbody><tr><td><code>m[k]</code></td><td>k の値を読む。<b>k がなければ panic</b></td></tr><tr><td><code>m[k] = v</code></td><td>k がなければ足し、あれば置き換える</td></tr><tr><td><code>m[k] += 1</code></td><td>今の値を書き換える（k がなければ panic）</td></tr><tr><td><code>for (auto (k, v) in m)</code></td><td>キーと値の組を順に読む</td></tr></tbody></table></div>
 <pre><code class="ks">Map&lt;string, int&gt; stock = ["apple": 3, "pear": 5];
 stock["fig"] = 1;

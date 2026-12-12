@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>プログラミング言語 KIRX</title>
-<meta name="description" content="プログラミング言語 KIRX の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
+<title>プログラミング言語 KIRX — C++ 資産を活かせるモダンなネイティブ言語</title>
+<meta name="description" content="プログラミング言語 KIRX（キルクス）の公式サイト。C++23 経由でネイティブコンパイルし、メモリ自動管理・null 安全・ヘッダファイル不要を実現。コード例や C++ との比較、導入方法を紹介します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#080a12">
@@ -17,8 +17,8 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="プログラミング言語 KIRX">
-<meta property="og:description" content="プログラミング言語 KIRX の公式サイト。C++23 に変換してネイティブコンパイルする、ヘッダファイルも手動のメモリ管理もいらない言語。コード例、特徴、C++ との比較、インストール方法を紹介します。">
+<meta property="og:title" content="プログラミング言語 KIRX — C++ 資産を活かせるモダンなネイティブ言語">
+<meta property="og:description" content="プログラミング言語 KIRX（キルクス）の公式サイト。C++23 経由でネイティブコンパイルし、メモリ自動管理・null 安全・ヘッダファイル不要を実現。コード例や C++ との比較、導入方法を紹介します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/ja/">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og-ja.png">
 <meta property="og:image:width" content="1200">
@@ -30,7 +30,7 @@
 <link rel="stylesheet" href="../home.css">
 <link rel="stylesheet" href="../motion.css" media="screen and (prefers-reduced-motion: no-preference)">
 </head>
-<body class="home">
+<body class="home" data-copy-label="コードをコピー">
 <a class="skip" href="#main">本文へ移動</a>
 
 <header class="site-head">
@@ -52,25 +52,26 @@
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<a class="github" aria-label="GitHub リポジトリ" href="https://github.com/K-SoftwareDeveloper/kirx">
 <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
 <span>GitHub</span>
 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
 </a>
-<button type="button" class="menu-btn" aria-label="メニュー" aria-expanded="false" aria-controls="navigation">
+<button type="button" class="menu-btn" aria-label="ナビゲーションメニュー" aria-expanded="false" aria-controls="navigation">
 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
 </button>
 </div>
 </div>
 </header>
 
-<main id="main">
+<main id="main" aria-label="メインコンテンツ">
 <section class="hero">
 <div class="wrap">
 <div class="intro">
 <a class="release" href="changelog.html#v0.3.3"><strong>v0.3.3</strong> 最新リリース <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></a>
 <h1>KIRX</h1>
-<p>KIRX（キルクス）は、メモリを自動で管理する静的型付け言語です。C++ のライブラリをそのまま使えます。</p>
+<p class="tagline">C++ の圧倒的な実行速度と資産を、<br>モダンで安全な書き心地で。</p>
+<p>KIRX（キルクス）は、C++23 を経由してネイティブバイナリを生成する静的型付けプログラミング言語です。面倒なメモリ管理やヘッダファイルから解放され、既存の C++ ライブラリもそのまま呼び出せます。</p>
 <div class="actions">
 <a class="btn btn-main" href="#install">KIRX をはじめる <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a>
 <a class="btn btn-ghost" href="#examples"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg> コード例を見る</a>
@@ -80,8 +81,17 @@
 </div>
 </section>
 
+<div class="wrap">
+<dl class="features">
+<div><dt>メモリ管理は全自動</dt><dd><code>new</code> や <code>delete</code> は不要。参照カウントで安全に解放します。</dd></div>
+<div><dt>ヘッダファイル不要</dt><dd><code>import</code> 一つでコードを分割でき、ビルド設定もシンプルです。</dd></div>
+<div><dt>C++ とシームレスに連携</dt><dd>ラッパーを書かずに、C++ の標準ライブラリや既存資産を直接利用できます。</dd></div>
+</dl>
+</div>
+
 <section class="wrap tour" id="examples" aria-labelledby="tour-title">
-<h2 id="tour-title" class="sr-only">コード例</h2>
+<h2 id="tour-title">コード例</h2>
+<p class="tour-intro">KIRX の特徴がわかる 5 つの基本サンプルです。</p>
 <div class="samples">
 <a href="#hello" id="tab-hello"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM8 9l3 3-3 3m5 0h3"/></svg><span>Hello, world!</span><span class="short">Hello</span></a>
 <a href="#nullable" id="tab-nullable"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 6 8 11 8 11s8-5 8-11V5ZM8.5 12l2.5 2.5 5-5"/></svg><span>null 安全</span><span class="short">null</span></a>
@@ -91,6 +101,10 @@
 </div>
 <div class="editor">
 <div id="hello" class="sample">
+<div class="sample-intro">
+<h3 class="sr-only">Hello, world!</h3>
+<p>配列のループと文字列への変数埋め込みを、直感的に書ける例です。</p>
+</div>
 <div class="file-bar"><span>hello.kirx</span></div>
 <pre><code class="ks">void main() {
     auto names = ["world", "KIRX"];
@@ -103,11 +117,15 @@
 <div class="output-title"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h8"/></svg>実行結果</div>
 <div class="console"><code>kirx run hello.kirx</code><samp>Hello, world!
 Hello, KIRX!</samp></div>
-<p>文字列の中に <code>{name}</code> と書くと、ループの順に <code>world</code>、<code>KIRX</code> が入ります。</p>
-<a href="guide.html#values">文字列と変数 <span aria-hidden="true">→</span></a>
+<p>文字列の中に <code>{name}</code> と書くだけで、変数や式の値をそのまま埋め込めます。型推論（<code>auto</code>）も備えているため、静的型付け言語でありながらスクリプト言語のようにすっきり記述できます。</p>
+<a href="guide.html#values">文字列と変数の基本を見る <span aria-hidden="true">→</span></a>
 </div>
 </div>
 <div id="nullable" class="sample">
+<div class="sample-intro">
+<h3 class="sr-only">null 安全</h3>
+<p>値が存在しない可能性（<code>null</code>）を型で厳密に扱い、実行時のクラッシュを防ぐ例です。</p>
+</div>
 <div class="file-bar"><span>nullable.kirx</span></div>
 <pre><code class="ks">int score(string text) {
     int? n = text.parse_int();
@@ -122,11 +140,15 @@ void main() {
 <div class="output-title"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h8"/></svg>実行結果</div>
 <div class="console"><code>kirx run nullable.kirx</code><samp>42
 0</samp></div>
-<p><code>parse_int</code> は数値に変換できないときに <code>null</code> を返します。そのときだけ <code>??</code> の右にある値を使います。</p>
-<a href="guide.html#null">値がないときの扱い <span aria-hidden="true">→</span></a>
+<p><code>int?</code> は「整数、または <code>null</code>」を表す型です。数値への変換に失敗して <code>null</code> になった場合でも、<code>??</code> 演算子を使えば右側の初期値（ここでは <code>0</code>）へ安全にフォールバックできます。</p>
+<a href="guide.html#null">値がないときの扱いを見る <span aria-hidden="true">→</span></a>
 </div>
 </div>
 <div id="match" class="sample">
+<div class="sample-intro">
+<h3 class="sr-only">パターンマッチ</h3>
+<p>すべての分岐を漏れなく処理できているか、コンパイラが自動で保証する例です。</p>
+</div>
 <div class="file-bar"><span>match.kirx</span></div>
 <pre><code class="ks">enum Sky { Dawn, Night };
 
@@ -141,11 +163,15 @@ void main() {
 <div class="explanation">
 <div class="output-title"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h8"/></svg>実行結果</div>
 <div class="console"><code>kirx run match.kirx</code><samp>Good evening!</samp></div>
-<p><code>Sky</code> に新しい種類を加えると、分岐が足りなくなった <code>match</code> をコンパイラが教えてくれます。</p>
-<a href="guide.html#enum">enum と match <span aria-hidden="true">→</span></a>
+<p><code>match</code> 式がすべての選択肢を網羅しているかをコンパイラがチェックします。将来 <code>Sky</code> に新しい状態を追加しても、書き直すべき箇所をすべてエラーで教えてくれるため、分岐の書き忘れをゼロにできます。</p>
+<a href="guide.html#enum">enum と match の使い方を見る <span aria-hidden="true">→</span></a>
 </div>
 </div>
 <div id="parallel" class="sample">
+<div class="sample-intro">
+<h3 class="sr-only">並列処理</h3>
+<p>複雑なスレッド制御を書かずに、データを複数の CPU コアで高速に処理する例です。</p>
+</div>
 <div class="file-bar"><span>parallel.kirx</span></div>
 <pre><code class="ks">void main() {
     List&lt;int&gt; xs = [1, 2, 3, 4];
@@ -162,11 +188,15 @@ void main() {
 4
 9
 16</samp></div>
-<p><code>par_map</code> でリストの要素を複数の CPU コアに分けて処理します。結果は元のリストと同じ順番で返ります。</p>
-<a href="guide.html#parallel">並列処理の書き方 <span aria-hidden="true">→</span></a>
+<p><code>par_map</code> を使うだけで、リストの各要素の計算を複数の CPU コアへ自動で振り分けます。処理が並列に実行されても、結果の並び順は元のリスト通りに保たれます。</p>
+<a href="guide.html#parallel">並列処理の書き方を見る <span aria-hidden="true">→</span></a>
 </div>
 </div>
 <div id="cpp" class="sample">
+<div class="sample-intro">
+<h3 class="sr-only">C++ との連携</h3>
+<p>C++ の標準ライブラリ関数を、特別な変換処理なしで直接呼び出す例です。</p>
+</div>
 <div class="file-bar"><span>cpp.kirx</span></div>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
@@ -180,8 +210,8 @@ void main() {
 <div class="explanation">
 <div class="output-title"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 5 7 7-7 7m9 0h8"/></svg>実行結果</div>
 <div class="console"><code>kirx run cpp.kirx</code><samp>13.0</samp></div>
-<p>KIRX は C++23 を経由してネイティブコードに変換されます。ここでは C++ の <code>std::hypot</code> を呼び出して直角三角形の斜辺を求めます。</p>
-<a href="guide.html#cpp">C++ の関数を呼び出す <span aria-hidden="true">→</span></a>
+<p>KIRX は内部で C++23 コードに変換されてからネイティブコンパイルされます。<code>import cpp</code> と <code>extern cpp</code> で使いたい関数を宣言するだけで、膨大な C++ の既存資産をそのまま自分のプログラムに組み込めます。</p>
+<a href="guide.html#cpp">C++ の関数を呼び出す方法を見る <span aria-hidden="true">→</span></a>
 </div>
 </div>
 </div>
@@ -192,45 +222,49 @@ void main() {
 <div class="install-intro">
 <h2>インストール</h2>
 <p>Linux、macOS（<a href="https://brew.sh/ja/">Homebrew</a>）、Windows（<a href="https://www.msys2.org/">MSYS2 UCRT64</a>）に対応しています。</p>
-<a class="version" href="changelog.html#v0.3.3">v0.3.3 の変更点</a>
 </div>
 <div class="steps">
+<h3>1. KIRX をセットアップする</h3>
+<p>ターミナルで以下のコマンドを実行してください。対話形式で必要なツールとインストール先を確認しながらセットアップが進みます（<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/install.sh">インストールスクリプトの中身を見る</a>）。</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
-<p><a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/install.sh">スクリプト</a>が表示する内容を確認して進めます。完了したら、新しいターミナルを開いてプロジェクトを作ります。</p>
+<h3>2. 最初のプロジェクトを動かす</h3>
+<p>インストールが完了したら、新しいターミナルを開いて次のコマンドを実行してみましょう。すぐにサンプルアプリが起動します。</p>
 <pre><code class="sh">kirx new myapp
 cd myapp
 kirx run</code></pre>
-<a href="guide.html#project">プロジェクトの構成を見る <span aria-hidden="true">→</span></a>
+<a href="guide.html#project">プロジェクトのディレクトリ構成を見る <span aria-hidden="true">→</span></a>
 </div>
 </div>
 </section>
 
 <section class="wrap reading">
-<div class="guide-link">
-<h2><a href="guide.html">入門ガイド <span aria-hidden="true">→</span></a></h2>
-</div>
-<div class="chapters">
-<a href="guide.html#struct-class"><strong>値型と参照型</strong><span>struct と class の違い、参照カウント</span></a>
-<a href="guide.html#errors"><strong>エラー処理</strong><span>Result と ? を使って失敗を伝える</span></a>
-<a href="guide.html#window"><strong>グラフィックス</strong><span>GLFW で窓を開き、Vulkan で描画する</span></a>
-</div>
 <details class="compare">
 <summary>KIRX と C++ を比べる</summary>
+<p>C++ の開発でつまずきやすいポイントを、KIRX がどのように解決しているかをまとめました。</p>
 <div class="table">
 <table>
 <thead><tr><th>やりたいこと</th><th>C++ では</th><th>KIRX では</th></tr></thead>
 <tbody>
-<tr><td>ほかのファイルの関数を使う</td><td>ヘッダファイルを書いて <code>#include</code> する</td><td><code>import</code> するだけ。ヘッダファイルはない</td></tr>
-<tr><td>使い終わったメモリを片付ける</td><td><code>delete</code> を書くか、スマートポインタを選ぶ</td><td>自動（参照カウント）。<code>new</code> も <code>delete</code> もない</td></tr>
-<tr><td>値を関数に渡す</td><td>コピー・参照・ムーブのどれにするか自分で選ぶ</td><td>コンパイラが選ぶ。書き換えたいときだけ <code>ref</code></td></tr>
-<tr><td>失敗を知らせる</td><td>例外を投げる</td><td><code>Result</code> を返し、<code>?</code> で伝える</td></tr>
-<tr><td>空っぽの値</td><td>どのポインタも null かもしれない</td><td><code>T?</code> と書いたものだけが null になれる</td></tr>
-<tr><td>ビルドの設定</td><td><code>CMakeLists.txt</code> を書く</td><td><code>kirx.toml</code> に名前と依存を書くだけ</td></tr>
-<tr><td>型のエラーを読む</td><td>テンプレートの長いエラーが出る</td><td><code>.kirx</code> の行と、直し方のヒントが出る</td></tr>
+<tr><td>別ファイルの機能を使う</td><td>ヘッダファイルを書いて <code>#include</code> で読み込む</td><td><code>import</code> するだけ。ヘッダファイルは一切不要</td></tr>
+<tr><td>メモリの確保と解放</td><td><code>delete</code> を書くか、スマートポインタを使い分ける</td><td>全自動（参照カウント）。<code>new</code> も <code>delete</code> も不要</td></tr>
+<tr><td>関数への値の受け渡し</td><td>コピー・参照・ムーブを状況に応じて書き分ける</td><td>コンパイラが自動最適化。書き換えるときだけ <code>ref</code> を指定</td></tr>
+<tr><td>エラーハンドリング</td><td>例外（<code>try</code> / <code>catch</code>）を投げる</td><td><code>Result</code> 型を返し、<code>?</code> 演算子でシンプルに伝播</td></tr>
+<tr><td>null の扱い</td><td>あらゆるポインタが null になる危険がある</td><td><code>T?</code> と明示した型だけが null を許容（null 安全）</td></tr>
+<tr><td>ビルド設定</td><td>複雑な <code>CMakeLists.txt</code> を手動で管理する</td><td><code>kirx.toml</code> にプロジェクト名と依存関係を書くだけ</td></tr>
+<tr><td>コンパイルエラーの解読</td><td>テンプレート展開による長大なエラー文を読み解く</td><td><code>.kirx</code> の該当行と、具体的な修正ヒントを表示</td></tr>
 </tbody>
 </table>
 </div>
 </details>
+<div class="guide-link">
+<h2><a href="guide.html">入門ガイドで基本を学ぶ <span aria-hidden="true">→</span></a></h2>
+<p>KIRX の設計思想や実践的な使い方を、ステップバイステップで解説しています。</p>
+</div>
+<div class="chapters">
+<a href="guide.html#struct-class"><strong>値型と参照型</strong><span>コピーして渡す struct と、自動解放される class の使い分け</span></a>
+<a href="guide.html#errors"><strong>エラー処理</strong><span>例外を使わず、Result と ? で失敗を安全・明快に扱う方法</span></a>
+<a href="guide.html#window"><strong>グラフィックス</strong><span>GLFW でウィンドウを開き、Vulkan で高速に描画する手順</span></a>
+</div>
 </section>
 </main>
 
@@ -249,7 +283,7 @@ kirx run</code></pre>
 <a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
-<small>KIRX は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>KIRX は MIT License と Apache License 2.0 のどちらかを選んで使えるデュアルライセンスを採用しています。</small>
 </div>
 </footer>
 
