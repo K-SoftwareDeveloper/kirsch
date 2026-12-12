@@ -3,7 +3,7 @@
 #
 # 初めて入れるとき（kirx に要るもの: C++ コンパイラ・CMake・Ninja・git・vcpkg など も入れる）:
 #
-#   curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh
 #
 # 更新は `kirx update`（このスクリプトを --update 付きで呼ぶ）。オプションは --help。
 #
@@ -22,7 +22,7 @@ set -eu
 
 main() {
 
-REPO_URL=${KIRX_REPO:-https://github.com/K-SoftwareDeveloper/kirsch.git}
+REPO_URL=${KIRX_REPO:-https://github.com/K-SoftwareDeveloper/kirx.git}
 VCPKG_URL=https://github.com/microsoft/vcpkg.git
 KIRX_HOME=${KIRX_HOME:-$HOME/.kirx}
 

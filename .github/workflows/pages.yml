@@ -1,7 +1,7 @@
 # サイト（site/）を GitHub Pages に公開する。
 #
 # 使う前に、リポジトリの Settings → Pages で Source を「GitHub Actions」にする。
-# 公開先: https://k-softwaredeveloper.github.io/kirsch/
+# 公開先: https://k-softwaredeveloper.github.io/kirx/
 
 name: Pages
 

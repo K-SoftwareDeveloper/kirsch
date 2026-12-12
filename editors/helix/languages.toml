@@ -19,4 +19,4 @@ args = ["lsp"]
 # rev は kirx のリリースのタグ（v0.3.2 など）かコミット
 [[grammar]]
 name = "kirx"
-source = { git = "https://github.com/K-SoftwareDeveloper/kirsch", rev = "main", subpath = "editors/tree-sitter-kirx" }
+source = { git = "https://github.com/K-SoftwareDeveloper/kirx", rev = "main", subpath = "editors/tree-sitter-kirx" }

@@ -33,6 +33,6 @@ Emacs の treesit で使えるよう、パーサーは [editors/tree-sitter-kirx
 
 ```elisp
 (add-to-list 'treesit-language-source-alist
-             '(kirx "https://github.com/K-SoftwareDeveloper/kirsch" "main"
+             '(kirx "https://github.com/K-SoftwareDeveloper/kirx" "main"
                       "editors/tree-sitter-kirx/src"))
 ```
