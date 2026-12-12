@@ -5,10 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>kirx 入門ガイド</title>
 <meta name="description" content="プログラミング言語 kirx の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c0d19">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
@@ -24,10 +23,9 @@
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="kirx のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
+<meta property="og:image:alt" content="夜桜と月を眺める黒猫。プログラミング言語 kirx">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<script src="../site.js"></script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -36,38 +34,39 @@
 <header class="site-head">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx トップページ">
-<svg class="logo" width="36" height="36" aria-hidden="true"><use href="#kirx" width="36" height="36"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="../favicon.svg" width="36" height="36">
+<span>kirx</span>
 </a>
-<nav class="site-nav" aria-label="メイン">
+<nav class="site-nav" id="navigation" aria-label="メイン">
 <a href="guide.html" aria-current="page">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
 <a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
-<a class="lang-switch" href="../guide.html" hreflang="en" lang="en">English</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="../guide.html" hreflang="en" lang="en"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
 <button type="button" class="theme-btn" aria-label="テーマを切り替える">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
 <svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
 </button>
-</nav>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="メニュー" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
 </div>
 </header>
 
 <main id="main">
-<section class="doc-hero">
-<div class="wrap">
-<span class="eyebrow">ドキュメント · v0.3</span>
-<h1>入門ガイド</h1>
-<p class="lead">kirx をインストールして、はじめてのプログラムを動かし、プロジェクトに分けて、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめての人でも読めるように書いています。</p>
-</div>
-</section>
-
 <div class="wrap doc">
 <nav class="toc" aria-label="目次">
 <details open>
-<summary>目次を開く</summary>
+<summary>目次</summary>
 <b>目次</b>
 <ol>
 <li><a href="#about">kirx とは</a></li><li><a href="#need">準備するもの</a></li><li><a href="#install">インストール</a></li><li><a href="#editor">エディタを用意する</a></li><li><a href="#hello">はじめてのプログラム</a></li><li><a href="#values">値と変数</a></li><li><a href="#control">条件と繰り返し</a></li><li><a href="#functions">関数</a></li><li><a href="#collections">リストと辞書</a></li><li><a href="#struct-class">自分の型を作る: struct と class</a></li><li><a href="#null">値がないかもしれないとき（T?）</a></li><li><a href="#enum">場合分け: enum と match</a></li><li><a href="#errors">失敗を扱う</a></li><li><a href="#std">入力・ファイル・数学</a></li><li><a href="#project">プロジェクトに分ける</a></li><li><a href="#packages">ほかのパッケージを使う</a></li><li><a href="#test">テストを書く</a></li><li><a href="#fmt-debug">整形とデバッグ</a></li><li><a href="#cpp">C++ のライブラリを使う</a></li><li><a href="#parallel">並列に動かす</a></li><li><a href="#window">窓を開いて絵を描く</a></li><li><a href="#next">次に読むもの</a></li>
@@ -76,22 +75,26 @@
 </nav>
 
 <article class="prose">
+<header class="doc-title">
+<h1>入門ガイド</h1>
+<p class="lead">kirx のインストールから始めて、プログラムの書き方、テスト、ウィンドウへの描画を順に試します。</p>
+</header>
 <section id="about">
-<h2><span class="n">01</span>kirx とは</h2>
+<h2>kirx とは</h2>
 <p>kirx（キルクス）は、<b>C++ の速さはそのままに、C++ の面倒なところをなくした</b>プログラミング言語です。書いたプログラムは C++23 に変換され、C++ のコンパイラでネイティブの実行ファイルになります。だから C++ と同じくらい速く動きます。</p>
 <div class="table"><table><thead><tr><th>C++ の面倒なところ</th><th>kirx では</th></tr></thead><tbody><tr><td>new / delete、スマートポインタの使い分け</td><td>書かない。値型と参照カウント（ARC）で自動</td></tr><tr><td>std::move、コピーコンストラクタ、Rule of Five</td><td>ない。コンパイラが判断する</td></tr><tr><td>ヘッダファイル、#include</td><td>ない。1 ファイル = 1 モジュール</td></tr><tr><td>CMake の設定</td><td><code>kirx</code> コマンド 1 つと <code>kirx.toml</code></td></tr><tr><td>null による落ち方</td><td><code>T?</code> と書いた所だけ null になる</td></tr><tr><td>例外と長いテンプレートのエラー</td><td><code>Result</code> と <code>?</code>。制約は宣言の時点で確かめる</td></tr></tbody></table></div>
 <p>このガイドでは、kirx を入れるところから、プログラムを書き、プロジェクトに分け、テストし、窓に絵を描くまでを、順番にゆっくり説明します。プログラミングがはじめてでも読めるように書いています。どの例も実際に動かして、書いてある結果になることを確かめています。</p>
 </section>
 
 <section id="need">
-<h2><span class="n">02</span>準備するもの</h2>
+<h2>準備するもの</h2>
 <p>kirx は、変換した C++ をコンパイルするために、パソコンの C++ コンパイラなどを使います。次の節のインストールのスクリプトを使えば、まとめて入るので、自分で用意する必要はありません。</p>
 <div class="table"><table><thead><tr><th>もの</th><th>バージョン</th><th>何に使うか</th></tr></thead><tbody><tr><td>C++ コンパイラ</td><td>Clang 19 以上 / GCC 14 以上（macOS は Apple Clang 17 以上でもよい）</td><td>kirx が作った C++ をコンパイルする</td></tr><tr><td>CMake</td><td>3.25 以上</td><td>プロジェクトをビルドする</td></tr><tr><td>Ninja</td><td>—</td><td>CMake と組み合わせてビルドする</td></tr><tr><td>git</td><td>—</td><td>ソースやパッケージを取ってくる</td></tr><tr><td>vcpkg</td><td>—</td><td>C/C++ のライブラリを用意する</td></tr><tr><td>GLFW・Vulkan のドライバ（なくてもよい）</td><td>—</td><td>窓を開いて描く（gfx）</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>OS</th><th>対応</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64。apt・pacman・dnf・zypper のディストリビューション</td></tr><tr><td>macOS</td><td>Apple Silicon。Homebrew を使う</td></tr><tr><td>Windows</td><td>MSYS2 の UCRT64 のシェルで使う（Visual Studio / MSVC にはまだ対応していません）</td></tr></tbody></table></div>
 </section>
 
 <section id="install">
-<h2><span class="n">03</span>インストール</h2>
+<h2>インストール</h2>
 <p>ターミナル（Windows は「MSYS2 UCRT64」）で、次の 1 行を実行します。</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
 <ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。kirx もこのシェルから使います。</li></ul>
@@ -114,12 +117,12 @@ cmake --install build/release --prefix ~/.local    # ~/.local に入れる</code
 </section>
 
 <section id="editor">
-<h2><span class="n">04</span>エディタを用意する</h2>
+<h2>エディタを用意する</h2>
 <p>VS Code を使うなら、kirx の拡張を入れると、色付け・書き間違いの波線・型のホバー・補完・定義へ移動・名前の変更・保存時の整形が使えます。Neovim・Helix・Emacs の設定もあります。くわしくは <a href="tools.html#editor">ツールのページ</a> を見てください。</p>
 </section>
 
 <section id="hello">
-<h2><span class="n">05</span>はじめてのプログラム</h2>
+<h2>はじめてのプログラム</h2>
 <p>好きな場所に <code>hello.kirx</code> というファイルを作って、次のように書きます。</p>
 <div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
     println("Hello, kirx!");
@@ -142,7 +145,7 @@ kirx build hello.kirx        # 実行ファイル ./hello を作るだけ（Wind
 </section>
 
 <section id="values">
-<h2><span class="n">06</span>値と変数</h2>
+<h2>値と変数</h2>
 <p>値を入れておく箱が変数です。「型 名前 = 値;」で作ります。型は値の種類です。</p>
 <pre><code class="ks">int age = 12;
 f64 height = 145.5;
@@ -195,7 +198,7 @@ println(jp.chars().len);</code></pre><div class="run-out"><b>実行結果</b><sa
 </section>
 
 <section id="control">
-<h2><span class="n">07</span>条件と繰り返し</h2>
+<h2>条件と繰り返し</h2>
 <h3>if: 条件で分ける</h3>
 <pre><code class="ks">int score = 75;
 if (score &gt;= 80) {
@@ -233,7 +236,7 @@ println("steps: {steps}");</code></pre><div class="run-out"><b>実行結果</b><
 </section>
 
 <section id="functions">
-<h2><span class="n">08</span>関数</h2>
+<h2>関数</h2>
 <p>同じ処理に名前を付けて、何度も使えるようにしたものが関数です。「戻り値の型 名前(引数) { … }」で書きます。</p>
 <pre><code class="ks">println(area(3, 4));
 println(is_even(7));
@@ -247,7 +250,7 @@ hi, Momo</samp></div>
 </section>
 
 <section id="collections">
-<h2><span class="n">09</span>リストと辞書</h2>
+<h2>リストと辞書</h2>
 <h3>List: 順番に並べる</h3>
 <pre><code class="ks">List&lt;int&gt; scores = [70, 85, 90];
 scores.push(60);
@@ -293,9 +296,9 @@ melon: 1</samp></div>
 </section>
 
 <section id="struct-class">
-<h2><span class="n">10</span>自分の型を作る: struct と class</h2>
+<h2>自分の型を作る: struct と class</h2>
 <p>いくつかの値をまとめて、自分の型を作れます。kirx には 2 種類あります。</p>
-<div class="table"><table><thead><tr><th></th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>どんなもの</td><td>データ（座標・色・設定）</td><td>ひとつしかないもの（キャラクター・窓・ファイル）</td></tr><tr><td>代入すると</td><td>コピー</td><td>同じものを共有</td></tr><tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
+<div class="table"><table><thead><tr><th>項目</th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>どんなもの</td><td>データ（座標・色・設定）</td><td>ひとつしかないもの（キャラクター・窓・ファイル）</td></tr><tr><td>代入すると</td><td>コピー</td><td>同じものを共有</td></tr><tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
 b.x = 10;
@@ -313,7 +316,7 @@ true</samp></div>
 </section>
 
 <section id="null">
-<h2><span class="n">11</span>値がないかもしれないとき（T?）</h2>
+<h2>値がないかもしれないとき（T?）</h2>
 <p>「見つからないかもしれない」値は、型の後ろに <code>?</code> を付けて表します。<code>int?</code> は「int か、値がない（null）」です。ふつうの型には null が入らないので、null を確かめ忘れることがありません。</p>
 <pre><code class="ks">int? n = "42".parse_int();
 int? bad = "abc".parse_int();
@@ -328,7 +331,7 @@ got 42</samp></div>
 </section>
 
 <section id="enum">
-<h2><span class="n">12</span>場合分け: enum と match</h2>
+<h2>場合分け: enum と match</h2>
 <p><code>enum</code> は「いくつかの決まった場合のどれか」を表します。場合ごとに値を持たせられます。<code>match</code> で場合ごとに処理を分けます。</p>
 <pre><code class="ks">List&lt;Shape&gt; shapes = [Shape.Circle(1.0), Shape.Rect(2.0, 3.0)];
 for (auto s in shapes) {
@@ -346,7 +349,7 @@ println(kind);</code></pre><div class="run-out"><b>実行結果</b><samp>weekend
 </section>
 
 <section id="errors">
-<h2><span class="n">13</span>失敗を扱う</h2>
+<h2>失敗を扱う</h2>
 <p>ファイルがない、入力が数でない、といった「起こりうる失敗」は、<code>Result&lt;T, E&gt;</code> で返します。成功なら <code>Ok(値)</code>、失敗なら <code>Err(理由)</code> です。kirx には例外（try / catch）はありません。</p>
 <pre><code class="ks">match (parse_age("12")) {
     Ok(a) =&gt; println("age {a}"),
@@ -367,7 +370,7 @@ not a number: x</samp></div>
 </section>
 
 <section id="std">
-<h2><span class="n">14</span>入力・ファイル・数学</h2>
+<h2>入力・ファイル・数学</h2>
 <p>標準ライブラリは <code>import</code> で取り込みます。全部の関数は <a href="stdlib.html">標準ライブラリのページ</a> にあります。ここでは、キーボードから数を読んで合計する小さなプログラムを作ります。</p>
 <pre><code class="ks">import std.io;
 import std.math;
@@ -406,7 +409,7 @@ void main() {
 </section>
 
 <section id="project">
-<h2><span class="n">15</span>プロジェクトに分ける</h2>
+<h2>プロジェクトに分ける</h2>
 <p>ファイルが増えてきたら、プロジェクトにまとめます。<code>kirx new</code> でひな形ができます。</p>
 <pre><code class="sh">kirx new myapp
 cd myapp
@@ -434,7 +437,7 @@ void main() {
 </section>
 
 <section id="packages">
-<h2><span class="n">16</span>ほかのパッケージを使う</h2>
+<h2>ほかのパッケージを使う</h2>
 <p>ほかの人が作った kirx のパッケージや、C/C++ のライブラリは、<code>kirx add</code> で加えます。<code>kirx.toml</code> に 1 行足されます。</p>
 <pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
 kirx add mathlib --path ../mathlib
@@ -453,7 +456,7 @@ fmt = "12.2.1"</code></pre>
 </section>
 
 <section id="test">
-<h2><span class="n">17</span>テストを書く</h2>
+<h2>テストを書く</h2>
 <p><code>test_</code> で始まる名前の関数がテストです。<code>kirx test</code> で全部を走らせます。</p>
 <pre><code class="ks">import std.test;
 
@@ -472,14 +475,14 @@ kirx test add          # 名前に add を含むテストだけ</code></pre>
 </section>
 
 <section id="fmt-debug">
-<h2><span class="n">18</span>整形とデバッグ</h2>
+<h2>整形とデバッグ</h2>
 <pre><code class="sh">kirx fmt              # src/ のファイルの見た目を整える
 kirx fmt --check      # 整っていなければ失敗する（CI 向け）</code></pre>
 <p>ふだんのビルドの実行ファイルは、gdb や lldb で <code>.kirx</code> の行のまま 1 行ずつ動かせます。やり方は <a href="tools.html#debug">ツールのページ</a> にあります。</p>
 </section>
 
 <section id="cpp">
-<h2><span class="n">19</span>C++ のライブラリを使う</h2>
+<h2>C++ のライブラリを使う</h2>
 <p>kirx は C++ に変換されるので、C++ の関数をそのまま呼べます。ヘッダを <code>import cpp</code> し、使うものを <code>extern cpp</code> に書きます。</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
@@ -494,7 +497,7 @@ void main() {
 </section>
 
 <section id="parallel">
-<h2><span class="n">20</span>並列に動かす</h2>
+<h2>並列に動かす</h2>
 <p>重い計算は、<code>par_map</code> を使うだけで CPU のコアを全部使って並列に動きます。</p>
 <pre><code class="ks">List&lt;int&gt; xs = [1, 2, 3, 4, 5, 6];
 List&lt;int&gt; squares = xs.par_map((int x) =&gt; x * x);
@@ -509,7 +512,7 @@ println(total);</code></pre><div class="run-out"><b>実行結果</b><samp>42</sa
 </section>
 
 <section id="window">
-<h2><span class="n">21</span>窓を開いて絵を描く</h2>
+<h2>窓を開いて絵を描く</h2>
 <p>kirx には、ゲームを作るためのライブラリ <code>gfx</code> が付いています。プロジェクトの中で <code>import</code> すれば、kirx.toml に書かなくても使えます。先に GLFW を入れておきます（install.sh を使った場合は入っています）。</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
@@ -532,7 +535,7 @@ void main() {
 </section>
 
 <section id="next">
-<h2><span class="n">22</span>次に読むもの</h2>
+<h2>次に読むもの</h2>
 <p>おつかれさまでした。ここまでで、kirx のふつうのプログラムが書けるようになりました。</p>
 <div class="next"><a href="reference.html">言語リファレンス<span>書き方をひとつずつ、くわしく</span></a><a href="stdlib.html">標準ライブラリ<span>すべての関数とメソッド</span></a><a href="tools.html">ツール<span>コマンド・設定・エラーの一覧</span></a><a href="roadmap.html">ロードマップ<span>いまできること、これから</span></a></div>
 </section>
@@ -543,8 +546,8 @@ void main() {
 <footer class="site-foot">
 <div class="wrap">
 <a class="brand" href="index.html" aria-label="kirx トップページ">
-<svg width="24" height="24" aria-hidden="true"><use href="#kirx" width="24" height="24"></use></svg>
-<span>Kirx</span>
+<img class="logo" alt="" src="../favicon.svg" width="24" height="24">
+<span>kirx</span>
 </a>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
@@ -559,6 +562,5 @@ void main() {
 </div>
 </footer>
 
-<script src="../site.js"></script>
 </body>
 </html>

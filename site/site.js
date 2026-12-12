@@ -1,54 +1,60 @@
-// kirx サイト共通のスクリプト: ロゴの SVG、テーマ切り替え、コードの色付け、コピー、目次
-{
-  // テーマ: 保存されていれば使う（なければ OS の設定に任せる）
-  const root = document.documentElement;
-  try {
-    const saved = localStorage.getItem('kirx-theme');
-    if (saved === 'light' || saved === 'dark') root.dataset.theme = saved;
-  } catch (e) { /* 保存できない環境では何もしない */ }
+// Read the theme before loading styles so only the selected landscape is downloaded.
+const root = document.documentElement;
+const systemTheme = matchMedia('(prefers-color-scheme: light)');
+let preference;
+try { preference = localStorage.getItem('kirx-theme'); } catch { /* Storage may be disabled. */ }
 
-  const petal = 'M0 0 C-5 -4 -11 -10 -10 -17 C-9.5 -20 -6 -22 -3 -20 L0 -17 L3 -20 C6 -22 9.5 -20 10 -17 C11 -10 5 -4 0 0 Z';
-  const petals = [0, 72, 144, 216, 288].map(a => `<path d="${petal}" fill="url(#kBloom)" transform="rotate(${a})"/>`).join('');
-  const stamens = [0, 72, 144, 216, 288].map(a => `<path d="M0 -3 L0 -9" transform="rotate(${a})"/>`).join('');
-  const sprite = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
-<radialGradient id="kCherry" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#E50943"/><stop offset=".55" stop-color="#C20638"/><stop offset="1" stop-color="#8F002C"/></radialGradient>
-<radialGradient id="kShine" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF6B91" stop-opacity=".85"/><stop offset="1" stop-color="#FF6B91" stop-opacity="0"/></radialGradient>
-<linearGradient id="kBloom" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE3EB"/><stop offset=".55" stop-color="#FFA9C0"/><stop offset="1" stop-color="#E50943"/></linearGradient>
-<linearGradient id="kLeaf" x1="0" y1="0" x2="1" y2=".4"><stop offset="0" stop-color="#8F002C"/><stop offset="1" stop-color="#E50943"/></linearGradient></defs>
-<symbol id="kirx" viewBox="0 0 200 200">
-<path d="M128 116 C126 86 118 58 104 36" fill="none" stroke="#C20638" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M64 102 C70 72 84 52 104 36" fill="none" stroke="#E50943" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M104 36 C128 12 164 14 188 30 C164 54 128 58 104 36 Z" fill="url(#kLeaf)"/>
-<path d="M108 37 C132 30 158 28 180 30" fill="none" stroke="#FF6B91" stroke-opacity=".45" stroke-width="1.2" stroke-linecap="round"/>
-<circle cx="128" cy="150" r="36" fill="url(#kCherry)"/>
-<ellipse cx="116" cy="136" rx="9" ry="6" transform="rotate(-35 116 136)" fill="url(#kShine)"/>
-<circle cx="62" cy="138" r="38" fill="url(#kCherry)" stroke="#0B0006" stroke-opacity=".55" stroke-width="2"/>
-<ellipse cx="48" cy="122" rx="10" ry="6.5" transform="rotate(-35 48 122)" fill="url(#kShine)"/>
-<g transform="translate(58 62) scale(1.15)" stroke="#0B0006" stroke-width=".7" stroke-opacity=".6">${petals}
-<g stroke="#E50943" stroke-width=".5" stroke-linecap="round" fill="none">${stamens}</g>
-<circle r="2.6" fill="#C20638" stroke="none"/><circle r="1" fill="#FFE3EB" stroke="none"/></g>
-</symbol>
-<symbol id="kPetalS" viewBox="-12 -22 24 24"><path d="${petal}" fill="url(#kBloom)"/></symbol></svg>`;
-  document.body.insertAdjacentHTML('afterbegin', sprite);
+function applyTheme() {
+  const light = preference === 'light' || (preference !== 'dark' && systemTheme.matches);
+  root.dataset.theme = light ? 'light' : 'dark';
+  document.querySelector('meta[name=theme-color]').content = light ? '#fffcf8' : '#0c0d19';
+}
+applyTheme();
+root.classList.add('js');
 
-  // 表示する文（ページの言語で選ぶ。英語のページが既定、日本語は ja/ の下）
+document.addEventListener('DOMContentLoaded', () => {
   const ja = root.lang === 'ja';
   const text = ja
     ? { dark: 'ダークモードに切り替える', light: 'ライトモードに切り替える', copy: 'コピー', copied: 'コピーしました', failed: 'コピーできませんでした' }
     : { dark: 'Switch to dark mode', light: 'Switch to light mode', copy: 'Copy', copied: 'Copied', failed: 'Could not copy' };
 
   // テーマ切り替えボタン
-  const btn = document.querySelector('.theme-btn');
-  const isLight = () => root.dataset.theme ? root.dataset.theme === 'light' : matchMedia('(prefers-color-scheme: light)').matches;
-  const label = () => { if (btn) btn.setAttribute('aria-label', isLight() ? text.dark : text.light); };
-  if (btn) {
-    label();
-    btn.addEventListener('click', () => {
-      root.dataset.theme = isLight() ? 'dark' : 'light';
-      try { localStorage.setItem('kirx-theme', root.dataset.theme); } catch (e) { /* 無視 */ }
-      label();
-    });
+  const theme = document.querySelector('.theme-btn');
+  function updateTheme() {
+    applyTheme();
+    theme.setAttribute('aria-label', root.dataset.theme === 'light' ? text.dark : text.light);
   }
+  updateTheme();
+  systemTheme.addEventListener('change', updateTheme);
+  theme.addEventListener('click', () => {
+    preference = root.dataset.theme === 'light' ? 'dark' : 'light';
+    try { localStorage.setItem('kirx-theme', preference); } catch { /* Session only. */ }
+    updateTheme();
+  });
+
+  const menu = document.querySelector('.menu-btn');
+  const nav = document.querySelector('.site-nav');
+  function openMenu(open) {
+    menu.setAttribute('aria-expanded', String(open));
+    nav.classList.toggle('open', open);
+  }
+  menu.addEventListener('click', () => {
+    const open = !nav.classList.contains('open');
+    openMenu(open);
+    if (open) nav.querySelector('a').focus();
+  });
+  document.addEventListener('click', e => {
+    if (!menu.contains(e.target)) openMenu(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && nav.classList.contains('open')) {
+      openMenu(false);
+      menu.focus();
+    }
+  });
+  document.addEventListener('focusin', e => {
+    if (!nav.contains(e.target) && !menu.contains(e.target)) openMenu(false);
+  });
 
   // コードの色付け（kirx と shell）
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -66,6 +72,7 @@
       else if (num) out += paint('num', t);
       else if (kw.has(word)) out += paint('kw', t);
       else if (ty.has(word) || /^[A-Z]/.test(word)) out += paint('ty', t);
+      else if (src[m.index + t.length] === '(') out += paint('fn', t);
       else out += esc(t);
       last = m.index + t.length;
     }
@@ -88,28 +95,80 @@
   }
 
   // コピーするボタン
+  const icon = path => `<svg width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+  const copyIcon = icon('M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM4 16q-1 0-1-2V5q0-2 2-2h9q2 0 2 1');
+  const downloadIcon = icon('M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4');
   for (const pre of document.querySelectorAll('pre')) {
     const code = pre.querySelector('code');
     if (!code) continue;
+    const src = code.textContent;
+    const controls = document.createElement('div');
+    const bar = pre.closest('.sample')?.querySelector('.file-bar');
+    if (bar) {
+      controls.className = 'file-actions';
+      const save = document.createElement('a');
+      save.className = 'download';
+      save.download = bar.textContent;
+      save.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(src + '\n');
+      save.title = ja ? 'ファイルを保存' : 'Download file';
+      save.setAttribute('aria-label', save.title);
+      save.innerHTML = downloadIcon;
+      controls.append(save);
+      bar.append(controls);
+
+      const numbers = document.createElement('span');
+      numbers.className = 'numbers';
+      numbers.setAttribute('aria-hidden', 'true');
+      numbers.textContent = src.split('\n').map((_, i) => i + 1).join('\n');
+      pre.prepend(numbers);
+    } else {
+      controls.className = 'copy-box';
+      pre.before(controls);
+      controls.append(pre);
+    }
+
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'copy';
-    b.textContent = text.copy;
+    b.title = text.copy;
+    b.setAttribute('aria-label', text.copy);
+    b.innerHTML = copyIcon;
+    let timeout;
     b.addEventListener('click', async () => {
+      clearTimeout(timeout);
       try {
-        await navigator.clipboard.writeText(code.textContent);
-        b.textContent = text.copied;
-      } catch (e) {
-        b.textContent = text.failed;
+        await navigator.clipboard.writeText(src);
+        b.dataset.status = text.copied;
+        b.innerHTML = icon('M5 12l5 5 10-11');
+      } catch {
+        b.dataset.status = text.failed;
       }
-      setTimeout(() => { b.textContent = text.copy; }, 1600);
+      b.setAttribute('aria-label', b.dataset.status);
+      timeout = setTimeout(() => {
+        delete b.dataset.status;
+        b.innerHTML = copyIcon;
+        b.setAttribute('aria-label', text.copy);
+      }, 1800);
     });
-    pre.appendChild(b);
+    controls.append(b);
   }
 
-  // 狭い画面では目次を閉じておく
-  if (matchMedia('(max-width: 1023px)').matches) {
-    for (const d of document.querySelectorAll('.toc details')) d.open = false;
+  // Only add keyboard stops where the reader actually needs to scroll.
+  if ('ResizeObserver' in window) {
+    const scrollers = new ResizeObserver(entries => {
+      for (const { target } of entries) {
+        if (target.scrollWidth > target.clientWidth) target.tabIndex = 0;
+        else target.removeAttribute('tabindex');
+      }
+    });
+    document.querySelectorAll('pre, .table, .sig').forEach(el => scrollers.observe(el));
+  }
+
+  const toc = document.querySelector('.toc details');
+  if (toc) {
+    const narrow = matchMedia('(max-width: 1023px)');
+    toc.open = !narrow.matches;
+    narrow.addEventListener('change', () => { toc.open = !narrow.matches; });
   }
 
   // 目次: いま読んでいる節に印を付ける
@@ -130,88 +189,81 @@
     }
   }
 
-  // ここから下は動き。「視差効果を減らす」設定のときは、どれも動かさない
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  // 読んだ量を示す上の線、スクロールしたらヘッダーに影、ヒーローの奥行き（パララックス）
-  const bar = document.createElement('div');
-  bar.className = 'progress';
-  bar.setAttribute('aria-hidden', 'true');
-  document.body.prepend(bar);
-  const head = document.querySelector('.site-head');
-  const stage = document.querySelector('.stage');
-  let ticking = false;
-  const onScroll = () => {
-    ticking = false;
-    const y = window.scrollY;
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    bar.style.setProperty('--progress', max > 0 ? Math.min(1, y / max).toFixed(4) : '0');
-    if (head) head.classList.toggle('scrolled', y > 8);
-    if (stage && !still) stage.style.setProperty('--sy', (Math.min(y, 1200) * 0.3).toFixed(1));
-  };
-  window.addEventListener('scroll', () => {
-    if (!ticking) { ticking = true; requestAnimationFrame(onScroll); }
-  }, { passive: true });
-  onScroll();
-
-  // ヒーローの層は、マウスの位置にも少しだけついてくる
-  if (stage && !still && matchMedia('(pointer: fine)').matches) {
-    const area = stage.closest('.hero') || stage;
-    area.addEventListener('pointermove', e => {
-      const r = stage.getBoundingClientRect();
-      stage.style.setProperty('--mx', ((e.clientX - r.left) / r.width - 0.5).toFixed(3));
-      stage.style.setProperty('--my', ((e.clientY - r.top) / r.height - 0.5).toFixed(3));
-    });
-    area.addEventListener('pointerleave', () => {
-      stage.style.setProperty('--mx', '0');
-      stage.style.setProperty('--my', '0');
-    });
+  if (links.length) {
+    const bar = document.createElement('div');
+    bar.className = 'progress';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.prepend(bar);
+    const progress = () => {
+      const max = root.scrollHeight - innerHeight;
+      bar.style.setProperty('--progress', max > 0 ? Math.min(1, scrollY / max) : 0);
+    };
+    window.addEventListener('scroll', progress, { passive: true });
+    progress();
   }
 
-  // スクロールで現れる: 下から 16px 浮かび上がる。並んだものは 120ms ずつずらす
-  if (!still && 'IntersectionObserver' in window) {
-    root.classList.add('js');
-    const groups = ['.hero-text > *', '.stage', '.head > *', '.row-text > *', '.row > pre', '.codebox', '.bento > .card',
-      '.cmds > div', '.status > .card', '.cta > *', '.band .table', '.doc-hero .wrap > *', '.track li', '.next a'];
-    const done = e => {
-      if (e.propertyName !== 'transform') return;
-      const el = e.currentTarget;
-      el.classList.remove('rv', 'in');
-      el.style.removeProperty('--i');
-      el.removeEventListener('transitionend', done);
+  // Without JavaScript each link jumps to the corresponding complete listing.
+  const list = document.querySelector('.samples');
+  if (list) {
+    list.setAttribute('role', 'tablist');
+    list.setAttribute('aria-labelledby', 'tour-title');
+    list.setAttribute('aria-orientation', 'horizontal');
+    const tabs = [...list.querySelectorAll('a')];
+    const panels = tabs.map(tab => document.querySelector(tab.hash));
+    function show(index) {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+        panels[i].hidden = i !== index;
+      });
+    }
+    tabs.forEach((tab, i) => {
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', panels[i].id);
+      panels[i].setAttribute('role', 'tabpanel');
+      panels[i].setAttribute('aria-labelledby', tab.id);
+      tab.addEventListener('click', e => {
+        e.preventDefault();
+        show(i);
+      });
+      tab.addEventListener('keydown', e => {
+        const next = { ArrowRight: i + 1, ArrowLeft: i - 1,
+          Home: 0, End: tabs.length - 1, ' ': i }[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        const index = (next + tabs.length) % tabs.length;
+        show(index);
+        tabs[index].focus();
+      });
+    });
+    const hash = () => {
+      const i = tabs.findIndex(tab => tab.hash === location.hash);
+      if (i >= 0) show(i);
     };
-    const revealer = new IntersectionObserver(entries => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        e.target.classList.add('in');
-        revealer.unobserve(e.target);
-      }
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
-    const counts = new Map();
-    for (const el of document.querySelectorAll(groups.join(','))) {
-      if (el.classList.contains('rv')) continue;
-      const i = counts.get(el.parentElement) || 0;
-      counts.set(el.parentElement, i + 1);
-      el.classList.add('rv');
-      el.style.setProperty('--i', String(Math.min(i, 6)));
-      el.addEventListener('transitionend', done);
-      revealer.observe(el);
+    show(0);
+    hash();
+    window.addEventListener('hashchange', hash);
+  }
+
+  const scenery = document.querySelector('.scenery');
+  if (scenery) {
+    const header = document.querySelector('.site-head');
+    const syncHeader = () => header.classList.toggle('at-top', scrollY < 4);
+    window.addEventListener("scroll", syncHeader, { passive: true });
+    syncHeader();
+
+    const toggle = document.querySelector('.motion');
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      toggle.setAttribute('aria-pressed', String(toggle.getAttribute('aria-pressed') !== 'true'));
+    });
+    for (let i = 0; i < 12; i++) {
+      const petal = document.createElement('i');
+      petal.style.left = (57 + (i * 17) % 46) + '%';
+      petal.style.animationDelay = -i * 3.2 + 's';
+      petal.style.animationDuration = (9 + i % 5) + 's';
+      petal.style.scale = 0.6 + i % 4 * 0.22;
+      scenery.append(petal);
     }
   }
-
-  // ページの切り替え: 同じサイトの別ページへ行くときは、いまのページを 300ms で消してから移る
-  if (!still) {
-    document.addEventListener('click', e => {
-      const a = e.target.closest('a[href]');
-      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (a.target === '_blank' || a.hasAttribute('download')) return;
-      const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin || url.pathname === location.pathname) return;
-      e.preventDefault();
-      root.classList.add('leaving');
-      setTimeout(() => { location.href = url.href; }, 300);
-    });
-    // 戻るボタンでキャッシュから戻ったときは、消したままにしない
-    window.addEventListener('pageshow', () => root.classList.remove('leaving'));
-  }
-}
+});
