@@ -18,7 +18,7 @@
     "license": "MIT OR Apache-2.0",
     "description": "kirx grammar for tree-sitter",
     "links": {
-      "repository": "https://github.com/K-SoftwareDeveloper/kirsch"
+      "repository": "https://github.com/K-SoftwareDeveloper/kirx"
     }
   },
   "bindings": {

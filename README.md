@@ -30,7 +30,7 @@ void main() {
 Linux・macOS（Homebrew）・Windows（MSYS2 の UCRT64 のシェル）で、kirx と、kirx に要るもの（C++ コンパイラ・CMake・Ninja・git・vcpkg など）をまとめて入れられる。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh
 ```
 
 新しい版が出たら `kirx update`（要る道具も必要なら新しくする。`--check` で調べるだけ）。詳しくは[入門ガイド](docs/guide/getting-started.md)の 1 節。
@@ -58,7 +58,7 @@ C++ コンパイラ（環境変数 `CXX`、なければ PATH の `clang++` → `
 
 ## ドキュメント
 
-- [公式サイト](https://k-softwaredeveloper.github.io/kirsch/)
+- [公式サイト](https://k-softwaredeveloper.github.io/kirx/)
 - [入門ガイド](docs/guide/getting-started.md)
 - [言語リファレンス](docs/reference.md)
 - [デバッガで調べる](docs/debugging.md)

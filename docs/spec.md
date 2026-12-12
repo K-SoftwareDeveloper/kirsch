@@ -913,7 +913,7 @@ void main() {
 
 ### 11.5 セットアップと更新（install.sh・kirx update）
 
-- リポジトリの `install.sh` は、kirx に要るもの（Clang 19 以上か GCC 14 以上・CMake 3.25 以上・Ninja・git・curl・zip・unzip・tar・pkg-config と、なくてもよい GLFW・Vulkan のドライバ・libclang）をパッケージマネージャー（pacman・apt・dnf・zypper）で入れ、vcpkg を取得し、kirx をソースからビルドして入れる。初めては `curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh` のように使う。
+- リポジトリの `install.sh` は、kirx に要るもの（Clang 19 以上か GCC 14 以上・CMake 3.25 以上・Ninja・git・curl・zip・unzip・tar・pkg-config と、なくてもよい GLFW・Vulkan のドライバ・libclang）をパッケージマネージャー（pacman・apt・dnf・zypper）で入れ、vcpkg を取得し、kirx をソースからビルドして入れる。初めては `curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh` のように使う。
 - `kirx update` は、インストールした `<prefix>/share/kirx/install.sh` を `--update --prefix <prefix> --current <今の版>` で呼ぶ。スクリプトは、kirx のリポジトリのタグ（`vX.Y.Z`。プレリリースは数えない）から最新のリリースを調べ、新しければソースを取得して（`~/.kirx/src`）その版のスクリプトで続け（新しい版で要るものが変わったときのため）、ビルドして同じ場所に入れ直す。最新でも、足りない・古い道具は入れ、vcpkg は `git pull` で新しくする。
   - `--check`: 何も入れず、新しい版があるか・足りないものがあるかだけ表示する。`-y` / `--yes`: パッケージを入れる前に確かめない。`--force`: 同じ版でもビルドし直す。`--version <版>`: 入れる版（`v0.3.0` や `main`）。
 - 今の実装の規則（仮決め）:

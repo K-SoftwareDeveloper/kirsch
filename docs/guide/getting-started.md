@@ -11,7 +11,7 @@ kirx は、C++ の速さと表現力を残しつつ、C++ の面倒なところ�
 Linux・macOS・Windows で動きます。次の 1 行で kirx と、kirx に要るものがすべて入ります。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh
 ```
 
 - **macOS**: [Homebrew](https://brew.sh) を先に入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang を使います（`xcode-select --install` で入ります。古ければ Homebrew の LLVM を入れます）。
@@ -38,7 +38,7 @@ kirx --version
 必要なもの: Clang 19 以上か GCC 14 以上、CMake 3.25 以上、Ninja、git、vcpkg（README の「開発環境」を見てください）。
 
 ```sh
-git clone https://github.com/K-SoftwareDeveloper/kirsch.git
+git clone https://github.com/K-SoftwareDeveloper/kirx.git
 cd kirx
 cmake --preset release
 cmake --build --preset release

@@ -6,7 +6,7 @@
   "license": "(MIT OR Apache-2.0)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/K-SoftwareDeveloper/kirsch.git",
+    "url": "https://github.com/K-SoftwareDeveloper/kirx.git",
     "directory": "editors/tree-sitter-kirx"
   },
   "files": [

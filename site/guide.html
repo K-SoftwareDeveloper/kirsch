@@ -9,10 +9,10 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
-<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/guide.html">
-<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/guide.html">
-<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/guide.html">
-<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/guide.html">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -20,8 +20,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="kirx getting started">
 <meta property="og:description" content="Getting started with kirx: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
-<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/guide.html">
-<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og.png">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/guide.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The kirx logo (cherries) and “the speed of C++, without the hassle”">
@@ -45,7 +45,7 @@
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a class="lang-switch" href="ja/guide.html" hreflang="ja" lang="ja">日本語</a>
 <button type="button" class="theme-btn" aria-label="Toggle theme">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
@@ -93,7 +93,7 @@
 <section id="install">
 <h2><span class="n">03</span>Installing</h2>
 <p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
-<pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
+<pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
 <ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirx from this shell too.</li></ul>
 <p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds the latest kirx into <code>~/.local/bin/kirx</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
 <pre><code class="sh">kirx --version</code></pre>
@@ -101,7 +101,7 @@
 <pre><code class="sh">kirx update              # reinstall if a new version exists
 kirx update --check      # only check</code></pre>
 <h3>Building it yourself</h3>
-<pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
+<pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirx.git
 cd kirx
 cmake --preset release                             # configure
 cmake --build --preset release                     # build
@@ -552,8 +552,8 @@ void main() {
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
 <a href="roadmap.html">Roadmap</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">Security</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">Security</a>
 </nav>
 <small>kirx is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>

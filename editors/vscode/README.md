@@ -1,6 +1,6 @@
 # kirx for VS Code
 
-[kirx](https://github.com/K-SoftwareDeveloper/kirsch) 言語を VS Code で書くための拡張です。
+[kirx](https://github.com/K-SoftwareDeveloper/kirx) 言語を VS Code で書くための拡張です。
 
 - `.kirx` ファイルに色を付けます
 - 書き間違いに波線を出します（保存しなくても、打つたびに調べます）

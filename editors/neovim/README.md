@@ -26,7 +26,7 @@ Neovim 0.11 以降で kirx を書くための設定です。言語サーバー�
 パーサーを作って、Neovim が探す場所に置きます。C コンパイラが要ります。
 
 ```sh
-git clone https://github.com/K-SoftwareDeveloper/kirsch
+git clone https://github.com/K-SoftwareDeveloper/kirx
 cd kirx/editors/tree-sitter-kirx
 mkdir -p ~/.local/share/nvim/site/parser ~/.local/share/nvim/site/queries/kirx
 cc -shared -fPIC -O2 -Isrc src/parser.c src/scanner.c -o ~/.local/share/nvim/site/parser/kirx.so
@@ -37,6 +37,6 @@ kirx.lua の `vim.treesitter.start` が、パーサーがあれば色を付け�
 同じ手順でパーサーとクエリを入れ直してください。
 
 [nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter) を使っているなら、
-パーサーの場所として `https://github.com/K-SoftwareDeveloper/kirsch` の
+パーサーの場所として `https://github.com/K-SoftwareDeveloper/kirx` の
 `editors/tree-sitter-kirx` を登録しても入れられます（登録のしかたは nvim-treesitter の版によって
 違うので、その README を見てください）。

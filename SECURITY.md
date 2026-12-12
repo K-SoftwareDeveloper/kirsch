@@ -24,7 +24,7 @@ kirx（コンパイラ・ツール・ランタイム・同梱ライブラリ・V
 - **`unsafe` と `extern cpp`**: `unsafe` の中のコードと、`import cpp` で取り込んだ C++ の
   コードは、kirx の安全の保証の外にあります。
 - **install.sh**: `curl … | sh` で実行する前に、スクリプトを読んで確かめることができます
-  （<https://github.com/K-SoftwareDeveloper/kirsch/blob/main/install.sh>）。パッケージを入れる
+  （<https://github.com/K-SoftwareDeveloper/kirx/blob/main/install.sh>）。パッケージを入れる
   前には、何を入れるかを表示して確かめます。
 - **VS Code 拡張**: 信頼していないフォルダ（制限モード）では、言語サーバーを起動しません。
   `kirx.path` はユーザー設定にだけ書けます。

@@ -9,10 +9,10 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0f0a0c" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#fbf8f9" media="(prefers-color-scheme: light)">
-<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirsch/ja/guide.html">
-<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirsch/guide.html">
-<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirsch/ja/guide.html">
-<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirsch/guide.html">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -20,8 +20,8 @@
 <meta property="og:locale" content="ja_JP">
 <meta property="og:title" content="kirx 入門ガイド">
 <meta property="og:description" content="プログラミング言語 kirx の入門ガイド。Linux・macOS・Windows へのインストールから、値・関数・リスト・struct と class・enum と match・エラー処理・プロジェクト・テスト・並列処理・窓を開くまでを、例つきで順に説明します。">
-<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirsch/ja/guide.html">
-<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirsch/og-ja.png">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="kirx のロゴ（さくらんぼ）と「C++ の速さはそのままに、面倒なところをなくした言語」">
@@ -45,7 +45,7 @@
 <a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a class="lang-switch" href="../guide.html" hreflang="en" lang="en">English</a>
 <button type="button" class="theme-btn" aria-label="テーマを切り替える">
 <svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
@@ -93,7 +93,7 @@
 <section id="install">
 <h2><span class="n">03</span>インストール</h2>
 <p>ターミナル（Windows は「MSYS2 UCRT64」）で、次の 1 行を実行します。</p>
-<pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirsch/main/install.sh | sh</code></pre>
+<pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
 <ul><li><b>macOS</b>: 先に <a href="https://brew.sh">Homebrew</a> を入れておきます。C++ コンパイラは Xcode 16.3 以上の Apple Clang（<code>xcode-select --install</code>）を使います。</li><li><b>Windows</b>: <a href="https://www.msys2.org">MSYS2</a> を入れ、スタートメニューの「MSYS2 UCRT64」を開いて実行します（<code>curl</code> がなければ <code>pacman -S curl</code>）。kirx もこのシェルから使います。</li></ul>
 <p>このスクリプトは、足りない道具をパッケージマネージャー（apt・pacman・dnf・zypper・Homebrew・MSYS2 の pacman）で入れ、vcpkg を <code>~/.kirx/vcpkg</code> に入れ、kirx の最新版をビルドして <code>~/.local/bin/kirx</code> に入れます。何かを入れる前に、何を入れるかを表示して確かめます。終わったら<b>新しいターミナルを開いて</b>、確かめます。</p>
 <pre><code class="sh">kirx --version</code></pre>
@@ -101,7 +101,7 @@
 <pre><code class="sh">kirx update              # 新しい版があれば入れ直す
 kirx update --check      # 調べるだけ</code></pre>
 <h3>自分でビルドする</h3>
-<pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirsch.git
+<pre><code class="sh">git clone https://github.com/K-SoftwareDeveloper/kirx.git
 cd kirx
 cmake --preset release                             # ビルドの準備
 cmake --build --preset release                     # ビルド
@@ -552,8 +552,8 @@ void main() {
 <a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
 <a href="roadmap.html">ロードマップ</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirsch">GitHub</a>
-<a href="https://github.com/K-SoftwareDeveloper/kirsch/blob/main/SECURITY.md">セキュリティ</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
 <small>kirx は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
 </div>
