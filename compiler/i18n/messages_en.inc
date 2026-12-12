@@ -551,6 +551,7 @@ Entry{"この名前のフィールド・メソッドはない", "there is no fie
 Entry{"この名前の型はない", "there is no type with this name"},
 Entry{"この名前の変数・関数は宣言されていない", "no variable or function with this name is declared"},
 Entry{"この名前の引数はない", "there is no parameter with this name"},
+Entry{"この型のコンストラクタ", "the constructor"},
 Entry{"この式", "this expression"},
 Entry{"この式には代入できない", "cannot assign to this expression"},
 Entry{"この式の型は {}", "the type of this expression is {}"},

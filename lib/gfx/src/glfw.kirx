@@ -215,7 +215,7 @@ public class Glfw {
         }
         if (selected == 0) {
             return Err("cannot use the window system {platform_name(options.platform)}"
-                       + " (this needs GLFW 3.4 or later; the window system may also not be running)");
+                + " (this needs GLFW 3.4 or later; the window system may also not be running)");
         }
         i32 ok = 0;
         unsafe {
@@ -237,7 +237,7 @@ public class Glfw {
 
     /// 窓を開く。options.api が None 以外なら、その文脈を作って今の文脈にする。
     public Result<Window, string> open_window(int width, int height, string title,
-                                              WindowOptions options = WindowOptions{}) {
+        WindowOptions options = WindowOptions{}) {
         *glfw.GLFWwindow handle = null;
         unsafe {
             glfw.glfwDefaultWindowHints();
@@ -256,7 +256,7 @@ public class Glfw {
         if (handle == null) {
             if (options.api != ClientApi.None) {
                 return Err(last_error("cannot open the window (if an OpenGL context cannot be created, try "
-                                      + "WindowOptions\{api: glfw.ClientApi.None\})"));
+                    + "WindowOptions\{api: glfw.ClientApi.None\})"));
             }
             return Err(last_error("cannot open the window"));
         }

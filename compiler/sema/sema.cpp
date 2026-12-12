@@ -7396,8 +7396,8 @@ private:
             return std::nullopt;
         }
         check_unsafe_call(*ctor, expr.span());
-        if (!check_access(cls, ctor->access(), i18n::tr("コンストラクタ"), expr.callee()->span(),
-                          ctor->decl().name().span)) {
+        if (!check_access(cls, ctor->access(), i18n::tr("この型のコンストラクタ"),
+                          expr.callee()->span(), ctor->decl().name().span)) {
             return std::nullopt;
         }
         return Analysis::Construction{
@@ -8641,7 +8641,7 @@ private:
             Type value = TypeKind::Error;
             if (ast::isa<ast::NameExpr>(*strip_parens(expr.target()))) {
                 // 右辺を先に評価してから代入する（`x = x + 1` の右辺の x は代入前の値）。
-                // 右辺の型のヒントにするため、代入先の変数の型だけは先に引いておく。
+                // 右辺の型のヒントにするため、代入先の型だけは先に引いておく。
                 value = check_expr(expr.value(), peek_place_type(expr.target()));
                 place = check_place(expr.target(), false);
             } else {
@@ -8732,7 +8732,7 @@ private:
         return record(&expr, type);
     }
 
-    // 代入先が変数の名前なら、その型（報告はしない。整数リテラルの型を決めるためだけに使う）。
+    // 名前で書いた代入先の型を調べる。代入の可否は check_place で検査する。
     std::optional<Type> peek_place_type(const ast::Expr* target) {
         const auto* name = ast::dyn_cast<ast::NameExpr>(strip_parens(target));
         if (name == nullptr) {
@@ -8744,6 +8744,9 @@ private:
         }
         if (const auto* const* var = std::get_if<const Variable*>(&entry->symbol)) {
             return (*var)->type();
+        }
+        if (const auto* const* field = std::get_if<const Field*>(&entry->symbol)) {
+            return (*field)->type();
         }
         return std::nullopt;
     }

@@ -404,6 +404,8 @@ std::string render(const std::vector<Piece>& pieces) {
                     .padded = padded,
                 });
             } else if (is_closer(piece.token) && !opens.empty()) {
+                // 閉じ括弧と同じ行に始まる本体には、引数の継続行の段を引き継がない。
+                level = opens.back().outer;
                 opens.pop_back();
             }
             after_operator = prev != nullptr && prev->text == "operator" &&

@@ -39,6 +39,39 @@ TEST_CASE("インデントを揃える", "[format]") {
     CHECK(format("int f() =>\n1;\n") == "int f() =>\n    1;\n");
 }
 
+TEST_CASE("複数行の引数の後は本体のインデントに戻す", "[format]") {
+    const std::string input = R"(int add(int a,
+            int b) {
+        return a + b;
+    }
+
+struct Point {
+    int x;
+
+    int offset(int a,
+              int b) const {
+            return x + a + b;
+        }
+}
+)";
+    const std::string expected = R"(int add(int a,
+    int b) {
+    return a + b;
+}
+
+struct Point {
+    int x;
+
+    int offset(int a,
+        int b) const {
+        return x + a + b;
+    }
+}
+)";
+    CHECK(format(input) == expected);
+    CHECK(format(expected) == expected);
+}
+
 TEST_CASE("行の中の空白を整える", "[format]") {
     CHECK(format("int add( int a,int b ){ return a+b*-1 ; }\n") ==
           "int add(int a, int b) { return a + b * -1; }\n");

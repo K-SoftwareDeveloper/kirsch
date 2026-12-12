@@ -92,4 +92,32 @@ kirx_run(code out "${WORK}" run panic.kirx)
 expect_contains("日本語の panic" "${out}" "panic: 空のリストから pop しようとした")
 unset(ENV{KIRX_LANG})
 
+# アクセスできないコンストラクタの見出し（E0337）。
+file(WRITE "${WORK}/constructors.kirx" [=[
+class Hidden {
+    private Hidden() {}
+}
+
+class Base {
+    protected Base() {}
+}
+
+void main() {
+    Hidden h = Hidden();
+    Base b = Base();
+}
+]=])
+kirx_run(code out "${WORK}" build constructors.kirx)
+expect_contains("英語の private コンストラクタ" "${out}"
+    "error[E0337]: the constructor is private, so it cannot be used outside `Hidden`")
+expect_contains("英語の protected コンストラクタ" "${out}"
+    "error[E0337]: the constructor is protected, so it cannot be used outside `Base`")
+set(ENV{KIRX_LANG} "ja")
+kirx_run(code out "${WORK}" build constructors.kirx)
+expect_contains("日本語の private コンストラクタ" "${out}"
+    "error[E0337]: この型のコンストラクタは private なので、`Hidden` の外からは使えない")
+expect_contains("日本語の protected コンストラクタ" "${out}"
+    "error[E0337]: この型のコンストラクタは protected なので、`Base` の外からは使えない")
+unset(ENV{KIRX_LANG})
+
 file(REMOVE_RECURSE "${WORK}")

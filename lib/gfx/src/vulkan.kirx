@@ -37,8 +37,8 @@ extern cpp {
     void volkLoadInstance(*vk.VkInstance_T instance);
     void volkLoadDevice(*vk.VkDevice_T device);
     i32 glfwCreateWindowSurface(*vk.VkInstance_T instance, *glfw.GLFWwindow window,
-                                *const vk.VkAllocationCallbacks allocator,
-                                **vk.VkSurfaceKHR_T surface);
+        *const vk.VkAllocationCallbacks allocator,
+        **vk.VkSurfaceKHR_T surface);
 }
 
 extern cpp "std" {
@@ -118,13 +118,13 @@ public class Gpu {
 
     /// 窓に描く GPU（create_swapchain で窓に描く）。
     public static Result<Gpu, string> create_for_window(Glfw context, Window window,
-                                                        string app_name) {
+        string app_name) {
         if (!context.vulkan_supported()) {
             return Err("GLFW cannot use Vulkan (the Vulkan driver may be missing)");
         }
         if (window.has_context()) {
             return Err("the window has an OpenGL context (open windows for Vulkan with "
-                       + "WindowOptions\{api: glfw.ClientApi.None\})");
+                + "WindowOptions\{api: glfw.ClientApi.None\})");
         }
         Gpu gpu = Gpu();
         gpu.glfw_context = context;
@@ -132,7 +132,7 @@ public class Gpu {
         gpu.create_instance(app_name, context.vulkan_extensions())?;
         unsafe {
             check(glfwCreateWindowSurface(gpu.instance, window.raw_handle(), null, &gpu.surface),
-                  "creating the window surface")?;
+                "creating the window surface")?;
         }
         gpu.pick_device(true)?;
         gpu.create_device(true)?;
@@ -162,7 +162,7 @@ public class Gpu {
         }
         if (loaded == 0) {
             return Err("cannot load the Vulkan loader (libvulkan; on macOS, install vulkan-loader "
-                       + "and molten-vk with Homebrew)");
+                + "and molten-vk with Homebrew)");
         }
         List<string> extensions = required;
         u32 flags = 0;
@@ -180,12 +180,12 @@ public class Gpu {
         List<u8> engine_bytes = "kirx".c_bytes();
         CStrings names = CStrings(extensions);
         unsafe {
-            vk.VkApplicationInfo app = vk.VkApplicationInfo{
+            vk.VkApplicationInfo app = vk.VkApplicationInfo {
                 pApplicationName: name_bytes.as_ptr(),
                 pEngineName: engine_bytes.as_ptr(),
                 apiVersion: api_version(1, 0),
             };
-            vk.VkInstanceCreateInfo info = vk.VkInstanceCreateInfo{
+            vk.VkInstanceCreateInfo info = vk.VkInstanceCreateInfo {
                 flags: flags,
                 pApplicationInfo: &app,
                 enabledExtensionCount: names.count(),
@@ -210,7 +210,7 @@ public class Gpu {
         List<*vk.VkPhysicalDevice_T> devices = [];
         unsafe {
             devices = check_list(vk.vkEnumeratePhysicalDevicesList(instance),
-                                 "listing the GPUs")?;
+                "listing the GPUs")?;
         }
         for (auto candidate in devices) {
             List<vk.VkQueueFamilyProperties> families = [];
@@ -259,12 +259,12 @@ public class Gpu {
         }
         CStrings names = CStrings(extensions);
         unsafe {
-            vk.VkDeviceQueueCreateInfo queue_info = vk.VkDeviceQueueCreateInfo{
+            vk.VkDeviceQueueCreateInfo queue_info = vk.VkDeviceQueueCreateInfo {
                 queueFamilyIndex: queue_family,
                 queueCount: 1,
                 pQueuePriorities: &priority,
             };
-            vk.VkDeviceCreateInfo info = vk.VkDeviceCreateInfo{
+            vk.VkDeviceCreateInfo info = vk.VkDeviceCreateInfo {
                 queueCreateInfoCount: 1,
                 pQueueCreateInfos: &queue_info,
                 enabledExtensionCount: names.count(),
@@ -273,12 +273,12 @@ public class Gpu {
             check(vk.vkCreateDevice(physical, &info, null, &device), "creating the Vulkan device")?;
             volkLoadDevice(device);
             vk.vkGetDeviceQueue(device, queue_family, 0, &queue);
-            vk.VkCommandPoolCreateInfo pool_info = vk.VkCommandPoolCreateInfo{
+            vk.VkCommandPoolCreateInfo pool_info = vk.VkCommandPoolCreateInfo {
                 flags: vk.VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
                 queueFamilyIndex: queue_family,
             };
             check(vk.vkCreateCommandPool(device, &pool_info, null, &command_pool),
-                  "creating the command pool")?;
+                "creating the command pool")?;
         }
         return Ok();
     }
@@ -300,7 +300,7 @@ public class Gpu {
         }
         *vk.VkShaderModule_T module = null;
         unsafe {
-            vk.VkShaderModuleCreateInfo info = vk.VkShaderModuleCreateInfo{
+            vk.VkShaderModuleCreateInfo info = vk.VkShaderModuleCreateInfo {
                 codeSize: usize(spirv.len),
                 pCode: cast<*const u32>(spirv.as_ptr()),
             };
@@ -401,20 +401,20 @@ public class Pipeline {
 
     // 頂点の入力のない（頂点シェーダが位置を決める）三角形のリストを、塗りつぶして描く。
     public Result<void, string> create(*vk.VkRenderPass_T render_pass, Shader vertex,
-                                       Shader fragment) {
+        Shader fragment) {
         List<u8> entry = "main".c_bytes();
         u32[2] dynamic = [vk.VK_DYNAMIC_STATE_VIEWPORT, vk.VK_DYNAMIC_STATE_SCISSOR];
         unsafe {
             vk.VkPipelineLayoutCreateInfo layout_info = vk.VkPipelineLayoutCreateInfo{};
             check(vk.vkCreatePipelineLayout(gpu.raw_device(), &layout_info, null, &layout),
-                  "creating the pipeline layout")?;
+                "creating the pipeline layout")?;
             vk.VkPipelineShaderStageCreateInfo[2] stages = [
-                vk.VkPipelineShaderStageCreateInfo{
+                vk.VkPipelineShaderStageCreateInfo {
                     stage: vk.VK_SHADER_STAGE_VERTEX_BIT,
                     module: vertex.raw_module(),
                     pName: entry.as_ptr(),
                 },
-                vk.VkPipelineShaderStageCreateInfo{
+                vk.VkPipelineShaderStageCreateInfo {
                     stage: vk.VK_SHADER_STAGE_FRAGMENT_BIT,
                     module: fragment.raw_module(),
                     pName: entry.as_ptr(),
@@ -423,39 +423,39 @@ public class Pipeline {
             vk.VkPipelineVertexInputStateCreateInfo vertex_input =
                 vk.VkPipelineVertexInputStateCreateInfo{};
             vk.VkPipelineInputAssemblyStateCreateInfo assembly =
-                vk.VkPipelineInputAssemblyStateCreateInfo{
+                vk.VkPipelineInputAssemblyStateCreateInfo {
                     topology: vk.VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
                 };
-            vk.VkPipelineViewportStateCreateInfo viewport = vk.VkPipelineViewportStateCreateInfo{
+            vk.VkPipelineViewportStateCreateInfo viewport = vk.VkPipelineViewportStateCreateInfo {
                 viewportCount: 1,
                 scissorCount: 1,
             };
             vk.VkPipelineRasterizationStateCreateInfo raster =
-                vk.VkPipelineRasterizationStateCreateInfo{
+                vk.VkPipelineRasterizationStateCreateInfo {
                     polygonMode: vk.VK_POLYGON_MODE_FILL,
                     cullMode: vk.VK_CULL_MODE_NONE,
                     frontFace: vk.VK_FRONT_FACE_CLOCKWISE,
                     lineWidth: 1.0,
                 };
             vk.VkPipelineMultisampleStateCreateInfo multisample =
-                vk.VkPipelineMultisampleStateCreateInfo{
+                vk.VkPipelineMultisampleStateCreateInfo {
                     rasterizationSamples: vk.VK_SAMPLE_COUNT_1_BIT,
                 };
             vk.VkPipelineColorBlendAttachmentState blend_attachment =
-                vk.VkPipelineColorBlendAttachmentState{
+                vk.VkPipelineColorBlendAttachmentState {
                     colorWriteMask: vk.VK_COLOR_COMPONENT_R_BIT | vk.VK_COLOR_COMPONENT_G_BIT |
-                                    vk.VK_COLOR_COMPONENT_B_BIT | vk.VK_COLOR_COMPONENT_A_BIT,
+                        vk.VK_COLOR_COMPONENT_B_BIT | vk.VK_COLOR_COMPONENT_A_BIT,
                 };
-            vk.VkPipelineColorBlendStateCreateInfo blend = vk.VkPipelineColorBlendStateCreateInfo{
+            vk.VkPipelineColorBlendStateCreateInfo blend = vk.VkPipelineColorBlendStateCreateInfo {
                 attachmentCount: 1,
                 pAttachments: &blend_attachment,
             };
             vk.VkPipelineDynamicStateCreateInfo dynamic_state =
-                vk.VkPipelineDynamicStateCreateInfo{
+                vk.VkPipelineDynamicStateCreateInfo {
                     dynamicStateCount: 2,
                     pDynamicStates: dynamic.as_ptr(),
                 };
-            vk.VkGraphicsPipelineCreateInfo info = vk.VkGraphicsPipelineCreateInfo{
+            vk.VkGraphicsPipelineCreateInfo info = vk.VkGraphicsPipelineCreateInfo {
                 stageCount: 2,
                 pStages: stages.as_ptr(),
                 pVertexInputState: &vertex_input,
@@ -469,7 +469,7 @@ public class Pipeline {
                 renderPass: render_pass,
             };
             check(vk.vkCreateGraphicsPipelines(gpu.raw_device(), null, 1, &info, null, &pipeline),
-                  "creating the pipeline")?;
+                "creating the pipeline")?;
         }
         return Ok();
     }
@@ -484,14 +484,14 @@ public struct Frame {
     /// pipeline で、頂点を vertex_count 個（三角形なら 3 の倍数）描く。
     public void draw(Pipeline pipeline, u32 vertex_count) const {
         unsafe {
-            vk.VkViewport viewport = vk.VkViewport{
+            vk.VkViewport viewport = vk.VkViewport {
                 width: f32(width),
                 height: f32(height),
                 maxDepth: 1.0,
             };
             vk.VkRect2D scissor = vk.VkRect2D{extent: vk.VkExtent2D{width: width, height: height}};
             vk.vkCmdBindPipeline(command_buffer, vk.VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                 pipeline.raw_pipeline());
+                pipeline.raw_pipeline());
             vk.vkCmdSetViewport(command_buffer, 0, 1, &viewport);
             vk.vkCmdSetScissor(command_buffer, 0, 1, &scissor);
             vk.vkCmdDraw(command_buffer, vertex_count, 1, 0, 0);
@@ -506,7 +506,7 @@ public struct Frame {
 Result<*vk.VkRenderPass_T, string> create_render_pass(Gpu gpu, u32 format, u32 final_layout) {
     *vk.VkRenderPass_T pass = null;
     unsafe {
-        vk.VkAttachmentDescription attachment = vk.VkAttachmentDescription{
+        vk.VkAttachmentDescription attachment = vk.VkAttachmentDescription {
             format: format,
             samples: vk.VK_SAMPLE_COUNT_1_BIT,
             loadOp: vk.VK_ATTACHMENT_LOAD_OP_CLEAR,
@@ -516,23 +516,23 @@ Result<*vk.VkRenderPass_T, string> create_render_pass(Gpu gpu, u32 format, u32 f
             initialLayout: vk.VK_IMAGE_LAYOUT_UNDEFINED,
             finalLayout: final_layout,
         };
-        vk.VkAttachmentReference color = vk.VkAttachmentReference{
+        vk.VkAttachmentReference color = vk.VkAttachmentReference {
             attachment: 0,
             layout: vk.VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         };
-        vk.VkSubpassDescription subpass = vk.VkSubpassDescription{
+        vk.VkSubpassDescription subpass = vk.VkSubpassDescription {
             pipelineBindPoint: vk.VK_PIPELINE_BIND_POINT_GRAPHICS,
             colorAttachmentCount: 1,
             pColorAttachments: &color,
         };
-        vk.VkSubpassDependency dependency = vk.VkSubpassDependency{
+        vk.VkSubpassDependency dependency = vk.VkSubpassDependency {
             srcSubpass: vk.VK_SUBPASS_EXTERNAL,
             dstSubpass: 0,
             srcStageMask: vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
             dstStageMask: vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
             dstAccessMask: vk.VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
         };
-        vk.VkRenderPassCreateInfo info = vk.VkRenderPassCreateInfo{
+        vk.VkRenderPassCreateInfo info = vk.VkRenderPassCreateInfo {
             attachmentCount: 1,
             pAttachments: &attachment,
             subpassCount: 1,
@@ -548,11 +548,11 @@ Result<*vk.VkRenderPass_T, string> create_render_pass(Gpu gpu, u32 format, u32 f
 Result<*vk.VkImageView_T, string> create_view(Gpu gpu, *vk.VkImage_T image, u32 format) {
     *vk.VkImageView_T view = null;
     unsafe {
-        vk.VkImageViewCreateInfo info = vk.VkImageViewCreateInfo{
+        vk.VkImageViewCreateInfo info = vk.VkImageViewCreateInfo {
             image: image,
             viewType: vk.VK_IMAGE_VIEW_TYPE_2D,
             format: format,
-            subresourceRange: vk.VkImageSubresourceRange{
+            subresourceRange: vk.VkImageSubresourceRange {
                 aspectMask: vk.VK_IMAGE_ASPECT_COLOR_BIT,
                 levelCount: 1,
                 layerCount: 1,
@@ -564,11 +564,11 @@ Result<*vk.VkImageView_T, string> create_view(Gpu gpu, *vk.VkImage_T image, u32 
 }
 
 Result<*vk.VkFramebuffer_T, string> create_framebuffer(Gpu gpu, *vk.VkRenderPass_T pass,
-                                                       *vk.VkImageView_T view, u32 width,
-                                                       u32 height) {
+    *vk.VkImageView_T view, u32 width,
+    u32 height) {
     *vk.VkFramebuffer_T framebuffer = null;
     unsafe {
-        vk.VkFramebufferCreateInfo info = vk.VkFramebufferCreateInfo{
+        vk.VkFramebufferCreateInfo info = vk.VkFramebufferCreateInfo {
             renderPass: pass,
             attachmentCount: 1,
             pAttachments: &view,
@@ -577,7 +577,7 @@ Result<*vk.VkFramebuffer_T, string> create_framebuffer(Gpu gpu, *vk.VkRenderPass
             layers: 1,
         };
         check(vk.vkCreateFramebuffer(gpu.raw_device(), &info, null, &framebuffer),
-              "creating the framebuffer")?;
+            "creating the framebuffer")?;
     }
     return Ok(framebuffer);
 }
@@ -585,26 +585,26 @@ Result<*vk.VkFramebuffer_T, string> create_framebuffer(Gpu gpu, *vk.VkRenderPass
 Result<*vk.VkCommandBuffer_T, string> allocate_command_buffer(Gpu gpu) {
     *vk.VkCommandBuffer_T buffer = null;
     unsafe {
-        vk.VkCommandBufferAllocateInfo info = vk.VkCommandBufferAllocateInfo{
+        vk.VkCommandBufferAllocateInfo info = vk.VkCommandBufferAllocateInfo {
             commandPool: gpu.raw_command_pool(),
             level: vk.VK_COMMAND_BUFFER_LEVEL_PRIMARY,
             commandBufferCount: 1,
         };
         check(vk.vkAllocateCommandBuffers(gpu.raw_device(), &info, &buffer),
-              "creating the command buffer")?;
+            "creating the command buffer")?;
     }
     return Ok(buffer);
 }
 
 // command_buffer に、framebuffer を clear で塗ってから commands で描く render pass を記録する。
 void record_render_pass(*vk.VkCommandBuffer_T command_buffer, *vk.VkRenderPass_T pass,
-                        *vk.VkFramebuffer_T framebuffer, u32 width, u32 height, Color clear,
-                        fn(Frame) commands) {
+    *vk.VkFramebuffer_T framebuffer, u32 width, u32 height, Color clear,
+    fn(Frame) commands) {
     unsafe {
-        vk.VkClearValue clear_value = vk.VkClearValue{
+        vk.VkClearValue clear_value = vk.VkClearValue {
             color: vk.VkClearColorValue{float32: [clear.r, clear.g, clear.b, clear.a]},
         };
-        vk.VkRenderPassBeginInfo begin = vk.VkRenderPassBeginInfo{
+        vk.VkRenderPassBeginInfo begin = vk.VkRenderPassBeginInfo {
             renderPass: pass,
             framebuffer: framebuffer,
             renderArea: vk.VkRect2D{extent: vk.VkExtent2D{width: width, height: height}},
@@ -668,7 +668,7 @@ public class Swapchain {
             *vk.VkDevice_T device = gpu.raw_device();
             vk.vkWaitForFences(device, 1, &in_flight, vk.VK_TRUE, kNoTimeout());
             i32 acquired = vk.vkAcquireNextImageKHR(device, swapchain, kNoTimeout(),
-                                                    image_available, null, &index);
+                image_available, null, &index);
             if (acquired == vk.VK_ERROR_OUT_OF_DATE_KHR) {
                 return recreate();
             }
@@ -681,12 +681,12 @@ public class Swapchain {
             check(vk.vkBeginCommandBuffer(command_buffer, &begin), "beginning command recording")?;
         }
         record_render_pass(command_buffer, render_pass, framebuffers[int(index)], width, height,
-                           clear, commands);
+            clear, commands);
         unsafe {
             check(vk.vkEndCommandBuffer(command_buffer), "recording commands")?;
             *vk.VkSemaphore_T finished = render_finished[int(index)];
             u32 wait_stage = vk.VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-            vk.VkSubmitInfo submit = vk.VkSubmitInfo{
+            vk.VkSubmitInfo submit = vk.VkSubmitInfo {
                 waitSemaphoreCount: 1,
                 pWaitSemaphores: &image_available,
                 pWaitDstStageMask: &wait_stage,
@@ -696,7 +696,7 @@ public class Swapchain {
                 pSignalSemaphores: &finished,
             };
             check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, in_flight), "submitting the draw")?;
-            vk.VkPresentInfoKHR present = vk.VkPresentInfoKHR{
+            vk.VkPresentInfoKHR present = vk.VkPresentInfoKHR {
                 waitSemaphoreCount: 1,
                 pWaitSemaphores: &finished,
                 swapchainCount: 1,
@@ -718,8 +718,8 @@ public class Swapchain {
             *vk.VkDevice_T device = gpu.raw_device();
             vk.VkSemaphoreCreateInfo semaphore = vk.VkSemaphoreCreateInfo{};
             check(vk.vkCreateSemaphore(device, &semaphore, null, &image_available),
-                  "creating the semaphore")?;
-            vk.VkFenceCreateInfo fence = vk.VkFenceCreateInfo{
+                "creating the semaphore")?;
+            vk.VkFenceCreateInfo fence = vk.VkFenceCreateInfo {
                 flags: vk.VK_FENCE_CREATE_SIGNALED_BIT,
             };
             check(vk.vkCreateFence(device, &fence, null, &in_flight), "creating the fence")?;
@@ -765,7 +765,7 @@ public class Swapchain {
         unsafe {
             vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physical, surface, &caps);
             formats = check_list(vk.vkGetPhysicalDeviceSurfaceFormatsKHRList(physical, surface),
-                                 "listing the image formats of the window")?;
+                "listing the image formats of the window")?;
         }
         if (formats.len == 0) {
             return Err("no image format can be shown in the window");
@@ -793,7 +793,7 @@ public class Swapchain {
         }
         *vk.VkSwapchainKHR_T old = swapchain;
         unsafe {
-            vk.VkSwapchainCreateInfoKHR info = vk.VkSwapchainCreateInfoKHR{
+            vk.VkSwapchainCreateInfoKHR info = vk.VkSwapchainCreateInfoKHR {
                 surface: surface,
                 minImageCount: image_count,
                 imageFormat: format,
@@ -809,7 +809,7 @@ public class Swapchain {
                 oldSwapchain: old,
             };
             check(vk.vkCreateSwapchainKHR(device, &info, null, &swapchain),
-                  "creating the swapchain")?;
+                "creating the swapchain")?;
             if (old != null) {
                 vk.vkDestroySwapchainKHR(device, old);
             }
@@ -817,7 +817,7 @@ public class Swapchain {
         List<*vk.VkImage_T> images = [];
         unsafe {
             images = check_list(vk.vkGetSwapchainImagesKHRList(device, swapchain),
-                                "getting the swapchain images")?;
+                "getting the swapchain images")?;
         }
         for (auto image in images) {
             *vk.VkImageView_T view = create_view(gpu, image, format)?;
@@ -885,7 +885,7 @@ public class RenderTarget {
         *vk.VkDevice_T device = gpu.raw_device();
         vk.VkMemoryRequirements image_req = vk.VkMemoryRequirements{};
         unsafe {
-            vk.VkImageCreateInfo info = vk.VkImageCreateInfo{
+            vk.VkImageCreateInfo info = vk.VkImageCreateInfo {
                 imageType: vk.VK_IMAGE_TYPE_2D,
                 format: format,
                 extent: vk.VkExtent3D{width: width, height: height, depth: 1},
@@ -901,9 +901,9 @@ public class RenderTarget {
             vk.vkGetImageMemoryRequirements(device, image, &image_req);
         }
         u32 image_type = gpu.memory_type(image_req.memoryTypeBits,
-                                         vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)?;
+            vk.VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)?;
         unsafe {
-            vk.VkMemoryAllocateInfo alloc = vk.VkMemoryAllocateInfo{
+            vk.VkMemoryAllocateInfo alloc = vk.VkMemoryAllocateInfo {
                 allocationSize: image_req.size,
                 memoryTypeIndex: image_type,
             };
@@ -918,7 +918,7 @@ public class RenderTarget {
         u64 bytes = u64(width) * u64(height) * 4u64;
         vk.VkMemoryRequirements buffer_req = vk.VkMemoryRequirements{};
         unsafe {
-            vk.VkBufferCreateInfo info = vk.VkBufferCreateInfo{
+            vk.VkBufferCreateInfo info = vk.VkBufferCreateInfo {
                 size: bytes,
                 usage: vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                 sharingMode: vk.VK_SHARING_MODE_EXCLUSIVE,
@@ -927,16 +927,16 @@ public class RenderTarget {
             vk.vkGetBufferMemoryRequirements(device, readback, &buffer_req);
         }
         u32 buffer_type = gpu.memory_type(buffer_req.memoryTypeBits,
-                                          vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                              vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)?;
+            vk.VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+            vk.VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)?;
         unsafe {
-            vk.VkMemoryAllocateInfo alloc = vk.VkMemoryAllocateInfo{
+            vk.VkMemoryAllocateInfo alloc = vk.VkMemoryAllocateInfo {
                 allocationSize: buffer_req.size,
                 memoryTypeIndex: buffer_type,
             };
             check(vk.vkAllocateMemory(device, &alloc, null, &readback_memory), "allocating memory")?;
             check(vk.vkBindBufferMemory(device, readback, readback_memory, 0u64),
-                  "binding memory")?;
+                "binding memory")?;
         }
         command_buffer = allocate_command_buffer(gpu)?;
         unsafe {
@@ -951,32 +951,32 @@ public class RenderTarget {
         *vk.VkDevice_T device = gpu.raw_device();
         unsafe {
             vk.vkResetCommandBuffer(command_buffer, 0);
-            vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo{
+            vk.VkCommandBufferBeginInfo begin = vk.VkCommandBufferBeginInfo {
                 flags: vk.VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
             };
             check(vk.vkBeginCommandBuffer(command_buffer, &begin), "beginning command recording")?;
         }
         record_render_pass(command_buffer, render_pass, framebuffer, width, height, clear,
-                           commands);
+            commands);
         unsafe {
-            vk.VkBufferImageCopy region = vk.VkBufferImageCopy{
-                imageSubresource: vk.VkImageSubresourceLayers{
+            vk.VkBufferImageCopy region = vk.VkBufferImageCopy {
+                imageSubresource: vk.VkImageSubresourceLayers {
                     aspectMask: vk.VK_IMAGE_ASPECT_COLOR_BIT,
                     layerCount: 1,
                 },
                 imageExtent: vk.VkExtent3D{width: width, height: height, depth: 1},
             };
             vk.vkCmdCopyImageToBuffer(command_buffer, image,
-                                      vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback, 1,
-                                      &region);
+                vk.VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback, 1,
+                &region);
             check(vk.vkEndCommandBuffer(command_buffer), "recording commands")?;
-            vk.VkSubmitInfo submit = vk.VkSubmitInfo{
+            vk.VkSubmitInfo submit = vk.VkSubmitInfo {
                 commandBufferCount: 1,
                 pCommandBuffers: &command_buffer,
             };
             check(vk.vkQueueSubmit(gpu.raw_queue(), 1, &submit, fence), "submitting the draw")?;
             check(vk.vkWaitForFences(device, 1, &fence, vk.VK_TRUE, kNoTimeout()),
-                  "waiting for the draw")?;
+                "waiting for the draw")?;
             vk.vkResetFences(device, 1, &fence);
         }
         return Ok();

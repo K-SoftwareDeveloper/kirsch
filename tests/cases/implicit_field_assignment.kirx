@@ -1,0 +1,42 @@
+class Node {
+    public Node? next;
+    public List<int> items;
+
+    public Node() {
+        next = null;
+        items = [];
+    }
+
+    public void clear_items() {
+        items = [];
+    }
+}
+
+struct Slot {
+    int? value = 42;
+
+    void clear() {
+        value = null;
+    }
+
+    int shadow() {
+        List<int> value = [1];
+        value = [];
+        return value.len;
+    }
+}
+
+void main() {
+    Node node = Node();
+    println(node.next == null); // expect: true
+    println(node.items.len);    // expect: 0
+    node.items = [1, 2];
+    node.clear_items();
+    println(node.items.len); // expect: 0
+
+    Slot slot = Slot{};
+    println(slot.shadow());    // expect: 0
+    println(slot.value ?? 0);   // expect: 42
+    slot.clear();
+    println(slot.value == null); // expect: true
+}

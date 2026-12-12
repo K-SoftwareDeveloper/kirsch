@@ -70,7 +70,8 @@
 </header>
 <div class="release-layout">
 <nav class="versions" aria-label="バージョン">
-<a href="#v0.3.3">v0.3.3<span>最新</span></a>
+<a href="#v0.3.4">v0.3.4<span>最新</span></a>
+<a href="#v0.3.3">v0.3.3</a>
 <a href="#v0.3.2">v0.3.2</a>
 <a href="#v0.3.1">v0.3.1</a>
 <a href="#v0.3.0">v0.3.0</a>
@@ -78,6 +79,16 @@
 <a href="#v0.1.0">v0.1.0</a>
 </nav>
 <article class="prose" aria-live="polite">
+<section id="v0.3.4">
+<div class="version-meta"><strong>v0.3.4</strong><time datetime="2026-12-12">2026-12-12</time></div>
+<h2>フィールド代入・診断・整形の修正</h2>
+<ul>
+<li>メソッドやコンストラクタで、名前だけで指定したフィールドに <code>null</code> や空のリスト <code>[]</code> を代入できるようになりました。</li>
+<li>private または protected のコンストラクタをクラスの外から呼び出したときの英語エラー E0337 を修正しました。</li>
+<li>引数が複数行にまたがる関数やメソッドの本体と閉じ波括弧を、<code>kirx fmt</code> が正しく字下げします。</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.3.4">GitHub でソースを見る ↗</a>
+</section>
 <section id="v0.3.3">
 <div class="version-meta"><strong>v0.3.3</strong><time datetime="2026-12-12">2026-12-12</time></div>
 <h2>KIRX への名称変更</h2>
