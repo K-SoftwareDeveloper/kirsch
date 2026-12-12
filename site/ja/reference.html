@@ -570,6 +570,7 @@ void main() {
 <section id="struct">
 <h2>struct</h2>
 <p><code>struct</code> は、複数のデータを 1 つにまとめる<strong>値型</strong>です。座標・色・設定値などのデータ構造に向いており、変数への代入や関数への引き渡しでは独立したコピーとして振る舞います。</p>
+<p>コピーが必要なときはフィールドごとにコピーします。<code>int</code> などの値はその場でコピーされます。<code>List</code>・<code>Map</code>・<code>Set</code> のフィールドはコピーオンライト（COW）で内部データを共有し、共有中にコレクションを書き換える際に複製します。<code>class</code> 型のフィールドは参照をコピーするため、同じインスタンスを指します。</p>
 <pre><code class="ks">import std.math;
 
 struct Vec2 {
@@ -1105,7 +1106,7 @@ void main() {
 <h2>メモリと寿命のしくみ</h2>
 <p>KIRX では <code>new</code> や <code>delete</code> のような手動のメモリ管理を書く必要がありません。それでいて、ガベージコレクタのように「いつメモリが解放されるか予測できず、途中で処理が一時停止する」こともない設計になっています。</p>
 <dl class="term">
-<dt>値型</dt><dd>変数の有効範囲（スコープ）が終わったときに解放されます。<code>string</code>・<code>List</code>・<code>Map</code> などの大きな値型は「中身を書き換える瞬間にだけコピーする（Copy-on-Write）」仕組みを使うため、代入しても高速に動作します</dd>
+<dt>値型</dt><dd>変数の有効範囲（スコープ）が終わったときに解放されます。<code>List</code>・<code>Map</code>・<code>Set</code> は内部データをコピーオンライトで共有します。不変の <code>string</code> も、長い文字列のコピーではバッファを共有します。</dd>
 <dt>class</dt><dd>参照カウント（ARC）で管理されます。そのインスタンスを指す最後の参照が消えたその瞬間にデストラクタが実行され、メモリが解放されます</dd>
 <dt>unique struct</dt><dd>コピーできない値型です。所有権が移動し、最終所有者のスコープが終わるときに 1 回だけ解放されます</dd>
 <dt>weak</dt><dd>参照カウントを増やさない弱い参照です。循環参照を断ち切るために使い、参照先が解放されると自動的に <code>null</code> になります</dd>

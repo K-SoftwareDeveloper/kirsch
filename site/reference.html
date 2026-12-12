@@ -426,6 +426,7 @@ void main() {
 <section id="struct">
 <h2>struct</h2>
 <p>A <code>struct</code> is a <strong>value type</strong> bundling multiple fields together—ideal for plain data like points, colors, or options. Assigning or passing a struct produces an independent value.</p>
+<p>When a copy is needed, each field is copied individually. Values such as <code>int</code> are copied immediately. <code>List</code>, <code>Map</code>, and <code>Set</code> fields share their underlying data through copy-on-write, so modifying a shared collection first copies its data. A <code>class</code> field copies its reference, so both fields point to the same instance.</p>
 <pre><code class="ks">import std.math;
 
 struct Vec2 {
@@ -851,7 +852,7 @@ void main() {
 <section id="memory">
 <h2>Memory and lifetimes</h2>
 <p>KIRX requires no manual <code>new</code> or <code>delete</code>, while still keeping resource cleanup deterministic—without garbage-collector pauses.</p>
-<dl class="term"><dt>Value types</dt><dd>Freed when their variable leaves scope. Large value types like <code>string</code>, <code>List</code>, and <code>Map</code> use copy-on-write, making assignment fast.</dd><dt>class</dt><dd>Managed with automatic reference counting (ARC). Destructors run immediately when the last reference disappears.</dd><dt>unique struct</dt><dd>Non-copyable value type with move semantics; cleaned up once at the end of its final owner’s scope.</dd><dt>weak</dt><dd>Non-owning reference that does not affect the reference count, used to break cycles; turns <code>null</code> when the target is freed.</dd><dt>Copy vs. move</dt><dd>No <code>std::move</code> or copy constructors needed; the compiler automatically moves from variables that are never used again.</dd></dl>
+<dl class="term"><dt>Value types</dt><dd>Values are cleaned up when their variable leaves scope. <code>List</code>, <code>Map</code>, and <code>Set</code> share their data through copy-on-write. Copies of a long <code>string</code> share its immutable buffer.</dd><dt>class</dt><dd>Managed with automatic reference counting (ARC). Destructors run immediately when the last reference disappears.</dd><dt>unique struct</dt><dd>Non-copyable value type with move semantics; cleaned up once at the end of its final owner’s scope.</dd><dt>weak</dt><dd>Non-owning reference that does not affect the reference count, used to break cycles; turns <code>null</code> when the target is freed.</dd><dt>Copy vs. move</dt><dd>No <code>std::move</code> or copy constructors needed; the compiler automatically moves from variables that are never used again.</dd></dl>
 <p>Debug builds report any <code>class</code> objects leaked by reference cycles upon exit, grouped by type (disable with <code>KIRX_LEAK_CHECK=0</code>; disabled in <code>--release</code> builds).</p>
 </section>
 

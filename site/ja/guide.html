@@ -445,6 +445,7 @@ melon: 1</samp></div>
 <tr><td>作り方</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr>
 </tbody></table></div>
 <h3>struct: 値としてコピーされる型</h3>
+<p>コピーはフィールドごとに行われます。<code>List</code> などのコレクションをフィールドに持つ場合、そのコレクションの内部データは共有され、共有中に書き換えるときに複製されます（コピーオンライト）。</p>
 <pre><code class="ks">struct Point {
     int x;
     int y;

@@ -445,6 +445,7 @@ melon: 1</samp></div>
 <tr><td>Instantiation</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr>
 </tbody></table></div>
 <h3>struct: copied by value</h3>
+<p>A struct is copied field by field. Collection fields such as <code>List</code> share their underlying data and copy it when modified while shared. This is called copy-on-write.</p>
 <pre><code class="ks">struct Point {
     int x;
     int y;
