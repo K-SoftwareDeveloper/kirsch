@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KIRX changelog</title>
+<meta name="description" content="New features, fixes and migration notes for each KIRX release.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#080a12">
+<link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/changelog.html">
+<link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/changelog.html">
+<link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/changelog.html">
+<link rel="alternate" hreflang="x-default" href="https://k-softwaredeveloper.github.io/kirx/changelog.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="KIRX">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="KIRX changelog">
+<meta property="og:description" content="New features, fixes and migration notes for each KIRX release.">
+<meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/changelog.html">
+<meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The KIRX programming language">
+<meta name="twitter:card" content="summary_large_image">
+<script src="site.js"></script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="motion.css" media="screen and (prefers-reduced-motion: no-preference)">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="KIRX home">
+<img class="logo" alt="" src="favicon.svg" width="36" height="36">
+<span>KIRX</span>
+</a>
+<nav class="site-nav" id="navigation" aria-label="Main">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
+<a href="tools.html">Tools</a>
+<a href="changelog.html" aria-current="page">Changelog</a>
+</nav>
+<div class="utilities">
+<a class="lang-switch" href="ja/changelog.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
+<button type="button" class="theme-btn" aria-label="Toggle theme">
+<svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"></path></svg>
+<svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"></path></svg>
+</button>
+<a class="github" aria-label="GitHub" href="https://github.com/K-SoftwareDeveloper/kirx">
+<svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.39v-1.49c-2.23.49-2.7-.95-2.7-.95-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.65-.89-3.65-3.96 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.7 7.7 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.08-1.88 3.75-3.66 3.95.29.25.54.74.54 1.5v2.19c0 .22.14.46.55.39A8 8 0 0 0 8 0Z"/></svg>
+<span>GitHub</span>
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+</a>
+<button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="navigation">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+</button>
+</div>
+</div>
+</header>
+
+<main id="main" class="wrap history">
+<header class="doc-title">
+<h1>Changelog</h1>
+<p class="lead">New features, fixes and migration notes for each KIRX release.</p>
+</header>
+<div class="release-layout">
+<nav class="versions" aria-label="Versions">
+<a href="#v0.3.3">v0.3.3<span>Latest</span></a>
+<a href="#v0.3.2">v0.3.2</a>
+<a href="#v0.3.1">v0.3.1</a>
+<a href="#v0.3.0">v0.3.0</a>
+<a href="#v0.2.0">v0.2.0</a>
+<a href="#v0.1.0">v0.1.0</a>
+</nav>
+<article class="prose" aria-live="polite">
+<section id="v0.3.3">
+<div class="version-meta"><strong>v0.3.3</strong><time datetime="2026-12-12">2026-12-12</time></div>
+<h2>From kirsch to KIRX</h2>
+<p>The language formerly known as kirsch is now KIRX. The command, file extensions and editor integrations have changed with it.</p>
+<h3>Migrating a project</h3>
+<ul>
+<li>Run the <a href="index.html#install">installer</a> again to install KIRX.</li>
+<li>Rename source files from <code>.kirsch</code> to <code>.kirx</code>.</li>
+<li>Rename your manifest to <code>kirx.toml</code> and your lockfile to <code>kirx.lock</code>.</li>
+<li>Use the <code>kirx</code> command and the <code>KIRX_</code> prefix for environment variables in scripts.</li>
+</ul>
+<h3>Fixes and improvements</h3>
+<ul>
+<li>The installer now skips releases published under the former name.</li>
+<li>The English and Japanese websites now offer downloadable examples with their expected output.</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.3.3">Source on GitHub ↗</a>
+</section>
+<section id="v0.3.2">
+<div class="version-meta"><strong>v0.3.2</strong><time datetime="2026-12-12">2026-12-12</time></div>
+<h2>macOS and Windows support</h2>
+<p>This release adds support for Apple Silicon Macs and Windows under MSYS2 alongside Linux.</p>
+<h3>Platforms</h3>
+<ul>
+<li>The installer supports Homebrew and the MSYS2 package manager.</li>
+<li>Windows builds support non-ASCII file paths and UTF-8 console output.</li>
+<li>The bundled GLFW and Vulkan libraries work on both platforms, with MoltenVK on macOS.</li>
+</ul>
+<h3>Documentation</h3>
+<ul>
+<li>The new library reference covers parameters, return values and runnable examples.</li>
+<li>The guide, language reference and tools documentation have been expanded.</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.3.2">Source on GitHub ↗</a>
+</section>
+<section id="v0.3.1">
+<div class="version-meta"><strong>v0.3.1</strong><time datetime="2026-12-11">2026-12-11</time></div>
+<h2>Language server and editor upgrades</h2>
+<p>The language server can now navigate and edit code across modules in a project.</p>
+<h3>Developer tools</h3>
+<ul>
+<li>Go to definitions, find references, highlight symbols, rename identifiers, complete code and browse document symbols.</li>
+<li>Use the new Tree-sitter grammar and configurations for Neovim, Helix and Emacs.</li>
+</ul>
+<h3>Language and graphics</h3>
+<ul>
+<li>Fields in C structs can now have default values.</li>
+<li>The binding generator uses Vulkan XML metadata to support optional arguments and lists.</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.3.1">Source on GitHub ↗</a>
+</section>
+<section id="v0.3.0">
+<div class="version-meta"><strong>v0.3.0</strong><time datetime="2026-12-10">2026-12-10</time></div>
+<h2>Simpler installation and updates</h2>
+<p>A setup script installs the language and its dependencies together. A new update command checks for and installs the latest release.</p>
+<h3>Breaking changes</h3>
+<ul>
+<li>Source files now use <code>.kirsch</code> instead of <code>.ks</code>.</li>
+<li>Messages default to English, with Japanese available through configuration.</li>
+</ul>
+<h3>Tools and libraries</h3>
+<ul>
+<li>The website is now available in English and Japanese.</li>
+<li>Dependency validation, installer checks and VS Code workspace safeguards have been strengthened.</li>
+<li>GLFW windows support OpenGL, OpenGL ES or no graphics context.</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.3.0">Source on GitHub ↗</a>
+</section>
+<section id="v0.2.0">
+<div class="version-meta"><strong>v0.2.0</strong><time datetime="2026-12-10">2026-12-10</time></div>
+<h2>C++ interop and parallel processing</h2>
+<p>This release adds support for C and C++ libraries, parallel processing and graphics.</p>
+<h3>Language</h3>
+<ul>
+<li>Use C++ functions and types through <code>import cpp</code> and <code>extern cpp</code>.</li>
+<li>Work with raw pointers, <code>unsafe</code> blocks, fixed-size arrays and C callbacks.</li>
+<li>Share data with <code>shared class</code>, <code>Mutex</code>, <code>Atomic</code> and <code>Channel</code> in structured concurrent programs.</li>
+</ul>
+<h3>Libraries and tools</h3>
+<ul>
+<li>New APIs cover parallel list methods, binary I/O and timekeeping with <code>std.time</code>.</li>
+<li>The bundled <code>gfx</code> library supports GLFW and Vulkan.</li>
+<li>Dependency management supports vcpkg and pkg-config. The binding generator reads C headers.</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.2.0">Source on GitHub ↗</a>
+</section>
+<section id="v0.1.0">
+<div class="version-meta"><strong>v0.1.0</strong><time datetime="2026-12-10">2026-12-10</time></div>
+<h2>First public release</h2>
+<p>Published under the name kirsch, the first release translates source files to C++23 and compiles them to native executables.</p>
+<h3>Language</h3>
+<ul>
+<li>The core language includes functions, control flow, structs, classes, interfaces, generics and modules.</li>
+<li>Use <code>T?</code> for null safety, <code>enum</code> and <code>match</code> for pattern matching, and <code>Result</code> for error handling.</li>
+</ul>
+<h3>Libraries and tools</h3>
+<ul>
+<li>The standard library provides collections, string operations, math, file I/O and testing.</li>
+<li>Command-line tools create, build, run, test and format projects.</li>
+<li>Debugger support, a language server and a VS Code extension are included.</li>
+</ul>
+<a class="source" href="https://github.com/K-SoftwareDeveloper/kirx/tree/v0.1.0">Source on GitHub ↗</a>
+</section>
+</article>
+</div>
+</main>
+
+<footer class="site-foot">
+<div class="wrap">
+<a class="brand" href="index.html" aria-label="KIRX home">
+<img class="logo" alt="" src="favicon.svg" width="24" height="24">
+<span>KIRX</span>
+</a>
+<nav aria-label="Footer">
+<a href="guide.html">Guide</a>
+<a href="reference.html">Reference</a>
+<a href="stdlib.html">Library</a>
+<a href="tools.html">Tools</a>
+<a href="changelog.html">Changelog</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
+<a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">Security</a>
+</nav>
+<small>KIRX is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+</div>
+</footer>
+
+</body>
+</html>

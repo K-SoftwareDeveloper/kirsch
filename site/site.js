@@ -1,13 +1,11 @@
-// Read the theme before loading styles so only the selected landscape is downloaded.
 const root = document.documentElement;
-const systemTheme = matchMedia('(prefers-color-scheme: light)');
 let preference;
 try { preference = localStorage.getItem('kirx-theme'); } catch { /* Storage may be disabled. */ }
 
 function applyTheme() {
-  const light = preference === 'light' || (preference !== 'dark' && systemTheme.matches);
+  const light = preference === 'light';
   root.dataset.theme = light ? 'light' : 'dark';
-  document.querySelector('meta[name=theme-color]').content = light ? '#fffcf8' : '#0c0d19';
+  document.querySelector('meta[name=theme-color]').content = light ? '#fbfcff' : '#080a12';
 }
 applyTheme();
 root.classList.add('js');
@@ -25,7 +23,6 @@ document.addEventListener('DOMContentLoaded', () => {
     theme.setAttribute('aria-label', root.dataset.theme === 'light' ? text.dark : text.light);
   }
   updateTheme();
-  systemTheme.addEventListener('change', updateTheme);
   theme.addEventListener('click', () => {
     preference = root.dataset.theme === 'light' ? 'dark' : 'light';
     try { localStorage.setItem('kirx-theme', preference); } catch { /* Session only. */ }
@@ -125,6 +122,13 @@ document.addEventListener('DOMContentLoaded', () => {
       controls.className = 'copy-box';
       pre.before(controls);
       controls.append(pre);
+      if (pre.closest('.doc')) {
+        const label = document.createElement('div');
+        label.className = 'code-label';
+        label.textContent = { ks: 'KIRX', sh: 'Shell', toml: 'TOML' }[code.className]
+          || (ja ? 'テキスト' : 'Text');
+        controls.prepend(label);
+      }
     }
 
     const b = document.createElement('button');
@@ -164,42 +168,104 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('pre, .table, .sig').forEach(el => scrollers.observe(el));
   }
 
+  // Version links also work as ordinary section anchors without JavaScript.
+  const versions = [...document.querySelectorAll('.versions a')];
+  if (versions.length) {
+    const selectVersion = () => {
+      const current = versions.find(a => a.hash === location.hash) || versions[0];
+      for (const link of versions) {
+        document.getElementById(link.hash.slice(1)).hidden = link !== current;
+        if (link === current) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      }
+      document.querySelector('.lang-switch').hash = current.hash;
+    };
+    selectVersion();
+    window.addEventListener('hashchange', selectVersion);
+  }
+
   const toc = document.querySelector('.toc details');
   if (toc) {
     const narrow = matchMedia('(max-width: 1023px)');
+    toc.querySelector('summary').textContent = ja ? '目次と検索' : 'Contents and search';
     toc.open = !narrow.matches;
     narrow.addEventListener('change', () => { toc.open = !narrow.matches; });
-  }
+    toc.addEventListener('click', e => {
+      if (narrow.matches && e.target.closest('a')) toc.open = false;
+    });
 
-  // 目次: いま読んでいる節に印を付ける
-  const links = [...document.querySelectorAll('.toc a[href^="#"]')];
-  if (links.length && 'IntersectionObserver' in window) {
-    const byId = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
-    const tocObserver = new IntersectionObserver(entries => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        links.forEach(a => a.classList.remove('on'));
-        const a = byId.get(e.target.id);
-        if (a) a.classList.add('on');
-      }
-    }, { rootMargin: '0px 0px -70% 0px' });
-    for (const id of byId.keys()) {
-      const sec = document.getElementById(id);
-      if (sec) tocObserver.observe(sec);
+    const outline = toc.querySelector('.outline');
+    const links = [...outline.querySelectorAll('a')];
+    const sections = links.map(a => document.getElementById(a.hash.slice(1)));
+    const search = document.createElement('label');
+    search.className = 'search';
+    search.innerHTML = icon('M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6');
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.placeholder = ja ? '見出し・API を検索' : 'Search headings & APIs';
+    input.setAttribute('aria-label', input.placeholder);
+    search.append(input);
+    const results = document.createElement('div');
+    results.className = 'results';
+    results.hidden = true;
+    outline.before(search, results);
+
+    const entries = [];
+    for (const section of sections) {
+      const heading = section.querySelector('h2').textContent;
+      entries.push({ id: section.id, label: heading });
+      section.querySelectorAll('h3, .api, code[id]').forEach((item, i) => {
+        if (!item.id) item.id = section.id + '-heading-' + i;
+        const signatures = item.querySelectorAll('.sig');
+        for (const node of signatures.length ? signatures : [item]) {
+          entries.push({ id: item.id, label: node.textContent.trim(), heading });
+        }
+      });
     }
-  }
+    input.addEventListener('input', () => {
+      const query = input.value.trim().toLowerCase();
+      outline.hidden = !!query;
+      results.hidden = !query;
+      results.replaceChildren();
+      toc.parentElement.scrollTop = 0;
+      if (!query) return;
+      for (const { id, label, heading } of entries) {
+        const key = id.toLowerCase().replace('-', '.');
+        if (!label.toLowerCase().includes(query) && !key.includes(query)) continue;
+        const a = document.createElement('a');
+        a.href = '#' + id;
+        a.textContent = label;
+        if (heading) {
+          const context = document.createElement('small');
+          context.textContent = heading;
+          a.prepend(context);
+        }
+        results.append(a);
+      }
+      if (!results.childElementCount) results.textContent = ja ? '該当する項目はありません' : 'No results';
+    });
+    input.addEventListener('keydown', e => {
+      if (!e.isComposing && e.key === 'Enter') results.querySelector('a')?.click();
+    });
 
-  if (links.length) {
-    const bar = document.createElement('div');
-    bar.className = 'progress';
-    bar.setAttribute('aria-hidden', 'true');
-    document.body.prepend(bar);
-    const progress = () => {
-      const max = root.scrollHeight - innerHeight;
-      bar.style.setProperty('--progress', max > 0 ? Math.min(1, scrollY / max) : 0);
-    };
-    window.addEventListener('scroll', progress, { passive: true });
-    progress();
+    // Follow the current chapter in both scroll directions.
+    let active;
+    function markSection() {
+      const index = sections.findLastIndex(section => section.getBoundingClientRect().top <= 180);
+      const link = links[Math.max(0, index)];
+      if (active === link) return;
+      active?.removeAttribute('aria-current');
+      active = link;
+      active.setAttribute('aria-current', 'location');
+      if (!toc.open || outline.hidden || toc.matches(':focus-within')) return;
+      const panel = toc.parentElement;
+      const y = active.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      if (y < 68 || y + active.offsetHeight > panel.clientHeight) {
+        panel.scrollTop += y - panel.clientHeight / 2;
+      }
+    }
+    window.addEventListener('scroll', markSection, { passive: true });
+    markSection();
   }
 
   // Without JavaScript each link jumps to the corresponding complete listing.
@@ -243,27 +309,5 @@ document.addEventListener('DOMContentLoaded', () => {
     show(0);
     hash();
     window.addEventListener('hashchange', hash);
-  }
-
-  const scenery = document.querySelector('.scenery');
-  if (scenery) {
-    const header = document.querySelector('.site-head');
-    const syncHeader = () => header.classList.toggle('at-top', scrollY < 4);
-    window.addEventListener("scroll", syncHeader, { passive: true });
-    syncHeader();
-
-    const toggle = document.querySelector('.motion');
-    toggle.hidden = false;
-    toggle.addEventListener('click', () => {
-      toggle.setAttribute('aria-pressed', String(toggle.getAttribute('aria-pressed') !== 'true'));
-    });
-    for (let i = 0; i < 12; i++) {
-      const petal = document.createElement('i');
-      petal.style.left = (57 + (i * 17) % 46) + '%';
-      petal.style.animationDelay = -i * 3.2 + 's';
-      petal.style.animationDuration = (9 + i % 5) + 's';
-      petal.style.scale = 0.6 + i % 4 * 0.22;
-      scenery.append(petal);
-    }
   }
 });

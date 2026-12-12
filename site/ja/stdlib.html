@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirx 標準ライブラリ</title>
-<meta name="description" content="kirx の標準ライブラリのすべての関数・メソッド。文字列・リスト・辞書・集合・T?・Result・math・io・time・test・thread・並列メソッド・gfx を、引数・戻り値・例つきで説明します。">
+<title>KIRX 標準ライブラリ</title>
+<meta name="description" content="KIRX の標準ライブラリのすべての関数・メソッド。文字列・リスト・辞書・集合・T?・Result・math・io・time・test・thread・並列メソッド・gfx を、引数・戻り値・例つきで説明します。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0c0d19">
+<meta name="theme-color" content="#080a12">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/ja/stdlib.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/stdlib.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/stdlib.html">
@@ -15,15 +15,15 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirx">
+<meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="ja_JP">
-<meta property="og:title" content="kirx 標準ライブラリ">
-<meta property="og:description" content="kirx の標準ライブラリのすべての関数・メソッド。文字列・リスト・辞書・集合・T?・Result・math・io・time・test・thread・並列メソッド・gfx を、引数・戻り値・例つきで説明します。">
+<meta property="og:title" content="KIRX 標準ライブラリ">
+<meta property="og:description" content="KIRX の標準ライブラリのすべての関数・メソッド。文字列・リスト・辞書・集合・T?・Result・math・io・time・test・thread・並列メソッド・gfx を、引数・戻り値・例つきで説明します。">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/ja/stdlib.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og-ja.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="夜桜と月を眺める黒猫。プログラミング言語 kirx">
+<meta property="og:image:alt" content="プログラミング言語 KIRX">
 <meta name="twitter:card" content="summary_large_image">
 <script src="../site.js"></script>
 <link rel="stylesheet" href="../style.css">
@@ -33,16 +33,16 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx トップページ">
+<a class="brand" href="index.html" aria-label="KIRX トップページ">
 <img class="logo" alt="" src="../favicon.svg" width="36" height="36">
-<span>kirx</span>
+<span>KIRX</span>
 </a>
 <nav class="site-nav" id="navigation" aria-label="メイン">
 <a href="guide.html">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
 <a href="stdlib.html" aria-current="page">ライブラリ</a>
 <a href="tools.html">ツール</a>
-<a href="roadmap.html">ロードマップ</a>
+<a href="changelog.html">変更履歴</a>
 </nav>
 <div class="utilities">
 <a class="lang-switch" href="../stdlib.html" hreflang="en" lang="en"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
@@ -67,39 +67,73 @@
 <nav class="toc" aria-label="目次">
 <details open>
 <summary>目次</summary>
-<b>目次</b>
+<div class="outline">
+<b>概要</b>
 <ol>
-<li><a href="#overview">このページの読み方</a></li><li><a href="#builtins">組み込み関数（print・println・型の変換）</a></li><li><a href="#string">文字列 string</a></li><li><a href="#char">文字 char</a></li><li><a href="#list">リスト List&lt;T&gt;</a></li><li><a href="#array">固定長の配列 T[N]</a></li><li><a href="#map">辞書 Map&lt;K, V&gt;</a></li><li><a href="#set">集合 Set&lt;T&gt;</a></li><li><a href="#optional">値がないかもしれない T?</a></li><li><a href="#result">成功か失敗か Result&lt;T, E&gt;</a></li><li><a href="#math">数学 std.math</a></li><li><a href="#io">ファイルと入出力 std.io</a></li><li><a href="#time">時間 std.time</a></li><li><a href="#test">テスト std.test</a></li><li><a href="#thread">スレッド std.thread</a></li><li><a href="#parallel">リストの並列メソッド</a></li><li><a href="#pointers">ポインタとバイト列（C との受け渡し）</a></li><li><a href="#gfx-glfw">窓と入力 gfx.glfw（同梱）</a></li><li><a href="#gfx-vulkan">GPU で描く gfx.vulkan（同梱）</a></li>
+<li><a href="#overview">API 一覧</a></li>
+<li><a href="#builtins">組み込み関数</a></li>
 </ol>
+<b>組み込み型</b>
+<ol>
+<li><a href="#string">文字列 string</a></li>
+<li><a href="#char">文字 char</a></li>
+<li><a href="#list">リスト List&lt;T&gt;</a></li>
+<li><a href="#array">固定長の配列 T[N]</a></li>
+<li><a href="#map">辞書 Map&lt;K, V&gt;</a></li>
+<li><a href="#set">集合 Set&lt;T&gt;</a></li>
+<li><a href="#optional">オプショナル T?</a></li>
+<li><a href="#result">Result&lt;T, E&gt;</a></li>
+</ol>
+<b>標準モジュール</b>
+<ol>
+<li><a href="#math">数学 std.math</a></li>
+<li><a href="#io">ファイルと入出力 std.io</a></li>
+<li><a href="#time">時間 std.time</a></li>
+<li><a href="#test">テスト std.test</a></li>
+<li><a href="#thread">スレッド std.thread</a></li>
+<li><a href="#parallel">リストの並列メソッド</a></li>
+</ol>
+<b>外部連携と描画</b>
+<ol>
+<li><a href="#pointers">ポインタとバイト列</a></li>
+<li><a href="#gfx-glfw">窓と入力 gfx.glfw</a></li>
+<li><a href="#gfx-vulkan">描画 gfx.vulkan</a></li>
+</ol>
+</div>
 </details>
 </nav>
 
 <article class="prose">
 <header class="doc-title">
-<h1>標準ライブラリ</h1>
+<h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16M7 4v16m4-15v15m4-15 5 15"/></svg>標準ライブラリ</h1>
 <p class="lead">関数やメソッドの引数、戻り値、エラーの条件を実行例と一緒に確認できます。文法は<a href="reference.html">リファレンス</a>にまとめています。</p>
 </header>
 <section id="overview">
-<h2>このページの読み方</h2>
-<p>kirx に最初から入っている関数・メソッドを、<b>ひとつ残らず</b>載せたページです。それぞれに「形（シグネチャ）」「引数」「戻り値」「エラーになる場合」と、そのまま動かせる例と実行結果を付けています。例はどれも、実際に kirx でコンパイルして動かし、書いてある結果になることを確かめています。</p>
+<h2>API 一覧</h2>
+<dl class="term directory">
+<dt>組み込み関数</dt><dd class="api-index"><a href="#fn-print">print</a><a href="#fn-println">println</a><a href="#fn-convert">型変換</a></dd>
+<dt>型</dt><dd class="api-index"><a href="#string">string</a><a href="#char">char</a><a href="#list">List</a><a href="#array">T[N]</a><a href="#map">Map</a><a href="#set">Set</a><a href="#optional">T?</a><a href="#result">Result</a></dd>
+<dt>モジュール</dt><dd class="api-index"><a href="#math">std.math</a><a href="#io">std.io</a><a href="#time">std.time</a><a href="#test">std.test</a><a href="#thread">std.thread</a></dd>
+<dt>描画</dt><dd class="api-index"><a href="#gfx-glfw">gfx.glfw</a><a href="#gfx-vulkan">gfx.vulkan</a></dd>
+</dl>
 <h3>形（シグネチャ）の読み方</h3>
-<p>関数の形は、kirx で関数を書くときと同じ並びで書いています。</p>
+<p>関数の形は、KIRX で関数を書くときと同じ並びで書いています。</p>
 <pre><code class="ks">List&lt;string&gt; split(string sep)</code></pre>
 <dl class="term"><dt><code>List&lt;string&gt;</code>（いちばん前）</dt><dd>戻り値の型。この関数が返す値の型です。<code>void</code> なら何も返しません。</dd><dt><code>split</code></dt><dd>名前</dd><dt><code>(string sep)</code></dt><dd>引数。型（<code>string</code>）と名前（<code>sep</code>）の組を、渡す順に並べます。</dd><dt><code>= 値</code></dt><dd>引数の後ろに <code>= 値</code> があれば、その引数は省略できます（省略すると、その値になります）。</dd></dl>
 <ul><li><code>s.split(",")</code> のように <code>値.名前(...)</code> で呼ぶものを<b>メソッド</b>、<code>math.sqrt(2.0)</code> のようにモジュールの名前を付けて呼ぶものを<b>関数</b>と呼びます。</li><li><code>len</code> のように <code>()</code> を付けずに読むものは<b>プロパティ</b>です（<code>s.len</code>）。くわしくは <a href="#properties">次の説明</a> を見てください。</li><li><code>T</code> や <code>U</code> は「どんな型でもよい」という意味の型引数です。<code>List&lt;int&gt;</code> なら <code>T</code> は <code>int</code> です。</li><li><code>int?</code> の <code>?</code> は「値がないこと（<code>null</code>）もある」という意味です（<a href="#optional">T?</a>）。</li><li><code>fn(T) -&gt; bool</code> は「T を受け取って bool を返す関数」という型です。ここにはラムダ <code>(x) =&gt; x &gt; 0</code> などを渡します。</li></ul>
 <h3 id="properties">メソッドとプロパティ</h3>
 <p>値の後ろに <code>.</code> を付けて使うもの（メンバ）には、2 種類あります。</p>
 <div class="table"><table><thead><tr><th>項目</th><th>メソッド</th><th>プロパティ</th></tr></thead><tbody><tr><td>書き方</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>付ける（引数があれば中に書く）</td><td>付けない</td></tr><tr><td>すること</td><td>何かの処理をして、結果を返す</td><td>値が持っている情報を、そのまま読む</td></tr><tr><td>代入</td><td>—</td><td>できない（読むだけ）</td></tr></tbody></table></div>
-<p>プロパティは、変数のように読めるメンバです。計算の手間はかからず、何度読んでもかまいません。kirx の標準ライブラリにあるプロパティは、要素の数を表す <code>len</code> だけです。</p>
+<p>プロパティは、変数のように読めるメンバです。計算の手間はかからず、何度読んでもかまいません。KIRX の標準ライブラリにあるプロパティは、要素の数を表す <code>len</code> だけです。</p>
 <div class="table"><table><thead><tr><th>型</th><th>プロパティ</th><th>意味</th></tr></thead><tbody><tr><td><a href="#string-len"><code>string</code></a></td><td><code>int len</code></td><td>バイト数（文字の数ではない）</td></tr><tr><td><a href="#list-len"><code>List&lt;T&gt;</code></a></td><td><code>int len</code></td><td>要素の数</td></tr><tr><td><a href="#array"><code>T[N]</code></a></td><td><code>int len</code></td><td>要素の数（いつも N）</td></tr><tr><td><a href="#map-len"><code>Map&lt;K, V&gt;</code></a></td><td><code>int len</code></td><td>組の数</td></tr><tr><td><a href="#set-len"><code>Set&lt;T&gt;</code></a></td><td><code>int len</code></td><td>要素の数</td></tr></tbody></table></div>
-<pre><code class="ks">string word = "kirx";
+<pre><code class="ks">string word = "KIRX";
 List&lt;int&gt; xs = [10, 20, 30];
 println(word.len);
 println(xs.len);
 println(xs.len * 2);
 if (xs.len &gt; 2) {
     println("more than two");
-}</code></pre><div class="run-out"><b>実行結果</b><samp>6
+}</code></pre><div class="run-out"><b>実行結果</b><samp>4
 3
 6
 more than two</samp></div>
@@ -172,7 +206,7 @@ println("end");</code></pre><div class="run-out"><b>実行結果</b><samp>0 1 2 
 </div>
 <div class="api" id="fn-convert">
 <div class="sigs"><code class="sig">i8(x)  i16(x)  i32(x)  i64(x)  int(x)</code><code class="sig">u8(x)  u16(x)  u32(x)  u64(x)  uint(x)  isize(x)  usize(x)</code><code class="sig">f32(x)  f64(x)  float(x)  double(x)</code><code class="sig">char(x)</code></div>
-<p>型の名前を関数のように使うと、値をその型に変換できます。kirx は<b>勝手に型を変えない</b>ので、<code>int</code> を <code>i64</code> の変数に入れるときも、この変換を書きます。</p>
+<p>型の名前を関数のように使うと、値をその型に変換できます。KIRX は<b>勝手に型を変えない</b>ので、<code>int</code> を <code>i64</code> の変数に入れるときも、この変換を書きます。</p>
 <div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>数値か char</code></td><td>変換する値。</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">戻り値</span><p>変換した値</p></div>
 <div class="meta-row"><span class="meta-k">panic する場合</span><p>値が変換先の型に入らないとき（例: <code>u8(300)</code>、<code>int(1e20)</code>）。<code>--release</code> のビルドでは panic せず、整数は下の桁だけを残し、小数から整数は範囲の端の値にします。<code>char(x)</code> は、x が Unicode の文字の番号でなければ、いつでも panic します。</p></div>
@@ -201,12 +235,12 @@ a</samp></div>
 <div class="note"><b>位置と長さは「バイト」で数えます</b><p><code>len</code>・<code>find</code>・<code>slice</code> が扱う位置は、文字の数ではなく UTF-8 の<b>バイト</b>の数です。英数字は 1 文字 1 バイトですが、日本語の文字は 1 文字 3 バイトです。文字ごとに扱いたいときは <a href="#string-chars"><code>chars()</code></a> で文字のリストにします。</p></div>
 <h3>演算子</h3>
 <div class="table"><table><thead><tr><th>書き方</th><th>意味</th></tr></thead><tbody><tr><td><code>a + b</code></td><td>つなげた新しい文字列</td></tr><tr><td><code>s += t</code></td><td><code>s = s + t</code> と同じ</td></tr><tr><td><code>a == b</code>, <code>a != b</code></td><td>中身が同じか</td></tr><tr><td><code>a &lt; b</code> …</td><td>辞書の順（バイトの順）で比べる</td></tr><tr><td><code>"x = {x}"</code></td><td>文字列補間（<a href="reference.html#strings">リファレンス</a>）</td></tr></tbody></table></div>
-<pre><code class="ks">string a = "kir";
-string b = a + "sch";
+<pre><code class="ks">string a = "KIR";
+string b = a + "X";
 b += "!";
 println(b);
-println(a == "kir");
-println("apple" &lt; "banana");</code></pre><div class="run-out"><b>実行結果</b><samp>kirx!
+println(a == "KIR");
+println("apple" &lt; "banana");</code></pre><div class="run-out"><b>実行結果</b><samp>KIRX!
 true
 true</samp></div>
 <div class="api" id="string-len">
@@ -248,8 +282,8 @@ ABC</samp></div>
 <div class="meta-row"><span class="meta-k">引数</span><div class="table params"><table><thead><tr><th>名前</th><th>型</th><th>意味</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>探す文字列</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">戻り値</span><p>含まれていれば true</p></div>
 <div class="meta-row"><span class="meta-k">補足</span><ul><li>空文字列はどの文字列にも含まれます（<code>true</code>）。</li></ul></div>
-<pre><code class="ks">println("kirx".contains("rs"));
-println("kirx".contains("x"));</code></pre><div class="run-out"><b>実行結果</b><samp>true
+<pre><code class="ks">println("KIRX".contains("IR"));
+println("KIRX".contains("x"));</code></pre><div class="run-out"><b>実行結果</b><samp>true
 false</samp></div>
 </div>
 <div class="api" id="string-starts_with">
@@ -338,9 +372,9 @@ println("[{s.trim_end()}]");</code></pre><div class="run-out"><b>実行結果</b
 <p>英字を大文字（<code>to_upper</code>）・小文字（<code>to_lower</code>）にした文字列を返します。</p>
 <div class="meta-row"><span class="meta-k">戻り値</span><p>変えた文字列</p></div>
 <div class="meta-row"><span class="meta-k">補足</span><ul><li>変えるのは ASCII の英字（a〜z・A〜Z）だけです。ほかの文字はそのままです。</li></ul></div>
-<pre><code class="ks">println("Kirx 1.0".to_upper());
-println("Kirx 1.0".to_lower());</code></pre><div class="run-out"><b>実行結果</b><samp>KIRX 1.0
-kirx 1.0</samp></div>
+<pre><code class="ks">println("Hello 1.0".to_upper());
+println("Hello 1.0".to_lower());</code></pre><div class="run-out"><b>実行結果</b><samp>HELLO 1.0
+hello 1.0</samp></div>
 </div>
 <div class="api" id="string-repeat">
 <div class="sigs"><code class="sig">string repeat(int count)</code></div>
@@ -471,8 +505,8 @@ q
 <div class="sigs"><code class="sig">string to_string()</code></div>
 <p>その 1 文字だけの文字列を返します。</p>
 <div class="meta-row"><span class="meta-k">戻り値</span><p>1 文字の文字列</p></div>
-<pre><code class="ks">string s = 'k'.to_string() + "irsch";
-println(s);</code></pre><div class="run-out"><b>実行結果</b><samp>kirx</samp></div>
+<pre><code class="ks">string s = 'K'.to_string() + "IRX";
+println(s);</code></pre><div class="run-out"><b>実行結果</b><samp>KIRX</samp></div>
 </div>
 </section>
 
@@ -846,7 +880,7 @@ println(s.items()[0]);</code></pre><div class="run-out"><b>実行結果</b><samp
 
 <section id="optional">
 <h2>値がないかもしれない T?</h2>
-<p>型の後ろに <code>?</code> を付けた <code>T?</code> は、「T の値か、値がないこと（<code>null</code>）」を表します。kirx では、ふつうの型には <code>null</code> を入れられません。値がないかもしれないところだけ <code>T?</code> にするので、「null だと思わずに使ってしまった」というバグが起きません。</p>
+<p>型の後ろに <code>?</code> を付けた <code>T?</code> は、「T の値か、値がないこと（<code>null</code>）」を表します。KIRX では、ふつうの型には <code>null</code> を入れられません。値がないかもしれないところだけ <code>T?</code> にするので、「null だと思わずに使ってしまった」というバグが起きません。</p>
 <nav class="api-index" aria-label="optional API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
 <h3>値の取り出し方</h3>
 <div class="table"><table><thead><tr><th>書き方</th><th>意味</th></tr></thead><tbody><tr><td><code>a ?? b</code></td><td>a が null なら b、そうでなければ a の中身</td></tr><tr><td><code>a?.name</code></td><td>a が null なら null、そうでなければ <code>a.name</code>（結果も <code>?</code> 付き）</td></tr><tr><td><code>if (T x = a) { … }</code></td><td>a が null でなければ、中身を x に入れてブロックを実行する</td></tr><tr><td><code>a?</code></td><td>a が null なら、その場で関数から null を返す（戻り値が <code>U?</code> の関数の中だけ）</td></tr><tr><td><code>a == null</code></td><td>null かどうか</td></tr></tbody></table></div>
@@ -882,7 +916,7 @@ int p = port.expect("port must be a number");</code></pre><div class="run-out"><
 
 <section id="result">
 <h2>成功か失敗か Result&lt;T, E&gt;</h2>
-<p><code>Result&lt;T, E&gt;</code> は、失敗するかもしれない処理の結果です。成功なら <code>Ok(値)</code>（値の型は T）、失敗なら <code>Err(エラー)</code>（エラーの型は E）のどちらかが入っています。kirx には例外（throw / try / catch）がないので、失敗は Result で返します。</p>
+<p><code>Result&lt;T, E&gt;</code> は、失敗するかもしれない処理の結果です。成功なら <code>Ok(値)</code>（値の型は T）、失敗なら <code>Err(エラー)</code>（エラーの型は E）のどちらかが入っています。KIRX には例外（throw / try / catch）がないので、失敗は Result で返します。</p>
 <nav class="api-index" aria-label="result API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
 <pre><code class="ks">Result&lt;int, string&gt; r = parse_age("42");
 match (r) {
@@ -1194,7 +1228,7 @@ void test_add() {
 }
 
 void test_strings() {
-    test.assert("kirx".starts_with("ki"));
+    test.assert("KIRX".starts_with("KI"));
 }</code></pre>
 <div class="api" id="test-assert">
 <div class="sigs"><code class="sig">void assert(bool condition)</code></div>
@@ -1240,7 +1274,7 @@ println("passed");</code></pre><div class="run-out"><b>実行結果</b><samp>pas
 
 <section id="thread">
 <h2>スレッド std.thread</h2>
-<p><code>import std.thread;</code> で、いくつもの処理を同時に（別々のスレッドで）動かせます。kirx では、スレッドは必ず <code>thread.scope</code> の中で起動します。scope を抜けるときに、中で起動したスレッドがすべて終わるのを待つので、「動いたまま忘れられたスレッド」が残りません。</p>
+<p><code>import std.thread;</code> で、いくつもの処理を同時に（別々のスレッドで）動かせます。KIRX では、スレッドは必ず <code>thread.scope</code> の中で起動します。scope を抜けるときに、中で起動したスレッドがすべて終わるのを待つので、「動いたまま忘れられたスレッド」が残りません。</p>
 <nav class="api-index" aria-label="thread API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
 <p>別のスレッドに渡せるのは、安全に渡せる値だけです（数値・文字列・リスト・struct・<code>shared class</code>・下の <code>Mutex</code> / <code>Atomic</code> / <code>Channel</code> など）。ふつうの <code>class</code> を渡そうとするとコンパイルエラー（E0362）になるので、データ競合が起きません。詳しくは <a href="reference.html#threads">リファレンス</a>。</p>
 <div class="api" id="thread-scope">
@@ -1474,15 +1508,15 @@ unsafe {
 
 <section id="gfx-glfw">
 <h2>窓と入力 gfx.glfw（同梱）</h2>
-<p>kirx に同梱しているライブラリで、窓を開いてキーボードやマウスを読むためのものです（GLFW を包んだもの）。<code>import gfx.glfw;</code> と書けば、kirx.toml に書かなくても使えます。unsafe は要りません。</p>
+<p>KIRX に同梱しているライブラリで、窓を開いてキーボードやマウスを読むためのものです（GLFW を包んだもの）。<code>import gfx.glfw;</code> と書けば、kirx.toml に書かなくても使えます。unsafe は要りません。</p>
 <nav class="api-index" aria-label="gfx.glfw API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
 <div class="note warn"><b>プロジェクトの中で使います</b><p>同梱のライブラリは、<code>kirx new</code> で作ったプロジェクト（<code>kirx.toml</code> のあるディレクトリ）の中で使えます。<code>.kirx</code> ファイル 1 つを直接 <code>kirx run a.kirx</code> するときは使えません（E0013）。</p></div>
-<div class="note"><b>準備</b><p>システムの GLFW と pkg-config が要ります（Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>、Arch: <code>sudo pacman -S glfw pkgconf</code>、macOS: <code>brew install glfw pkgconf</code>）。<code>install.sh</code> で kirx を入れた場合は入っています。</p></div>
+<div class="note"><b>準備</b><p>システムの GLFW と pkg-config が要ります（Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>、Arch: <code>sudo pacman -S glfw pkgconf</code>、macOS: <code>brew install glfw pkgconf</code>）。<code>install.sh</code> で KIRX を入れた場合は入っています。</p></div>
 <pre><code class="ks">import gfx.glfw;
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-    glfw.Window w = g.open_window(800, 600, "kirx").expect("window");
+    glfw.Window w = g.open_window(800, 600, "KIRX").expect("window");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -1582,20 +1616,20 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx トップページ">
+<a class="brand" href="index.html" aria-label="KIRX トップページ">
 <img class="logo" alt="" src="../favicon.svg" width="24" height="24">
-<span>kirx</span>
+<span>KIRX</span>
 </a>
 <nav aria-label="フッター">
 <a href="guide.html">入門ガイド</a>
 <a href="reference.html">リファレンス</a>
 <a href="stdlib.html">ライブラリ</a>
 <a href="tools.html">ツール</a>
-<a href="roadmap.html">ロードマップ</a>
+<a href="changelog.html">変更履歴</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">セキュリティ</a>
 </nav>
-<small>kirx は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
+<small>KIRX は MIT License と Apache License 2.0 のどちらかを選んで使えます（デュアルライセンス）。</small>
 </div>
 </footer>
 

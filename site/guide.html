@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirx getting started</title>
-<meta name="description" content="Getting started with kirx: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
+<title>KIRX getting started</title>
+<meta name="description" content="Getting started with KIRX: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0c0d19">
+<meta name="theme-color" content="#080a12">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/guide.html">
@@ -15,15 +15,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirx">
+<meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="kirx getting started">
-<meta property="og:description" content="Getting started with kirx: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
+<meta property="og:title" content="KIRX getting started">
+<meta property="og:description" content="Getting started with KIRX: installing on Linux, macOS and Windows, then values, functions, lists, struct and class, enum and match, error handling, projects, tests, parallelism and opening a window, with examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/guide.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirx programming language. A cat watches the moon under a cherry tree.">
+<meta property="og:image:alt" content="The KIRX programming language">
 <meta name="twitter:card" content="summary_large_image">
 <script src="site.js"></script>
 <link rel="stylesheet" href="style.css">
@@ -33,16 +33,16 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx home">
+<a class="brand" href="index.html" aria-label="KIRX home">
 <img class="logo" alt="" src="favicon.svg" width="36" height="36">
-<span>kirx</span>
+<span>KIRX</span>
 </a>
 <nav class="site-nav" id="navigation" aria-label="Main">
 <a href="guide.html" aria-current="page">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
-<a href="roadmap.html">Roadmap</a>
+<a href="changelog.html">Changelog</a>
 </nav>
 <div class="utilities">
 <a class="lang-switch" href="ja/guide.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
@@ -67,29 +67,60 @@
 <nav class="toc" aria-label="Contents">
 <details open>
 <summary>Contents</summary>
-<b>Contents</b>
+<div class="outline">
+<b>Getting started</b>
 <ol>
-<li><a href="#about">What is kirx?</a></li><li><a href="#need">What you need</a></li><li><a href="#install">Installing</a></li><li><a href="#editor">Setting up an editor</a></li><li><a href="#hello">Your first program</a></li><li><a href="#values">Values and variables</a></li><li><a href="#control">Conditions and loops</a></li><li><a href="#functions">Functions</a></li><li><a href="#collections">Lists and maps</a></li><li><a href="#struct-class">Your own types: struct and class</a></li><li><a href="#null">Maybe-missing values (T?)</a></li><li><a href="#enum">Cases: enum and match</a></li><li><a href="#errors">Handling failure</a></li><li><a href="#std">Input, files and math</a></li><li><a href="#project">Splitting into a project</a></li><li><a href="#packages">Using other packages</a></li><li><a href="#test">Writing tests</a></li><li><a href="#fmt-debug">Formatting and debugging</a></li><li><a href="#cpp">Using C++ libraries</a></li><li><a href="#parallel">Running in parallel</a></li><li><a href="#window">Opening a window and drawing</a></li><li><a href="#next">Where to go next</a></li>
+<li><a href="#about">What is KIRX?</a></li>
+<li><a href="#need">What you need</a></li>
+<li><a href="#install">Installing</a></li>
+<li><a href="#editor">Setting up an editor</a></li>
+<li><a href="#hello">Your first program</a></li>
 </ol>
+<b>Language basics</b>
+<ol>
+<li><a href="#values">Values and variables</a></li>
+<li><a href="#control">Conditions and loops</a></li>
+<li><a href="#functions">Functions</a></li>
+<li><a href="#collections">Lists and maps</a></li>
+<li><a href="#struct-class">Your own types: struct and class</a></li>
+<li><a href="#null">Maybe-missing values (T?)</a></li>
+<li><a href="#enum">Cases: enum and match</a></li>
+<li><a href="#errors">Handling failure</a></li>
+<li><a href="#std">Input, files and math</a></li>
+</ol>
+<b>Projects</b>
+<ol>
+<li><a href="#project">Splitting into a project</a></li>
+<li><a href="#packages">Using other packages</a></li>
+<li><a href="#test">Writing tests</a></li>
+<li><a href="#fmt-debug">Formatting and debugging</a></li>
+</ol>
+<b>Going further</b>
+<ol>
+<li><a href="#cpp">Using C++ libraries</a></li>
+<li><a href="#parallel">Running in parallel</a></li>
+<li><a href="#window">Opening a window and drawing</a></li>
+<li><a href="#next">Where to go next</a></li>
+</ol>
+</div>
 </details>
 </nav>
 
 <article class="prose">
 <header class="doc-title">
-<h1>Getting started</h1>
-<p class="lead">Install kirx, write your first program, then build a project, run tests and draw in a window.</p>
+<h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></svg>Getting started</h1>
+<p class="lead"><a href="#install">Install KIRX</a>, write your <a href="#hello">first program</a>, then build a project, run tests and draw in a window.</p>
 </header>
 <section id="about">
-<h2>What is kirx?</h2>
-<p>kirx is a programming language that <b>keeps the speed of C++ and removes its hassles</b>. Your program is translated to C++23 and compiled into a native executable by a C++ compiler, so it runs as fast as C++.</p>
-<div class="table"><table><thead><tr><th>C++ hassle</th><th>In kirx</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirx</code> command and <code>kirx.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
-<p>This guide takes you step by step from installing kirx to writing programs, splitting them into projects, testing, and drawing in a window. It is written so that even first-time programmers can follow it. Every example was actually run to check its output.</p>
+<h2>What is KIRX?</h2>
+<p>KIRX is a statically typed language with automatic memory management. The compiler translates your code to C++23, then uses a C++ compiler to build a native executable.</p>
+<div class="table"><table><thead><tr><th>C++ hassle</th><th>In KIRX</th></tr></thead><tbody><tr><td>new / delete and choosing smart pointers</td><td>Not needed: value types and reference counting (ARC) handle it</td></tr><tr><td>std::move, copy constructors, the rule of five</td><td>Gone: the compiler decides</td></tr><tr><td>Header files and #include</td><td>Gone: one file is one module</td></tr><tr><td>CMake configuration</td><td>One <code>kirx</code> command and <code>kirx.toml</code></td></tr><tr><td>Crashes from null</td><td>Only types written <code>T?</code> can be null</td></tr><tr><td>Exceptions and long template errors</td><td><code>Result</code> and <code>?</code>; constraints are checked at the declaration</td></tr></tbody></table></div>
 </section>
 
 <section id="need">
 <h2>What you need</h2>
-<p>kirx uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
-<div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that kirx generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
+<p>KIRX uses a C++ compiler and a few tools on your computer to compile the generated C++. The install script in the next section sets all of them up, so you do not need to prepare them yourself.</p>
+<div class="table"><table><thead><tr><th>Tool</th><th>Version</th><th>Used for</th></tr></thead><tbody><tr><td>C++ compiler</td><td>Clang 19+ / GCC 14+ (Apple Clang 17+ on macOS)</td><td>Compiles the C++ that KIRX generates</td></tr><tr><td>CMake</td><td>3.25+</td><td>Builds projects</td></tr><tr><td>Ninja</td><td>—</td><td>Builds together with CMake</td></tr><tr><td>git</td><td>—</td><td>Fetches sources and packages</td></tr><tr><td>vcpkg</td><td>—</td><td>Provides C/C++ libraries</td></tr><tr><td>GLFW, Vulkan driver (optional)</td><td>—</td><td>Windows and drawing (gfx)</td></tr></tbody></table></div>
 <div class="table"><table><thead><tr><th>OS</th><th>Support</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64 with apt, pacman, dnf or zypper</td></tr><tr><td>macOS</td><td>Apple Silicon, using Homebrew</td></tr><tr><td>Windows</td><td>Inside the MSYS2 UCRT64 shell (Visual Studio / MSVC is not supported yet)</td></tr></tbody></table></div>
 </section>
 
@@ -97,8 +128,8 @@
 <h2>Installing</h2>
 <p>In a terminal (on Windows, the “MSYS2 UCRT64” shell), run this one line:</p>
 <pre><code class="sh">curl -fsSL https://raw.githubusercontent.com/K-SoftwareDeveloper/kirx/main/install.sh | sh</code></pre>
-<ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use kirx from this shell too.</li></ul>
-<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds kirx from source and installs it to <code>~/.local/bin/kirx</code>. It uses the latest kirx release, or <code>main</code> until the first release under the new name. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
+<ul><li><b>macOS</b>: install <a href="https://brew.sh">Homebrew</a> first. The compiler is Apple Clang from Xcode 16.3 or newer (<code>xcode-select --install</code>).</li><li><b>Windows</b>: install <a href="https://www.msys2.org">MSYS2</a>, open “MSYS2 UCRT64” from the Start menu, and run it there (<code>pacman -S curl</code> if curl is missing). Use KIRX from this shell too.</li></ul>
+<p>The script installs missing tools with your package manager (apt, pacman, dnf, zypper, Homebrew, or MSYS2’s pacman), puts vcpkg in <code>~/.kirx/vcpkg</code>, then builds KIRX from source and installs it to <code>~/.local/bin/kirx</code>. It shows what it will install and asks first. When it finishes, <b>open a new terminal</b> and check:</p>
 <pre><code class="sh">kirx --version</code></pre>
 <h3>Updating</h3>
 <pre><code class="sh">kirx update              # reinstall if a new version exists
@@ -111,33 +142,33 @@ cmake --build --preset release                     # build
 cmake --install build/release --prefix ~/.local    # install into ~/.local</code></pre>
 <p>If <code>~/.local/bin</code> is not on your PATH, add <code>export PATH="$HOME/.local/bin:$PATH"</code> to <code>~/.bashrc</code> or similar.</p>
 <h3>Choosing the C++ compiler</h3>
-<p>kirx uses the compiler in the <code>CXX</code> environment variable, or else looks for <code>clang++</code>, <code>g++</code>, then <code>c++</code>. Example: <code>CXX=g++ kirx run hello.kirx</code>.</p>
+<p>KIRX uses the compiler in the <code>CXX</code> environment variable, or else looks for <code>clang++</code>, <code>g++</code>, then <code>c++</code>. Example: <code>CXX=g++ kirx run hello.kirx</code>.</p>
 <h3>Messages in Japanese</h3>
 <p>Messages are in English by default. For Japanese, set <code>KIRX_LANG=ja</code> (put <code>export KIRX_LANG=ja</code> in your shell config), or write <code>lang = "ja"</code> in a project’s <code>kirx.toml</code>.</p>
 </section>
 
 <section id="editor">
 <h2>Setting up an editor</h2>
-<p>With VS Code, the kirx extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
+<p>With VS Code, the KIRX extension gives you highlighting, error squiggles, type hovers, completion, go-to-definition, rename and format-on-save. There are setups for Neovim, Helix and Emacs too. See the <a href="tools.html#editor">tools page</a>.</p>
 </section>
 
 <section id="hello">
 <h2>Your first program</h2>
 <p>Create a file named <code>hello.kirx</code> anywhere and write:</p>
 <div class="code-title">hello.kirx</div><pre><code class="ks">void main() {
-    println("Hello, kirx!");
-}</code></pre><div class="run-out"><b>Output</b><samp>Hello, kirx!</samp></div>
+    println("Hello, KIRX!");
+}</code></pre><div class="run-out"><b>Output</b><samp>Hello, KIRX!</samp></div>
 <p>Save it and run it from a terminal in the same folder:</p>
 <pre><code class="sh">kirx run hello.kirx          # build and run right away
 kirx build hello.kirx        # just make the executable ./hello (hello.exe on Windows)</code></pre>
 <h3>What these three lines do</h3>
 <ul><li><code>void main() { … }</code> is where the program starts. <code>void</code> means it returns nothing. To return an exit code, write <code>int main()</code> and <code>return 1;</code> or similar.</li><li><code>println(…)</code> writes a value and a newline. <code>print</code> does not add the newline.</li><li>Statements end with <code>;</code>.</li></ul>
 <h3>Reading an error</h3>
-<p>Let’s make a mistake on purpose. Remove the <code>;</code> and run it; kirx tells you where and what is wrong.</p>
+<p>Let’s make a mistake on purpose. Remove the <code>;</code> and run it; KIRX tells you where and what is wrong.</p>
 <pre><code>error[E0200]: expected `;`, found `}`
  --&gt; hello.kirx:2:30
   |
-2 |     println("Hello, kirx!")
+2 |     println("Hello, KIRX!")
   |                              ^ `;` is needed here
 3 | }
   | -</code></pre>
@@ -175,7 +206,7 @@ println(7.0 / 2.0);</code></pre><div class="run-out"><b>Output</b><samp>9
 1
 3.5</samp></div>
 <p>Integer <code>/</code> drops the fraction; <code>%</code> gives the remainder.</p>
-<div class="note"><b>Convert types yourself</b><p>kirx never changes types on its own. Mixing <code>int</code> and <code>f64</code> is an error, so convert with <code>f64(n)</code>. It feels strict at first, but it removes bugs where values got rounded without you noticing.</p></div>
+<div class="note"><b>Convert types yourself</b><p>KIRX never changes types on its own. Mixing <code>int</code> and <code>f64</code> is an error, so convert with <code>f64(n)</code>. It feels strict at first, but it removes bugs where values got rounded without you noticing.</p></div>
 <pre><code class="ks">int total = 7;
 int people = 2;
 f64 each = f64(total) / f64(people);
@@ -297,7 +328,7 @@ melon: 1</samp></div>
 
 <section id="struct-class">
 <h2>Your own types: struct and class</h2>
-<p>You can group values into your own types. kirx has two kinds.</p>
+<p>You can group values into your own types. KIRX has two kinds.</p>
 <div class="table"><table><thead><tr><th>Feature</th><th>struct</th><th>class</th></tr></thead><tbody><tr><td>What</td><td>Data (points, colors, settings)</td><td>Things with identity (characters, windows, files)</td></tr><tr><td>On assignment</td><td>Copied</td><td>Shared</td></tr><tr><td>Creating</td><td><code>Point{1, 2}</code></td><td><code>Player("Kiki")</code></td></tr></tbody></table></div>
 <pre><code class="ks">Point a = Point{1, 2};
 Point b = a;
@@ -350,7 +381,7 @@ println(kind);</code></pre><div class="run-out"><b>Output</b><samp>weekend</samp
 
 <section id="errors">
 <h2>Handling failure</h2>
-<p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. kirx has no exceptions (try / catch).</p>
+<p>Failures that can normally happen, such as a missing file or bad input, are returned as <code>Result&lt;T, E&gt;</code>: <code>Ok(value)</code> on success, <code>Err(reason)</code> on failure. KIRX has no exceptions (try / catch).</p>
 <pre><code class="ks">match (parse_age("12")) {
     Ok(a) =&gt; println("age {a}"),
     Err(e) =&gt; println("error: {e}"),
@@ -438,7 +469,7 @@ void main() {
 
 <section id="packages">
 <h2>Using other packages</h2>
-<p>Add other kirx packages and C/C++ libraries with <code>kirx add</code>, which appends a line to <code>kirx.toml</code>.</p>
+<p>Add other KIRX packages and C/C++ libraries with <code>kirx add</code>, which appends a line to <code>kirx.toml</code>.</p>
 <pre><code class="sh">kirx add utils --git https://github.com/example/utils.git --tag v1.0.0
 kirx add mathlib --path ../mathlib
 kirx add --cpp fmt                       # a C++ library from vcpkg</code></pre>
@@ -483,7 +514,7 @@ kirx fmt --check      # fail if anything is untidy (for CI)</code></pre>
 
 <section id="cpp">
 <h2>Using C++ libraries</h2>
-<p>Since kirx becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
+<p>Since KIRX becomes C++, it can call C++ functions directly. <code>import cpp</code> the header and declare what you use in <code>extern cpp</code>.</p>
 <pre><code class="ks">import cpp "&lt;cmath&gt;";
 
 extern cpp "std" {
@@ -513,7 +544,7 @@ println(total);</code></pre><div class="run-out"><b>Output</b><samp>42</samp></d
 
 <section id="window">
 <h2>Opening a window and drawing</h2>
-<p>kirx ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirx.toml entry needed. Install GLFW first (install.sh already did).</p>
+<p>KIRX ships with <code>gfx</code>, a library for making games. Inside a project, just <code>import</code> it; no kirx.toml entry needed. Install GLFW first (install.sh already did).</p>
 <pre><code class="sh">sudo apt install libglfw3-dev pkg-config   # Ubuntu
 sudo pacman -S glfw pkgconf                # Arch Linux
 brew install glfw pkgconf                  # macOS</code></pre>
@@ -521,7 +552,7 @@ brew install glfw pkgconf                  # macOS</code></pre>
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("cannot start GLFW");
-    glfw.Window w = g.open_window(640, 480, "kirx window").expect("cannot open window");
+    glfw.Window w = g.open_window(640, 480, "KIRX window").expect("cannot open window");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -536,8 +567,8 @@ void main() {
 
 <section id="next">
 <h2>Where to go next</h2>
-<p>Well done! You can now write everyday kirx programs.</p>
-<div class="next"><a href="reference.html">Language reference<span>Every part of the language in detail</span></a><a href="stdlib.html">Standard library<span>Every function and method</span></a><a href="tools.html">Tools<span>Commands, settings, error codes</span></a><a href="roadmap.html">Roadmap<span>What exists and what is next</span></a></div>
+<p>Well done! You can now write everyday KIRX programs.</p>
+<div class="next"><a href="reference.html">Language reference<span>Every part of the language in detail</span></a><a href="stdlib.html">Standard library<span>Every function and method</span></a><a href="tools.html">Tools<span>Commands, settings, error codes</span></a><a href="changelog.html">Changelog<span>New features and fixes by version</span></a></div>
 </section>
 </article>
 </div>
@@ -545,20 +576,20 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx home">
+<a class="brand" href="index.html" aria-label="KIRX home">
 <img class="logo" alt="" src="favicon.svg" width="24" height="24">
-<span>kirx</span>
+<span>KIRX</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
-<a href="roadmap.html">Roadmap</a>
+<a href="changelog.html">Changelog</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirx is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+<small>KIRX is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

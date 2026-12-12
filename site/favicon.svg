@@ -1,12 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">
-  <path fill="#4fb68c" d="M15 5h3V3h3V2h8v3h-2v2h-2v2h-7V8h-3z"/>
-  <path fill="#96e6aa" d="M17 5h2V3h2V2h8v1h-3v1h-4v1h-3v1h-2z"/>
-  <path fill="#e2b07b" d="M14 3h2v3h2v3h2v3h2v4h1v4h-2v-4h-1v-4h-2V9h-2V8h-2v3h-2v3h-2v4H8v-5h2v-3h2V7h2z"/>
-  <g id="fruit">
-    <path fill="#c72454" d="M5 15h6v1h2v2h2v7h-2v2h-2v1H5v-1H3v-2H1v-7h2v-2h2z"/>
-    <path fill="#ff4978" d="M5 15h6v1h2v2h1v4h-2v2h-2v1H4v-1H2v-6h1v-2h2z"/>
-    <path fill="#ff88a3" d="M5 16h4v3H6v3H3v-4h2z"/>
-    <path fill="#fff1e1" d="M5 17h3v2H5v2H4v-3h1z"/>
-  </g>
-  <use href="#fruit" x="15" y="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="blue" x2=".25" y2="1">
+      <stop stop-color="#7feaff"/>
+      <stop offset="1" stop-color="#365dff"/>
+    </linearGradient>
+    <linearGradient id="violet" x1=".8" x2=".3" y2="1">
+      <stop stop-color="#94baff"/>
+      <stop offset=".52" stop-color="#6663ff"/>
+      <stop offset="1" stop-color="#aa64ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#blue)" d="M7 3h10L10 37H0Z"/>
+  <path fill="url(#violet)" d="M27 3h13L23 20l12 17H23L11 20Z"/>
+  <path fill="#3025cc" opacity=".45" d="m11 20 12 0 5 7Z"/>
 </svg>

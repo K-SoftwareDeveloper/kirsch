@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>kirx standard library</title>
-<meta name="description" content="Every function and method in the kirx standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
+<title>KIRX standard library</title>
+<meta name="description" content="Every function and method in the KIRX standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="theme-color" content="#0c0d19">
+<meta name="theme-color" content="#080a12">
 <link rel="canonical" href="https://k-softwaredeveloper.github.io/kirx/stdlib.html">
 <link rel="alternate" hreflang="en" href="https://k-softwaredeveloper.github.io/kirx/stdlib.html">
 <link rel="alternate" hreflang="ja" href="https://k-softwaredeveloper.github.io/kirx/ja/stdlib.html">
@@ -15,15 +15,15 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="kirx">
+<meta property="og:site_name" content="KIRX">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="kirx standard library">
-<meta property="og:description" content="Every function and method in the kirx standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
+<meta property="og:title" content="KIRX standard library">
+<meta property="og:description" content="Every function and method in the KIRX standard library: strings, lists, maps, sets, T?, Result, math, io, time, test, threads, parallel methods and gfx, with parameters, return values and examples.">
 <meta property="og:url" content="https://k-softwaredeveloper.github.io/kirx/stdlib.html">
 <meta property="og:image" content="https://k-softwaredeveloper.github.io/kirx/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The kirx programming language. A cat watches the moon under a cherry tree.">
+<meta property="og:image:alt" content="The KIRX programming language">
 <meta name="twitter:card" content="summary_large_image">
 <script src="site.js"></script>
 <link rel="stylesheet" href="style.css">
@@ -33,16 +33,16 @@
 
 <header class="site-head">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx home">
+<a class="brand" href="index.html" aria-label="KIRX home">
 <img class="logo" alt="" src="favicon.svg" width="36" height="36">
-<span>kirx</span>
+<span>KIRX</span>
 </a>
 <nav class="site-nav" id="navigation" aria-label="Main">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html" aria-current="page">Library</a>
 <a href="tools.html">Tools</a>
-<a href="roadmap.html">Roadmap</a>
+<a href="changelog.html">Changelog</a>
 </nav>
 <div class="utilities">
 <a class="lang-switch" href="ja/stdlib.html" hreflang="ja" lang="ja"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>日本語</a>
@@ -67,39 +67,73 @@
 <nav class="toc" aria-label="Contents">
 <details open>
 <summary>Contents</summary>
-<b>Contents</b>
+<div class="outline">
+<b>Overview</b>
 <ol>
-<li><a href="#overview">How to read this page</a></li><li><a href="#builtins">Built-in functions (print, println, conversions)</a></li><li><a href="#string">string</a></li><li><a href="#char">char</a></li><li><a href="#list">List&lt;T&gt;</a></li><li><a href="#array">Fixed-size arrays T[N]</a></li><li><a href="#map">Map&lt;K, V&gt;</a></li><li><a href="#set">Set&lt;T&gt;</a></li><li><a href="#optional">Maybe-missing values: T?</a></li><li><a href="#result">Success or failure: Result&lt;T, E&gt;</a></li><li><a href="#math">Math: std.math</a></li><li><a href="#io">Files and I/O: std.io</a></li><li><a href="#time">Time: std.time</a></li><li><a href="#test">Testing: std.test</a></li><li><a href="#thread">Threads: std.thread</a></li><li><a href="#parallel">Parallel list methods</a></li><li><a href="#pointers">Pointers and bytes (talking to C)</a></li><li><a href="#gfx-glfw">Windows and input: gfx.glfw (bundled)</a></li><li><a href="#gfx-vulkan">Drawing on the GPU: gfx.vulkan (bundled)</a></li>
+<li><a href="#overview">API index</a></li>
+<li><a href="#builtins">Built-in functions</a></li>
 </ol>
+<b>Built-in types</b>
+<ol>
+<li><a href="#string">string</a></li>
+<li><a href="#char">char</a></li>
+<li><a href="#list">List&lt;T&gt;</a></li>
+<li><a href="#array">Fixed-size arrays T[N]</a></li>
+<li><a href="#map">Map&lt;K, V&gt;</a></li>
+<li><a href="#set">Set&lt;T&gt;</a></li>
+<li><a href="#optional">Optional T?</a></li>
+<li><a href="#result">Result&lt;T, E&gt;</a></li>
+</ol>
+<b>Standard modules</b>
+<ol>
+<li><a href="#math">Math: std.math</a></li>
+<li><a href="#io">Files and I/O: std.io</a></li>
+<li><a href="#time">Time: std.time</a></li>
+<li><a href="#test">Testing: std.test</a></li>
+<li><a href="#thread">Threads: std.thread</a></li>
+<li><a href="#parallel">Parallel list methods</a></li>
+</ol>
+<b>Interop &amp; graphics</b>
+<ol>
+<li><a href="#pointers">Pointers and bytes</a></li>
+<li><a href="#gfx-glfw">Windows · gfx.glfw</a></li>
+<li><a href="#gfx-vulkan">Drawing · gfx.vulkan</a></li>
+</ol>
+</div>
 </details>
 </nav>
 
 <article class="prose">
 <header class="doc-title">
-<h1>Standard library</h1>
+<h1><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16M7 4v16m4-15v15m4-15 5 15"/></svg>Standard library</h1>
 <p class="lead">Function signatures, parameters, return values and runnable examples. For syntax, see the <a href="reference.html">language reference</a>.</p>
 </header>
 <section id="overview">
-<h2>How to read this page</h2>
-<p>This page lists <b>every</b> function and method that comes with kirx. Each one has its shape (signature), parameters, return value, when it stops the program, and a runnable example with its output. Every example on this page was compiled and run with kirx to check that it prints what is shown.</p>
+<h2>API index</h2>
+<dl class="term directory">
+<dt>Built-ins</dt><dd class="api-index"><a href="#fn-print">print</a><a href="#fn-println">println</a><a href="#fn-convert">Conversions</a></dd>
+<dt>Types</dt><dd class="api-index"><a href="#string">string</a><a href="#char">char</a><a href="#list">List</a><a href="#array">T[N]</a><a href="#map">Map</a><a href="#set">Set</a><a href="#optional">T?</a><a href="#result">Result</a></dd>
+<dt>Modules</dt><dd class="api-index"><a href="#math">std.math</a><a href="#io">std.io</a><a href="#time">std.time</a><a href="#test">std.test</a><a href="#thread">std.thread</a></dd>
+<dt>Graphics</dt><dd class="api-index"><a href="#gfx-glfw">gfx.glfw</a><a href="#gfx-vulkan">gfx.vulkan</a></dd>
+</dl>
 <h3>Reading a signature</h3>
-<p>Signatures are written the same way you would declare the function in kirx.</p>
+<p>Signatures are written the same way you would declare the function in KIRX.</p>
 <pre><code class="ks">List&lt;string&gt; split(string sep)</code></pre>
 <dl class="term"><dt><code>List&lt;string&gt;</code> (first)</dt><dd>The return type: the type of value the function gives back. <code>void</code> means it returns nothing.</dd><dt><code>split</code></dt><dd>The name</dd><dt><code>(string sep)</code></dt><dd>The parameters: type (<code>string</code>) and name (<code>sep</code>) pairs, in the order you pass them.</dd><dt><code>= value</code></dt><dd>A parameter followed by <code>= value</code> can be left out; it then takes that value.</dd></dl>
 <ul><li>Things you call as <code>value.name(...)</code>, like <code>s.split(",")</code>, are <b>methods</b>. Things you call with a module name, like <code>math.sqrt(2.0)</code>, are <b>functions</b>.</li><li>Things you read without <code>()</code>, like <code>len</code>, are <b>properties</b> (<code>s.len</code>). See <a href="#properties">below</a>.</li><li><code>T</code> and <code>U</code> are type parameters meaning “any type”. For a <code>List&lt;int&gt;</code>, <code>T</code> is <code>int</code>.</li><li>The <code>?</code> in <code>int?</code> means “there may be no value (<code>null</code>)” (see <a href="#optional">T?</a>).</li><li><code>fn(T) -&gt; bool</code> is the type “a function that takes a T and returns a bool”. You pass a lambda such as <code>(x) =&gt; x &gt; 0</code> there.</li></ul>
 <h3 id="properties">Methods and properties</h3>
 <p>There are two kinds of things you use after a value and a <code>.</code> (members).</p>
 <div class="table"><table><thead><tr><th>Feature</th><th>Method</th><th>Property</th></tr></thead><tbody><tr><td>How to write it</td><td><code>s.trim()</code></td><td><code>s.len</code></td></tr><tr><td><code>()</code></td><td>Required (arguments go inside)</td><td>Not written</td></tr><tr><td>What it does</td><td>Does some work and returns a result</td><td>Reads a piece of information the value already has</td></tr><tr><td>Assigning</td><td>—</td><td>Not allowed (read-only)</td></tr></tbody></table></div>
-<p>A property is a member you read like a variable. Reading it costs nothing, so you can read it as often as you like. The only property in kirx’s standard library is <code>len</code>, the number of elements.</p>
+<p>A property is a member you read like a variable. Reading it costs nothing, so you can read it as often as you like. The only property in KIRX’s standard library is <code>len</code>, the number of elements.</p>
 <div class="table"><table><thead><tr><th>Type</th><th>Property</th><th>Meaning</th></tr></thead><tbody><tr><td><a href="#string-len"><code>string</code></a></td><td><code>int len</code></td><td>Number of bytes (not characters)</td></tr><tr><td><a href="#list-len"><code>List&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr><tr><td><a href="#array"><code>T[N]</code></a></td><td><code>int len</code></td><td>Number of elements (always N)</td></tr><tr><td><a href="#map-len"><code>Map&lt;K, V&gt;</code></a></td><td><code>int len</code></td><td>Number of pairs</td></tr><tr><td><a href="#set-len"><code>Set&lt;T&gt;</code></a></td><td><code>int len</code></td><td>Number of elements</td></tr></tbody></table></div>
-<pre><code class="ks">string word = "kirx";
+<pre><code class="ks">string word = "KIRX";
 List&lt;int&gt; xs = [10, 20, 30];
 println(word.len);
 println(xs.len);
 println(xs.len * 2);
 if (xs.len &gt; 2) {
     println("more than two");
-}</code></pre><div class="run-out"><b>Output</b><samp>6
+}</code></pre><div class="run-out"><b>Output</b><samp>4
 3
 6
 more than two</samp></div>
@@ -172,7 +206,7 @@ println("end");</code></pre><div class="run-out"><b>Output</b><samp>0 1 2 end</s
 </div>
 <div class="api" id="fn-convert">
 <div class="sigs"><code class="sig">i8(x)  i16(x)  i32(x)  i64(x)  int(x)</code><code class="sig">u8(x)  u16(x)  u32(x)  u64(x)  uint(x)  isize(x)  usize(x)</code><code class="sig">f32(x)  f64(x)  float(x)  double(x)</code><code class="sig">char(x)</code></div>
-<p>Using a type name like a function converts a value to that type. kirx <b>never converts types on its own</b>, so even putting an <code>int</code> into an <code>i64</code> variable needs one of these conversions.</p>
+<p>Using a type name like a function converts a value to that type. KIRX <b>never converts types on its own</b>, so even putting an <code>int</code> into an <code>i64</code> variable needs one of these conversions.</p>
 <div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>x</code></td><td><code>a number or char</code></td><td>The value to convert.</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">Returns</span><p>The converted value</p></div>
 <div class="meta-row"><span class="meta-k">Panics when</span><p>When the value does not fit the target type (e.g. <code>u8(300)</code>, <code>int(1e20)</code>). In a <code>--release</code> build there is no panic: integers keep only their low bits, and float-to-integer conversions clamp to the nearest end of the range. <code>char(x)</code> always panics if x is not a Unicode code point.</p></div>
@@ -201,12 +235,12 @@ a</samp></div>
 <div class="note"><b>Positions and lengths count bytes</b><p>The positions used by <code>len</code>, <code>find</code> and <code>slice</code> are counted in UTF-8 <b>bytes</b>, not characters. ASCII letters are 1 byte each, but a Japanese character is 3 bytes. To work character by character, turn the string into a list with <a href="#string-chars"><code>chars()</code></a>.</p></div>
 <h3>Operators</h3>
 <div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a + b</code></td><td>A new string joining a and b</td></tr><tr><td><code>s += t</code></td><td>Same as <code>s = s + t</code></td></tr><tr><td><code>a == b</code>, <code>a != b</code></td><td>Whether the contents are equal</td></tr><tr><td><code>a &lt; b</code> …</td><td>Compare in dictionary (byte) order</td></tr><tr><td><code>"x = {x}"</code></td><td>Interpolation (see the <a href="reference.html#strings">reference</a>)</td></tr></tbody></table></div>
-<pre><code class="ks">string a = "kir";
-string b = a + "sch";
+<pre><code class="ks">string a = "KIR";
+string b = a + "X";
 b += "!";
 println(b);
-println(a == "kir");
-println("apple" &lt; "banana");</code></pre><div class="run-out"><b>Output</b><samp>kirx!
+println(a == "KIR");
+println("apple" &lt; "banana");</code></pre><div class="run-out"><b>Output</b><samp>KIRX!
 true
 true</samp></div>
 <div class="api" id="string-len">
@@ -248,8 +282,8 @@ ABC</samp></div>
 <div class="meta-row"><span class="meta-k">Parameters</span><div class="table params"><table><thead><tr><th>Name</th><th>Type</th><th>Meaning</th></tr></thead><tbody><tr><td><code>part</code></td><td><code>string</code></td><td>The text to look for</td></tr></tbody></table></div></div>
 <div class="meta-row"><span class="meta-k">Returns</span><p>true if found</p></div>
 <div class="meta-row"><span class="meta-k">Notes</span><ul><li>The empty string is contained in every string (<code>true</code>).</li></ul></div>
-<pre><code class="ks">println("kirx".contains("rs"));
-println("kirx".contains("x"));</code></pre><div class="run-out"><b>Output</b><samp>true
+<pre><code class="ks">println("KIRX".contains("IR"));
+println("KIRX".contains("x"));</code></pre><div class="run-out"><b>Output</b><samp>true
 false</samp></div>
 </div>
 <div class="api" id="string-starts_with">
@@ -338,9 +372,9 @@ println("[{s.trim_end()}]");</code></pre><div class="run-out"><b>Output</b><samp
 <p>Returns the string with letters made upper case (<code>to_upper</code>) or lower case (<code>to_lower</code>).</p>
 <div class="meta-row"><span class="meta-k">Returns</span><p>The converted string</p></div>
 <div class="meta-row"><span class="meta-k">Notes</span><ul><li>Only ASCII letters (a–z, A–Z) change. Every other character stays as it is.</li></ul></div>
-<pre><code class="ks">println("Kirx 1.0".to_upper());
-println("Kirx 1.0".to_lower());</code></pre><div class="run-out"><b>Output</b><samp>KIRX 1.0
-kirx 1.0</samp></div>
+<pre><code class="ks">println("Hello 1.0".to_upper());
+println("Hello 1.0".to_lower());</code></pre><div class="run-out"><b>Output</b><samp>HELLO 1.0
+hello 1.0</samp></div>
 </div>
 <div class="api" id="string-repeat">
 <div class="sigs"><code class="sig">string repeat(int count)</code></div>
@@ -471,8 +505,8 @@ q
 <div class="sigs"><code class="sig">string to_string()</code></div>
 <p>Returns a string containing just this character.</p>
 <div class="meta-row"><span class="meta-k">Returns</span><p>A one-character string</p></div>
-<pre><code class="ks">string s = 'k'.to_string() + "irsch";
-println(s);</code></pre><div class="run-out"><b>Output</b><samp>kirx</samp></div>
+<pre><code class="ks">string s = 'K'.to_string() + "IRX";
+println(s);</code></pre><div class="run-out"><b>Output</b><samp>KIRX</samp></div>
 </div>
 </section>
 
@@ -846,7 +880,7 @@ println(s.items()[0]);</code></pre><div class="run-out"><b>Output</b><samp>10</s
 
 <section id="optional">
 <h2>Maybe-missing values: T?</h2>
-<p>Adding <code>?</code> to a type, as in <code>T?</code>, means “a T, or no value (<code>null</code>)”. Ordinary types in kirx cannot hold <code>null</code>; only places that may lack a value use <code>T?</code>, so you cannot accidentally use a missing value.</p>
+<p>Adding <code>?</code> to a type, as in <code>T?</code>, means “a T, or no value (<code>null</code>)”. Ordinary types in KIRX cannot hold <code>null</code>; only places that may lack a value use <code>T?</code>, so you cannot accidentally use a missing value.</p>
 <nav class="api-index" aria-label="optional API"><a href="#optional-unwrap">unwrap</a><a href="#optional-expect">expect</a></nav>
 <h3>Getting the value out</h3>
 <div class="table"><table><thead><tr><th>Syntax</th><th>Meaning</th></tr></thead><tbody><tr><td><code>a ?? b</code></td><td>The value inside a, or b if a is null</td></tr><tr><td><code>a?.name</code></td><td>null if a is null, otherwise <code>a.name</code> (the result is optional too)</td></tr><tr><td><code>if (T x = a) { … }</code></td><td>If a is not null, put its value in x and run the block</td></tr><tr><td><code>a?</code></td><td>If a is null, return null from the function right away (only in functions returning <code>U?</code>)</td></tr><tr><td><code>a == null</code></td><td>Whether it is null</td></tr></tbody></table></div>
@@ -882,7 +916,7 @@ int p = port.expect("port must be a number");</code></pre><div class="run-out"><
 
 <section id="result">
 <h2>Success or failure: Result&lt;T, E&gt;</h2>
-<p>A <code>Result&lt;T, E&gt;</code> is the outcome of something that might fail. It holds either <code>Ok(value)</code> (a T) on success or <code>Err(error)</code> (an E) on failure. kirx has no exceptions (throw / try / catch), so failures are returned as Results.</p>
+<p>A <code>Result&lt;T, E&gt;</code> is the outcome of something that might fail. It holds either <code>Ok(value)</code> (a T) on success or <code>Err(error)</code> (an E) on failure. KIRX has no exceptions (throw / try / catch), so failures are returned as Results.</p>
 <nav class="api-index" aria-label="result API"><a href="#result-is_ok">is_ok</a><a href="#result-unwrap">unwrap</a><a href="#result-unwrap_err">unwrap_err</a><a href="#result-expect">expect</a><a href="#result-unwrap_or">unwrap_or</a></nav>
 <pre><code class="ks">Result&lt;int, string&gt; r = parse_age("42");
 match (r) {
@@ -1194,7 +1228,7 @@ void test_add() {
 }
 
 void test_strings() {
-    test.assert("kirx".starts_with("ki"));
+    test.assert("KIRX".starts_with("KI"));
 }</code></pre>
 <div class="api" id="test-assert">
 <div class="sigs"><code class="sig">void assert(bool condition)</code></div>
@@ -1240,7 +1274,7 @@ println("passed");</code></pre><div class="run-out"><b>Output</b><samp>passed</s
 
 <section id="thread">
 <h2>Threads: std.thread</h2>
-<p>With <code>import std.thread;</code> you can run several pieces of work at the same time, on separate threads. In kirx, threads are always started inside <code>thread.scope</code>. Leaving the scope waits for every thread started in it, so no thread is ever left running and forgotten.</p>
+<p>With <code>import std.thread;</code> you can run several pieces of work at the same time, on separate threads. In KIRX, threads are always started inside <code>thread.scope</code>. Leaving the scope waits for every thread started in it, so no thread is ever left running and forgotten.</p>
 <nav class="api-index" aria-label="thread API"><a href="#thread-scope">scope</a><a href="#thread-spawn">spawn</a><a href="#thread-join">join</a><a href="#mutex-get">get</a><a href="#mutex-set">set</a><a href="#mutex-update">update</a><a href="#atomic-load">load</a><a href="#atomic-store">store</a><a href="#atomic-fetch_add">fetch_add</a><a href="#atomic-exchange">exchange</a><a href="#atomic-compare_exchange">compare_exchange</a><a href="#channel-send">send</a><a href="#channel-receive">receive</a><a href="#channel-close">close</a></nav>
 <p>Only values that are safe to share can go to another thread (numbers, strings, lists, structs, <code>shared class</code>, and the <code>Mutex</code> / <code>Atomic</code> / <code>Channel</code> types below). Trying to pass an ordinary <code>class</code> is a compile error (E0362), so data races cannot happen. See the <a href="reference.html#threads">reference</a> for details.</p>
 <div class="api" id="thread-scope">
@@ -1474,7 +1508,7 @@ unsafe {
 
 <section id="gfx-glfw">
 <h2>Windows and input: gfx.glfw (bundled)</h2>
-<p>A library bundled with kirx for opening windows and reading the keyboard and mouse (a wrapper around GLFW). Just write <code>import gfx.glfw;</code>; no kirx.toml entry or unsafe code is needed.</p>
+<p>A library bundled with KIRX for opening windows and reading the keyboard and mouse (a wrapper around GLFW). Just write <code>import gfx.glfw;</code>; no kirx.toml entry or unsafe code is needed.</p>
 <nav class="api-index" aria-label="gfx.glfw API"><a href="#glfw-init">init</a><a href="#glfw-open_window">open_window</a><a href="#glfw-poll_events">poll_events</a><a href="#glfw-time">time</a><a href="#glfw-platform">platform</a><a href="#glfw-vulkan_supported">vulkan_supported</a></nav>
 <div class="note warn"><b>Use it inside a project</b><p>Bundled libraries work inside a project made with <code>kirx new</code> (a directory with <code>kirx.toml</code>). They are not available when you run a single file directly with <code>kirx run a.kirx</code> (E0013).</p></div>
 <div class="note"><b>Setup</b><p>You need the system GLFW and pkg-config (Ubuntu: <code>sudo apt install libglfw3-dev pkg-config</code>, Arch: <code>sudo pacman -S glfw pkgconf</code>, macOS: <code>brew install glfw pkgconf</code>). <code>install.sh</code> installs them for you.</p></div>
@@ -1482,7 +1516,7 @@ unsafe {
 
 void main() {
     glfw.Glfw g = glfw.Glfw.init().expect("GLFW");
-    glfw.Window w = g.open_window(800, 600, "kirx").expect("window");
+    glfw.Window w = g.open_window(800, 600, "KIRX").expect("window");
     while (!w.should_close()) {
         g.poll_events();
         if (w.is_key_down(glfw.Key.Escape)) {
@@ -1582,20 +1616,20 @@ void main() {
 
 <footer class="site-foot">
 <div class="wrap">
-<a class="brand" href="index.html" aria-label="kirx home">
+<a class="brand" href="index.html" aria-label="KIRX home">
 <img class="logo" alt="" src="favicon.svg" width="24" height="24">
-<span>kirx</span>
+<span>KIRX</span>
 </a>
 <nav aria-label="Footer">
 <a href="guide.html">Guide</a>
 <a href="reference.html">Reference</a>
 <a href="stdlib.html">Library</a>
 <a href="tools.html">Tools</a>
-<a href="roadmap.html">Roadmap</a>
+<a href="changelog.html">Changelog</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx">GitHub</a>
 <a href="https://github.com/K-SoftwareDeveloper/kirx/blob/main/SECURITY.md">Security</a>
 </nav>
-<small>kirx is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
+<small>KIRX is dual-licensed: you may use it under either the MIT License or the Apache License 2.0.</small>
 </div>
 </footer>
 

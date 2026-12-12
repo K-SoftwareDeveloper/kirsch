@@ -1,0 +1,70 @@
+/* Loaded only on the home and changelog pages, with motion enabled. */
+:root{--ease:cubic-bezier(.22,1,.36,1)}
+
+@keyframes rise{
+  from{opacity:0;translate:0 14px}
+  to{opacity:1;translate:0 0}
+}
+
+.brand .logo{transition:scale .3s var(--ease)}
+.brand:hover .logo{scale:1.07}
+.site-nav a,.utilities a,.theme-btn{transition:color .18s}
+.site-nav.open{animation:rise .2s var(--ease)}
+.btn{transition:background-color .2s,border-color .2s,translate .2s,filter .2s}
+.btn:hover{translate:0 -2px}
+.btn:active{translate:0 0}
+.copy,.download{transition:background-color .2s,color .2s}
+
+/* Landing page */
+html:has(.home){scroll-behavior:smooth}
+.intro > *{animation:rise .55s var(--ease) backwards}
+.intro h1{animation-delay:60ms}
+.intro p{animation-delay:120ms}
+.intro .actions{animation-delay:180ms}
+.release{transition:border-color .2s}
+.release svg,.btn-main svg,.home a>span[aria-hidden]{transition:translate .2s}
+.release:hover svg,.btn-main:hover svg,.home a:hover>span[aria-hidden]{translate:3px 0}
+
+/* Let the bright facets of the glass catch a moving band of light. */
+.prism{
+  animation:rise .85s var(--ease);
+  transition:translate .7s var(--ease);
+}
+.prism::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  mask:url(prism.webp) center/contain no-repeat luminance;
+  background:linear-gradient(112deg,transparent 40%,#9edcff80 48%,white 50%,#cfbbff66 52%,transparent 59%) 100% 50%/260% 100%;
+  animation:reflection 1.65s .25s ease-in-out;
+}
+@keyframes reflection{
+  from{background-position:100% 50%}
+  to{background-position:0 50%}
+}
+@media(hover:hover){
+  .prism:hover{translate:0 -7px}
+  .prism::after{transition:background-position 1.25s ease-in-out}
+  .prism:hover::after{background-position:0 50%}
+}
+
+.samples a{transition:color .2s,border-color .2s}
+.sample[role=tabpanel] pre,.sample[role=tabpanel] .explanation,
+.compare[open] .table{animation:rise .28s var(--ease) backwards}
+.sample[role=tabpanel] .explanation{animation-delay:55ms}
+tbody tr{transition:background-color .2s}
+
+@supports (animation-timeline:view()){
+  .start .wrap,.reading{
+    animation:rise linear backwards;
+    animation-timeline:view();
+    animation-range:entry 0% entry 32%;
+  }
+}
+
+/* Changelog */
+.history .doc-title,.versions{animation:rise .4s var(--ease)}
+.versions a{transition:background-color .18s,border-color .18s,color .18s}
+.versions a::after{transition:translate .2s var(--ease)}
+.versions a:hover::after,.versions a[aria-current]::after{translate:3px 0}
+.js .history section:not([hidden]){animation:rise .32s var(--ease)}
